@@ -93,6 +93,15 @@ uv run ruff check . && uv run ruff format --check .
 | `app/container.py`, `app/main.py` | 조립과 앱 생성(`create_app`) |
 | `tests/unit`, `tests/api` | Dev가 쓴 테스트. `tests/unit/test_architecture.py`가 의존 방향을 검사한다 |
 | `tests/acceptance` | QA 인수 테스트 (AC별, 구현 코드를 보지 않고 작성) |
-| `tests/ui` | Playwright 화면 테스트(마커 `ui`, 기본 실행에서 빠짐). 픽스처 `live_server`. Dev 스모크 `test_smoke.py`, QA 인수 `test_ac6_*.py`(도우미 `ac6_helpers.py`) |
+| `tests/ui` | Playwright 화면 테스트(마커 `ui`, 기본 실행에서 빠짐). 픽스처 `live_server`. Dev 스모크 `test_smoke.py`, QA 인수 `test_ac6_*.py`(도우미 `ac6_helpers.py`), AC6 밖 spec 3장 동작 `test_spec_behaviour.py`(Review) |
 
-테스트에서 LLM 응답 정하기: `fake_llm.queue("답변")`, 도구 호출은 `LlmResponse(text=None, tool_calls=[ToolCall(...)])`, 실패는 `fake_llm.extend([FakeStep(error=TimeoutError())])`. 시간은 `clock` 픽스처(`FixedClock`)로 고정한다.
+### 가짜 어댑터 사용법 (테스트)
+
+| 무엇 | 사용법 |
+| --- | --- |
+| import | `from app.adapters.outbound.llm.fake import FakeLlm, FakeStep`, `from app.application.ports import LlmResponse, ToolCall`, `from app.adapters.outbound.clock import FixedClock, VirtualMonotonic` |
+| 픽스처 | API·인수 테스트는 `tests/conftest.py`의 `fake_llm`, `clock`, `monotonic`, `client`, `container`. 화면 테스트는 `live_server`의 `.fake_llm`, `.clock`, `.app`, `.url` |
+| 답변 | `fake_llm.queue("답변")`. `queue`는 문자열, `LlmResponse`, `FakeStep`을 섞어 받는다. 각본이 비면 `"알겠어요."` |
+| 도구 호출 | `fake_llm.queue(LlmResponse(text=None, tool_calls=[ToolCall(id="call-1", name="add_todo", arguments={"title": "우유 사기"})]), "추가했어요.")` (도구 응답 다음에 최종 텍스트) |
+| 지연·실패 | `fake_llm.extend([FakeStep(delay_s=1.5, response=LlmResponse(text="늦은 답"))])`, `fake_llm.extend([FakeStep(error=TimeoutError())])`. `FakeStep`의 예외는 종류와 상관없이 `LlmUnavailableError`로 감싸져 503 `LLM_UNAVAILABLE`이 된다(500은 만들 수 없음, README "화면 테스트에서 오류 재현"). `monotonic` 픽스처와 묶인 `fake_llm`은 지연을 실제로 기다리지 않고, `live_server`의 FakeLlm은 실제로 기다린다 |
+| 시간 | `FixedClock`은 2026-12-12 12:00 KST(03:00 UTC)에서 멈춰 있다. `clock.advance(**kwargs)`의 키워드는 `datetime.timedelta`와 같다(`clock.advance(minutes=1)`, `clock.advance(days=1, hours=2)`). 특정 시각은 `clock.set(datetime(..., tzinfo=UTC))` |

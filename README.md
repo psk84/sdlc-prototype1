@@ -54,3 +54,14 @@ uv run pytest -m ui                      # 화면 테스트
 ```
 
 처음 열면 사용자 ID를 묻고 그 브라우저에만 저장합니다. 로그인이 아니므로 개인 PC나 내부망에서만 쓰고 공개 인터넷에 열지 마세요.
+
+### 화면 테스트에서 오류 재현
+
+`tests/ui/`의 서버(`live_server`)는 테스트와 같은 프로세스의 스레드에서 돕니다. 예시는 `tests/ui/test_spec_behaviour.py`에 있습니다.
+
+| 오류 | 방법 |
+| --- | --- |
+| `LLM_UNAVAILABLE`(503) | `live_server.fake_llm.extend([FakeStep(error=TimeoutError())])`. `FakeStep`의 예외는 종류와 상관없이 503이 됩니다(일반 예외를 넣어도 500이 아님) |
+| `INTERNAL_ERROR`(500) | 서버 서비스를 바꿔치기합니다: `monkeypatch.setattr(live_server.app.state.container.chat, "send", boom)` (`boom`은 `RuntimeError`를 던지는 함수). 요청 로그 미들웨어가 500 `INTERNAL_ERROR`로 바꿉니다 |
+| 네트워크 오류 | `page.route("**/v1/conversations/*/messages", lambda route: route.abort())`. 화면은 `INTERNAL_ERROR` 문구를 보여줍니다 |
+| 401, 404 등 서버로 만들기 어려운 응답 | `page.route(...)`에서 `route.fulfill(status=404, content_type="application/json", body='{"error": {"code": "CONVERSATION_NOT_FOUND", "message": "..."}}')` |
