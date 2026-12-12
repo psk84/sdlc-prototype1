@@ -1,0 +1,74 @@
+"""의존성 조립. 어댑터를 만들어 서비스에 꽂는다."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from sqlalchemy import Engine
+
+from app.adapters.outbound.clock import SystemClock
+from app.adapters.outbound.llm.anthropic_llm import AnthropicLlm
+from app.adapters.outbound.llm.fake import FakeLlm
+from app.adapters.outbound.persistence.repositories import (
+    SqlUnitOfWorkFactory,
+    build_engine,
+    create_schema,
+)
+from app.application.assistant_tools import AssistantTools
+from app.application.chat_service import ChatService
+from app.application.conversation_service import ConversationService
+from app.application.ports import Clock, LlmPort, UnitOfWorkFactory
+from app.application.todo_service import TodoService
+from app.config import Settings
+
+
+@dataclass
+class Container:
+    settings: Settings
+    engine: Engine
+    clock: Clock
+    llm: LlmPort
+    uow_factory: UnitOfWorkFactory
+    conversations: ConversationService
+    chat: ChatService
+    todo_service: TodoService
+
+
+def build_llm(settings: Settings) -> LlmPort:
+    if settings.llm_provider == "anthropic":
+        return AnthropicLlm(
+            model=settings.assistant_llm_model,
+            api_key=settings.anthropic_api_key,
+            max_tokens=settings.llm_max_tokens,
+        )
+    return FakeLlm()
+
+
+def build_container(
+    settings: Settings,
+    llm: LlmPort | None = None,
+    clock: Clock | None = None,
+) -> Container:
+    clock = clock or SystemClock()
+    llm = llm or build_llm(settings)
+    engine = build_engine(settings.database_url)
+    create_schema(engine)
+    uow_factory = SqlUnitOfWorkFactory(engine)
+    todo_service = TodoService(clock)
+    return Container(
+        settings=settings,
+        engine=engine,
+        clock=clock,
+        llm=llm,
+        uow_factory=uow_factory,
+        conversations=ConversationService(uow_factory, clock),
+        chat=ChatService(
+            uow_factory=uow_factory,
+            llm=llm,
+            tools=AssistantTools(todo_service),
+            clock=clock,
+            daily_limit=settings.daily_message_limit,
+            timeout_s=settings.llm_timeout_seconds,
+        ),
+        todo_service=todo_service,
+    )
