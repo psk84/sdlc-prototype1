@@ -1,0 +1,47 @@
+"""도메인 에러 (spec 4.1). HTTP 어댑터가 code와 http_status로 응답을 만든다."""
+
+
+class DomainError(Exception):
+    code = "INTERNAL_ERROR"
+    http_status = 500
+    default_message = "요청을 처리하지 못했어요."
+
+    def __init__(self, message: str | None = None) -> None:
+        self.message = message or self.default_message
+        super().__init__(self.message)
+
+
+class UnauthorizedError(DomainError):
+    code = "UNAUTHORIZED"
+    http_status = 401
+    default_message = "사용자 식별 헤더가 없거나 형식이 맞지 않아요."
+
+
+class InvalidRequestError(DomainError):
+    code = "INVALID_REQUEST"
+    http_status = 400
+    default_message = "요청 형식이 맞지 않아요."
+
+
+class ConversationNotFoundError(DomainError):
+    code = "CONVERSATION_NOT_FOUND"
+    http_status = 404
+    default_message = "대화를 찾을 수 없어요."
+
+
+class TodoNotFoundError(DomainError):
+    code = "TODO_NOT_FOUND"
+    http_status = 404
+    default_message = "할 일을 찾을 수 없어요."
+
+
+class DailyLimitExceededError(DomainError):
+    code = "DAILY_LIMIT_EXCEEDED"
+    http_status = 429
+    default_message = "오늘 보낼 수 있는 메시지를 모두 썼어요. 내일 다시 시도해 주세요."
+
+
+class LlmUnavailableError(DomainError):
+    code = "LLM_UNAVAILABLE"
+    http_status = 503
+    default_message = "지금은 답변을 만들 수 없어요. 잠시 후 다시 시도해 주세요."
