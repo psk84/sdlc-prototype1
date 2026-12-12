@@ -16,7 +16,7 @@
 | Notion 페이지 | 공부 › AI › SDLC AX › prototype1 |
 | 문서 경로 | 기획 `docs/planning/`, spec `docs/specs/{에픽 키}/` |
 | PR 크기 기준 | 변경 400줄 안팎, 넘으면 spec의 커밋 순서대로 나눈다 |
-| skill 원본 | sdlc-ax-pipeline 0.1.0 (`.claude/skills/SOURCE.md`) |
+| skill 원본 | sdlc-ax-pipeline 0.2.0 (`.claude/skills/SOURCE.md`) |
 
 ## 1. 새 세션이 가장 먼저 할 일
 
@@ -32,7 +32,7 @@
 | --- | --- | --- |
 | 기획 | `.claude/skills/planner/` | `docs/planning/01-policy.md`, `01-requirements.md`, Jira 에픽·스토리 |
 | Spec | `.claude/skills/spec-writer/` | `docs/specs/{에픽 키}/spec.md` |
-| Dev | (작성 예정) | `app/`, `tests/`, PR |
+| Dev | `.claude/skills/developer/` | `app/`, `tests/`, PR |
 | QA | (작성 예정) | `tests/acceptance/`, QA 기록 |
 | Review | (작성 예정) | PR 리뷰, 리뷰 기록 |
 
@@ -42,9 +42,10 @@ Gate(G1~G5)는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 | 항목 | 값 |
 | --- | --- |
-| 갱신 | 2026-12-12, G2 승인 (Python 유지, SQ-1~3 기본값) |
-| 단계 | Dev 진행 중 (브랜치 `agent/dev-KAN-4`) |
-| 다음 할 일 | spec 14장 순서로 구현, PR 생성 후 G3 승인 요청 |
+| 갱신 | 2026-12-12, Dev 완료 |
+| 단계 | G3(QA 진행) 승인 대기. 브랜치 `agent/dev-KAN-4`, main 대상 PR |
+| 다음 할 일 | G3 승인 후 QA: spec 10장 AC를 `tests/acceptance/`에 인수 테스트로 작성 |
+| 테스트 | 단위·API 75개 통과(실제 API 테스트 1개는 키가 있을 때만), 커버리지 99% |
 | 에픽 | KAN-4 (스토리 KAN-5~9) |
 
 결정된 미결 사항: LLM은 Claude API(테스트는 가짜 LLM), 저장소는 SQLite + SQLAlchemy, 첫 기능은 할 일 관리, 하루 메시지 100개.
@@ -70,4 +71,25 @@ Gate(G1~G5)는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 ## 6. 실행 방법
 
-코드는 Dev 단계에서 추가된다. 추가되면 여기와 README.md에 설치, 실행, 테스트 명령을 적는다.
+```bash
+uv sync                                   # 의존성 설치 (Python 3.12+, uv 필요)
+uv run uvicorn app.main:app --reload      # 기본은 가짜 LLM. http://127.0.0.1:8000/docs
+uv run pytest --cov                       # 테스트 (API 키 불필요)
+uv run ruff check . && uv run ruff format --check .
+```
+
+실제 LLM으로 실행: `.env.example`을 `.env`로 복사하고 `LLM_PROVIDER=anthropic`, `ASSISTANT_LLM_MODEL`, `ANTHROPIC_API_KEY`를 채운다. 실제 API 호출 테스트는 `uv run pytest -m live`(키가 있을 때만 돈다).
+
+## 7. 코드 구조 (헥사고날)
+
+| 위치 | 역할 |
+| --- | --- |
+| `app/domain/` | 모델(Conversation, Message, Todo)과 도메인 에러. 프레임워크 import 금지 |
+| `app/application/` | 서비스(대화, 메시지 전송, 할 일), 포트(LlmPort, 저장소, Clock), 도구 3개, 시스템 프롬프트. 프레임워크 import 금지 |
+| `app/adapters/inbound/http/` | FastAPI 라우터, 스키마, X-User-Id 의존성, 에러 변환, 요청 로그 |
+| `app/adapters/outbound/` | SQLAlchemy 저장소·UnitOfWork, FakeLlm·AnthropicLlm, 시계 |
+| `app/container.py`, `app/main.py` | 조립과 앱 생성(`create_app`) |
+| `tests/unit`, `tests/api` | Dev가 쓴 테스트. `tests/unit/test_architecture.py`가 의존 방향을 검사한다 |
+| `tests/acceptance` | QA가 채울 인수 테스트 |
+
+테스트에서 LLM 응답 정하기: `fake_llm.queue("답변")`, 도구 호출은 `LlmResponse(text=None, tool_calls=[ToolCall(...)])`, 실패는 `fake_llm.extend([FakeStep(error=TimeoutError())])`. 시간은 `clock` 픽스처(`FixedClock`)로 고정한다.
