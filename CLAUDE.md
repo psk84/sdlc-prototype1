@@ -42,10 +42,10 @@ Gate(G1~G5)는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 | 항목 | 값 |
 | --- | --- |
-| 갱신 | 2026-12-12, G4 승인, Review 진행 중 |
-| 단계 | Review 진행 중. PR #1 (`agent/dev-KAN-4` → main) |
-| 다음 할 일 | Review 보고서 `docs/review/KAN-4/review.md` 작성, 지적 수정, G5(Merge) 승인 대기. 웹 화면 KAN-10은 기획·spec 확정(main), `agent/dev-KAN-10`에서 별도 PR로 개발 |
-| 테스트 | 단위·API 75개 + 인수 50개 통과(실제 API 테스트 1개는 키가 있을 때만), 커버리지 99%. 결과 `docs/qa/KAN-4/qa-report.md` |
+| 갱신 | 2026-12-12, Review 완료 |
+| 단계 | G5(Merge) 승인 대기. PR #1 (`agent/dev-KAN-4` → main). merge는 사람이 한다 |
+| 다음 할 일 | G5 결정 2건(RQ-1 대화 제목 strip 유지, R-10 경로 오류 코드 정책서 반영 여부) 후 사람이 PR #1 merge (squash 권장), Jira KAN-4~9 완료. 웹 화면 KAN-10은 PR #2(`agent/dev-KAN-10` → `agent/dev-KAN-4`, PR #1 merge 후 main으로 변경), G3(QA 진행) 승인 대기 |
+| 테스트 | 136개 통과, 1개 건너뜀(실제 API 테스트는 키가 있을 때만), 커버리지 99%. QA `docs/qa/KAN-4/qa-report.md`, 리뷰 `docs/review/KAN-4/review.md` |
 | 에픽 | KAN-4 (스토리 KAN-5~9) |
 | 웹 화면 KAN-10 | Dev 완료, PR #2 (`agent/dev-KAN-10` → `agent/dev-KAN-4`, PR #1 merge 후 main으로 대상 변경). G3(QA 진행) 승인 대기. 화면은 서버 실행 후 `http://127.0.0.1:8000/`, UI 테스트는 `uv run pytest -m ui` |
 

@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 import pytest
 from fastapi.testclient import TestClient
 
-from app.adapters.outbound.clock import FixedClock
+from app.adapters.outbound.clock import FixedClock, VirtualMonotonic
 from app.adapters.outbound.llm.fake import FakeLlm
 from app.config import Settings
 from app.main import create_app
@@ -28,13 +28,19 @@ def clock() -> FixedClock:
 
 
 @pytest.fixture
-def fake_llm() -> FakeLlm:
-    return FakeLlm()
+def monotonic() -> VirtualMonotonic:
+    """LLM 총 마감용 가상 단조 시계. FakeStep(delay_s=...)는 기다리지 않고 이 시계를 움직인다."""
+    return VirtualMonotonic()
 
 
 @pytest.fixture
-def app(settings: Settings, fake_llm: FakeLlm, clock: FixedClock):
-    application = create_app(settings=settings, llm=fake_llm, clock=clock)
+def fake_llm(monotonic: VirtualMonotonic) -> FakeLlm:
+    return FakeLlm(monotonic=monotonic)
+
+
+@pytest.fixture
+def app(settings: Settings, fake_llm: FakeLlm, clock: FixedClock, monotonic: VirtualMonotonic):
+    application = create_app(settings=settings, llm=fake_llm, clock=clock, monotonic=monotonic)
     yield application
     application.state.container.engine.dispose()
 

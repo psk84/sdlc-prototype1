@@ -46,6 +46,10 @@ def test_specs_have_no_user_id_input():
         ({"title": "가" * 201}, "TITLE_TOO_LONG"),
         ({"title": "x", "due_date": "내일"}, "INVALID_DUE_DATE"),
         ({"title": "x", "due_date": 20261213}, "INVALID_DUE_DATE"),
+        # R-8: YYYY-MM-DD만 받는다 (fromisoformat이 받는 다른 ISO 형식은 거른다)
+        ({"title": "x", "due_date": "20261213"}, "INVALID_DUE_DATE"),
+        ({"title": "x", "due_date": "2026-W50-1"}, "INVALID_DUE_DATE"),
+        ({"title": "x", "due_date": "2026-02-30"}, "INVALID_DUE_DATE"),
     ],
 )
 def test_add_todo_errors(env, args, code):

@@ -1,4 +1,4 @@
-작성: Spec Agent · 2026-12-12 · 상태: G2 승인 (2026-12-12) · 에픽: KAN-4 (스토리 KAN-5~9) · 입력: docs/planning/01-policy.md, docs/planning/01-requirements.md (G1 확정)
+작성: Spec Agent · 2026-12-12 · 상태: G2 승인 (2026-12-12), Review 정리 (2026-12-12) · 에픽: KAN-4 (스토리 KAN-5~9) · 입력: docs/planning/01-policy.md, docs/planning/01-requirements.md (G1 확정)
 
 이 문서는 AI 비서 MVP의 기술 spec이다. 원본은 repo `docs/specs/KAN-4/spec.md`이고, Confluence와 Notion에는 사본을 둔다. Dev Agent는 이 문서만 보고 구현하고, QA Agent는 10장의 AC 매핑으로 인수 테스트를 만든다. 규칙의 근거는 정책서의 POL-n이다.
 
@@ -57,8 +57,8 @@ tests/
 
 | 모델 | 필드 | 규칙 |
 | --- | --- | --- |
-| Conversation | id(UUID 문자열), user_id, title, created_at, last_message_at | title 1~100자, 없으면 "새 대화"(POL-3). last_message_at은 생성 시 created_at과 같다 |
-| Message | id, conversation_id, user_id, role(`user`/`assistant`), content, created_at, seq | seq는 대화 안에서 1부터 증가. user content는 strip 후 1~4,000자(POL-4) |
+| Conversation | id(UUID 문자열), user_id, title, created_at, last_message_at | title 1~100자, 없으면 "새 대화"(POL-3). "없으면"은 `title` 필드가 없거나 null인 경우이고, 빈 문자열 `""`은 1~100자 위반이라 400이다. last_message_at은 생성 시 created_at과 같다 |
+| Message | id, conversation_id, user_id, role(`user`/`assistant`), content, created_at, seq | seq는 대화 안에서 1부터 증가. user content는 strip 후 1~4,000자(POL-4)이고, strip한 값을 저장하고 LLM에도 넘긴다 |
 | Todo | id, user_id, title, status(`OPEN`/`DONE`), due_date(날짜, 선택), created_at, completed_at | title strip 후 1~200자, 새 할 일은 OPEN(POL-11). 다시 완료해도 DONE 유지, completed_at 불변(POL-14) |
 
 시각은 모두 UTC `datetime`(tz-aware)으로 다루고 저장한다(POL-18).
@@ -112,7 +112,7 @@ tests/
    - 맥락: 이 대화의 최근 메시지 19개(seq 오름차순) + 새 사용자 메시지 = 최대 20개(POL-5).
    - system: `system_prompt.build(today_kst)`. 오늘 날짜(한국 시간)를 넣어 "내일" 같은 상대 날짜를 LLM이 `YYYY-MM-DD`로 바꾸게 한다.
    - tools: 6장의 도구 3개.
-   - 응답이 도구 호출이면 도구를 실행하고 결과를 붙여 다시 호출한다. 도구 왕복은 최대 5회. 넘으면 실패로 본다.
+   - 응답이 도구 호출이면 도구를 실행하고 결과를 붙여 다시 호출한다. 도구 왕복 1회는 "LLM이 도구 호출로 응답 → 그 응답의 도구를 모두 실행 → 결과를 붙여 다시 호출"이다. 왕복은 최대 5회이므로 LLM 호출은 첫 호출을 포함해 최대 6회다. 6번째 응답도 도구 호출이면 그 도구는 실행하지 않고 실패로 본다.
    - 마감: 첫 호출 시점부터 총 `LLM_TIMEOUT_SECONDS`(기본 30초). 각 호출에는 남은 시간을 타임아웃으로 넘긴다. 시간 초과, LLM 오류, 왕복 초과, 빈 응답은 모두 `LlmUnavailableError` → 503.
 6. 사용자 메시지(seq n), 비서 메시지(seq n+1, 최종 텍스트)를 저장하고 대화의 `last_message_at`을 비서 메시지 시각으로 갱신한 뒤 커밋한다.
 7. 201로 두 메시지를 돌려준다.
@@ -135,16 +135,19 @@ class LlmResponse: text: str | None; tool_calls: list[ToolCall]
 
 | 도구 | 입력 | 성공 결과 | 실패 결과 (HTTP 에러가 아니라 도구 결과로 LLM에 돌려준다) |
 | --- | --- | --- | --- |
-| `add_todo` | `title`(필수), `due_date`(`YYYY-MM-DD`, 선택) | `{"todo": Todo}` | `{"error":"INVALID_TITLE"}`(빈 제목), `{"error":"TITLE_TOO_LONG"}`(200자 초과), `{"error":"INVALID_DUE_DATE"}` |
-| `list_todos` | `status`(`OPEN`/`DONE`, 선택) | `{"items":[Todo]}` | `{"error":"INVALID_STATUS"}` |
-| `complete_todo` | `todo_id`(필수) | `{"todo": Todo}` (이미 DONE이면 그대로) | `{"error":"TODO_NOT_FOUND"}` (없거나 다른 사용자, POL-13) |
+| `add_todo` | `title`(필수), `due_date`(`YYYY-MM-DD`, 선택) | `{"todo": Todo}` | `INVALID_TITLE`(빈 제목), `TITLE_TOO_LONG`(200자 초과), `INVALID_DUE_DATE`(`YYYY-MM-DD`가 아니거나 없는 날짜) |
+| `list_todos` | `status`(`OPEN`/`DONE`, 선택) | `{"items":[Todo]}` | `INVALID_STATUS` |
+| `complete_todo` | `todo_id`(필수) | `{"todo": Todo}` (이미 DONE이면 그대로) | `TODO_NOT_FOUND` (없거나 다른 사용자, POL-13) |
+| (그 밖의 이름) | | | `UNKNOWN_TOOL` |
+
+실패 결과의 형식은 `{"error": "코드", "message": "사람이 읽는 설명"}`이다(정책서 8장의 "코드 + 사람이 읽는 message" 원칙을 도구 결과에도 쓴다). 판정은 `error` 코드로 하고, `message`는 LLM이 이유를 설명하도록 돕는 고정 문구라 입력값(할 일 제목 등)을 담지 않는다.
 
 도구는 요청한 사용자의 `user_id`로만 동작한다. LLM이 다른 `user_id`를 넘길 방법은 없다(입력 스키마에 없음). 도구 실패 결과를 받은 LLM은 사용자에게 이유를 설명한다(AC3-4, AC3-5). 비서의 행동은 이 세 도구뿐이다(POL-10).
 
 어댑터:
 
-- **FakeLlm** (`LLM_PROVIDER=fake`, 기본): 생성자로 받은 각본 큐에서 `LlmResponse`를 하나씩 꺼낸다. 각본이 비면 `"알겠어요."`를 돌려준다. 받은 `messages`, `tools`, `timeout_s`를 기록해 테스트에서 검사한다. 지연·예외를 각본으로 넣을 수 있다.
-- **AnthropicLlm** (`LLM_PROVIDER=anthropic`): 공식 `anthropic` SDK의 Messages API와 tool use를 쓴다. 모델은 `ASSISTANT_LLM_MODEL`, 키는 `ANTHROPIC_API_KEY`. 둘 중 하나라도 없으면 앱이 시작할 때 설정 오류로 멈춘다. 최대 출력 토큰은 `LLM_MAX_TOKENS`(기본 1024).
+- **FakeLlm** (`LLM_PROVIDER=fake`, 기본): 생성자로 받은 각본 큐에서 `LlmResponse`를 하나씩 꺼낸다. 각본이 비면 `"알겠어요."`를 돌려준다. 받은 `messages`, `tools`, `timeout_s`를 기록해 테스트에서 검사한다. 지연·예외를 각본으로 넣을 수 있다. 가상 단조 시계(`VirtualMonotonic`, 8장)를 주면 지연은 실제로 기다리지 않고 그 시계를 움직이고, 지연이 남은 시간 이상이면 마감까지 움직인 뒤 실패한다.
+- **AnthropicLlm** (`LLM_PROVIDER=anthropic`): 공식 `anthropic` SDK의 Messages API와 tool use를 쓴다. 모델은 `ASSISTANT_LLM_MODEL`, 키는 `ANTHROPIC_API_KEY`. 둘 중 하나라도 없으면 앱이 시작할 때 설정 오류로 멈춘다. 최대 출력 토큰은 `LLM_MAX_TOKENS`(기본 1024). Messages API의 대화는 user 차례로 시작하므로, 최근 20개로 자른 맥락이 비서 답변으로 시작하면 그 답변은 빼고 보낸다(POL-5 "20개까지").
 
 ## 7. 저장소
 
@@ -161,6 +164,8 @@ ID는 `uuid4` 문자열. 시각 컬럼은 UTC로 저장하고, 읽을 때 tz-awa
 ## 8. 시계와 하루 경계
 
 `Clock.now() -> datetime(UTC)` 포트를 둔다. 한국 시간 하루 경계는 `zoneinfo.ZoneInfo("Asia/Seoul")`로 계산해 UTC 범위로 바꿔 조회한다. 테스트는 `FixedClock`으로 자정 전후를 재현한다(AC5-2).
+
+LLM 총 마감(5장)은 벽시계가 아니라 단조 시계(`time.monotonic`)로 잰다. `create_app(monotonic=...)`으로 바꿀 수 있고, 테스트는 `VirtualMonotonic`을 FakeLlm과 함께 넘겨 여러 호출에 걸친 마감을 sleep 없이 재현한다.
 
 ## 9. 환경 변수
 
@@ -203,7 +208,7 @@ ID는 `uuid4` 문자열. 시각 컬럼은 UTC로 저장하고, 읽을 때 tz-awa
 
 ## 11. 로그 (POL-17)
 
-요청마다 한 줄: `method`, `path`(경로 템플릿), `status`, `duration_ms`, `user_id`, `content_length`(있을 때), `error_code`(있을 때), `llm_rounds`(메시지 전송일 때). 본문, 메시지 내용, 할 일 제목, 비서 지시문, API 키는 남기지 않는다. 예외 로그에도 요청 본문을 넣지 않는다.
+요청마다 한 줄: `method`, `path`(경로 템플릿), `status`, `duration_ms`, `user_id`, `content_length`(있을 때), `error_code`(있을 때), `llm_rounds`(메시지 전송이 성공했을 때 그 요청의 LLM 호출 수). 본문, 메시지 내용, 대화 제목, 할 일 제목, 비서 지시문, API 키는 남기지 않는다. POL-17은 남길 수 있는 것을 ID, 글자 수, 소요 시간, 결과 코드로 한정하므로 대화 제목도 남기지 않는다. 예외 로그에도 요청 본문을 넣지 않고 예외 종류만 남긴다. LLM 호출 실패는 어댑터가 예외 종류(`error_type`)만 한 줄 더 남긴다(예외 메시지는 남기지 않는다).
 
 ## 12. 비기능
 
@@ -245,9 +250,16 @@ LLM_PROVIDER=anthropic ASSISTANT_LLM_MODEL=<모델> ANTHROPIC_API_KEY=<키> uv r
 | SQ-2 | CI를 GitHub Actions로 둘까? | 둔다. 다만 agent가 워크플로 파일을 push할 권한이 없으면 파일만 PR에 넣고 사용자가 확인 |
 | SQ-3 | 가짜 LLM을 로컬 실행 기본값으로 둘까? | 둔다. 키 없이도 앱이 뜨고, 실제 비서는 환경 변수로 켠다 |
 
+### 15-1. Review에서 올린 사람 결정 (G5)
+
+| ID | 질문 | 현재 구현 | Review 제안 |
+| --- | --- | --- | --- |
+| RQ-1 | 대화 제목도 앞뒤 공백을 빼고 길이를 재고 저장하는가? POL-3은 strip을 말하지 않는다(POL-4 메시지, 3장 할 일 제목은 strip) | strip한 값으로 1~100자 검사하고 저장. 공백만 있는 제목은 400 | 현재 구현 유지. 받아들이면 3장 Conversation 규칙에 "title strip 후 1~100자"를 적는다 |
+
 ## 변경 이력
 
 | 날짜 | 내용 |
 | --- | --- |
 | 2026-12-12 | 최초 작성 (Spec Agent) |
 | 2026-12-12 | G2 승인: Python 유지, SQ-1~3 제안 기본값으로 결정 |
+| 2026-12-12 | Review 정리(R-1~R-7): 도구 실패 결과 형식과 `UNKNOWN_TOOL`(6장, R-1), 도구 왕복 정의(5장, R-2), 로그에서 대화 제목 제외와 LLM 실패 종류 로그(11장, R-3·R-6), 저장값 strip과 빈 제목 400(3장, R-4), 가상 단조 시계(6장·8장, R-5), Anthropic 맥락의 맨 앞 비서 답변 제외(6장, R-7). 제목 strip 여부는 15-1 사람 결정(G5) |

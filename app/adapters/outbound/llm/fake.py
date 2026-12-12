@@ -11,6 +11,7 @@ from collections import deque
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
+from app.adapters.outbound.clock import VirtualMonotonic
 from app.application.ports import LlmMessage, LlmResponse, ToolSpec
 from app.domain.errors import LlmUnavailableError
 
@@ -38,6 +39,8 @@ class FakeCall:
 class FakeLlm:
     script: deque[FakeStep] = field(default_factory=deque)
     calls: list[FakeCall] = field(default_factory=list)
+    # 있으면 delay_s만큼 가상 시계를 움직이고 실제로 기다리지 않는다 (하네스, R-5).
+    monotonic: VirtualMonotonic | None = None
 
     def queue(self, *steps: FakeStep | LlmResponse | str) -> None:
         for step in steps:
@@ -63,10 +66,19 @@ class FakeLlm:
         step = self.script.popleft()
         if step.delay_s:
             if step.delay_s >= timeout_s:
+                # 마감까지 답이 없는 경우: 실제로는 기다리지 않고, 가상 시계만 마감까지 움직인다.
+                if self.monotonic is not None:
+                    self.monotonic.advance(timeout_s)
                 raise LlmUnavailableError()
-            time.sleep(step.delay_s)
+            self._wait(step.delay_s)
         if step.error is not None:
             if isinstance(step.error, LlmUnavailableError):
                 raise step.error
             raise LlmUnavailableError() from step.error
         return step.response or LlmResponse(text=DEFAULT_REPLY)
+
+    def _wait(self, seconds: float) -> None:
+        if self.monotonic is not None:
+            self.monotonic.advance(seconds)
+        else:
+            time.sleep(seconds)

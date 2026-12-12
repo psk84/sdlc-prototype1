@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from sqlalchemy import Engine
@@ -48,7 +50,9 @@ def build_container(
     settings: Settings,
     llm: LlmPort | None = None,
     clock: Clock | None = None,
+    monotonic: Callable[[], float] | None = None,
 ) -> Container:
+    """monotonic은 LLM 총 마감(spec 5장)을 재는 단조 시계. 테스트는 VirtualMonotonic을 넘긴다."""
     clock = clock or SystemClock()
     llm = llm or build_llm(settings)
     engine = build_engine(settings.database_url)
@@ -69,6 +73,7 @@ def build_container(
             clock=clock,
             daily_limit=settings.daily_message_limit,
             timeout_s=settings.llm_timeout_seconds,
+            monotonic=monotonic or time.monotonic,
         ),
         todo_service=todo_service,
     )

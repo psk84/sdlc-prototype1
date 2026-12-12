@@ -109,3 +109,18 @@ def test_fake_short_delay_and_default_reply():
     with pytest.raises(LlmUnavailableError):
         llm.complete("s", [], [], 1.0)
     assert llm.complete("s", [], [], 1.0).text == "알겠어요."
+
+
+def test_virtual_monotonic_moves_only_by_advance():
+    from app.adapters.outbound.clock import VirtualMonotonic
+
+    mono = VirtualMonotonic(start=5.0)
+    llm = FakeLlm(monotonic=mono)
+    llm.extend([FakeStep(delay_s=2.5), FakeStep(delay_s=10)])
+    assert llm.complete("s", [], [], 30.0).text == "알겠어요."
+    assert mono() == 7.5
+    with pytest.raises(LlmUnavailableError):
+        llm.complete("s", [], [], 4.0)  # 지연이 남은 시간 이상이면 남은 시간만큼 흐르고 실패
+    assert mono() == 11.5
+    with pytest.raises(ValueError):
+        mono.advance(-1)

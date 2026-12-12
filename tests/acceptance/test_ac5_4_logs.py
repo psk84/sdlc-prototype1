@@ -25,7 +25,10 @@ SECRET_MESSAGE = "비밀메시지-7f3a9c 내일까지 견적서 보내기 추가
 SECRET_TODO = "비밀할일-b81e42 견적서 보내기"
 SECRET_FAILED = "실패요청본문-4d2c11"
 SECRET_INVALID = "검증실패본문-9e0f77"
+# Review R-3: POL-17은 ID·글자 수·소요 시간·결과 코드만 허용하므로 대화 제목도 남기지 않는다
+SECRET_TITLE = "비밀제목-3c5d70 견적 협의"
 SECRETS = [
+    SECRET_TITLE,
     SECRET_MESSAGE,
     "비밀메시지-7f3a9c",
     SECRET_TODO,
@@ -53,7 +56,7 @@ def test_ac5_4_logs_never_contain_message_content_or_todo_titles(client, fake_ll
     caplog.set_level(logging.DEBUG)  # 루트 로거
 
     # 전체 흐름: 대화 생성 → 도구로 할 일 추가 → 목록 도구 → 완료 도구 → 이력·할 일 조회
-    conv_id = create_conversation(client)
+    conv_id = create_conversation(client, title=SECRET_TITLE)
     add = tool_call("add_todo", title=SECRET_TODO, due_date="2026-12-13")
     fake_llm.queue(tool_response(add), f"{SECRET_TODO}을 추가했어요.")
     assert send(client, conv_id, SECRET_MESSAGE).status_code == 201

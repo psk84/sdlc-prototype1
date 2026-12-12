@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from fastapi import FastAPI
@@ -20,13 +21,14 @@ def create_app(
     settings: Settings | None = None,
     llm: LlmPort | None = None,
     clock: Clock | None = None,
+    monotonic: Callable[[], float] | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s %(message)s")
     logging.getLogger("app").setLevel(settings.log_level.upper())
 
     app = FastAPI(title="AI 비서 API", version="0.1.0")
-    app.state.container = build_container(settings, llm=llm, clock=clock)
+    app.state.container = build_container(settings, llm=llm, clock=clock, monotonic=monotonic)
     install_error_handlers(app)
     app.middleware("http")(request_log_middleware)
     app.include_router(health_router)
