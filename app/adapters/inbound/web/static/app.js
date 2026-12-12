@@ -319,8 +319,11 @@ el.userForm.addEventListener("submit", (event) => {
   useUserId(value);
 });
 
-// ID 없이 대화상자를 닫지 못하게 한다 (Esc).
+// ID 없이 대화상자를 닫지 못하게 한다 (Esc). 브라우저가 그래도 닫으면 다시 연다.
 el.userDialog.addEventListener("cancel", (event) => event.preventDefault());
+el.userDialog.addEventListener("close", () => {
+  if (state.userId === null) openUserDialog();
+});
 
 el.changeUser.addEventListener("click", () => resetUser());
 
