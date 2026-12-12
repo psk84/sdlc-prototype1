@@ -47,6 +47,7 @@ Gate(G1~G5)는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 | 다음 할 일 | Review 보고서 `docs/review/KAN-4/review.md` 작성, 지적 수정, G5(Merge) 승인 대기. 웹 화면 KAN-10은 기획·spec 확정(main), `agent/dev-KAN-10`에서 별도 PR로 개발 |
 | 테스트 | 단위·API 75개 + 인수 50개 통과(실제 API 테스트 1개는 키가 있을 때만), 커버리지 99%. 결과 `docs/qa/KAN-4/qa-report.md` |
 | 에픽 | KAN-4 (스토리 KAN-5~9) |
+| 웹 화면 KAN-10 | Dev 완료, PR #2 (`agent/dev-KAN-10` → `agent/dev-KAN-4`, PR #1 merge 후 main으로 대상 변경). G3(QA 진행) 승인 대기. 화면은 서버 실행 후 `http://127.0.0.1:8000/`, UI 테스트는 `uv run pytest -m ui` |
 
 결정된 미결 사항: LLM은 Claude API(테스트는 가짜 LLM), 저장소는 SQLite + SQLAlchemy, 첫 기능은 할 일 관리, 하루 메시지 100개.
 
@@ -87,9 +88,11 @@ uv run ruff check . && uv run ruff format --check .
 | `app/domain/` | 모델(Conversation, Message, Todo)과 도메인 에러. 프레임워크 import 금지 |
 | `app/application/` | 서비스(대화, 메시지 전송, 할 일), 포트(LlmPort, 저장소, Clock), 도구 3개, 시스템 프롬프트. 프레임워크 import 금지 |
 | `app/adapters/inbound/http/` | FastAPI 라우터, 스키마, X-User-Id 의존성, 에러 변환, 요청 로그 |
+| `app/adapters/inbound/web/` | 웹 화면(KAN-10): `/`, `/static`, 보안 헤더, 정적 HTML·CSS·JS |
 | `app/adapters/outbound/` | SQLAlchemy 저장소·UnitOfWork, FakeLlm·AnthropicLlm, 시계 |
 | `app/container.py`, `app/main.py` | 조립과 앱 생성(`create_app`) |
 | `tests/unit`, `tests/api` | Dev가 쓴 테스트. `tests/unit/test_architecture.py`가 의존 방향을 검사한다 |
 | `tests/acceptance` | QA 인수 테스트 (AC별, 구현 코드를 보지 않고 작성) |
+| `tests/ui` | Playwright 화면 테스트(마커 `ui`, 기본 실행에서 빠짐). 픽스처 `live_server` |
 
 테스트에서 LLM 응답 정하기: `fake_llm.queue("답변")`, 도구 호출은 `LlmResponse(text=None, tool_calls=[ToolCall(...)])`, 실패는 `fake_llm.extend([FakeStep(error=TimeoutError())])`. 시간은 `clock` 픽스처(`FixedClock`)로 고정한다.

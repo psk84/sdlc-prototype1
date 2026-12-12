@@ -22,7 +22,7 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 | Spec (G2) | 승인 |
 | Dev (G3) | 완료, PR #1 |
 | QA (G4) | 완료, 수용 기준 22개 통과 (`docs/qa/KAN-4/qa-report.md`), 리뷰 진행 승인됨 |
-| 웹 화면 KAN-10 | 사용자 요청으로 추가. 기획·spec 확정 (`docs/specs/KAN-10/spec.md`), 별도 PR `agent/dev-KAN-10`에서 개발 |
+| 웹 화면 KAN-10 | 기획·spec 확정 (`docs/specs/KAN-10/spec.md`). Dev 완료, PR #2 (`agent/dev-KAN-10` → `agent/dev-KAN-4`), QA 진행 승인 대기 |
 | Review (G5) | 진행 중 |
 
 ## 실행
@@ -44,3 +44,13 @@ curl -s localhost:8000/v1/todos -H 'X-User-Id: me'
 ```
 
 환경 변수는 `.env.example`을 참고하세요.
+
+## 웹 화면
+
+```bash
+uv run uvicorn app.main:app              # 브라우저에서 http://127.0.0.1:8000/ 열기
+uv run playwright install chromium       # 화면 테스트용 브라우저 (처음 한 번)
+uv run pytest -m ui                      # 화면 테스트
+```
+
+처음 열면 사용자 ID를 묻고 그 브라우저에만 저장합니다. 로그인이 아니므로 개인 PC나 내부망에서만 쓰고 공개 인터넷에 열지 마세요.
