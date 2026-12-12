@@ -6,10 +6,13 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any
 
 from app.application.ports import LlmMessage, LlmResponse, ToolCall, ToolSpec
 from app.domain.errors import LlmUnavailableError
+
+logger = logging.getLogger("app.llm")
 
 
 class LlmConfigError(RuntimeError):
@@ -20,9 +23,14 @@ def to_anthropic_messages(messages: list[LlmMessage]) -> list[dict[str, Any]]:
     """LlmMessage 목록을 Messages API 형식으로 바꾼다.
 
     tool 역할은 user 메시지의 tool_result 블록이 되고, 연속된 tool 결과는 한 메시지로 묶는다.
+    맥락을 최근 20개로 자르면 맨 앞이 비서 답변일 수 있다. Messages API의 대화는 user 차례로
+    시작해야 하므로 맨 앞의 비서 답변은 뺀다(POL-5는 "20개까지"라 줄어드는 것은 허용, R-7).
     """
+    start = 0
+    while start < len(messages) and messages[start].role == "assistant":
+        start += 1
     out: list[dict[str, Any]] = []
-    for m in messages:
+    for m in messages[start:]:
         if m.role == "tool":
             block = {"type": "tool_result", "tool_use_id": m.tool_call_id, "content": m.content}
             if out and out[-1]["role"] == "user" and isinstance(out[-1]["content"], list):
@@ -106,4 +114,7 @@ class AnthropicLlm:
         except LlmUnavailableError:
             raise
         except Exception as exc:  # SDK 오류, 타임아웃, 파싱 오류 모두
+            # 원인 구분용으로 예외 종류만 남긴다. 예외 메시지에는 요청 내용이 섞일 수 있어
+            # 넣지 않는다 (POL-17, R-6).
+            logger.warning("llm call failed error_type=%s", type(exc).__name__)
             raise LlmUnavailableError() from exc

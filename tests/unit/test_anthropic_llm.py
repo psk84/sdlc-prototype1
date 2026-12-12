@@ -1,5 +1,6 @@
 """AnthropicLlm 변환과 오류 처리. 실제 API는 부르지 않는다."""
 
+import logging
 import os
 from types import SimpleNamespace
 
@@ -64,6 +65,32 @@ def test_message_conversion_groups_tool_results():
     assert out[2]["role"] == "user"
     assert [b["tool_use_id"] for b in out[2]["content"]] == ["u1", "u2"]
     assert len(out) == 3
+
+
+def test_leading_assistant_turns_are_dropped():
+    # R-7: 최근 20개로 자른 맥락이 비서 답변으로 시작하면 user 차례부터 보낸다
+    msgs = [
+        LlmMessage(role="assistant", content="이전 답변"),
+        LlmMessage(role="user", content="질문"),
+        LlmMessage(role="assistant", content="답변"),
+        LlmMessage(role="user", content="새 질문"),
+    ]
+    out = to_anthropic_messages(msgs)
+    assert [(m["role"], m["content"]) for m in out] == [
+        ("user", "질문"),
+        ("assistant", "답변"),
+        ("user", "새 질문"),
+    ]
+
+
+def test_failure_logs_error_type_only(caplog):
+    # R-6: 원인 구분용 예외 종류만 남기고, 예외 메시지(요청 내용이 섞일 수 있음)는 남기지 않는다
+    caplog.set_level(logging.WARNING, logger="app.llm")
+    llm = AnthropicLlm("m", "k", 10, client=client_with(FakeMessages(error=RuntimeError("비밀"))))
+    with pytest.raises(LlmUnavailableError):
+        llm.complete("s", [LlmMessage(role="user", content="비밀")], [], 1.0)
+    lines = [r.getMessage() for r in caplog.records if r.name == "app.llm"]
+    assert lines == ["llm call failed error_type=RuntimeError"]
 
 
 def test_complete_parses_text_and_tool_use():
