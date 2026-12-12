@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 
 import pytest
@@ -60,6 +61,19 @@ def test_missing_static_file_uses_error_format(client):
 def test_static_path_traversal_is_not_served(client):
     for path in ("/static/../mount.py", "/static/%2e%2e/mount.py"):
         assert client.get(path).status_code == 404
+
+
+def test_static_requests_are_logged_with_mount_path_only(client, caplog):
+    caplog.set_level(logging.INFO, logger="app")
+    client.get("/static/app.js")
+    client.get("/static/nope.js")
+    client.get("/")
+    lines = [r.getMessage() for r in caplog.records if r.name == "app.request"]
+    assert lines[0].startswith("method=GET path=/static status=200")
+    assert lines[1].startswith("method=GET path=/static status=404")
+    assert "error_code=NOT_FOUND" in lines[1]
+    assert lines[2].startswith("method=GET path=/ status=200")
+    assert not any("app.js" in line or "nope.js" in line for line in lines)
 
 
 def test_api_paths_do_not_get_web_headers(client):

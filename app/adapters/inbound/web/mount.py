@@ -33,6 +33,9 @@ def is_web_path(path: str) -> bool:
 async def security_headers_middleware(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
+    if request.url.path.startswith("/static/"):
+        # 정적 파일은 마운트라 요청 로그에 라우트 경로가 없다. 마운트 경로만 남긴다 (spec 4장).
+        request.state.log_path = "/static"
     response = await call_next(request)
     if is_web_path(request.url.path):
         for name, value in SECURITY_HEADERS.items():

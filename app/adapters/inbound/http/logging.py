@@ -46,7 +46,7 @@ async def request_log_middleware(
     state = request.state
     fields: dict[str, object] = {
         "method": request.method,
-        "path": getattr(route, "path", "unmatched"),
+        "path": getattr(route, "path", None) or getattr(state, "log_path", "unmatched"),
         "status": response.status_code,
         "duration_ms": round((time.perf_counter() - started) * 1000, 1),
         "user_id": getattr(state, "user_id", None),
