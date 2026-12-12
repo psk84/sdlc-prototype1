@@ -96,7 +96,7 @@ tests/
 | INVALID_REQUEST | 400 | 본문·쿼리 검증 실패. FastAPI의 422 검증 오류도 400으로 바꾼다 |
 | CONVERSATION_NOT_FOUND | 404 | 대화 없음 또는 다른 사용자 |
 | TODO_NOT_FOUND | 404 | (MVP API에는 할 일 단건 경로가 없어 도구 결과로만 쓴다, 6장) |
-| DAILY_LIMIT_EXCEEDED | 429 | 5장 3단계 |
+| DAILY_LIMIT_EXCEEDED | 429 | 5장 4단계 |
 | LLM_UNAVAILABLE | 503 | 5장 5단계 실패 |
 | INTERNAL_ERROR | 500 | 그 밖의 예외. message는 고정 문구, 스택은 응답에 넣지 않는다 |
 
@@ -143,7 +143,7 @@ class LlmResponse: text: str | None; tool_calls: list[ToolCall]
 
 어댑터:
 
-- **FakeLlm** (`LLM_PROVIDER=fake`, 기본): 생성자로 받은 각본 큐에서 `LlmResponse`를 하나씩 꺼낸다. 각본이 비면 마지막 사용자 메시지에 대해 `"알겠어요."`를 돌려준다. 받은 `messages`, `tools`, `timeout_s`를 기록해 테스트에서 검사한다. 지연·예외를 각본으로 넣을 수 있다.
+- **FakeLlm** (`LLM_PROVIDER=fake`, 기본): 생성자로 받은 각본 큐에서 `LlmResponse`를 하나씩 꺼낸다. 각본이 비면 `"알겠어요."`를 돌려준다. 받은 `messages`, `tools`, `timeout_s`를 기록해 테스트에서 검사한다. 지연·예외를 각본으로 넣을 수 있다.
 - **AnthropicLlm** (`LLM_PROVIDER=anthropic`): 공식 `anthropic` SDK의 Messages API와 tool use를 쓴다. 모델은 `ASSISTANT_LLM_MODEL`, 키는 `ANTHROPIC_API_KEY`. 둘 중 하나라도 없으면 앱이 시작할 때 설정 오류로 멈춘다. 최대 출력 토큰은 `LLM_MAX_TOKENS`(기본 1024).
 
 ## 7. 저장소
