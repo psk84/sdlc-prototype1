@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from app.adapters.inbound.http.errors import install_error_handlers
 from app.adapters.inbound.http.logging import request_log_middleware
 from app.adapters.inbound.http.routers import health_router, v1
+from app.adapters.inbound.web.mount import register_web
 from app.application.ports import Clock, LlmPort
 from app.config import Settings, get_settings
 from app.container import build_container
@@ -30,6 +31,7 @@ def create_app(
     app.middleware("http")(request_log_middleware)
     app.include_router(health_router)
     app.include_router(v1)
+    register_web(app)
     return app
 
 

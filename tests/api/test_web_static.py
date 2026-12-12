@@ -1,0 +1,80 @@
+"""웹 화면 서버 테스트 (KAN-10 spec 4장, 7장). 화면 동작은 tests/ui의 몫이다."""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from app.adapters.inbound.web.mount import SECURITY_HEADERS, STATIC_DIR
+
+CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+    "connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+)
+
+
+def assert_security_headers(r) -> None:
+    assert r.headers["content-security-policy"] == CSP
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["referrer-policy"] == "no-referrer"
+
+
+def test_index_served_without_user_header(client):
+    r = client.get("/")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "text/html; charset=utf-8"
+    assert r.headers["cache-control"] == "no-cache"
+    assert "<!doctype html>" in r.text.lower()
+    assert_security_headers(r)
+
+
+def test_static_js_served_with_js_type(client):
+    r = client.get("/static/app.js")
+    assert r.status_code == 200
+    assert "javascript" in r.headers["content-type"]
+    assert_security_headers(r)
+
+
+def test_missing_static_file_uses_error_format(client):
+    r = client.get("/static/nope.js")
+    assert r.status_code == 404
+    assert r.json() == {"error": {"code": "NOT_FOUND", "message": "경로를 찾을 수 없어요."}}
+    assert_security_headers(r)
+
+
+def test_static_path_traversal_is_not_served(client):
+    for path in ("/static/../mount.py", "/static/%2e%2e/mount.py"):
+        assert client.get(path).status_code == 404
+
+
+def test_api_paths_do_not_get_web_headers(client):
+    r = client.get("/health")
+    assert r.status_code == 200
+    assert "content-security-policy" not in r.headers
+
+
+def test_api_still_requires_user_header(client):
+    assert client.get("/v1/conversations").status_code == 401
+
+
+def test_web_paths_not_in_openapi(client):
+    paths = client.get("/openapi.json").json()["paths"]
+    assert "/" not in paths
+    assert not any(p.startswith("/static") for p in paths)
+
+
+def test_security_header_constant_matches_spec():
+    assert SECURITY_HEADERS["Content-Security-Policy"] == CSP
+
+
+STATIC_FILES = sorted(p for p in STATIC_DIR.iterdir() if p.is_file())
+FORBIDDEN = ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(")
+
+
+@pytest.mark.parametrize("path", STATIC_FILES, ids=lambda p: p.name)
+def test_static_files_have_no_html_injection_or_external_urls(path):
+    text = path.read_text(encoding="utf-8")
+    for word in FORBIDDEN:
+        assert word not in text, f"{path.name} contains {word}"
+    assert not re.search(r"https?://", text), f"{path.name} refers to an external URL"
