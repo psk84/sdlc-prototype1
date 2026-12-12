@@ -20,7 +20,6 @@ from app.adapters.inbound.http.schemas import (
     TodoOut,
 )
 from app.application.todo_service import parse_status
-from app.domain.errors import InvalidRequestError
 
 health_router = APIRouter()
 v1 = APIRouter(prefix="/v1", responses={401: {"model": ErrorOut}, 400: {"model": ErrorOut}})
@@ -90,10 +89,7 @@ def list_todos(
     c: ContainerDep,
     status_filter: Annotated[str | None, Query(alias="status")] = None,
 ) -> TodoListOut:
-    try:
-        todo_status = parse_status(status_filter)
-    except InvalidRequestError as exc:
-        raise InvalidRequestError(exc.message) from exc
+    todo_status = parse_status(status_filter)  # 잘못된 값은 INVALID_REQUEST(400)의 하위 예외
     with c.uow_factory() as uow:
         items = c.todo_service.list(uow, user_id, todo_status)
     return TodoListOut(items=[TodoOut.of(t) for t in items])
