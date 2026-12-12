@@ -12,14 +12,14 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 | --- | --- |
 | 정책서 | [docs/planning/01-policy.md](docs/planning/01-policy.md) |
 | 요구사항 기획서 | [docs/planning/01-requirements.md](docs/planning/01-requirements.md) |
-| spec | `docs/specs/KAN-4/spec.md` (Spec 단계에서 추가) |
+| spec | `docs/specs/KAN-4/spec.md` |
 
 ## 진행 상황
 
 | 단계 | 상태 |
 | --- | --- |
 | 기획 (G1) | 확정 |
-| Spec (G2) | 진행 중 |
+| Spec (G2) | 작성 완료, G2 검토 대기 |
 | Dev (G3) | 대기 |
 | QA (G4) | 대기 |
 | Review (G5) | 대기 |
