@@ -16,7 +16,7 @@
 | Notion 페이지 | 공부 › AI › SDLC AX › prototype1 |
 | 문서 경로 | 기획 `docs/planning/`, spec `docs/specs/{에픽 키}/` |
 | PR 크기 기준 | 변경 400줄 안팎, 넘으면 spec의 커밋 순서대로 나눈다 |
-| skill 원본 | sdlc-ax-pipeline 0.4.1 (`.claude/skills/SOURCE.md`) |
+| skill 원본 | sdlc-ax-pipeline 0.5.0 (`.claude/skills/SOURCE.md`) |
 
 ## 1. 새 세션이 가장 먼저 할 일
 

@@ -1,6 +1,6 @@
 ---
 name: developer
-version: 0.1.0
+version: 0.1.1
 source: sdlc-ax-pipeline/skills/developer
 description: SDLC 파이프라인 3단계 Dev Agent(회사 역할: 개발자). G2에서 승인된 spec대로 코드와 단위·API 테스트를 쓰고 PR을 올린 뒤, G3(QA 진행) 승인 Gate에서 멈춘다.
 ---
@@ -46,7 +46,7 @@ description: SDLC 파이프라인 3단계 Dev Agent(회사 역할: 개발자). G
 - 스토리별 구현 위치 (KAN-n → 파일)
 - 테스트: 개수, 커버리지, 실행 명령
 - spec과 다르게 한 점과 이유 (없으면 "없음")
-- QA에 넘길 것: AC → 테스트 매핑 위치, 가짜 어댑터 사용법
+- QA에 넘길 것: AC → 테스트 매핑 위치, 가짜 어댑터 사용법. 사용법은 서비스 repo `CLAUDE.md`의 "가짜 어댑터 사용법" 표(클래스, import 위치, 생성자 인자, 픽스처, 오류를 만드는 방법)로 유지해 QA가 코드를 열지 않고 하네스를 쓸 수 있게 한다
 
 ## 5. 체크리스트
 
