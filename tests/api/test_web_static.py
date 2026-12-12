@@ -97,7 +97,9 @@ def test_security_header_constant_matches_spec():
 
 
 STATIC_FILES = sorted(p for p in STATIC_DIR.iterdir() if p.is_file())
-FORBIDDEN = ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(")
+FORBIDDEN = ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "@import")
+# 외부 주소: http(s)://, 그리고 프로토콜을 뺀 //host 형태(src, href, url(), import from)
+EXTERNAL = re.compile(r"https?://|(?:src|href)\s*=\s*[\"']?//|url\(\s*[\"']?//|from\s+[\"']//")
 
 
 @pytest.mark.parametrize("path", STATIC_FILES, ids=lambda p: p.name)
@@ -105,7 +107,20 @@ def test_static_files_have_no_html_injection_or_external_urls(path):
     text = path.read_text(encoding="utf-8")
     for word in FORBIDDEN:
         assert word not in text, f"{path.name} contains {word}"
-    assert not re.search(r"https?://", text), f"{path.name} refers to an external URL"
+    assert not EXTERNAL.search(text), f"{path.name} refers to an external URL"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '<script src="https://cdn.example/x.js">',
+        '<link href="//fonts.example/a.css">',
+        "body { background: url(//cdn.example/a.png); }",
+        "import x from '//cdn.example/x.js';",
+    ],
+)
+def test_external_url_pattern_catches_cdn_forms(text):
+    assert EXTERNAL.search(text)
 
 
 POLICY = STATIC_DIR.parents[4] / "docs" / "planning" / "01-policy.md"
