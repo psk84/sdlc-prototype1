@@ -16,7 +16,7 @@
 | Notion 페이지 | 공부 › AI › SDLC AX › prototype1 |
 | 문서 경로 | 기획 `docs/planning/`, spec `docs/specs/{에픽 키}/` |
 | PR 크기 기준 | 변경 400줄 안팎, 넘으면 spec의 커밋 순서대로 나눈다 |
-| skill 원본 | sdlc-ax-pipeline 0.3.1 (`.claude/skills/SOURCE.md`) |
+| skill 원본 | sdlc-ax-pipeline 0.4.0 (`.claude/skills/SOURCE.md`) |
 
 ## 1. 새 세션이 가장 먼저 할 일
 
@@ -34,7 +34,7 @@
 | Spec | `.claude/skills/spec-writer/` | `docs/specs/{에픽 키}/spec.md` |
 | Dev | `.claude/skills/developer/` | `app/`, `tests/`, PR |
 | QA | `.claude/skills/qa/` | `tests/acceptance/`, `docs/qa/{에픽 키}/qa-report.md` |
-| Review | (작성 예정) | PR 리뷰, 리뷰 기록 |
+| Review | `.claude/skills/reviewer/` | 문서 대조 리뷰, `docs/review/{에픽}/review.md`, PR 리뷰(COMMENT) |
 
 Gate(G1~G5)는 사람이 승인한다. 승인 전에는 다음 단계를 시작하지 않는다.
 
@@ -42,9 +42,9 @@ Gate(G1~G5)는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 | 항목 | 값 |
 | --- | --- |
-| 갱신 | 2026-12-12, QA 완료 |
-| 단계 | G4(리뷰 진행) 승인 대기. PR #1 (`agent/dev-KAN-4` → main) |
-| 다음 할 일 | G4 승인 후 Review (reviewer skill 작성). 웹 화면(KAN-10)은 브랜치 `agent/plan-KAN-10`에서 기획·spec 검토 중, 승인되면 `agent/dev-KAN-10` 별도 PR |
+| 갱신 | 2026-12-12, G4 승인, Review 진행 중 |
+| 단계 | Review 진행 중. PR #1 (`agent/dev-KAN-4` → main) |
+| 다음 할 일 | Review 보고서 `docs/review/KAN-4/review.md` 작성, 지적 수정, G5(Merge) 승인 대기. 웹 화면 KAN-10은 기획·spec 확정(main), `agent/dev-KAN-10`에서 별도 PR로 개발 |
 | 테스트 | 단위·API 75개 + 인수 50개 통과(실제 API 테스트 1개는 키가 있을 때만), 커버리지 99%. 결과 `docs/qa/KAN-4/qa-report.md` |
 | 에픽 | KAN-4 (스토리 KAN-5~9) |
 
