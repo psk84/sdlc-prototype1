@@ -177,12 +177,34 @@ async function loadConversations({ reset }) {
   });
 }
 
+function isConversationGone(error) {
+  return error instanceof ApiError && error.code === "CONVERSATION_NOT_FOUND";
+}
+
+// 대화를 찾을 수 없으면(404) 선택을 풀고 대화 목록을 다시 조회한다 (spec 3.3). 문구는 handleError가 보인다.
+async function forgetConversation(id) {
+  if (state.selectedId === id) {
+    state.selectedId = null;
+    state.messages = [];
+    renderMessages();
+  }
+  await loadConversations({ reset: true });
+}
+
 async function selectConversation(id) {
   state.selectedId = id;
   state.messages = [];
   render();
   await guarded(async (current) => {
-    const data = await api.listMessages(id);
+    let data;
+    try {
+      data = await api.listMessages(id);
+    } catch (error) {
+      if (!isConversationGone(error) || !current()) throw error;
+      handleError(error);
+      await forgetConversation(id);
+      return;
+    }
     if (!current() || state.selectedId !== id) return;
     state.messages = data.items;
     renderMessages();
@@ -227,11 +249,12 @@ async function sendMessage() {
     return;
   }
   const generation = state.generation;
+  let conversationId = state.selectedId;
   clearNotice();
   setSending(true);
   try {
     // 대화가 없으면 먼저 만든다.
-    const conversationId = state.selectedId ?? (await createConversation())?.id;
+    conversationId ??= (await createConversation())?.id ?? null;
     if (!conversationId || generation !== state.generation) return;
     const result = await api.sendMessage(conversationId, content);
     if (generation !== state.generation) return;
@@ -247,12 +270,7 @@ async function sendMessage() {
     if (generation !== state.generation) return;
     // 실패한 요청은 저장되지 않으므로 이력에 붙이지 않고, 입력한 문장은 그대로 둔다 (POL-23).
     handleError(error);
-    if (error instanceof ApiError && error.code === "CONVERSATION_NOT_FOUND") {
-      state.selectedId = null;
-      state.messages = [];
-      renderMessages();
-      await loadConversations({ reset: true });
-    }
+    if (isConversationGone(error)) await forgetConversation(conversationId);
   } finally {
     if (generation === state.generation) {
       setSending(false);
