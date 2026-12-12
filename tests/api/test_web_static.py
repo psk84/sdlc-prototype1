@@ -29,6 +29,20 @@ def test_index_served_without_user_header(client):
     assert_security_headers(r)
 
 
+def test_index_links_only_local_assets(client):
+    html = client.get("/").text
+    assert 'src="/static/app.js"' in html
+    assert 'href="/static/styles.css"' in html
+    assert "<style" not in html
+    assert "style=" not in html
+
+
+def test_static_css_served(client):
+    r = client.get("/static/styles.css")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/css")
+
+
 def test_static_js_served_with_js_type(client):
     r = client.get("/static/app.js")
     assert r.status_code == 200
