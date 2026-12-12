@@ -125,3 +125,9 @@ def test_screen_texts_match_policy_table():
 def test_api_wrapper_sends_user_header():
     js = (STATIC_DIR / "api.js").read_text(encoding="utf-8")
     assert '"X-User-Id": getUserId()' in js
+
+
+def test_app_keeps_user_id_under_spec_key():
+    js = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    assert 'const USER_ID_KEY = "aibo.userId";' in js
+    assert "const USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;" in js
