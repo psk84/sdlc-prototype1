@@ -1,0 +1,47 @@
+"""Dev 스모크 테스트 (KAN-10). 실제 브라우저에서 화면이 뜨고 한 번 대화되는지만 본다.
+
+AC6-1~AC6-7 인수 테스트(`tests/ui/test_ac6_*.py`)는 QA가 쓴다.
+"""
+
+from __future__ import annotations
+
+import pytest
+from playwright.sync_api import Page, expect
+
+pytestmark = pytest.mark.ui
+
+
+def test_page_loads_and_one_message_round_trip_without_errors(page: Page, live_server):
+    errors: list[str] = []
+    api_calls: list[str] = []
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("request", lambda r: api_calls.append(r.url) if "/v1/" in r.url else None)
+
+    page.goto(f"{live_server.url}/")
+    expect(page.get_by_role("dialog")).to_be_visible()
+    assert api_calls == []
+
+    page.get_by_label("사용자 ID", exact=True).fill("ui-smoke")
+    page.get_by_role("button", name="시작하기").click()
+    expect(page.get_by_role("dialog")).to_be_hidden()
+    expect(page.locator("#user-id-label")).to_have_text("ui-smoke")
+
+    live_server.fake_llm.queue("안녕하세요")
+    page.get_by_label("메시지", exact=True).fill("안녕")
+    page.get_by_role("button", name="보내기").click()
+
+    expect(page.locator("#message-list li")).to_have_text(["안녕", "안녕하세요"])
+    expect(page.locator("#conversation-list li")).to_have_count(1)
+    expect(page.locator("#message-input")).to_have_value("")
+    assert errors == []
+
+
+def test_narrow_screen_stacks_panels(page: Page, live_server):
+    page.set_viewport_size({"width": 600, "height": 900})
+    page.add_init_script("localStorage.setItem('aibo.userId', 'ui-narrow')")
+    page.goto(f"{live_server.url}/")
+    conversations = page.get_by_role("complementary", name="대화 목록").bounding_box()
+    chat = page.get_by_role("region", name="대화").bounding_box()
+    assert conversations and chat
+    assert chat["y"] > conversations["y"]

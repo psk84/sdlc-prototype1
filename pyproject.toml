@@ -18,11 +18,16 @@ dev = [
     "pytest-cov>=5",
     "httpx>=0.27",
     "ruff>=0.6",
+    "pytest-playwright>=0.5",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["live: calls the real LLM API, runs only when keys are set"]
+markers = [
+    "live: calls the real LLM API, runs only when keys are set",
+    "ui: browser tests with Playwright, run with `uv run pytest -m ui`",
+]
+addopts = "-m 'not ui'"
 
 [tool.coverage.run]
 source = ["app"]
