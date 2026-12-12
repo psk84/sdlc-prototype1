@@ -1,0 +1,85 @@
+"""할 일 추가, 조회, 완료 (KAN-7, KAN-8)."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from datetime import date
+
+from app.application.ids import new_id
+from app.application.ports import Clock, UnitOfWork
+from app.domain.errors import InvalidRequestError, TodoNotFoundError
+from app.domain.models import TODO_TITLE_MAX, Todo, TodoStatus
+
+
+class TodoValidationError(InvalidRequestError):
+    def __init__(self, tool_code: str, message: str) -> None:
+        self.tool_code = tool_code
+        super().__init__(message)
+
+
+def parse_status(value: str | None) -> TodoStatus | None:
+    if value is None:
+        return None
+    try:
+        return TodoStatus(value)
+    except ValueError as exc:
+        raise TodoValidationError("INVALID_STATUS", "status는 OPEN 또는 DONE이에요.") from exc
+
+
+def _parse_title(title: object) -> str:
+    if not isinstance(title, str) or not title.strip():
+        raise TodoValidationError("INVALID_TITLE", "할 일 제목이 비어 있어요.")
+    clean = title.strip()
+    if len(clean) > TODO_TITLE_MAX:
+        raise TodoValidationError(
+            "TITLE_TOO_LONG", f"할 일 제목은 {TODO_TITLE_MAX}자까지 쓸 수 있어요."
+        )
+    return clean
+
+
+def _parse_due(due: object) -> date | None:
+    if due is None:
+        return None
+    if not isinstance(due, str):
+        raise TodoValidationError("INVALID_DUE_DATE", "마감일은 YYYY-MM-DD 형식이어야 해요.")
+    try:
+        return date.fromisoformat(due)
+    except ValueError as exc:
+        raise TodoValidationError(
+            "INVALID_DUE_DATE", "마감일은 YYYY-MM-DD 형식이어야 해요."
+        ) from exc
+
+
+class TodoService:
+    """UnitOfWork 안에서 동작한다. 메시지 전송과 같은 트랜잭션을 쓰기 위해서다."""
+
+    def __init__(self, clock: Clock) -> None:
+        self._clock = clock
+
+    def add(self, uow: UnitOfWork, user_id: str, title: object, due_date: object) -> Todo:
+        todo = Todo(
+            id=new_id(),
+            user_id=user_id,
+            title=_parse_title(title),
+            status=TodoStatus.OPEN,
+            due_date=_parse_due(due_date),
+            created_at=self._clock.now(),
+        )
+        uow.todos.add(todo)
+        return todo
+
+    def list(self, uow: UnitOfWork, user_id: str, status: TodoStatus | None) -> Sequence[Todo]:
+        return uow.todos.list(user_id, status)
+
+    def complete(self, uow: UnitOfWork, user_id: str, todo_id: object) -> Todo:
+        if not isinstance(todo_id, str):
+            raise TodoNotFoundError()
+        todo = uow.todos.get(todo_id, user_id)
+        if todo is None:
+            raise TodoNotFoundError()
+        if todo.status is TodoStatus.DONE:
+            return todo  # 멱등: completed_at을 바꾸지 않는다 (AC3-3)
+        todo.status = TodoStatus.DONE
+        todo.completed_at = self._clock.now()
+        uow.todos.save(todo)
+        return todo
