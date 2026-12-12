@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from datetime import date
 
@@ -9,6 +10,10 @@ from app.application.ids import new_id
 from app.application.ports import Clock, UnitOfWork
 from app.domain.errors import InvalidRequestError, TodoNotFoundError
 from app.domain.models import TODO_TITLE_MAX, Todo, TodoStatus
+
+# date.fromisoformat은 20261213, 2026-W50-1 같은 형식도 받으므로
+# spec 6장의 YYYY-MM-DD만 먼저 거른다 (R-8).
+_DUE_DATE_PATTERN = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
 class TodoValidationError(InvalidRequestError):
@@ -40,7 +45,7 @@ def _parse_title(title: object) -> str:
 def _parse_due(due: object) -> date | None:
     if due is None:
         return None
-    if not isinstance(due, str):
+    if not isinstance(due, str) or not _DUE_DATE_PATTERN.fullmatch(due):
         raise TodoValidationError("INVALID_DUE_DATE", "마감일은 YYYY-MM-DD 형식이어야 해요.")
     try:
         return date.fromisoformat(due)
