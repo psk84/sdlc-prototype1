@@ -1,0 +1,114 @@
+"""포트 정의 (spec 2장, 6장). 어댑터가 이 인터페이스를 구현한다."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, Protocol
+
+from app.domain.models import Conversation, Message, Todo, TodoStatus
+
+# ---- LLM ----
+
+
+@dataclass
+class ToolSpec:
+    name: str
+    description: str
+    input_schema: dict[str, Any]
+
+
+@dataclass
+class ToolCall:
+    id: str
+    name: str
+    arguments: dict[str, Any]
+
+
+@dataclass
+class LlmMessage:
+    role: str  # "user" | "assistant" | "tool"
+    content: str | None = None
+    tool_calls: list[ToolCall] = field(default_factory=list)
+    tool_call_id: str | None = None
+
+
+@dataclass
+class LlmResponse:
+    text: str | None
+    tool_calls: list[ToolCall] = field(default_factory=list)
+
+
+class LlmPort(Protocol):
+    def complete(
+        self,
+        system: str,
+        messages: list[LlmMessage],
+        tools: list[ToolSpec],
+        timeout_s: float,
+    ) -> LlmResponse:
+        """실패하면 LlmUnavailableError를 던진다."""
+        ...
+
+
+# ---- 시계 ----
+
+
+class Clock(Protocol):
+    def now(self) -> datetime:
+        """tz-aware UTC 현재 시각."""
+        ...
+
+
+# ---- 저장소 ----
+
+
+class ConversationRepository(Protocol):
+    def add(self, conversation: Conversation) -> None: ...
+
+    def get(self, conversation_id: str, user_id: str) -> Conversation | None: ...
+
+    def list(self, user_id: str, limit: int, offset: int) -> Sequence[Conversation]: ...
+
+    def touch(self, conversation_id: str, at: datetime) -> None: ...
+
+
+class MessageRepository(Protocol):
+    def add(self, message: Message) -> None: ...
+
+    def list_all(self, conversation_id: str) -> Sequence[Message]: ...
+
+    def list_recent(self, conversation_id: str, limit: int) -> Sequence[Message]: ...
+
+    def next_seq(self, conversation_id: str) -> int: ...
+
+    def count_user_messages(self, user_id: str, start: datetime, end: datetime) -> int: ...
+
+
+class TodoRepository(Protocol):
+    def add(self, todo: Todo) -> None: ...
+
+    def get(self, todo_id: str, user_id: str) -> Todo | None: ...
+
+    def list(self, user_id: str, status: TodoStatus | None) -> Sequence[Todo]: ...
+
+    def save(self, todo: Todo) -> None: ...
+
+
+class UnitOfWork(Protocol):
+    conversations: ConversationRepository
+    messages: MessageRepository
+    todos: TodoRepository
+
+    def __enter__(self) -> UnitOfWork: ...
+
+    def __exit__(self, *exc: object) -> None: ...
+
+    def commit(self) -> None: ...
+
+    def rollback(self) -> None: ...
+
+
+class UnitOfWorkFactory(Protocol):
+    def __call__(self) -> UnitOfWork: ...
