@@ -5,7 +5,7 @@
 | 항목 | 값 |
 | --- | --- |
 | 원본 repo | psk84/sdlc-ax-pipeline (`skills/`) |
-| 복사한 버전 | 0.1.0 |
+| 복사한 버전 | 0.1.0 (커밋 0a2af4c) |
 | 복사한 날짜 | 2026-12-12 |
 | 복사한 skill | planner, spec-writer |
 
