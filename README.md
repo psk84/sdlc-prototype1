@@ -22,6 +22,7 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 | Spec (G2) | 승인 |
 | Dev (G3) | 완료, PR #1 |
 | QA (G4) | 완료, 수용 기준 22개 통과 (`docs/qa/KAN-4/qa-report.md`), 리뷰 진행 승인 대기 |
+| 웹 화면 KAN-10 | 사용자 요청으로 추가. 기획·spec 검토 대기 (브랜치 `agent/plan-KAN-10`), 구현은 별도 PR |
 | Review (G5) | 대기 |
 
 ## 실행

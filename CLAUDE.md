@@ -16,7 +16,7 @@
 | Notion 페이지 | 공부 › AI › SDLC AX › prototype1 |
 | 문서 경로 | 기획 `docs/planning/`, spec `docs/specs/{에픽 키}/` |
 | PR 크기 기준 | 변경 400줄 안팎, 넘으면 spec의 커밋 순서대로 나눈다 |
-| skill 원본 | sdlc-ax-pipeline 0.3.0 (`.claude/skills/SOURCE.md`) |
+| skill 원본 | sdlc-ax-pipeline 0.3.1 (`.claude/skills/SOURCE.md`) |
 
 ## 1. 새 세션이 가장 먼저 할 일
 
@@ -44,7 +44,7 @@ Gate(G1~G5)는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 | --- | --- |
 | 갱신 | 2026-12-12, QA 완료 |
 | 단계 | G4(리뷰 진행) 승인 대기. PR #1 (`agent/dev-KAN-4` → main) |
-| 다음 할 일 | G4 승인 후 Review (reviewer skill 작성). 웹 화면(KAN-10)은 기획·spec 검토 중 |
+| 다음 할 일 | G4 승인 후 Review (reviewer skill 작성). 웹 화면(KAN-10)은 브랜치 `agent/plan-KAN-10`에서 기획·spec 검토 중, 승인되면 `agent/dev-KAN-10` 별도 PR |
 | 테스트 | 단위·API 75개 + 인수 50개 통과(실제 API 테스트 1개는 키가 있을 때만), 커버리지 99%. 결과 `docs/qa/KAN-4/qa-report.md` |
 | 에픽 | KAN-4 (스토리 KAN-5~9) |
 
@@ -90,6 +90,6 @@ uv run ruff check . && uv run ruff format --check .
 | `app/adapters/outbound/` | SQLAlchemy 저장소·UnitOfWork, FakeLlm·AnthropicLlm, 시계 |
 | `app/container.py`, `app/main.py` | 조립과 앱 생성(`create_app`) |
 | `tests/unit`, `tests/api` | Dev가 쓴 테스트. `tests/unit/test_architecture.py`가 의존 방향을 검사한다 |
-| `tests/acceptance` | QA가 채울 인수 테스트 |
+| `tests/acceptance` | QA 인수 테스트 (AC별, 구현 코드를 보지 않고 작성) |
 
 테스트에서 LLM 응답 정하기: `fake_llm.queue("답변")`, 도구 호출은 `LlmResponse(text=None, tool_calls=[ToolCall(...)])`, 실패는 `fake_llm.extend([FakeStep(error=TimeoutError())])`. 시간은 `clock` 픽스처(`FixedClock`)로 고정한다.
