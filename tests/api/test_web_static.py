@@ -92,3 +92,36 @@ def test_static_files_have_no_html_injection_or_external_urls(path):
     for word in FORBIDDEN:
         assert word not in text, f"{path.name} contains {word}"
     assert not re.search(r"https?://", text), f"{path.name} refers to an external URL"
+
+
+POLICY = STATIC_DIR.parents[4] / "docs" / "planning" / "01-policy.md"
+ROW = re.compile(r"^\| `(?P<code>[A-Z_]+)` \| \d{3} \|.*\| (?P<text>[^|]+?) \|$")
+
+
+def policy_screen_texts() -> dict[str, str]:
+    texts = {}
+    for line in POLICY.read_text(encoding="utf-8").splitlines():
+        m = ROW.match(line)
+        if m and not m["text"].startswith("("):
+            texts[m["code"]] = m["text"]
+    return texts
+
+
+def test_screen_texts_match_policy_table():
+    texts = policy_screen_texts()
+    assert set(texts) == {
+        "UNAUTHORIZED",
+        "INVALID_REQUEST",
+        "CONVERSATION_NOT_FOUND",
+        "DAILY_LIMIT_EXCEEDED",
+        "LLM_UNAVAILABLE",
+        "INTERNAL_ERROR",
+    }
+    js = (STATIC_DIR / "messages.js").read_text(encoding="utf-8")
+    for code, text in texts.items():
+        assert f'{code}: "{text}"' in js, code
+
+
+def test_api_wrapper_sends_user_header():
+    js = (STATIC_DIR / "api.js").read_text(encoding="utf-8")
+    assert '"X-User-Id": getUserId()' in js
