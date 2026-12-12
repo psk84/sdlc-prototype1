@@ -57,7 +57,7 @@ tests/
 
 | 모델 | 필드 | 규칙 |
 | --- | --- | --- |
-| Conversation | id(UUID 문자열), user_id, title, created_at, last_message_at | title 1~100자, 없으면 "새 대화"(POL-3). "없으면"은 `title` 필드가 없거나 null인 경우이고, 빈 문자열 `""`은 1~100자 위반이라 400이다. last_message_at은 생성 시 created_at과 같다 |
+| Conversation | id(UUID 문자열), user_id, title, created_at, last_message_at | title strip 후 1~100자(공백만 있으면 400), strip한 값을 저장, 없으면 "새 대화"(POL-3, RQ-1). "없으면"은 `title` 필드가 없거나 null인 경우이고, 빈 문자열 `""`은 1~100자 위반이라 400이다. last_message_at은 생성 시 created_at과 같다 |
 | Message | id, conversation_id, user_id, role(`user`/`assistant`), content, created_at, seq | seq는 대화 안에서 1부터 증가. user content는 strip 후 1~4,000자(POL-4)이고, strip한 값을 저장하고 LLM에도 넘긴다 |
 | Todo | id, user_id, title, status(`OPEN`/`DONE`), due_date(날짜, 선택), created_at, completed_at | title strip 후 1~200자, 새 할 일은 OPEN(POL-11). 다시 완료해도 DONE 유지, completed_at 불변(POL-14) |
 
@@ -250,11 +250,11 @@ LLM_PROVIDER=anthropic ASSISTANT_LLM_MODEL=<모델> ANTHROPIC_API_KEY=<키> uv r
 | SQ-2 | CI를 GitHub Actions로 둘까? | 둔다. 다만 agent가 워크플로 파일을 push할 권한이 없으면 파일만 PR에 넣고 사용자가 확인 |
 | SQ-3 | 가짜 LLM을 로컬 실행 기본값으로 둘까? | 둔다. 키 없이도 앱이 뜨고, 실제 비서는 환경 변수로 켠다 |
 
-### 15-1. Review에서 올린 사람 결정 (G5)
+### 15-1. Review에서 올린 사람 결정 (G5, 2026-12-12 사용자 결정: 제안대로)
 
 | ID | 질문 | 현재 구현 | Review 제안 |
 | --- | --- | --- | --- |
-| RQ-1 | 대화 제목도 앞뒤 공백을 빼고 길이를 재고 저장하는가? POL-3은 strip을 말하지 않는다(POL-4 메시지, 3장 할 일 제목은 strip) | strip한 값으로 1~100자 검사하고 저장. 공백만 있는 제목은 400 | 현재 구현 유지. 받아들이면 3장 Conversation 규칙에 "title strip 후 1~100자"를 적는다 |
+| RQ-1 | 대화 제목도 앞뒤 공백을 빼고 길이를 재고 저장하는가? POL-3은 strip을 말하지 않는다(POL-4 메시지, 3장 할 일 제목은 strip) | strip한 값으로 1~100자 검사하고 저장. 공백만 있는 제목은 400 | 현재 구현 유지. **결정: 받아들임**, 3장 Conversation 규칙에 반영 |
 
 ## 변경 이력
 
@@ -263,3 +263,4 @@ LLM_PROVIDER=anthropic ASSISTANT_LLM_MODEL=<모델> ANTHROPIC_API_KEY=<키> uv r
 | 2026-12-12 | 최초 작성 (Spec Agent) |
 | 2026-12-12 | G2 승인: Python 유지, SQ-1~3 제안 기본값으로 결정 |
 | 2026-12-12 | Review 정리(R-1~R-7): 도구 실패 결과 형식과 `UNKNOWN_TOOL`(6장, R-1), 도구 왕복 정의(5장, R-2), 로그에서 대화 제목 제외와 LLM 실패 종류 로그(11장, R-3·R-6), 저장값 strip과 빈 제목 400(3장, R-4), 가상 단조 시계(6장·8장, R-5), Anthropic 맥락의 맨 앞 비서 답변 제외(6장, R-7). 제목 strip 여부는 15-1 사람 결정(G5) |
+| 2026-12-12 | G5 결정: RQ-1 대화 제목 strip 유지(3장 반영). R-10 경로 오류 코드는 후속 KAN-11 |
