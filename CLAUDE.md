@@ -16,7 +16,7 @@
 | Notion 페이지 | 공부 › AI › SDLC AX › prototype1 |
 | 문서 경로 | 기획 `docs/planning/`, spec `docs/specs/{에픽 키}/` |
 | PR 크기 기준 | 변경 400줄 안팎, 넘으면 spec의 커밋 순서대로 나눈다 |
-| skill 원본 | sdlc-ax-pipeline 0.4.0 (`.claude/skills/SOURCE.md`) |
+| skill 원본 | sdlc-ax-pipeline 0.4.1 (`.claude/skills/SOURCE.md`) |
 
 ## 1. 새 세션이 가장 먼저 할 일
 
@@ -44,7 +44,7 @@ Gate(G1~G5)는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 | --- | --- |
 | 갱신 | 2026-12-12, KAN-4 Review 완료 · KAN-10 QA 완료 |
 | 단계 | G5(Merge) 승인 대기. PR #1 (`agent/dev-KAN-4` → main). merge는 사람이 한다 |
-| 다음 할 일 | G5 결정 2건(RQ-1 대화 제목 strip 유지, R-10 경로 오류 코드 정책서 반영 여부) 후 사람이 PR #1 merge (squash 권장), Jira KAN-4~9 완료. 웹 화면 KAN-10은 PR #2(`agent/dev-KAN-10` → `agent/dev-KAN-4`, PR #1 merge 후 main으로 변경), QA 완료(AC6 7/7 통과), G4(리뷰 진행) 승인 대기 |
+| 다음 할 일 | G5 결정 완료(RQ-1 대화 제목 strip 유지, R-10은 후속 KAN-11). 사람이 PR #1 merge (squash 권장)한 뒤 Jira KAN-4~9 완료. 웹 화면 KAN-10은 PR #2(`agent/dev-KAN-10` → `agent/dev-KAN-4`, PR #1 merge 후 main으로 변경), QA 완료(AC6 7/7 통과), G4(리뷰 진행) 승인 대기 |
 | 테스트 | 136개 통과, 1개 건너뜀(실제 API 테스트는 키가 있을 때만), 커버리지 99%. QA `docs/qa/KAN-4/qa-report.md`, 리뷰 `docs/review/KAN-4/review.md` |
 | 에픽 | KAN-4 (스토리 KAN-5~9) |
 | 웹 화면 KAN-10 | Dev 완료, PR #2 (`agent/dev-KAN-10` → `agent/dev-KAN-4`, PR #1 merge 후 main으로 대상 변경). QA 완료: AC6 7개 중 7개 통과, 결함 0 (`docs/qa/KAN-10/qa-report.md`, CI `ui` 잡 15 passed). G4(리뷰 진행) 승인 대기. 화면은 서버 실행 후 `http://127.0.0.1:8000/`, UI 테스트는 `uv run pytest -m ui` |
