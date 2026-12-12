@@ -42,9 +42,9 @@ Gate(G1~G5)는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 | 항목 | 값 |
 | --- | --- |
-| 갱신 | 2026-12-12, spec 작성 완료 (브랜치 `agent/spec`) |
-| 단계 | G2 검토 대기 |
-| 다음 할 일 | G2 승인 후 `agent/spec`을 main에 합치고 Dev 시작 (`agent/dev-KAN-4`) |
+| 갱신 | 2026-12-12, G2 승인 (Python 유지, SQ-1~3 기본값) |
+| 단계 | Dev 진행 중 (브랜치 `agent/dev-KAN-4`) |
+| 다음 할 일 | spec 14장 순서로 구현, PR 생성 후 G3 승인 요청 |
 | 에픽 | KAN-4 (스토리 KAN-5~9) |
 
 결정된 미결 사항: LLM은 Claude API(테스트는 가짜 LLM), 저장소는 SQLite + SQLAlchemy, 첫 기능은 할 일 관리, 하루 메시지 100개.

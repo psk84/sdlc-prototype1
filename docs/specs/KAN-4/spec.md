@@ -1,4 +1,4 @@
-작성: Spec Agent · 2026-12-12 · 상태: G2 검토 대기 · 에픽: KAN-4 (스토리 KAN-5~9) · 입력: docs/planning/01-policy.md, docs/planning/01-requirements.md (G1 확정)
+작성: Spec Agent · 2026-12-12 · 상태: G2 승인 (2026-12-12) · 에픽: KAN-4 (스토리 KAN-5~9) · 입력: docs/planning/01-policy.md, docs/planning/01-requirements.md (G1 확정)
 
 이 문서는 AI 비서 MVP의 기술 spec이다. 원본은 repo `docs/specs/KAN-4/spec.md`이고, Confluence와 Notion에는 사본을 둔다. Dev Agent는 이 문서만 보고 구현하고, QA Agent는 10장의 AC 매핑으로 인수 테스트를 만든다. 규칙의 근거는 정책서의 POL-n이다.
 
@@ -237,9 +237,9 @@ LLM_PROVIDER=anthropic ASSISTANT_LLM_MODEL=<모델> ANTHROPIC_API_KEY=<키> uv r
 
 예상 크기: 앱 코드 약 900줄, 테스트 별도.
 
-## 15. 미결 사항 (G2에서 결정)
+## 15. 미결 사항 (G2에서 결정됨, 2026-12-12)
 
-| ID | 질문 | 제안 기본값 |
+| ID | 질문 | 결정 |
 | --- | --- | --- |
 | SQ-1 | 메시지 이력 조회에 페이지 나누기가 필요한가? | MVP는 전체 반환. 대화가 길어지면 로드맵에서 추가 |
 | SQ-2 | CI를 GitHub Actions로 둘까? | 둔다. 다만 agent가 워크플로 파일을 push할 권한이 없으면 파일만 PR에 넣고 사용자가 확인 |
@@ -250,3 +250,4 @@ LLM_PROVIDER=anthropic ASSISTANT_LLM_MODEL=<모델> ANTHROPIC_API_KEY=<키> uv r
 | 날짜 | 내용 |
 | --- | --- |
 | 2026-12-12 | 최초 작성 (Spec Agent) |
+| 2026-12-12 | G2 승인: Python 유지, SQ-1~3 제안 기본값으로 결정 |
