@@ -42,12 +42,12 @@ Gate(G1~G5)는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 | 항목 | 값 |
 | --- | --- |
-| 갱신 | 2026-12-12, Review 완료 |
+| 갱신 | 2026-12-12, KAN-4 Review 완료 · KAN-10 QA 완료 |
 | 단계 | G5(Merge) 승인 대기. PR #1 (`agent/dev-KAN-4` → main). merge는 사람이 한다 |
-| 다음 할 일 | G5 결정 2건(RQ-1 대화 제목 strip 유지, R-10 경로 오류 코드 정책서 반영 여부) 후 사람이 PR #1 merge (squash 권장), Jira KAN-4~9 완료. 웹 화면 KAN-10은 PR #2(`agent/dev-KAN-10` → `agent/dev-KAN-4`, PR #1 merge 후 main으로 변경), G3(QA 진행) 승인 대기 |
+| 다음 할 일 | G5 결정 2건(RQ-1 대화 제목 strip 유지, R-10 경로 오류 코드 정책서 반영 여부) 후 사람이 PR #1 merge (squash 권장), Jira KAN-4~9 완료. 웹 화면 KAN-10은 PR #2(`agent/dev-KAN-10` → `agent/dev-KAN-4`, PR #1 merge 후 main으로 변경), QA 완료(AC6 7/7 통과), G4(리뷰 진행) 승인 대기 |
 | 테스트 | 136개 통과, 1개 건너뜀(실제 API 테스트는 키가 있을 때만), 커버리지 99%. QA `docs/qa/KAN-4/qa-report.md`, 리뷰 `docs/review/KAN-4/review.md` |
 | 에픽 | KAN-4 (스토리 KAN-5~9) |
-| 웹 화면 KAN-10 | Dev 완료, PR #2 (`agent/dev-KAN-10` → `agent/dev-KAN-4`, PR #1 merge 후 main으로 대상 변경). G3(QA 진행) 승인 대기. 화면은 서버 실행 후 `http://127.0.0.1:8000/`, UI 테스트는 `uv run pytest -m ui` |
+| 웹 화면 KAN-10 | Dev 완료, PR #2 (`agent/dev-KAN-10` → `agent/dev-KAN-4`, PR #1 merge 후 main으로 대상 변경). QA 완료: AC6 7개 중 7개 통과, 결함 0 (`docs/qa/KAN-10/qa-report.md`, CI `ui` 잡 15 passed). G4(리뷰 진행) 승인 대기. 화면은 서버 실행 후 `http://127.0.0.1:8000/`, UI 테스트는 `uv run pytest -m ui` |
 
 결정된 미결 사항: LLM은 Claude API(테스트는 가짜 LLM), 저장소는 SQLite + SQLAlchemy, 첫 기능은 할 일 관리, 하루 메시지 100개.
 
@@ -93,6 +93,6 @@ uv run ruff check . && uv run ruff format --check .
 | `app/container.py`, `app/main.py` | 조립과 앱 생성(`create_app`) |
 | `tests/unit`, `tests/api` | Dev가 쓴 테스트. `tests/unit/test_architecture.py`가 의존 방향을 검사한다 |
 | `tests/acceptance` | QA 인수 테스트 (AC별, 구현 코드를 보지 않고 작성) |
-| `tests/ui` | Playwright 화면 테스트(마커 `ui`, 기본 실행에서 빠짐). 픽스처 `live_server` |
+| `tests/ui` | Playwright 화면 테스트(마커 `ui`, 기본 실행에서 빠짐). 픽스처 `live_server`. Dev 스모크 `test_smoke.py`, QA 인수 `test_ac6_*.py`(도우미 `ac6_helpers.py`) |
 
 테스트에서 LLM 응답 정하기: `fake_llm.queue("답변")`, 도구 호출은 `LlmResponse(text=None, tool_calls=[ToolCall(...)])`, 실패는 `fake_llm.extend([FakeStep(error=TimeoutError())])`. 시간은 `clock` 픽스처(`FixedClock`)로 고정한다.
