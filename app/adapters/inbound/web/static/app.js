@@ -6,6 +6,7 @@ import { messageFor } from "./messages.js";
 const USER_ID_KEY = "aibo.userId";
 const USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const PAGE_SIZE = 20;
+const MAX_MESSAGE_CHARS = 4000;
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -17,6 +18,14 @@ const el = {
   chatTitle: $("chat-title"),
   messageList: $("message-list"),
   notice: $("notice"),
+  typing: $("typing"),
+  composer: $("composer"),
+  messageInput: $("message-input"),
+  charCount: $("char-count"),
+  sendButton: $("send-button"),
+  todoTabs: document.querySelectorAll(".tabs [role=tab]"),
+  todoList: $("todo-list"),
+  todoEmpty: $("todo-empty"),
   userDialog: $("user-dialog"),
   userForm: $("user-form"),
   userInput: $("user-id-input"),
@@ -30,6 +39,9 @@ const state = {
   nextOffset: null,
   selectedId: null,
   messages: [],
+  sending: false,
+  todoStatus: "OPEN", // "OPEN", "DONE", "" (전체)
+  todos: [],
 };
 
 const api = createApi(() => state.userId);
@@ -95,10 +107,42 @@ function renderMessages() {
   el.messageList.scrollTop = el.messageList.scrollHeight;
 }
 
+function renderTodos() {
+  for (const tab of el.todoTabs) {
+    tab.setAttribute("aria-selected", String(tab.dataset.status === state.todoStatus));
+  }
+  const items = state.todos.map((t) => {
+    const li = document.createElement("li");
+    li.className = t.status === "DONE" ? "todo done" : "todo";
+    li.dataset.status = t.status;
+    li.append(textElement("span", "title", t.title));
+    if (t.due_date) li.append(textElement("span", "due", `기한 ${t.due_date}`));
+    return li;
+  });
+  el.todoList.replaceChildren(...items);
+  el.todoEmpty.hidden = items.length > 0 || state.userId === null;
+}
+
+// 서버와 같은 기준: 앞뒤 공백을 뺀 글자 수(코드 포인트) 1~4,000자.
+function contentLength(text) {
+  return [...text.trim()].length;
+}
+
+function renderComposer() {
+  const length = contentLength(el.messageInput.value);
+  el.charCount.textContent = `${length.toLocaleString("en-US")} / 4,000`;
+  el.charCount.classList.toggle("over", length > MAX_MESSAGE_CHARS);
+  el.sendButton.disabled = state.sending || state.userId === null || length === 0 || length > MAX_MESSAGE_CHARS;
+  el.messageInput.readOnly = state.sending;
+  el.typing.hidden = !state.sending;
+}
+
 function render() {
   el.userLabel.textContent = state.userId || "";
   renderConversations();
   renderMessages();
+  renderTodos();
+  renderComposer();
 }
 
 // ---- 에러 처리 ----
@@ -145,6 +189,17 @@ async function selectConversation(id) {
   });
 }
 
+// ---- 할 일 (보기 전용) ----
+async function loadTodos() {
+  await guarded(async (current) => {
+    const status = state.todoStatus;
+    const data = await api.listTodos(status);
+    if (!current() || state.todoStatus !== status) return;
+    state.todos = data.items;
+    renderTodos();
+  });
+}
+
 async function createConversation() {
   const generation = state.generation;
   const conversation = await api.createConversation();
@@ -154,6 +209,56 @@ async function createConversation() {
   state.messages = [];
   render();
   return conversation;
+}
+
+// ---- 메시지 보내기 (AC6-2~AC6-5) ----
+function setSending(sending) {
+  state.sending = sending;
+  renderComposer();
+}
+
+async function sendMessage() {
+  if (state.sending || state.userId === null) return;
+  const content = el.messageInput.value;
+  const length = contentLength(content);
+  if (length === 0) return;
+  if (length > MAX_MESSAGE_CHARS) {
+    showNotice(messageFor("INVALID_REQUEST"));
+    return;
+  }
+  const generation = state.generation;
+  clearNotice();
+  setSending(true);
+  try {
+    // 대화가 없으면 먼저 만든다.
+    const conversationId = state.selectedId ?? (await createConversation())?.id;
+    if (!conversationId || generation !== state.generation) return;
+    const result = await api.sendMessage(conversationId, content);
+    if (generation !== state.generation) return;
+    if (state.selectedId === conversationId) {
+      state.messages = [...state.messages, result.user_message, result.assistant_message];
+      renderMessages();
+    }
+    el.messageInput.value = "";
+    setSending(false);
+    // 대화가 목록 맨 위로 오고, 비서가 바꾼 할 일이 보이도록 다시 조회한다.
+    await Promise.all([loadConversations({ reset: true }), loadTodos()]);
+  } catch (error) {
+    if (generation !== state.generation) return;
+    // 실패한 요청은 저장되지 않으므로 이력에 붙이지 않고, 입력한 문장은 그대로 둔다 (POL-23).
+    handleError(error);
+    if (error instanceof ApiError && error.code === "CONVERSATION_NOT_FOUND") {
+      state.selectedId = null;
+      state.messages = [];
+      renderMessages();
+      await loadConversations({ reset: true });
+    }
+  } finally {
+    if (generation === state.generation) {
+      setSending(false);
+      el.messageInput.focus();
+    }
+  }
 }
 
 // ---- 사용자 ID (POL-21) ----
@@ -171,6 +276,10 @@ function clearScreen() {
   state.nextOffset = null;
   state.selectedId = null;
   state.messages = [];
+  state.sending = false;
+  state.todoStatus = "OPEN";
+  state.todos = [];
+  el.messageInput.value = "";
   clearNotice();
   render();
 }
@@ -184,7 +293,7 @@ function resetUser(errorText) {
 
 async function start() {
   render();
-  await loadConversations({ reset: true });
+  await Promise.all([loadConversations({ reset: true }), loadTodos()]);
   if (state.selectedId === null && state.conversations.length > 0) {
     await selectConversation(state.conversations[0].id);
   }
@@ -214,6 +323,30 @@ el.userForm.addEventListener("submit", (event) => {
 el.userDialog.addEventListener("cancel", (event) => event.preventDefault());
 
 el.changeUser.addEventListener("click", () => resetUser());
+
+el.composer.addEventListener("submit", (event) => {
+  event.preventDefault();
+  sendMessage();
+});
+
+el.messageInput.addEventListener("input", renderComposer);
+
+// Enter 보내기, Shift+Enter 줄바꿈. 한글 조합 중 Enter는 보내지 않는다.
+el.messageInput.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  sendMessage();
+});
+
+for (const tab of el.todoTabs) {
+  tab.addEventListener("click", () => {
+    if (tab.dataset.status === state.todoStatus) return;
+    state.todoStatus = tab.dataset.status;
+    state.todos = [];
+    renderTodos();
+    loadTodos();
+  });
+}
 
 el.newConversation.addEventListener("click", () => {
   clearNotice();
