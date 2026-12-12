@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 from pydantic import BaseModel, ConfigDict, field_serializer
 
@@ -10,7 +10,8 @@ from app.domain.models import Conversation, Message, Todo
 
 
 def _iso_utc(value: datetime) -> str:
-    return value.isoformat().replace("+00:00", "Z")
+    # 어떤 시간대로 들어와도 UTC로 바꿔 Z로 준다 (POL-18, R-9).
+    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 class _Out(BaseModel):

@@ -31,3 +31,12 @@ def test_clocks():
     c = FixedClock(datetime(2026, 1, 1, tzinfo=UTC))
     c.advance(hours=1)
     assert c.now().hour == 1
+
+
+def test_response_times_are_normalized_to_utc_z():
+    # R-9: 시계가 다른 시간대를 돌려줘도 응답은 UTC Z (POL-18)
+    from app.adapters.inbound.http.schemas import _iso_utc
+    from app.application.time_utils import KST
+
+    assert _iso_utc(datetime(2026, 12, 12, 12, 0, tzinfo=KST)) == "2026-12-12T03:00:00Z"
+    assert _iso_utc(datetime(2026, 12, 12, 3, 0, tzinfo=UTC)) == "2026-12-12T03:00:00Z"
