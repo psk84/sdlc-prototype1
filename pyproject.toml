@@ -27,8 +27,9 @@ testpaths = ["tests"]
 markers = [
     "live: calls the real LLM API, runs only when keys are set",
     "ui: browser tests with Playwright, run with `uv run pytest -m ui`",
+    "perf: p95 response time measurement, run with `uv run pytest -m perf` (KAN-24)",
 ]
-addopts = "-m 'not ui'"
+addopts = "-m 'not ui and not perf'"
 
 [tool.coverage.run]
 source = ["app"]
