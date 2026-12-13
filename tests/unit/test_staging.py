@@ -327,10 +327,37 @@ def test_complete_repeat_added_in_same_request(env):
     staged.begin_group("c2", "complete_todo")
     result = svc.complete(staged, "alice", added.id)
     staged.end_group()
-    assert staged.groups[1].ops[0].requires == ()
+    # 앞 묶음(c1)의 추가에 묶인다. c1은 대상 없음으로 건너뛸 일이 없어 둘 다 적용된다 (R-4)
+    assert staged.groups[1].ops[0].requires == ((added.id, "alice"),)
     with uow_factory() as uow:
         assert apply_groups(uow.todos, staged.groups) == []
         uow.commit()
     with uow_factory() as uow:
         assert uow.todos.get(added.id, "alice").status is TodoStatus.DONE
         assert uow.todos.get(result.next.id, "alice").status is TodoStatus.OPEN
+
+
+def test_next_of_next_is_skipped_when_first_next_was_skipped(env):
+    """c1이 r을 완료해 만든 다음 회차 n1을 c2가 완료하면 n2는 n1에 묶인다. 루프 중 r이
+    지워져 c1(n1 추가 포함)을 건너뛰면 c2의 n2 추가도 건너뛴다 (spec 4.5, R-4)."""
+    from app.application.harness.staging import apply_groups
+
+    uow_factory, svc, _ = env
+    _seed_repeat(uow_factory, "r")
+    staged = StagedUnitOfWork(uow_factory)
+    staged.begin_group("c1", "complete_todo")
+    first = svc.complete(staged, "alice", "r")
+    staged.end_group()
+    staged.begin_group("c2", "complete_todo")
+    second = svc.complete(staged, "alice", first.next.id)
+    staged.end_group()
+    c1, c2 = staged.groups
+    (add,) = c2.ops
+    assert add.todo.id == second.next.id
+    assert add.requires == ((first.next.id, "alice"),)
+    _delete_in_db(uow_factory, "r")
+    with uow_factory() as uow:
+        skipped = apply_groups(uow.todos, staged.groups)
+        uow.commit()
+    assert skipped == [c1, c2]
+    assert _db_titles(uow_factory) == []

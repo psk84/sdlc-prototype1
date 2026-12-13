@@ -136,7 +136,16 @@ class StagedTodos:
 
     def save(self, todo: Todo) -> None:
         if todo.id in self._adds:
-            self._adds[todo.id].todo = _copy(todo)
+            op = self._adds[todo.id]
+            op.todo = _copy(todo)
+            # 앞 묶음이 추가한 할 일을 바꿨으면 그 추가가 적용돼야 이 묶음의 추가도 의미가 있다
+            # (다음 회차를 다시 완료, R-4). 같은 묶음의 추가는 아직 DB에 없으므로 넣지 않는다.
+            if (
+                self._group is not None
+                and not any(o is op for o in self._group.ops)
+                and (todo.id, todo.user_id) not in self._group.touched
+            ):
+                self._group.touched.append((todo.id, todo.user_id))
             return
         previous = self._current.get(todo.id) or self._base.get(todo.id)
         if previous is None or todo.id in self._deleted:
