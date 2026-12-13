@@ -150,8 +150,18 @@ def test_p95_within_limit(perf_env):
         ),
     }
 
+    # 앞 경로가 준비 데이터를 늘리지 않게 순서를 정한다: 대화를 만드는 P1은 P2 뒤,
+    # 할 일을 만드는 P4는 P5·P6 뒤 (spec 2.2 준비 데이터 그대로, Review R-1).
+    order = ["P2", "P5", "P6", "P7", "P3", "P4", "P1"]
+    assert sorted(order) == sorted(routes)
     results: dict[str, dict[str, object]] = {}
-    for key, (method, path, request, setup) in routes.items():
+    for key in order:
+        method, path, request, setup = routes[key]
+        if key == "P5":  # spec 2.2: 할 일 100개 위에서 잰다
+            assert len(client.get("/v1/todos", headers=H).json()["items"]) == 100
+        if key == "P2":  # spec 2.2: 대화 50개 + 메시지용 1개
+            listed = client.get("/v1/conversations?limit=100", headers=H).json()["items"]
+            assert len(listed) == 51
         durations = _measure(collector, method, path, request, setup)
         retried = False
         if percentile(durations, 0.95) > P95_LIMIT_MS:  # 흔들림 대비 한 번 다시 잰다 (spec 2.3)
@@ -166,7 +176,7 @@ def test_p95_within_limit(perf_env):
                 "git_sha": _git_sha(),
                 "measured_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
                 "python": platform.python_version(),
-                "routes": results,
+                "routes": dict(sorted(results.items())),
             },
             ensure_ascii=False,
             indent=2,
