@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>스프린트 3 회고</title>
-<meta name="description" content="AI 비서 프로토타입 스프린트 3 회고 브리핑. 세 트랙 진행 시간표, 지표 비교, 문제와 개선, 사람 결정 D-6~D-8, 아침 확인 목록.">
+<meta name="claude:search" content="AI 비서 프로토타입의 스프린트 3 회고 브리핑. 트랙별로 거를 수 있는 진행 시간표, 지표를 바꿔 보는 막대 비교, 문제를 누르면 이어지는 개선이 표시되는 목록, 결정을 고르면 답장 문장이 만들어지는 칸, 체크할 수 있는 아침 확인 목록이 있다. 스프린트 회고, 레트로스펙티브 보고서.">
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mute:light-dark(#555c66,#a3abb6);
@@ -25,10 +25,9 @@ p{margin:0 0 12px;max-width:72ch}
 nav{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;align-items:center}
 nav a{color:var(--ink);text-decoration:none;padding:7px 12px;border-radius:999px;font-size:14px;font-weight:600}
 nav a:hover,nav a:focus-visible{background:var(--soft);outline:2px solid var(--blue)}
-nav button{margin-left:auto}
 html{scroll-padding-top:60px}
 code{font-size:.92em;background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
-button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600}
+button{font:inherit;cursor:pointer;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600}
 button:hover,button:focus-visible{outline:2px solid var(--blue)}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0}
@@ -86,7 +85,6 @@ footer{color:var(--mute);font-size:14px}
 <body>
 <nav aria-label="목차">
 <a href="#top">요약</a><a href="#timeline">시간표</a><a href="#compare">비교</a><a href="#good">잘 된 것</a><a href="#problems">문제와 개선</a><a href="#decide">결정</a><a href="#next">다음 스프린트</a><a href="#check">아침 확인</a>
-<button type="button" id="theme" aria-label="밝기 바꾸기">밝기</button>
 </nav>
 
 <header class="band" id="top"><div class="in">
@@ -198,12 +196,6 @@ footer{color:var(--mute);font-size:14px}
 
 <script>
 (function(){
-var root=document.documentElement;
-document.getElementById('theme').addEventListener('click',function(){
-  var cur=root.getAttribute('data-theme');
-  var dark=cur?cur==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
-  root.setAttribute('data-theme',dark?'light':'dark');
-});
 
 /* 시간표 */
 var TL=[
@@ -337,7 +329,8 @@ decs.addEventListener('click',function(e){
 document.getElementById('copy').addEventListener('click',function(){
   var t=document.getElementById('reply').textContent,btn=this;
   function done(){btn.textContent='복사했어요';setTimeout(function(){btn.textContent='문장 복사'},1500)}
-  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,function(){prompt('복사하세요',t)})}else{prompt('복사하세요',t)}
+  function sel(){var r=document.createRange();r.selectNodeContents(document.getElementById('reply'));var w=getSelection();w.removeAllRanges();w.addRange(r);btn.textContent='선택했어요. 복사해 주세요'}
+  try{navigator.clipboard.writeText(t).then(done,sel)}catch(e){sel()}
 });
 
 /* 아침 확인 목록 */
