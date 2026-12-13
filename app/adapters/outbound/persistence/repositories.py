@@ -10,7 +10,7 @@ from sqlalchemy import Engine, create_engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.adapters.outbound.persistence.orm import Base, ConversationRow, MessageRow, TodoRow
+from app.adapters.outbound.persistence.orm import ConversationRow, MessageRow, TodoRow
 from app.domain.models import Conversation, Message, Role, Todo, TodoStatus
 
 
@@ -26,10 +26,6 @@ def build_engine(database_url: str) -> Engine:
         path.parent.mkdir(parents=True, exist_ok=True)
         return create_engine(database_url, connect_args={"check_same_thread": False})
     return create_engine(database_url)
-
-
-def create_schema(engine: Engine) -> None:
-    Base.metadata.create_all(engine)
 
 
 def _to_conversation(row: ConversationRow) -> Conversation:

@@ -3,11 +3,8 @@ from datetime import UTC, date, datetime
 import pytest
 
 from app.adapters.outbound.clock import FixedClock
-from app.adapters.outbound.persistence.repositories import (
-    SqlUnitOfWorkFactory,
-    build_engine,
-    create_schema,
-)
+from app.adapters.outbound.persistence.migrate import run_migrations
+from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
 from app.application.todo_service import TodoService, TodoValidationError
 from app.domain.errors import TodoNotFoundError
 from app.domain.models import TodoStatus
@@ -16,7 +13,7 @@ from app.domain.models import TodoStatus
 @pytest.fixture
 def env():
     engine = build_engine("sqlite://")
-    create_schema(engine)
+    run_migrations(engine)
     clock = FixedClock(datetime(2026, 12, 13, 3, 0, tzinfo=UTC))
     yield SqlUnitOfWorkFactory(engine), TodoService(clock), clock
     engine.dispose()

@@ -11,11 +11,8 @@ from sqlalchemy import Engine
 from app.adapters.outbound.clock import SystemClock
 from app.adapters.outbound.llm.anthropic_llm import AnthropicLlm
 from app.adapters.outbound.llm.fake import FakeLlm
-from app.adapters.outbound.persistence.repositories import (
-    SqlUnitOfWorkFactory,
-    build_engine,
-    create_schema,
-)
+from app.adapters.outbound.persistence.migrate import run_migrations
+from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
 from app.application.assistant_tools import AssistantTools
 from app.application.chat_service import ChatService
 from app.application.conversation_service import ConversationService
@@ -56,7 +53,7 @@ def build_container(
     clock = clock or SystemClock()
     llm = llm or build_llm(settings)
     engine = build_engine(settings.database_url)
-    create_schema(engine)
+    run_migrations(engine)
     uow_factory = SqlUnitOfWorkFactory(engine)
     todo_service = TodoService(clock)
     return Container(

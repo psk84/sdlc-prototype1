@@ -4,11 +4,8 @@ import pytest
 
 from app.adapters.outbound.clock import FixedClock
 from app.adapters.outbound.llm.fake import FakeLlm, FakeStep
-from app.adapters.outbound.persistence.repositories import (
-    SqlUnitOfWorkFactory,
-    build_engine,
-    create_schema,
-)
+from app.adapters.outbound.persistence.migrate import run_migrations
+from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
 from app.application.assistant_tools import AssistantTools
 from app.application.chat_service import MAX_TOOL_ROUNDS, ChatService
 from app.application.conversation_service import ConversationService
@@ -28,7 +25,7 @@ class FakeMonotonic:
 @pytest.fixture
 def svc():
     engine = build_engine("sqlite://")
-    create_schema(engine)
+    run_migrations(engine)
     clock = FixedClock(datetime(2026, 12, 12, 3, 0, tzinfo=UTC))
     uow = SqlUnitOfWorkFactory(engine)
     llm = FakeLlm()
