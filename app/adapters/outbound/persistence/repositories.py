@@ -6,30 +6,62 @@ from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import Engine, create_engine, func, select
+from sqlalchemy import Engine, create_engine, delete, event, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.adapters.outbound.persistence.orm import Base, ConversationRow, MessageRow, TodoRow
+from app.adapters.outbound.persistence.orm import (
+    ConversationRow,
+    MessageRow,
+    SendLeaseRow,
+    TodoRow,
+)
+from app.application.ports import SeqConflictError
 from app.domain.models import Conversation, Message, Role, Todo, TodoStatus
+
+WRITE_OPTION = "sqlite_write"  # 이 실행 옵션이 있으면 SQLite에서 BEGIN IMMEDIATE
 
 
 def build_engine(database_url: str) -> Engine:
     if database_url in ("sqlite://", "sqlite:///:memory:"):
-        return create_engine(
+        engine = create_engine(
             "sqlite://",
             connect_args={"check_same_thread": False},
             poolclass=StaticPool,
         )
+        _configure_sqlite(engine, file_db=False)
+        return engine
     if database_url.startswith("sqlite:///"):
         path = Path(database_url.removeprefix("sqlite:///"))
         path.parent.mkdir(parents=True, exist_ok=True)
-        return create_engine(database_url, connect_args={"check_same_thread": False})
+        engine = create_engine(database_url, connect_args={"check_same_thread": False})
+        _configure_sqlite(engine, file_db=True)
+        return engine
     return create_engine(database_url)
 
 
-def create_schema(engine: Engine) -> None:
-    Base.metadata.create_all(engine)
+def _configure_sqlite(engine: Engine, file_db: bool) -> None:
+    """SQLite 설정 (KAN-23 spec 4.6).
+
+    드라이버의 자동 BEGIN을 끄고 트랜잭션 시작을 직접 낸다. 쓰기 UnitOfWork는
+    BEGIN IMMEDIATE로 시작해 쓰기 잠금을 처음에 잡는다(읽은 뒤 쓰기로 올리다 실패하지 않게).
+    파일 DB는 WAL로 읽기와 쓰기가 서로 막지 않게 하고, 잠금은 5초까지 기다린다.
+    """
+
+    @event.listens_for(engine, "connect")
+    def _on_connect(dbapi_connection, _record):  # type: ignore[no-untyped-def]
+        dbapi_connection.isolation_level = None
+        if file_db:
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.execute("PRAGMA busy_timeout=5000")
+            cursor.close()
+
+    @event.listens_for(engine, "begin")
+    def _on_begin(conn):  # type: ignore[no-untyped-def]
+        write = conn.get_execution_options().get(WRITE_OPTION, False)
+        conn.exec_driver_sql("BEGIN IMMEDIATE" if write else "BEGIN")
 
 
 def _to_conversation(row: ConversationRow) -> Conversation:
@@ -127,7 +159,10 @@ class SqlMessageRepository:
                 created_at=message.created_at,
             )
         )
-        self._s.flush()
+        try:
+            self._s.flush()
+        except IntegrityError as exc:
+            raise SeqConflictError() from exc
 
     def list_all(self, conversation_id: str) -> Sequence[Message]:
         rows = self._s.scalars(
@@ -226,15 +261,60 @@ class SqlTodoRepository:
         return True
 
 
+class SqlSendLeaseRepository:
+    """사용자별 전송 표시 (KAN-23 spec 4.2). 여러 파드에서도 DB 한 곳으로 직렬화한다."""
+
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def acquire(self, user_id: str, lease_id: str, now: datetime, expires_at: datetime) -> bool:
+        current = self._s.execute(
+            select(SendLeaseRow.lease_id, SendLeaseRow.expires_at).where(
+                SendLeaseRow.user_id == user_id
+            )
+        ).first()
+        if current is None:
+            try:
+                with self._s.begin_nested():
+                    self._s.add(
+                        SendLeaseRow(user_id=user_id, lease_id=lease_id, expires_at=expires_at)
+                    )
+            except IntegrityError:
+                return False  # 동시에 다른 요청이 먼저 넣었다
+            return True
+        old_lease_id, old_expires_at = current
+        if old_expires_at > now:
+            return False
+        result = self._s.execute(
+            update(SendLeaseRow)
+            .where(SendLeaseRow.user_id == user_id, SendLeaseRow.lease_id == old_lease_id)
+            .values(lease_id=lease_id, expires_at=expires_at)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
+    def release(self, user_id: str, lease_id: str) -> None:
+        self._s.execute(
+            delete(SendLeaseRow)
+            .where(SendLeaseRow.user_id == user_id, SendLeaseRow.lease_id == lease_id)
+            .execution_options(synchronize_session=False)
+        )
+
+
 class SqlUnitOfWork:
-    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+    def __init__(self, session_factory: sessionmaker[Session], write: bool = False) -> None:
         self._factory = session_factory
+        self._write = write
 
     def __enter__(self) -> SqlUnitOfWork:
         self.session = self._factory()
+        if self._write:
+            # SQLite: BEGIN IMMEDIATE로 바로 시작한다. PostgreSQL은 이 옵션을 쓰지 않는다.
+            self.session.connection(execution_options={WRITE_OPTION: True})
         self.conversations = SqlConversationRepository(self.session)
         self.messages = SqlMessageRepository(self.session)
         self.todos = SqlTodoRepository(self.session)
+        self.send_leases = SqlSendLeaseRepository(self.session)
         return self
 
     def __exit__(self, *exc: object) -> None:
@@ -253,5 +333,5 @@ class SqlUnitOfWorkFactory:
     def __init__(self, engine: Engine) -> None:
         self._factory = sessionmaker(bind=engine, expire_on_commit=False)
 
-    def __call__(self) -> SqlUnitOfWork:
-        return SqlUnitOfWork(self._factory)
+    def __call__(self, write: bool = False) -> SqlUnitOfWork:
+        return SqlUnitOfWork(self._factory, write)

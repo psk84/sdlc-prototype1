@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,6 +22,14 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     # 경로 접두사 뒤에서 서비스할 때 (예: ALB가 /assistant/* 를 그대로 넘김). 비우면 루트.
     root_path: str = ""
+    # 사용자별 전송 표시 만료 (KAN-23 spec 4.2, POL-39). LLM 마감보다 길어야 한다.
+    send_lease_seconds: float = 60.0
+
+    @model_validator(mode="after")
+    def _lease_longer_than_llm_timeout(self) -> Settings:
+        if self.send_lease_seconds <= self.llm_timeout_seconds:
+            raise ValueError("SEND_LEASE_SECONDS must be greater than LLM_TIMEOUT_SECONDS")
+        return self
 
 
 @lru_cache

@@ -74,3 +74,13 @@ class TodoRow(Base):
     completed_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
 
     __table_args__ = (Index("ix_todos_user_status_created", "user_id", "status", "created_at"),)
+
+
+class SendLeaseRow(Base):
+    """사용자별 전송 표시 (KAN-23 spec 4.2, 0002_send_leases)."""
+
+    __tablename__ = "send_leases"
+
+    user_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    lease_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)

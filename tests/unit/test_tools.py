@@ -4,11 +4,8 @@ from datetime import UTC, datetime
 import pytest
 
 from app.adapters.outbound.clock import FixedClock
-from app.adapters.outbound.persistence.repositories import (
-    SqlUnitOfWorkFactory,
-    build_engine,
-    create_schema,
-)
+from app.adapters.outbound.persistence.migrate import run_migrations
+from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
 from app.application.assistant_tools import TOOL_SPECS, AssistantTools
 from app.application.ports import ToolCall
 from app.application.todo_service import TodoService
@@ -17,7 +14,7 @@ from app.application.todo_service import TodoService
 @pytest.fixture
 def env():
     engine = build_engine("sqlite://")
-    create_schema(engine)
+    run_migrations(engine)
     clock = FixedClock(datetime(2026, 12, 12, 3, 0, tzinfo=UTC))
     tools = AssistantTools(TodoService(clock))
     yield SqlUnitOfWorkFactory(engine), tools, clock

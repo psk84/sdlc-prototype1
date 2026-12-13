@@ -145,6 +145,7 @@ def test_screen_texts_match_policy_table():
         "CONVERSATION_NOT_FOUND",
         "TODO_NOT_FOUND",
         "DAILY_LIMIT_EXCEEDED",
+        "SEND_IN_PROGRESS",
         "LLM_UNAVAILABLE",
         "INTERNAL_ERROR",
     }

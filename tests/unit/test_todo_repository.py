@@ -2,11 +2,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.adapters.outbound.persistence.repositories import (
-    SqlUnitOfWorkFactory,
-    build_engine,
-    create_schema,
-)
+from app.adapters.outbound.persistence.migrate import run_migrations
+from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
 from app.domain.models import Todo, TodoStatus
 
 NOW = datetime(2026, 12, 13, 3, 0, tzinfo=UTC)
@@ -15,7 +12,7 @@ NOW = datetime(2026, 12, 13, 3, 0, tzinfo=UTC)
 @pytest.fixture
 def uow_factory():
     engine = build_engine("sqlite://")
-    create_schema(engine)
+    run_migrations(engine)
     yield SqlUnitOfWorkFactory(engine)
     engine.dispose()
 

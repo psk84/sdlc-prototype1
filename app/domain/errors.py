@@ -45,3 +45,11 @@ class LlmUnavailableError(DomainError):
     code = "LLM_UNAVAILABLE"
     http_status = 503
     default_message = "지금은 답변을 만들 수 없어요. 잠시 후 다시 시도해 주세요."
+
+
+class SendInProgressError(DomainError):
+    """같은 사용자가 앞 메시지의 답을 기다리는 중에 또 보냄 (POL-39, KAN-23 spec 4.1)."""
+
+    code = "SEND_IN_PROGRESS"
+    http_status = 409
+    default_message = "앞 메시지에 답하는 중이에요. 답이 온 뒤 다시 보내 주세요."

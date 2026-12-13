@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from app.application.harness.loop import ToolContext
+from app.application.harness.staging import StagedUnitOfWork
 from app.application.ports import ToolCall, ToolSpec, UnitOfWork
 from app.application.todo_service import UNSET, TodoService, TodoValidationError, parse_status
 from app.domain.errors import TodoNotFoundError
@@ -131,3 +133,26 @@ class AssistantTools:
         except TodoNotFoundError as exc:
             result = {"error": exc.code, "message": exc.message}
         return json.dumps(result, ensure_ascii=False)
+
+
+class AssistantToolsExecutor:
+    """PR 1의 루프 실행기: `AssistantTools.execute`를 감싼다 (KAN-23 spec 4.3).
+
+    PR 2에서 레지스트리 실행기(spec 5.4)로 바뀐다.
+    """
+
+    def __init__(self, tools: AssistantTools) -> None:
+        self._tools = tools
+
+    def specs(self) -> list[ToolSpec]:
+        return TOOL_SPECS
+
+    def execute(self, call: ToolCall, ctx: ToolContext) -> str:
+        """도구 하나의 변경을 한 묶음으로 모은다 (spec 4.3)."""
+        uow = ctx.uow
+        assert isinstance(uow, StagedUnitOfWork)
+        uow.begin_group(call.id, call.name)
+        try:
+            return self._tools.execute(uow, ctx.user_id, call)
+        finally:
+            uow.end_group()

@@ -1,30 +1,47 @@
-"""메시지 전송 흐름 (spec 5.3, KAN-6/7/9).
+"""메시지 전송 흐름 (KAN-4 spec 5.3, KAN-23 spec 4장 H-11).
 
-한 UnitOfWork 안에서 사용량 확인, LLM 호출(도구 포함), 메시지 저장을 하고
-중간에 실패하면 할 일 변경까지 모두 되돌린다.
+① 준비(짧은 쓰기 트랜잭션): 대화 확인, 하루 한도, 전송 표시, 최근 메시지 읽기
+② 루프(트랜잭션 없음): LLM ↔ 도구. 도구 효과는 StagedUnitOfWork에 모아 둔다
+③ 적용(짧은 쓰기 트랜잭션): 한도 다시 세기, 변경 적용, 메시지 저장, 전송 표시 풀기
+
+②·③에서 실패하면 모아 둔 변경은 버리고 전송 표시만 별도 트랜잭션으로 푼다(POL-8).
 """
 
 from __future__ import annotations
 
+import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date, datetime, timedelta
 
 from app.application import system_prompt
-from app.application.assistant_tools import TOOL_SPECS, AssistantTools
+from app.application.assistant_tools import AssistantTools, AssistantToolsExecutor
+from app.application.harness.loop import MAX_TOOL_ROUNDS, HarnessLoop, ToolContext
+from app.application.harness.staging import OpGroup, StagedUnitOfWork, apply_groups
 from app.application.ids import new_id
-from app.application.ports import Clock, LlmMessage, LlmPort, UnitOfWorkFactory
+from app.application.ports import (
+    Clock,
+    LlmMessage,
+    LlmPort,
+    SeqConflictError,
+    UnitOfWork,
+    UnitOfWorkFactory,
+)
 from app.application.time_utils import kst_day_bounds_utc, kst_today
 from app.domain.errors import (
     ConversationNotFoundError,
     DailyLimitExceededError,
     InvalidRequestError,
-    LlmUnavailableError,
+    SendInProgressError,
 )
 from app.domain.models import MESSAGE_MAX, Message, Role
 
 CONTEXT_HISTORY = 19  # 이전 메시지 19개 + 새 메시지 1개 = 20개 (spec 6.1)
-MAX_TOOL_ROUNDS = 5
+APPLY_ATTEMPTS = 2  # seq 충돌이면 적용을 한 번만 다시 한다 (KAN-23 spec 4.4, W-3)
+__all__ = ["MAX_TOOL_ROUNDS", "ChatResult", "ChatService"]
+
+logger = logging.getLogger("app.chat")
 
 
 @dataclass
@@ -32,6 +49,17 @@ class ChatResult:
     user_message: Message
     assistant_message: Message
     llm_rounds: int
+
+
+@dataclass
+class _Prepared:
+    user_id: str
+    conversation_id: str
+    text: str
+    now: datetime
+    today: date
+    lease_id: str
+    messages: list[LlmMessage]
 
 
 class ChatService:
@@ -44,14 +72,15 @@ class ChatService:
         daily_limit: int,
         timeout_s: float,
         monotonic: Callable[[], float] = time.monotonic,
+        lease_seconds: float = 60.0,
     ) -> None:
         self._uow = uow_factory
-        self._llm = llm
-        self._tools = tools
         self._clock = clock
         self._daily_limit = daily_limit
-        self._timeout_s = timeout_s
-        self._monotonic = monotonic
+        self._lease = timedelta(seconds=lease_seconds)
+        self._loop = HarnessLoop(
+            llm, AssistantToolsExecutor(tools), timeout_s, MAX_TOOL_ROUNDS, monotonic
+        )
 
     def send(self, user_id: str, conversation_id: str, content: str) -> ChatResult:
         text = content.strip() if isinstance(content, str) else ""
@@ -60,36 +89,75 @@ class ChatService:
         if len(text) > MESSAGE_MAX:
             raise InvalidRequestError(f"메시지는 {MESSAGE_MAX}자까지 보낼 수 있어요.")
 
-        with self._uow() as uow:
+        prep = self._prepare(user_id, conversation_id, text)
+        try:
+            staged = StagedUnitOfWork(self._uow)
+            ctx = ToolContext(user_id, conversation_id, staged, prep.today)
+            outcome = self._loop.run(system_prompt.build(prep.today), prep.messages, ctx)
+            user_message, assistant_message = self._apply_with_retry(
+                prep, outcome.reply, staged.groups
+            )
+        except Exception:
+            self._release_after_failure(prep)
+            raise
+        return ChatResult(user_message, assistant_message, outcome.rounds)
+
+    # ---- ① 준비 ----
+
+    def _prepare(self, user_id: str, conversation_id: str, text: str) -> _Prepared:
+        with self._uow(write=True) as uow:
             if uow.conversations.get(conversation_id, user_id) is None:
                 raise ConversationNotFoundError()
-
             now = self._clock.now()
-            start, end = kst_day_bounds_utc(now)
-            if uow.messages.count_user_messages(user_id, start, end) >= self._daily_limit:
-                raise DailyLimitExceededError()
-
+            self._check_daily_limit(uow, user_id, now)
+            lease_id = new_id()
+            if not uow.send_leases.acquire(user_id, lease_id, now, now + self._lease):
+                raise SendInProgressError()
             history = uow.messages.list_recent(conversation_id, CONTEXT_HISTORY)
-            llm_messages = [LlmMessage(role=m.role.value, content=m.content) for m in history]
-            llm_messages.append(LlmMessage(role="user", content=text))
+            uow.commit()  # LLM을 부르기 전에 닫는다
+        messages = [LlmMessage(role=m.role.value, content=m.content) for m in history]
+        messages.append(LlmMessage(role="user", content=text))
+        return _Prepared(user_id, conversation_id, text, now, kst_today(now), lease_id, messages)
 
-            reply, rounds = self._run_llm(uow, user_id, llm_messages, kst_today(now))
+    def _check_daily_limit(self, uow: UnitOfWork, user_id: str, now: datetime) -> None:
+        start, end = kst_day_bounds_utc(now)
+        if uow.messages.count_user_messages(user_id, start, end) >= self._daily_limit:
+            raise DailyLimitExceededError()
 
-            seq = uow.messages.next_seq(conversation_id)
+    # ---- ③ 적용 ----
+
+    def _apply_with_retry(
+        self, prep: _Prepared, reply: str, groups: list[OpGroup]
+    ) -> tuple[Message, Message]:
+        for attempt in range(1, APPLY_ATTEMPTS + 1):
+            try:
+                return self._apply(prep, reply, groups)
+            except SeqConflictError:
+                if attempt == APPLY_ATTEMPTS:
+                    raise
+                logger.warning("apply retry reason=seq_conflict")
+        raise AssertionError("unreachable")  # pragma: no cover
+
+    def _apply(self, prep: _Prepared, reply: str, groups: list[OpGroup]) -> tuple[Message, Message]:
+        with self._uow(write=True) as uow:
             saved_at = self._clock.now()
+            self._check_daily_limit(uow, prep.user_id, saved_at)  # 준비 뒤 다른 전송 (P-2)
+            for group in apply_groups(uow.todos, groups):
+                logger.info("tool group skipped reason=target_missing tool=%s", group.tool_name)
+            seq = uow.messages.next_seq(prep.conversation_id)
             user_message = Message(
                 id=new_id(),
-                conversation_id=conversation_id,
-                user_id=user_id,
+                conversation_id=prep.conversation_id,
+                user_id=prep.user_id,
                 role=Role.USER,
-                content=text,
+                content=prep.text,
                 seq=seq,
-                created_at=now,
+                created_at=prep.now,
             )
             assistant_message = Message(
                 id=new_id(),
-                conversation_id=conversation_id,
-                user_id=user_id,
+                conversation_id=prep.conversation_id,
+                user_id=prep.user_id,
                 role=Role.ASSISTANT,
                 content=reply,
                 seq=seq + 1,
@@ -97,33 +165,16 @@ class ChatService:
             )
             uow.messages.add(user_message)
             uow.messages.add(assistant_message)
-            uow.conversations.touch(conversation_id, saved_at)
+            uow.conversations.touch(prep.conversation_id, saved_at)
+            uow.send_leases.release(prep.user_id, prep.lease_id)
             uow.commit()
+        return user_message, assistant_message
 
-        return ChatResult(user_message, assistant_message, rounds)
-
-    def _run_llm(self, uow, user_id, messages, today) -> tuple[str, int]:  # type: ignore[no-untyped-def]
-        system = system_prompt.build(today)
-        deadline = self._monotonic() + self._timeout_s
-        rounds = 0
-        while True:
-            remaining = deadline - self._monotonic()
-            if remaining <= 0:
-                raise LlmUnavailableError()
-            rounds += 1
-            response = self._llm.complete(system, messages, TOOL_SPECS, remaining)
-            if self._monotonic() > deadline:
-                raise LlmUnavailableError()
-            if not response.tool_calls:
-                reply = (response.text or "").strip()
-                if not reply:
-                    raise LlmUnavailableError()
-                return reply, rounds
-            if rounds > MAX_TOOL_ROUNDS:
-                raise LlmUnavailableError()
-            messages.append(
-                LlmMessage(role="assistant", content=response.text, tool_calls=response.tool_calls)
-            )
-            for call in response.tool_calls:
-                result = self._tools.execute(uow, user_id, call)
-                messages.append(LlmMessage(role="tool", content=result, tool_call_id=call.id))
+    def _release_after_failure(self, prep: _Prepared) -> None:
+        """실패한 요청의 전송 표시를 푼다. 이것마저 실패하면 60초 뒤 만료에 맡긴다."""
+        try:
+            with self._uow(write=True) as uow:
+                uow.send_leases.release(prep.user_id, prep.lease_id)
+                uow.commit()
+        except Exception:
+            logger.warning("send lease release failed")
