@@ -104,6 +104,10 @@ uv run ruff check . && uv run ruff format --check .
 | `tests/acceptance` | QA 인수 테스트 (AC별, 구현 코드를 보지 않고 작성) |
 | `tests/ui` | Playwright 화면 테스트(마커 `ui`, 기본 실행에서 빠짐). 픽스처 `live_server`. Dev 스모크 `test_smoke.py`, QA 인수 `test_ac6_*.py`(도우미 `ac6_helpers.py`), AC6 밖 spec 3장 동작 `test_spec_behaviour.py`(Review) |
 
+### 테스트 리포트 (Allure, KAN-33)
+
+PR마다 CI의 `allure-report` 아티팩트(14일)와 PR 요약 댓글로 본다. 분류는 `tests/allure_support.py`가 폴더(층)와 테스트 이름(`test_acN_M_` → story `ACN-M`, Jira 링크)으로 자동으로 한다. 새 스토리가 생기면 `JIRA_KEYS` 표에 한 줄 더한다. 로컬: `uv run pytest --alluredir allure-results` 뒤 `npx allure generate allure-results -o allure-report` (Node 22 이상). 기본 `uv run pytest`는 결과 파일을 쓰지 않는다.
+
 ### 가짜 어댑터 사용법 (테스트)
 
 | 무엇 | 사용법 |

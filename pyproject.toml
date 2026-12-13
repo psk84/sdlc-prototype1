@@ -21,6 +21,7 @@ dev = [
     "httpx>=0.27",
     "ruff>=0.6",
     "pytest-playwright>=0.5",
+    "allure-pytest>=2.16.2",
 ]
 
 [tool.pytest.ini_options]

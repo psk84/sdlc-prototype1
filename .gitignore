@@ -9,3 +9,5 @@ __pycache__/
 data/
 htmlcov/
 reports/
+allure-results/
+allure-report/
