@@ -1,0 +1,187 @@
+"""StagedTodos·StagedUnitOfWork 단위 테스트 (KAN-23 spec 4.3, H-11)."""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime, timedelta
+
+import pytest
+
+from app.adapters.outbound.clock import FixedClock
+from app.adapters.outbound.persistence.migrate import run_migrations
+from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
+from app.application.harness.staging import (
+    AddOp,
+    DeleteOp,
+    StagedUnitOfWork,
+    UpdateOp,
+)
+from app.application.todo_service import TodoService
+from app.domain.models import Todo, TodoStatus
+
+NOW = datetime(2026, 12, 12, 3, 0, tzinfo=UTC)
+
+
+@pytest.fixture
+def env():
+    engine = build_engine("sqlite://")
+    run_migrations(engine)
+    clock = FixedClock(NOW)
+    yield SqlUnitOfWorkFactory(engine), TodoService(clock), clock
+    engine.dispose()
+
+
+def _seed(uow_factory, todo_id, title, user="alice", status=TodoStatus.OPEN, at=NOW):
+    with uow_factory() as uow:
+        uow.todos.add(Todo(todo_id, user, title, status, None, at))
+        uow.commit()
+
+
+def _db_titles(uow_factory, user="alice"):
+    with uow_factory() as uow:
+        return [t.title for t in uow.todos.list(user, None)]
+
+
+def test_add_save_delete_cancel_out(env):
+    uow_factory, svc, _ = env
+    staged = StagedUnitOfWork(uow_factory)
+    staged.begin_group("c1")
+    todo = svc.add(staged, "alice", "우유", None)
+    staged.end_group()
+    staged.begin_group("c2")
+    svc.update(staged, "alice", todo.id, title="두유")
+    staged.end_group()
+    assert [op.todo.title for g in staged.groups for op in g.ops] == ["두유"]
+    staged.begin_group("c3")
+    svc.delete(staged, "alice", todo.id)
+    staged.end_group()
+    assert staged.groups == []
+    assert staged.todos.get(todo.id, "alice") is None
+    assert staged.todos.delete(todo.id, "alice") is False
+    assert _db_titles(uow_factory) == []  # DB엔 아무것도 쓰지 않았다
+
+
+def test_update_merges_fields_into_one_op(env):
+    uow_factory, svc, _ = env
+    _seed(uow_factory, "x", "원래")
+    staged = StagedUnitOfWork(uow_factory)
+    staged.begin_group("c1")
+    svc.update(staged, "alice", "x", title="새 제목")
+    staged.end_group()
+    staged.begin_group("c2")
+    svc.update(staged, "alice", "x", due_date="2026-12-20")
+    svc.complete(staged, "alice", "x")
+    staged.end_group()
+    (group,) = staged.groups
+    (op,) = group.ops
+    assert isinstance(op, UpdateOp) and group.call_id == "c1"
+    assert op.fields == {
+        "title": "새 제목",
+        "due_date": date(2026, 12, 20),
+        "status": TodoStatus.DONE,
+        "completed_at": NOW,
+    }
+    assert _db_titles(uow_factory) == ["원래"]
+
+
+def test_update_back_to_previous_value_is_recorded(env):
+    uow_factory, svc, _ = env
+    _seed(uow_factory, "x", "A")
+    staged = StagedUnitOfWork(uow_factory)
+    svc.update(staged, "alice", "x", title="B")
+    svc.update(staged, "alice", "x", title="A")
+    (op,) = staged.groups[0].ops
+    assert op.fields == {"title": "A"}
+
+
+def test_save_without_change_adds_nothing(env):
+    uow_factory, _, _ = env
+    _seed(uow_factory, "x", "A", status=TodoStatus.DONE)
+    staged = StagedUnitOfWork(uow_factory)
+    todo = staged.todos.get("x", "alice")
+    staged.todos.save(todo)
+    assert staged.groups == []
+
+
+def test_save_unknown_or_deleted_todo_is_ignored(env):
+    uow_factory, _, _ = env
+    _seed(uow_factory, "x", "A")
+    staged = StagedUnitOfWork(uow_factory)
+    staged.todos.save(Todo("ghost", "alice", "?", TodoStatus.OPEN, None, NOW))
+    todo = staged.todos.get("x", "alice")
+    assert staged.todos.delete("x", "alice") is True
+    todo.title = "B"
+    staged.todos.save(todo)
+    assert [type(op) for g in staged.groups for op in g.ops] == [DeleteOp]
+
+
+def test_list_overlays_changes_filters_and_sorts(env):
+    uow_factory, svc, clock = env
+    _seed(uow_factory, "b", "둘째", at=NOW + timedelta(seconds=2))
+    _seed(uow_factory, "a", "첫째", at=NOW + timedelta(seconds=1))
+    _seed(uow_factory, "c", "셋째", at=NOW + timedelta(seconds=3))
+    _seed(uow_factory, "z", "남의 것", user="bob")
+    staged = StagedUnitOfWork(uow_factory)
+    clock.advance(seconds=10)
+    added = svc.add(staged, "alice", "새것", None)
+    svc.complete(staged, "alice", "a")
+    svc.update(staged, "alice", "b", title="둘째 고침")
+    svc.delete(staged, "alice", "c")
+    assert [t.title for t in staged.todos.list("alice", None)] == ["첫째", "둘째 고침", "새것"]
+    assert [t.id for t in staged.todos.list("alice", TodoStatus.OPEN)] == ["b", added.id]
+    assert [t.id for t in staged.todos.list("alice", TodoStatus.DONE)] == ["a"]
+    assert staged.todos.list("bob", None)[0].id == "z"
+
+
+def test_get_returns_copies_and_hides_other_users(env):
+    uow_factory, svc, _ = env
+    _seed(uow_factory, "x", "A")
+    staged = StagedUnitOfWork(uow_factory)
+    first = staged.todos.get("x", "alice")
+    first.title = "몰래"
+    assert staged.todos.get("x", "alice").title == "A"
+    assert staged.todos.get("x", "bob") is None
+    added = svc.add(staged, "alice", "새것", None)
+    svc.update(staged, "alice", "x", title="B")
+    assert staged.todos.get(added.id, "bob") is None
+    assert staged.todos.get("x", "bob") is None
+    assert staged.todos.delete(added.id, "bob") is False
+    assert staged.todos.delete("missing", "alice") is False
+    assert staged.todos.get("missing", "alice") is None
+
+
+def test_changes_are_grouped_per_tool_call(env):
+    uow_factory, svc, _ = env
+    _seed(uow_factory, "x", "A")
+    staged = StagedUnitOfWork(uow_factory)
+    staged.begin_group("c1")
+    svc.list(staged, "alice", None)  # 읽기 도구: 빈 묶음은 빠진다
+    staged.end_group()
+    staged.begin_group("c2")
+    svc.add(staged, "alice", "새것", None)
+    staged.end_group()
+    staged.begin_group("c3")
+    svc.delete(staged, "alice", "x")
+    staged.end_group()
+    svc.add(staged, "alice", "묶음 밖", None)
+    assert [(g.call_id, [type(op) for op in g.ops]) for g in staged.groups] == [
+        ("c2", [AddOp]),
+        ("c3", [DeleteOp]),
+        (None, [AddOp]),
+    ]
+
+
+@pytest.mark.parametrize("name", ["conversations", "messages", "send_leases"])
+def test_tools_cannot_reach_other_repositories(env, name):
+    staged = StagedUnitOfWork(env[0])
+    with pytest.raises(RuntimeError):
+        getattr(staged, name)
+
+
+def test_commit_and_rollback_do_nothing(env):
+    uow_factory, svc, _ = env
+    with StagedUnitOfWork(uow_factory) as staged:
+        svc.add(staged, "alice", "새것", None)
+        staged.commit()
+        staged.rollback()
+    assert len(staged.groups) == 1
+    assert _db_titles(uow_factory) == []
