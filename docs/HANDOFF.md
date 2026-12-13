@@ -150,5 +150,5 @@ prototype1 clone 폴더에서 `claude`를 실행하거나 클라우드 세션에
 ```text
 이 repo는 SDLC agent 파이프라인을 검증하는 prototype1(AI 비서)이야. 두 repo(이 repo, ../sdlc-ax-pipeline)를 git pull로 최신 main으로 받고, CLAUDE.md 3장과 docs/HANDOFF.md를 먼저 읽어. 파이프라인 규칙은 ../sdlc-ax-pipeline/docs/gates.md(0.7.0)를 따라. GitHub wiki의 작업 메모리도 참고해.
 이번 일은 스프린트 3이야. 먼저 열린 PR #11(EKS 배포, 다른 세션이 만든 것)을 어떻게 할지 나한테 물어보고, HANDOFF 5장 계획(기능 KAN-17 + 하네스 KAN-22·23 두 트랙, 품질 KAN-24·25, 회고 작업)을 보여줘. 내가 "시작하자"라고 하면 Jira 스프린트 3을 만들어 시작하고, 계획서를 Confluence·Notion·wiki에 써.
-규칙: G1·G2·G5는 내 승인 없이 넘어가지 마. G3·G4는 자동 조건을 모두 채울 때만 한 줄로 알리고 넘어가. 분할 PR의 중간 PR은 D-4 조건일 때만 merge하고, 마지막 PR은 내가 정해. Gate 보고는 트랙을 묶어서 한 번에 해줘(D-5). 작업 하나가 끝나면 CLAUDE.md, README.md, .claude/skills 표시, wiki 작업 메모리를 갱신하고 커밋·push해. Confluence에 쓰는 내용은 Notion에도 똑같이 전체로 써. 진행은 Jira 이슈 댓글에, 파이프라인 교훈은 SDLC-25(다음 메모 33)에 남겨. skill을 고쳐야 하면 sdlc-ax-pipeline 원본을 먼저 고치고 버전을 올려서 복사해. 스프린트가 끝나면 지난 회고와 같은 형식으로 시간과 내 개입 횟수를 재서 회고를 써줘.
+규칙: G1·G2·G5는 내 승인 없이 넘어가지 마. G3·G4는 자동 조건을 모두 채울 때만 한 줄로 알리고 넘어가. 분할 PR의 중간 PR은 D-4 조건일 때만 merge하고, 마지막 PR은 내가 정해. Gate 보고는 트랙을 묶어서 한 번에 해줘(D-5). 작업 하나가 끝나면 CLAUDE.md, README.md, .claude/skills 표시, wiki 작업 메모리를 갱신하고 커밋·push해. Confluence에 쓰는 내용은 Notion에도 똑같이 전체로 써. 진행은 Jira 이슈 댓글에, 파이프라인 교훈은 SDLC-25(다음 메모 34)에 남겨. skill을 고쳐야 하면 sdlc-ax-pipeline 원본을 먼저 고치고 버전을 올려서 복사해. 스프린트가 끝나면 지난 회고와 같은 형식으로 시간과 내 개입 횟수를 재서 회고를 써줘.
 ```

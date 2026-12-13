@@ -13,7 +13,7 @@
 | repo | psk84/sdlc-prototype1 |
 | Jira 프로젝트 | KAN (에픽 KAN-4) |
 | Confluence 폴더 | MFS › [2027] project › prototype1 (852015) |
-| Notion 페이지 | 공부 › AI › SDLC AX › prototype1 |
+| Notion 페이지 | 공부 › 27년도 공부 › AI › SDLC AX › prototype1 |
 | 문서 경로 | 기획 `docs/planning/`, spec `docs/specs/{에픽 키}/`, 분석 리포트 `docs/analysis/` |
 | PR 크기 기준 | 변경 400줄 안팎, 넘으면 spec의 커밋 순서대로 나눈다 |
 | skill 원본 | sdlc-ax-pipeline 0.7.0 (`.claude/skills/SOURCE.md`) |
