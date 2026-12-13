@@ -1,4 +1,4 @@
-// /v1 API 호출 래퍼 (KAN-10 spec 3.2, 3.3). 모든 요청에 X-User-Id 헤더를 붙인다 (POL-21).
+// /v1 API 호출 래퍼 (KAN-10 spec 3.2, 3.3, KAN-13 spec 6장). 모든 요청에 X-User-Id 헤더를 붙인다 (POL-21).
 import { messageFor } from "./messages.js";
 
 export const NETWORK_ERROR = "NETWORK_ERROR";
@@ -55,6 +55,14 @@ export function createApi(getUserId) {
     listTodos(status) {
       const query = status ? `?status=${encodeURIComponent(status)}` : "";
       return request("GET", `/v1/todos${query}`);
+    },
+    // KAN-13 spec 5장. changes에는 바꾼 필드만 넣는다 (due_date: null = 기한 지우기).
+    updateTodo(todoId, changes) {
+      return request("PATCH", `/v1/todos/${encodeURIComponent(todoId)}`, changes);
+    },
+    // 성공은 204, 본문 없음 → null을 돌려준다.
+    deleteTodo(todoId) {
+      return request("DELETE", `/v1/todos/${encodeURIComponent(todoId)}`);
     },
   };
 }
