@@ -101,3 +101,18 @@ def test_list_path_still_rejects_put(client):
     r = client.put("/v1/todos", headers=headers(), json={})
     assert r.status_code == 405
     assert r.json()["error"]["code"] == "METHOD_NOT_ALLOWED"
+
+
+def test_patch_same_values_is_200_and_past_due_is_accepted(client, container):
+    """KAN-13 spec 11장 W-1(같은 값도 성공), W-4(과거 날짜도 기한으로 받음)."""
+    todo = _add(container, "alice", "견적서", "2026-12-14")
+    r = client.patch(
+        f"/v1/todos/{todo.id}",
+        headers=headers(),
+        json={"title": "견적서", "due_date": "2026-12-14"},
+    )
+    assert r.status_code == 200
+    assert (r.json()["title"], r.json()["due_date"]) == ("견적서", "2026-12-14")
+    r = client.patch(f"/v1/todos/{todo.id}", headers=headers(), json={"due_date": "2020-01-01"})
+    assert r.status_code == 200
+    assert _items(client)[0]["due_date"] == "2020-01-01"
