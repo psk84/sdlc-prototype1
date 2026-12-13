@@ -29,7 +29,7 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 | 파이프라인 0.7.0 | 완료. D-4 분할 PR의 중간 PR 자동 merge, D-5 한 스프린트 여러 트랙(Gate 보고 묶음) |
 | 파이프라인 0.8.0 | 완료. 스프린트 3 회고 결정 D-6 스프린트별 사전 허락 시 마지막 PR도 agent merge, D-7 작은 범위 추가는 결정+spec 한 번에, D-8 wiki push 못 하면 `docs/wiki/` 사본. skill 복사본 `.claude/skills/` (0.8.0) |
 | 스프린트 2 (사이클 2) | 완료(2026-12-13 종료). KAN-11 경로 수준 오류 코드, KAN-13 할 일 수정·삭제(API·도구 #9, 화면 #10), KAN-16 벤치마킹(피클·Muse, 하네스 분석). 회고 결정으로 파이프라인 0.7.0 |
-| 스프린트 3 (사이클 3) | 진행 중(2026-12-13 시작). G1 확정(기획 KAN-17 → 에픽 KAN-28 스토리 KAN-29~32, 하네스 설계 KAN-22). G2 승인(spec PR #14, #15 merge). Dev: KAN-24(#16)·KAN-25(#17)·KAN-23 PR 1(#18)·KAN-28 PR 1(#20)·KAN-23 PR 2(#22) merge, KAN-23 하네스 1차 완료. KAN-28 PR 2(#23, 반복 할 일)·PR 3(#24, 화면) merge, KAN-28 완료. 회고 KAN-26 완료(HTML 브리핑 `docs/briefs/sprint3-retro.html`). Jira 스프린트 종료는 사람이. KAN-33 Allure 리포트 merge(#21): PR마다 CI 아티팩트 `allure-report`. 회고 KAN-26 |
+| 스프린트 3 (사이클 3) | 진행 중(2026-12-13 시작). G1 확정(기획 KAN-17 → 에픽 KAN-28 스토리 KAN-29~32, 하네스 설계 KAN-22). G2 승인(spec PR #14, #15 merge). Dev: KAN-24(#16)·KAN-25(#17)·KAN-23 PR 1(#18)·KAN-28 PR 1(#20)·KAN-23 PR 2(#22) merge, KAN-23 하네스 1차 완료. KAN-28 PR 2(#23, 반복 할 일)·PR 3(#24, 화면) merge, KAN-28 완료. 회고 KAN-26 완료(HTML 브리핑 `docs/briefs/sprint3-retro.html`). Jira 스프린트 종료는 사람이. KAN-33 Allure 리포트 merge(#21): PR마다 CI 아티팩트 `allure-report`. 회고 KAN-26. 종료 전 심화 벤치마킹(피클·Muse, 항목 15개, 적용 후보·수익화) `docs/planning/03-benchmark-deep.md` |
 
 테스트 236개 통과·1개 건너뜀(`uv run pytest -q -m "not ui"`, 커버리지 99%), 화면 테스트 44개(`uv run pytest -q -m ui`).
 
