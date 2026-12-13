@@ -31,7 +31,7 @@
 
 G3·G4는 조건(CI 통과, 열린 질문·결함 없음)을 채우면 자동으로 넘어가고 한 줄로 알린다. G1·G2·G5는 사람이 정한다. merge는 사람이 하거나, 사람이 지시하면 agent가 CI를 다시 확인하고 squash merge한다.
 
-| 단계 | **스프린트 3 진행 중** (Jira 스프린트 id 3, 2026-12-13 19:25 시작). 계획서 Confluence 819430. G1 묶음 확정(KAN-17 기획 PR #12, KAN-22 설계 PR #13 merge, 스토리 KAN-29~32). G2 승인(spec PR #14, #15 merge). Dev 진행: KAN-24(#16)·KAN-25(#17)·KAN-23 PR 1(#18)·KAN-28 PR 1(#20) merge. KAN-33 Allure 리포트 merge(#21, G5). KAN-23 PR 2 merge(#22, G5) → KAN-23 완료. KAN-28 PR 2 merge(#23, D-4, `caa6a49`, QA AC12 6/6, Review `docs/review/KAN-28/review.md` PR 2) → KAN-31 완료. KAN-28 PR 3 merge(#24, `9615ffd`, QA AC13 5/5, Review R-9 수정) → KAN-32·**KAN-28 완료**. 개발 PR 9개 모두 merge. **회고 KAN-26 진행 중**. 개입 8(시작, G1, G2, G5 묶음 1, Allure 결정, KAN-33 G2, KAN-33 G5, KAN-23 G5) |
+| 단계 | **스프린트 3 진행 중** (Jira 스프린트 id 3, 2026-12-13 19:25 시작). 계획서 Confluence 819430. G1 묶음 확정(KAN-17 기획 PR #12, KAN-22 설계 PR #13 merge, 스토리 KAN-29~32). G2 승인(spec PR #14, #15 merge). Dev 진행: KAN-24(#16)·KAN-25(#17)·KAN-23 PR 1(#18)·KAN-28 PR 1(#20) merge. KAN-33 Allure 리포트 merge(#21, G5). KAN-23 PR 2 merge(#22, G5) → KAN-23 완료. KAN-28 PR 2 merge(#23, D-4, `caa6a49`, QA AC12 6/6, Review `docs/review/KAN-28/review.md` PR 2) → KAN-31 완료. KAN-28 PR 3 merge(#24, `9615ffd`, QA AC13 5/5, Review R-9 수정) → KAN-32·**KAN-28 완료**. 개발 PR 9개 모두 merge. **회고 KAN-26 완료**(sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle3.md`, Confluence 852315, HTML `docs/briefs/sprint3-retro.html`). 사람이 Jira 스프린트 3 종료 예정. 개입 8(시작, G1, G2, G5 묶음 1, Allure 결정, KAN-33 G2, KAN-33 G5, KAN-23 G5) |
 | --- | --- | --- |
 | 기획 | `.claude/skills/planner/` | `docs/planning/01-policy.md`, `01-requirements.md`, Jira 에픽·스토리 |
 | Spec | `.claude/skills/spec-writer/` | `docs/specs/{에픽 키}/spec.md` |
@@ -45,9 +45,9 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 | 항목 | 값 |
 | --- | --- |
-| 갱신 | 2026-12-13 23:35 KST. KAN-28 PR 2(#23)·PR 3(#24) merge, KAN-28 완료 (클라우드 세션, 22:22 세션 교체). 사람 지시(22:27): 이번 스프린트는 이상 없으면 마지막 PR도 묻지 말고 merge, 기록은 Confluence·GitHub wiki·Notion, 회고는 HTML 브리핑으로 세 곳에 "스프린트 3 회고", Jira 스프린트 종료는 사람이 |
+| 갱신 | 2026-12-13 23:40 KST. KAN-28 PR 2(#23)·PR 3(#24) merge, KAN-28 완료, 회고 KAN-26 완료 (클라우드 세션, 22:22 세션 교체). 사람 지시(22:27): 이번 스프린트는 이상 없으면 마지막 PR도 묻지 말고 merge, 기록은 Confluence·GitHub wiki·Notion, 회고는 HTML 브리핑으로 세 곳에 "스프린트 3 회고", Jira 스프린트 종료는 사람이 |
 | 단계 | **스프린트 2 종료** (2026-12-13). 작업 모두 완료, 회고 sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle2.md`. 결과 보고서(HTML) Confluence·Notion. 테스트 236개 + 화면 45개. 개입 7 |
-| 다음 할 일 | 회고 KAN-26 → 사람이 Jira 스프린트 3 종료. wiki는 `docs/wiki/` 사본을 로컬 세션이 옮긴다(클라우드 세션 push 403). 후속 후보: KAN-28 리뷰 R-14(목록 요청 순번). 하네스 다음 증분 후보: 승인(묻기), 활동 기록 조회 API, KAN-23 리뷰 R-5·R-6 |
+| 다음 할 일 | 사람이 Jira 스프린트 3 종료, 회고 결정 D-6·D-7·D-8 답. 다음 스프린트 시작 때 개선 I-19~I-26을 파이프라인 0.7.1로. wiki는 `docs/wiki/` 사본을 로컬 세션이 옮긴다(클라우드 세션 push 403). 후속 후보: KAN-28 리뷰 R-14(목록 요청 순번). 하네스 다음 증분 후보: 승인(묻기), 활동 기록 조회 API, KAN-23 리뷰 R-5·R-6 |
 | 테스트 | main 240개 통과, 1개 건너뜀(실제 API 테스트는 키가 있을 때만), 커버리지 99%, 화면 테스트 45개(CI `ui`). PR #11 이후 CI에 `build`(이미지) 추가, main CI 성공 시 deploy 워크플로가 ECR push. QA·리뷰 문서 `docs/qa/{KAN-4,KAN-10,KAN-13}/`, `docs/review/{KAN-4,KAN-10,KAN-13}/` |
 | 에픽 | KAN-4, KAN-13 완료. 스프린트 3: **KAN-28 오늘 브리핑·다가오는 일·반복 할 일**(스토리 KAN-29~32, 기획 KAN-17 완료), **KAN-21 하네스 엔지니어링 레이어**(KAN-22 설계 완료, KAN-23 개발 1차), KAN-24 p95, KAN-25 화면 다듬기, KAN-26 회고, KAN-27 EKS 배포(PR #11, 완료) |
 | 분석 리포트 | `docs/analysis/2026-12-13-report.md` (2026-12-13, main d1632e5 기준). 코드 리뷰 높음 2건(LLM 대기 중 SQLite 잠금, 동시 전송 시 한도·seq 경쟁), 맥락 문서 점검, 제안 다음 할 일. 아직 Jira 이슈로 만들지 않음 |
