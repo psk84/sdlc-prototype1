@@ -31,7 +31,7 @@
 
 G3·G4는 조건(CI 통과, 열린 질문·결함 없음)을 채우면 자동으로 넘어가고 한 줄로 알린다. G1·G2·G5는 사람이 정한다. merge는 사람이 하거나, 사람이 지시하면 agent가 CI를 다시 확인하고 squash merge한다.
 
-| 단계 | **스프린트 2 진행 중** (Jira 스프린트 id 2). G2 승인(2026-12-13, W-1~6·SQ-1·2 기본값). **Dev PR 1** `agent/dev-KAN-13-1`: 저장소 delete, 서비스 update/delete, 도구 `update_todo`·`delete_todo`, 시스템 프롬프트 삭제 규칙, `PATCH`·`DELETE /v1/todos/{todo_id}`. 테스트 193개(커버리지 99%). 벤치마킹 PR #8(9장 하네스 분석) 사람 검토 대기. 개입 4(시작, 작업 추가, G1, G2) |
+| 단계 | **스프린트 2 진행 중** (Jira 스프린트 id 2). G2 승인(2026-12-13, W-1~6·SQ-1·2 기본값). **Dev PR 1** `agent/dev-KAN-13-1`: 저장소 delete, 서비스 update/delete, 도구 `update_todo`·`delete_todo`, 시스템 프롬프트 삭제 규칙, `PATCH`·`DELETE /v1/todos/{todo_id}`. QA AC 12/12·결함 0(G4 자동), **Review 완료, G5 대기**(PR #9, 차단·주요 0, 경미 3·제안 1, `docs/review/KAN-13/review.md`). 테스트 235개 통과(`-m "not ui"`, 커버리지 99%). 벤치마킹 PR #8(9장 하네스 분석) 사람 검토 대기. 개입 4(시작, 작업 추가, G1, G2) |
 | --- | --- | --- |
 | 기획 | `.claude/skills/planner/` | `docs/planning/01-policy.md`, `01-requirements.md`, Jira 에픽·스토리 |
 | Spec | `.claude/skills/spec-writer/` | `docs/specs/{에픽 키}/spec.md` |
@@ -45,9 +45,9 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 | 항목 | 값 |
 | --- | --- |
-| 갱신 | 2026-12-13 16:40. G2 승인 → spec PR #6·#7 merge, KAN-16 9장 심화(PR #8 검토 대기), 하네스 트랙 에픽 KAN-21(KAN-22 분석, KAN-23 개발, 다음 스프린트), Dev PR 1 작성 (로컬 세션 Orca) |
-| 단계 | **스프린트 2 진행 중** (Jira 스프린트 id 2). G2 승인(2026-12-13, W-1~6·SQ-1·2 기본값). **Dev PR 1** `agent/dev-KAN-13-1`: 저장소 delete, 서비스 update/delete, 도구 `update_todo`·`delete_todo`, 시스템 프롬프트 삭제 규칙, `PATCH`·`DELETE /v1/todos/{todo_id}`. 테스트 193개(커버리지 99%). 벤치마킹 PR #8(9장 하네스 분석) 사람 검토 대기. 개입 4(시작, 작업 추가, G1, G2) |
-| 다음 할 일 | 1) PR 1 G3 확인 → QA(S7·S8 AC + KAN-11 AC1-5 인수 테스트) → G4 → Review → G5. 2) PR 2 `agent/dev-KAN-13-2`(S9 화면, `messages.js`·정책서 8장 표·기존 문구 테스트) → G5. 3) PR #8 사람 검토 후 merge. 4) 회고 KAN-12, 스프린트 종료. 5) 스프린트 3 계획: 기능 KAN-17 + 하네스 트랙 KAN-21(KAN-22·KAN-23) 병렬 |
+| 갱신 | 2026-12-13. PR #9 Review 완료(G5 대기). 이전: 2026-12-13 16:40. G2 승인 → spec PR #6·#7 merge, KAN-16 9장 심화(PR #8 검토 대기), 하네스 트랙 에픽 KAN-21(KAN-22 분석, KAN-23 개발, 다음 스프린트), Dev PR 1 작성 (로컬 세션 Orca) |
+| 단계 | **스프린트 2 진행 중** (Jira 스프린트 id 2). G2 승인(2026-12-13, W-1~6·SQ-1·2 기본값). **Dev PR 1** `agent/dev-KAN-13-1`: 저장소 delete, 서비스 update/delete, 도구 `update_todo`·`delete_todo`, 시스템 프롬프트 삭제 규칙, `PATCH`·`DELETE /v1/todos/{todo_id}`. QA AC 12/12·결함 0(G4 자동), **Review 완료, G5 대기**(PR #9, 차단·주요 0, 경미 3·제안 1, `docs/review/KAN-13/review.md`). 테스트 235개 통과(`-m "not ui"`, 커버리지 99%). 벤치마킹 PR #8(9장 하네스 분석) 사람 검토 대기. 개입 4(시작, 작업 추가, G1, G2) |
+| 다음 할 일 | 1) PR #9 G5(사람): R-2 spec 7장 로그 문구, R-3 p95 후속 여부 결정 후 squash merge. 2) PR 2 `agent/dev-KAN-13-2`(S9 화면, `messages.js`·정책서 8장 표·기존 문구 테스트) → G5. 3) PR #8 사람 검토 후 merge. 4) 회고 KAN-12, 스프린트 종료. 5) 스프린트 3 계획: 기능 KAN-17 + 하네스 트랙 KAN-21(KAN-22·KAN-23) 병렬 |
 | 테스트 | main 159개 통과, 1개 건너뜀(실제 API 테스트는 키가 있을 때만), 커버리지 99%, 화면 테스트 24개(CI `ui`). QA `docs/qa/KAN-4/qa-report.md`, `docs/qa/KAN-10/qa-report.md`, 리뷰 `docs/review/KAN-4/review.md`, `docs/review/KAN-10/review.md` |
 | 에픽 | KAN-4 진행 중 (KAN-11 진행 중). KAN-13 할 일 수정·삭제 진행 중(S7 KAN-18, S8 KAN-19, S9 KAN-20). KAN-16 벤치마킹(KAN-13 아래), 후속 KAN-17(백로그). **KAN-21 하네스 엔지니어링 레이어**(AI 비서 핵심, 다음 스프린트부터 병렬 트랙: KAN-22 분석·설계, KAN-23 개발 1차 증분). KAN-12 회고는 에픽 밖 |
 | 분석 리포트 | `docs/analysis/2026-12-13-report.md` (2026-12-13, main d1632e5 기준). 코드 리뷰 높음 2건(LLM 대기 중 SQLite 잠금, 동시 전송 시 한도·seq 경쟁), 맥락 문서 점검, 제안 다음 할 일. 아직 Jira 이슈로 만들지 않음 |
@@ -95,7 +95,7 @@ uv run ruff check . && uv run ruff format --check .
 | 위치 | 역할 |
 | --- | --- |
 | `app/domain/` | 모델(Conversation, Message, Todo)과 도메인 에러. 프레임워크 import 금지 |
-| `app/application/` | 서비스(대화, 메시지 전송, 할 일), 포트(LlmPort, 저장소, Clock), 도구 3개, 시스템 프롬프트. 프레임워크 import 금지 |
+| `app/application/` | 서비스(대화, 메시지 전송, 할 일), 포트(LlmPort, 저장소, Clock), 도구 5개, 시스템 프롬프트. 프레임워크 import 금지 |
 | `app/adapters/inbound/http/` | FastAPI 라우터, 스키마, X-User-Id 의존성, 에러 변환, 요청 로그 |
 | `app/adapters/inbound/web/` | 웹 화면(KAN-10): `/`, `/static`, 보안 헤더, 정적 HTML·CSS·JS |
 | `app/adapters/outbound/` | SQLAlchemy 저장소·UnitOfWork, FakeLlm·AnthropicLlm, 시계 |
