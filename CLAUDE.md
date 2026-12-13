@@ -31,7 +31,7 @@
 
 G3·G4는 조건(CI 통과, 열린 질문·결함 없음)을 채우면 자동으로 넘어가고 한 줄로 알린다. G1·G2·G5는 사람이 정한다. merge는 사람이 하거나, 사람이 지시하면 agent가 CI를 다시 확인하고 squash merge한다.
 
-| 단계 | **스프린트 3 진행 중** (Jira 스프린트 id 3, 2026-12-13 19:25 시작). 계획서 Confluence 819430, Notion, wiki 스프린트-3. 시작 전 브리핑 HTML Confluence 753936. 개입 1(시작) |
+| 단계 | **스프린트 3 진행 중** (Jira 스프린트 id 3, 2026-12-13 19:25 시작). 계획서 Confluence 819430. G1 묶음 확정(KAN-17 기획 PR #12, KAN-22 설계 PR #13 merge, 스토리 KAN-29~32). **G2 묶음 검토 대기**. 개입 2(시작, G1) |
 | --- | --- | --- |
 | 기획 | `.claude/skills/planner/` | `docs/planning/01-policy.md`, `01-requirements.md`, Jira 에픽·스토리 |
 | Spec | `.claude/skills/spec-writer/` | `docs/specs/{에픽 키}/spec.md` |
@@ -45,11 +45,11 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 | 항목 | 값 |
 | --- | --- |
-| 갱신 | 2026-12-13 19:30. 스프린트 3 시작, PR #11 merge (로컬 세션 Orca) |
+| 갱신 | 2026-12-13 20:00. G1 확정, spec 4개 작성, G2 대기 (로컬 세션 Orca) |
 | 단계 | **스프린트 2 종료** (2026-12-13). 작업 모두 완료, 회고 sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle2.md`. 결과 보고서(HTML) Confluence·Notion. 테스트 236개 + 화면 45개. 개입 7 |
-| 다음 할 일 | **G1 묶음 검토 대기** (2026-12-13): KAN-17 기획 PR #12(`agent/plan-KAN-17`, POL-29~36·S10~S13·Q-8~14) + KAN-22 하네스 설계 PR #13(`agent/design-KAN-22`, DH-1~8). 검토 페이지 Confluence 819453. 승인되면 두 PR merge → KAN-28 스토리 생성 → G2 묶음(KAN-28·23·24·25 spec, 스토리마다 `docs/specs/<key>/spec.md` 별도 파일로 사람에게 링크 공유) |
+| 다음 할 일 | **G2 묶음 답 기다림** (Confluence 786632). spec PR #14(`agent/spec-KAN-28`: `docs/specs/KAN-28/spec.md`, `docs/specs/KAN-25/spec.md`), PR #15(`agent/spec-KAN-23`: `docs/specs/KAN-23/spec.md`, `docs/specs/KAN-24/spec.md`, 정책서 POL-37~39). 승인되면 두 PR merge 뒤 Dev 순서: KAN-24·KAN-25 → KAN-23 PR 1 → KAN-28 PR 1 → KAN-23 PR 2 → KAN-28 PR 2 → KAN-28 PR 3 (G2 페이지 표) |
 | 테스트 | main 240개 통과, 1개 건너뜀(실제 API 테스트는 키가 있을 때만), 커버리지 99%, 화면 테스트 45개(CI `ui`). PR #11 이후 CI에 `build`(이미지) 추가, main CI 성공 시 deploy 워크플로가 ECR push. QA·리뷰 문서 `docs/qa/{KAN-4,KAN-10,KAN-13}/`, `docs/review/{KAN-4,KAN-10,KAN-13}/` |
-| 에픽 | KAN-4, KAN-13 완료. 스프린트 3: KAN-17(벤치마킹 기능 → 요구사항), **KAN-21 하네스 엔지니어링 레이어**(KAN-22 설계, KAN-23 개발 1차), KAN-24 p95, KAN-25 화면 다듬기, KAN-26 회고, KAN-27 EKS 배포(PR #11, 완료) |
+| 에픽 | KAN-4, KAN-13 완료. 스프린트 3: **KAN-28 오늘 브리핑·다가오는 일·반복 할 일**(스토리 KAN-29~32, 기획 KAN-17 완료), **KAN-21 하네스 엔지니어링 레이어**(KAN-22 설계 완료, KAN-23 개발 1차), KAN-24 p95, KAN-25 화면 다듬기, KAN-26 회고, KAN-27 EKS 배포(PR #11, 완료) |
 | 분석 리포트 | `docs/analysis/2026-12-13-report.md` (2026-12-13, main d1632e5 기준). 코드 리뷰 높음 2건(LLM 대기 중 SQLite 잠금, 동시 전송 시 한도·seq 경쟁), 맥락 문서 점검, 제안 다음 할 일. 아직 Jira 이슈로 만들지 않음 |
 | 웹 화면 KAN-10 | 완료. PR #2 merge (75f40b1). QA AC6 7개 통과·결함 0, Review 주요 1·경미 5 수정, 제안 4 기록(R-7~R-10), RQ-1 결정으로 기획서 AC6-5 넓힘. 화면은 서버 실행 후 `http://127.0.0.1:8000/`, UI 테스트는 `uv run pytest -m ui` |
 
