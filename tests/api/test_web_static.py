@@ -142,6 +142,7 @@ def test_screen_texts_match_policy_table():
         "UNAUTHORIZED",
         "INVALID_REQUEST",
         "CONVERSATION_NOT_FOUND",
+        "TODO_NOT_FOUND",
         "DAILY_LIMIT_EXCEEDED",
         "LLM_UNAVAILABLE",
         "INTERNAL_ERROR",

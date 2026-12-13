@@ -3,8 +3,9 @@
 
 export const ERROR_MESSAGES = Object.freeze({
   UNAUTHORIZED: "사용자 ID를 확인해 주세요. 영문, 숫자, -, _ 로 64자까지 쓸 수 있어요.",
-  INVALID_REQUEST: "입력을 확인해 주세요. 메시지는 4,000자까지 보낼 수 있어요.",
+  INVALID_REQUEST: "입력을 확인해 주세요. 메시지는 4,000자, 할 일 제목은 200자까지 쓸 수 있어요.",
   CONVERSATION_NOT_FOUND: "대화를 찾을 수 없어요. 목록을 새로 고쳤어요.",
+  TODO_NOT_FOUND: "할 일을 찾을 수 없어요. 목록을 새로 고쳤어요.",
   DAILY_LIMIT_EXCEEDED: "오늘 보낼 수 있는 메시지 100개를 다 썼어요. 한국 시간 자정에 다시 쓸 수 있어요.",
   LLM_UNAVAILABLE: "비서가 지금 답할 수 없어요. 잠시 뒤 다시 보내 주세요.",
   INTERNAL_ERROR: "문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.",

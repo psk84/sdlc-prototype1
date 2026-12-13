@@ -33,7 +33,9 @@ from tests.ui.ac6_helpers import (
 pytestmark = pytest.mark.ui
 
 TEXT_UNAUTHORIZED = "사용자 ID를 확인해 주세요. 영문, 숫자, -, _ 로 64자까지 쓸 수 있어요."
-TEXT_INVALID_REQUEST = "입력을 확인해 주세요. 메시지는 4,000자까지 보낼 수 있어요."
+TEXT_INVALID_REQUEST = (
+    "입력을 확인해 주세요. 메시지는 4,000자, 할 일 제목은 200자까지 쓸 수 있어요."
+)
 TEXT_NOT_FOUND = "대화를 찾을 수 없어요. 목록을 새로 고쳤어요."
 TEXT_INTERNAL_ERROR = "문제가 생겼어요. 잠시 뒤 다시 시도해 주세요."
 NO_SELECTION_TITLE = "대화를 고르거나 새로 시작하세요"
