@@ -26,7 +26,15 @@ def test_list_and_filter(client, container, clock):
     done_items = client.get("/v1/todos?status=DONE", headers=headers()).json()["items"]
     assert [t["title"] for t in done_items] == ["a2"]
     assert done_items[0]["completed_at"] == "2026-12-12T03:00:01Z"
-    assert set(done_items[0]) == {"id", "title", "status", "due_date", "created_at", "completed_at"}
+    assert set(done_items[0]) == {
+        "id",
+        "title",
+        "status",
+        "due_date",
+        "created_at",
+        "completed_at",
+        "repeat",
+    }
 
 
 def test_invalid_status_is_400(client):

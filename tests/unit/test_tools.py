@@ -88,13 +88,15 @@ def test_unknown_tool_and_bad_args(env):
     assert out == {"items": []}
 
 
-def test_tool_names_kan13():
+def test_tool_names_kan13_kan28():
     assert [s.name for s in TOOL_SPECS] == [
         "add_todo",
         "list_todos",
         "complete_todo",
         "update_todo",
         "delete_todo",
+        "get_briefing",
+        "list_upcoming",
     ]
 
 

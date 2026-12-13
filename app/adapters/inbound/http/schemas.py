@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 
 from pydantic import BaseModel, ConfigDict, field_serializer
 
+from app.application.briefing_service import Briefing, BriefingGroup, Upcoming
 from app.domain.models import Conversation, Message, Todo
 
 
@@ -76,6 +77,11 @@ class SendMessageOut(BaseModel):
     assistant_message: MessageOut
 
 
+class RepeatOut(BaseModel):
+    kind: str
+    weekdays: list[str]
+
+
 class TodoOut(_Out):
     id: str
     title: str
@@ -83,6 +89,7 @@ class TodoOut(_Out):
     due_date: date | None
     created_at: datetime
     completed_at: datetime | None
+    repeat: RepeatOut | None = None  # KAN-28 PR 1은 항상 null (spec 5장, 11장)
 
     @field_serializer("created_at")
     def _ser_created(self, v: datetime) -> str:
@@ -106,6 +113,50 @@ class TodoOut(_Out):
 
 class TodoListOut(BaseModel):
     items: list[TodoOut]
+
+
+class BriefingGroupOut(BaseModel):
+    count: int
+    items: list[TodoOut]
+    more: int
+
+    @classmethod
+    def of(cls, g: BriefingGroup) -> BriefingGroupOut:
+        return cls(count=g.count, items=[TodoOut.of(t) for t in g.items], more=g.more)
+
+
+class BriefingRestOut(BaseModel):
+    count: int
+
+
+class BriefingOut(BaseModel):
+    """get_briefing 도구 결과와 같은 형식 (KAN-28 spec 4.3, 5장)."""
+
+    today: date
+    overdue: BriefingGroupOut
+    due_today: BriefingGroupOut
+    rest: BriefingRestOut
+
+    @classmethod
+    def of(cls, b: Briefing) -> BriefingOut:
+        return cls(
+            today=b.today,
+            overdue=BriefingGroupOut.of(b.overdue),
+            due_today=BriefingGroupOut.of(b.due_today),
+            rest=BriefingRestOut(count=b.rest_count),
+        )
+
+
+class UpcomingOut(BaseModel):
+    """대화 없는 API라 결과 상한·truncated·total이 없다 (KAN-28 spec 5장, W-7)."""
+
+    today: date
+    until: date
+    items: list[TodoOut]
+
+    @classmethod
+    def of(cls, u: Upcoming) -> UpcomingOut:
+        return cls(today=u.today, until=u.until, items=[TodoOut.of(t) for t in u.items])
 
 
 class ErrorBody(BaseModel):

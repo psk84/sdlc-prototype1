@@ -8,6 +8,8 @@ V1_CALLS = [
     ("get", "/v1/conversations/x/messages", None),
     ("post", "/v1/conversations/x/messages", {"content": "hi"}),
     ("get", "/v1/todos", None),
+    ("get", "/v1/todos/briefing", None),
+    ("get", "/v1/todos/upcoming", None),
 ]
 
 

@@ -21,7 +21,15 @@ def test_patch_title_and_clear_due(client, container):
     body = r.json()
     assert body["title"] == "새 제목"
     assert body["due_date"] == "2026-12-14"
-    assert set(body) == {"id", "title", "status", "due_date", "created_at", "completed_at"}
+    assert set(body) == {
+        "id",
+        "title",
+        "status",
+        "due_date",
+        "created_at",
+        "completed_at",
+        "repeat",
+    }
     r = client.patch(f"/v1/todos/{todo.id}", headers=headers(), json={"due_date": None})
     assert r.status_code == 200
     assert r.json()["due_date"] is None
