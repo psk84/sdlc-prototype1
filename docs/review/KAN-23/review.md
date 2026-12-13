@@ -52,3 +52,44 @@
 - PostgreSQL에서 마이그레이션 잠금과 전송 표시 경쟁은 CI에서 돌지 않는다(CI에 PostgreSQL 없음). 운영 배포 전 확인 필요.
 - R-2 (도구 시간이 마감에 안 들어감).
 - merge: squash, 제목 `KAN-23: Harness loop structure H-11 (PR 1/2) (#18)`. 중간 PR이라 D-4 조건(merge 가능, 사람 결정 없음, CI 통과, 충돌 없음)을 채우면 agent가 merge.
+
+## PR 2
+
+작성: Review Agent · 2026-12-13 · 대상: PR #22 (`agent/dev-KAN-23-2`, KAN-23 Dev PR 2/2, **마지막 PR**) · 기준: spec 5·6·7·8·10장, 정책서 POL-8·POL-17·POL-37·POL-38, 설계서 DH-2·DH-5·DH-7, QA 보고서 "PR 2"
+
+### 1. 결론
+
+**merge 가능.** 도구 레지스트리(`ToolDefinition`, 위험 등급), 정책 판단(등록 안 된 도구·판단표에 없는 도구는 거절), 결과 상한(`TOOL_RESULT_CAP`), 활동 기록(마이그레이션 0003, 요청 실패 시 "취소됨"), 90일 보관이 spec대로 들어갔다. KAN-28 도구 2개도 레지스트리와 판단표에 들어갔다. 차단·주요 지적 없음. 문서 1건(R-4)을 고쳤다. 마지막 PR이라 G5(사람 결정).
+
+시작 시점 확인: CI `test`·`ui`·`allure-report`·`build` 통과, `MERGEABLE`, base `main`.
+
+### 2. 지적
+
+| ID | 심각도 | 위치 | 근거 | 내용 | 처리 |
+| --- | --- | --- | --- | --- | --- |
+| R-4 | 경미(문서) | `CLAUDE.md` 가짜 어댑터 표 | QA 보고서 메모 | 활동 기록 읽기·넣기, 도구 거절 재현, `todo_service.add` 반환값이 PR 본문에만 있었다 | 표에 4줄 더함 |
+| R-5 | 제안 | `chat_service.py` `_release_after_failure` | POL-8 | 실패 경로에서 활동 기록 저장과 전송 표시 풀기가 한 트랜잭션이다. 기록 저장이 실패하면 표시도 못 풀어 그 사용자는 60초 동안 409를 받는다. 드문 경우이고 만료로 풀린다 | 기록만. 다음 증분에서 표시 풀기를 먼저 하거나 나눌지 검토 |
+| R-6 | 제안 | `_apply` | PR 1 R-2 후속 | 적용 단계가 전송 표시가 아직 자기 것인지 확인하지 않는다(Dev도 PR에 후속 후보로 적음). 도구 시간이 마감에 들어간다는 것은 테스트로 확인했으므로 실제 위험은 낮다 | 기록만. 후속 후보 |
+| R-7 | 제안 | 파이프라인 | 리뷰 관찰 | KAN-28 PR 2가 반복 도구를 더할 때 `DECISIONS`를 빠뜨리면 거절된다. 테스트로 막히지만 Dev 지시에 명시할 것 | KAN-28 PR 2 지시에 넣음 |
+
+### 3. 문서 대조표
+
+| spec | 결과 | 확인 |
+| --- | --- | --- |
+| 5.1 도구 정의·레지스트리 | 맞음 | 이름 중복 거부, 등록 순서대로 LLM 목록, `tools/todo_tools.py`로 이동(동작 같음) |
+| 5.2 정책 판단 | 맞음 | 모르는 도구 `UNKNOWN_TOOL`(DENY 기록), 표에 없는 도구 `TOOL_DENIED`, 실행 안 함(H-13). `delete_todo`는 ALLOW(DH-2: 묻기는 승인 기능과 함께) |
+| 5.3 활동 기록 | 맞음 | 실행 전 시도 기록 → 결과 → 성공 시 적용 트랜잭션에서 APPLIED/TARGET_MISSING/NOT_APPLICABLE, 실패 시 CANCELLED. 14개 칼럼, 입력값·본문 없음, 서버 로그에 안 씀(POL-17·38, QA 확인) |
+| 5.4 실행기·조립 | 맞음 | 조회 → 판단 → 시도 → 묶음 → 실행 → 상한 → 결과 → JSON |
+| 6 환경 변수 | 맞음 | `TOOL_RESULT_CAP=50`, `ACTIVITY_RETENTION_DAYS=90`, `.env.example` |
+| 7 로그 | 맞음 | 새 로그 없음 |
+| 8 테스트 매핑 (PR 2 몫) | 맞음 | QA: H-13~16, H-5·H-6 기록 부분 통과. Allure 리포트에 story `H-n`, KAN-23 링크로 나옴 |
+| 10 PR 분할 | 맞음 | 커밋 순서 그대로 |
+
+### 4. Dev 해석 처리
+
+모두 받아들임: 1 도구별 상한 우선, 2 `ToolContext.activity`(요청별 상태를 실행기에 두지 않음), 3 예외로 끝난 도구 `INTERNAL_ERROR`·CANCELLED, 4 보관 정리는 저장·취소 단계까지 간 전송마다, 5 대상 id·제목은 도구 결과의 할 일에서만(LLM이 지어낸 id를 저장하지 않음, POL-38), 6 TARGET_MISSING은 변경 묶음으로 찾음, 7 KAN-28 도구를 판단표에 넣음. KAN-28 리뷰 R-2(브리핑 도구가 준비 단계 날짜 사용)도 반영됨.
+
+### 5. 남은 위험과 merge
+
+- R-5, R-6(제안). PostgreSQL 동작은 CI에서 확인 못 함(PR 1과 같음).
+- merge: squash, 제목 `KAN-23: Tool registry, policy gate and activity records (PR 2/2) (#22)`. 마지막 PR → 사람 G5. merge 뒤 KAN-23 에픽(하네스 1차) 완료, KAN-21 하네스 트랙 다음 증분 후보: 승인(묻기), 활동 기록 조회 API, R-5·R-6.
