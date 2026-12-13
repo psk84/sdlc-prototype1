@@ -8,6 +8,7 @@ from fastapi import APIRouter, Query, Request, Response, status
 
 from app.adapters.inbound.http.deps import ContainerDep, UserId
 from app.adapters.inbound.http.schemas import (
+    BriefingOut,
     ConversationOut,
     ConversationPageOut,
     CreateConversationIn,
@@ -18,6 +19,7 @@ from app.adapters.inbound.http.schemas import (
     SendMessageOut,
     TodoListOut,
     TodoOut,
+    UpcomingOut,
     UpdateTodoIn,
 )
 from app.application.todo_service import UNSET, parse_status
@@ -94,6 +96,20 @@ def list_todos(
     with c.uow_factory() as uow:
         items = c.todo_service.list(uow, user_id, todo_status)
     return TodoListOut(items=[TodoOut.of(t) for t in items])
+
+
+@v1.get("/todos/briefing", response_model=BriefingOut)
+def get_briefing(user_id: UserId, c: ContainerDep) -> BriefingOut:
+    """오늘 브리핑 (KAN-28 spec 5장, POL-30). 읽기만 하고 하루 메시지 한도와 무관(POL-16)."""
+    with c.uow_factory() as uow:
+        return BriefingOut.of(c.briefing_service.briefing(uow, user_id))
+
+
+@v1.get("/todos/upcoming", response_model=UpcomingOut)
+def list_upcoming(user_id: UserId, c: ContainerDep) -> UpcomingOut:
+    """다가오는 일 (KAN-28 spec 5장, POL-32). 결과 상한 없음(W-7)."""
+    with c.uow_factory() as uow:
+        return UpcomingOut.of(c.briefing_service.upcoming(uow, user_id))
 
 
 @v1.patch("/todos/{todo_id}", response_model=TodoOut, responses={404: {"model": ErrorOut}})
