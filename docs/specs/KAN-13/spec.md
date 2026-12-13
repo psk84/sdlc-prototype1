@@ -1,4 +1,4 @@
-작성: Spec Agent · 2026-12-13 · 에픽: KAN-13 (스토리 S7 KAN-18, S8 KAN-19, S9 KAN-20) · 입력: docs/planning/01-policy.md, docs/planning/01-requirements.md (G1 확정 2026-12-13), docs/specs/KAN-4/spec.md, docs/specs/KAN-10/spec.md
+작성: Spec Agent · 2026-12-13 · 상태: G2 승인 (2026-12-13) · 에픽: KAN-13 (스토리 S7 KAN-18, S8 KAN-19, S9 KAN-20) · 입력: docs/planning/01-policy.md, docs/planning/01-requirements.md (G1 확정 2026-12-13), docs/specs/KAN-4/spec.md, docs/specs/KAN-10/spec.md
 
 이 문서는 할 일 수정·삭제(F7)의 기술 spec이다. 기존 spec(KAN-4 API, KAN-10 화면)에 **더하는 부분만** 적는다. 적지 않은 것은 기존 spec을 따른다. 원본은 repo이고 Confluence·Notion에는 사본을 둔다. 규칙의 근거는 정책서 POL-n이다.
 
@@ -221,7 +221,7 @@ Dev는 같은 동작의 단위·API 테스트(`tests/unit`, `tests/api`)를 따�
 
 ## 12. 미결 사항과 결정 기록
 
-| ID | 질문 | 기본값 |
+| ID | 질문 | 기본값 (G2 결정 2026-12-13: 모두 기본값) |
 | --- | --- | --- |
 | SQ-1 | KAN-11 AC1-5 인수 테스트를 KAN-13 PR 1에 함께 담나, 따로 PR을 만드나? | 함께 담는다. 사람 개입(G5)이 1번 줄어든다 |
 | SQ-2 | 대화로 기한을 지우는 것(`update_todo`의 `due_date: null`)을 허용하나? | 허용한다. API와 같은 규칙 |
@@ -231,3 +231,4 @@ Dev는 같은 동작의 단위·API 테스트(`tests/unit`, `tests/api`)를 따�
 | 날짜 | 내용 |
 | --- | --- |
 | 2026-12-13 | 최초 작성 (Spec Agent) |
+| 2026-12-13 | G2 승인(사람): W-1~W-6 spec대로, SQ-1 함께 담음, SQ-2 허용 |

@@ -280,3 +280,4 @@ LLM_PROVIDER=anthropic ASSISTANT_LLM_MODEL=<모델> ANTHROPIC_API_KEY=<키> uv r
 | 2026-12-12 | G5 결정: RQ-1 대화 제목 strip 유지(3장 반영). R-10 경로 오류 코드는 후속 KAN-11 |
 | 2026-12-13 | KAN-11 (G1 안 A): 4.1.1 경로 수준 오류(POL-24), AC1-4 문구 정리, AC1-5 매핑 추가. 코드 변경 없음, 테스트만 추가 |
 | 2026-12-13 | KAN-13 Dev PR 1: 4.1 `TODO_NOT_FOUND` 행을 할 일 단건 경로(`PATCH`·`DELETE /v1/todos/{id}`)와 도구 결과로 갱신 |
+| 2026-12-13 | KAN-11 G2 승인(사람): 4.1.1, AC1-5 그대로 |
