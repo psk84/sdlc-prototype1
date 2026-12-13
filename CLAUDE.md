@@ -16,7 +16,7 @@
 | Notion 페이지 | 공부 › AI › SDLC AX › prototype1 |
 | 문서 경로 | 기획 `docs/planning/`, spec `docs/specs/{에픽 키}/`, 분석 리포트 `docs/analysis/` |
 | PR 크기 기준 | 변경 400줄 안팎, 넘으면 spec의 커밋 순서대로 나눈다 |
-| skill 원본 | sdlc-ax-pipeline 0.6.0 (`.claude/skills/SOURCE.md`) |
+| skill 원본 | sdlc-ax-pipeline 0.6.1 (`.claude/skills/SOURCE.md`) |
 
 ## 1. 새 세션이 가장 먼저 할 일
 
@@ -45,7 +45,7 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 | 항목 | 값 |
 | --- | --- |
-| 갱신 | 2026-12-13 오후. 첫 사이클(PR #1, PR #2) merge, 회고 끝, skill 0.6.0 복사, 분석 리포트 추가(PR #3). 로컬 세션(Orca)이 이어받아 Jira 스프린트 기능을 켜고 사이클 2 스프린트를 준비함 |
+| 갱신 | 2026-12-13 오후. 첫 사이클(PR #1, PR #2) merge, 회고 끝, skill 0.6.0 복사, 분석 리포트 추가(PR #3). 로컬 세션(Orca)이 이어받아 Jira 스프린트 기능을 켜고 사이클 2 스프린트를 준비함. 파이프라인 0.6.1(사이클 = 스프린트, 문서 채널) 복사, GitHub wiki에 작업 지침·작업 메모리·개발 가이드 추가 |
 | 단계 | 첫 사이클 G5까지 완료. 열린 PR 없음. **스프린트 2 (사이클 2)** 준비됨(Jira 스프린트 id 2): KAN-11 경로 오류 코드 + 새 기능 KAN-13 할 일 수정·삭제(기획 KAN-14, 개발 KAN-15) + 회고 KAN-12. **사람이 시작하라고 할 때까지 시작 전**. 계획서: Confluence 852109, Notion 스프린트 2, GitHub wiki `스프린트-2` |
 | 다음 할 일 | 1) 새 세션에서 KAN-11 두 번째 사이클을 G1부터: 계획·입력·Gate·기록 위치·시작 프롬프트는 `docs/HANDOFF.md` 5장과 9장. 2) 끝나면 에픽 KAN-4 완료, 두 번째 회고(첫 회고와 같은 형식). 3) 분석 리포트 높음 2건은 사람이 정하면 이슈로. 4) 사람: GitHub 기본 브랜치를 `main`으로, 폐기 Confluence 페이지 삭제, 브랜치 정리는 요청 시 |
 | 테스트 | main 159개 통과, 1개 건너뜀(실제 API 테스트는 키가 있을 때만), 커버리지 99%, 화면 테스트 24개(CI `ui`). QA `docs/qa/KAN-4/qa-report.md`, `docs/qa/KAN-10/qa-report.md`, 리뷰 `docs/review/KAN-4/review.md`, `docs/review/KAN-10/review.md` |
@@ -60,7 +60,8 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 - skill은 sdlc-ax-pipeline 원본의 복사본이다. 고칠 일이 생기면 원본을 먼저 고치고 다시 복사한다.
 - **작업 하나가 끝날 때마다 `CLAUDE.md`(3. 현재 상태), `README.md`, 관련 `.claude/skills/` 파일을 갱신한다.** 로컬 Claude Code와 클라우드 agent 어느 쪽이 일해도 같다. 다음 세션이 이 파일만 읽고 이어갈 수 있어야 한다.
 - 브랜치: agent는 `agent/<단계>` 브랜치(예: `agent/spec`, `agent/dev-KAN-4`)에서 일한다. 문서 단계(기획, Spec)는 Gate 승인 후 main에 합치고, 코드는 PR로 올려 G5 승인 후 merge한다.
-- **사이클 = Jira 스프린트 하나.** 백로그에서 스프린트를 만들고 그 사이클의 티켓과 회고 작업을 넣는다. 사람이 시작하라고 하면 스프린트를 시작하고, 모든 작업과 회고가 끝나면 스프린트를 종료한다. KAN 보드(id 1)는 2026-12-13부터 스프린트 기능을 쓴다. 비어 있는 자동 생성 스프린트 "KAN 1 스프린트"(id 1)는 쓰지 않는다.
+- **사이클 = Jira 스프린트 하나.** 백로그에서 스프린트를 만들고 그 사이클의 티켓과 회고 작업을 넣는다. 사람이 시작하라고 하면 스프린트를 시작하고, 모든 작업과 회고가 끝나면 스프린트를 종료한다. KAN 보드(id 1)는 2026-12-13부터 스프린트 기능을 쓴다(자동 생성된 빈 스프린트는 지움). 절차는 sdlc-ax-pipeline `docs/gates.md` "사이클과 스프린트".
+- **문서 채널.** 사람이 읽는 기획·개발·파이프라인 기록은 Confluence와 Notion(같은 내용 전체)에, 개발 문서·세션 전환 지침·작업 메모리는 GitHub wiki에 둔다. 세션을 시작할 때 wiki [작업 지침](https://github.com/psk84/sdlc-prototype1/wiki/작업-지침)과 [작업 메모리](https://github.com/psk84/sdlc-prototype1/wiki/작업-메모리)를 읽고, 작업 하나가 끝나면 작업 메모리에 결정·함정을 한 줄씩 더한다.
 - 커밋 메시지는 영어 한 줄 요약 + 필요하면 본문. Jira 키를 넣는다(예: `Add spec for AI assistant MVP (KAN-4)`).
 - 비밀값(API 키 등)은 환경 변수로만 받고 repo에 넣지 않는다. `.env`는 커밋하지 않는다.
 - 특정 AI 모델 이름을 코드 기본값이나 문서에 박지 않는다. 모델은 환경 변수로 정한다.
@@ -73,6 +74,8 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 | 서비스 과제 원본 문서 | 이 repo `docs/` |
 | 서비스 과제 사본 | Confluence MFS › [2027] project › prototype1, Notion SDLC AX › prototype1, 분석 리포트는 GitHub wiki에도 |
 | 작업 관리 | Jira KAN (사이클마다 스프린트 하나) |
+| 개발 문서·세션 전환·작업 메모리 | GitHub wiki `개발-가이드`, `작업-지침`, `작업-메모리` |
+| 운영 규칙 (사이클·스프린트, 문서 채널) | Confluence SDLC 자동화 › 12. 운영 규칙 (852132), Notion SDLC AX 같은 페이지 |
 | 스프린트 계획·기록 | Confluence prototype1 폴더 › "스프린트 N (사이클 N)" 페이지와 그 하위, Notion prototype1 아래 같은 페이지, GitHub wiki `스프린트-N`(기록은 `스프린트-N-...`) |
 | 파이프라인 자체의 개선 기록 | Confluence SDLC 자동화 폴더, Jira SDLC (이 repo에는 skill만 둔다) |
 

@@ -23,7 +23,9 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 | --- | --- |
 | 1. KAN-4 API (KAN-5~9) | 완료. G1~G5, PR #1 main에 merge (2026-12-13). QA `docs/qa/KAN-4/qa-report.md`, 리뷰 `docs/review/KAN-4/review.md` |
 | 1. KAN-10 웹 화면 | 완료. G1~G5, PR #2 main에 merge (2026-12-13). QA `docs/qa/KAN-10/qa-report.md`, 리뷰 `docs/review/KAN-10/review.md` |
-| 회고와 파이프라인 0.6.0 | 완료. G3·G4 자동, 요청 시 agent merge. skill 복사본 `.claude/skills/` (0.6.0) |
+| 회고와 파이프라인 0.6.0 | 완료. G3·G4 자동, 요청 시 agent merge |
+| 파이프라인 0.6.1 | 완료. 한 사이클 = Jira 스프린트 하나, 문서 채널(wiki에 작업 지침·작업 메모리·개발 가이드). skill 복사본 `.claude/skills/` (0.6.1) |
+| 스프린트 2 (사이클 2) | 계획됨, 시작 전: KAN-11 경로 수준 오류 코드, KAN-13 할 일 수정·삭제 |
 | 2. KAN-11 정책서 경로 오류 코드 | 시작 전. 새 세션에서 G1부터, 계획은 [docs/HANDOFF.md](docs/HANDOFF.md) 5장 |
 
 테스트 159개 통과·1개 건너뜀(커버리지 99%), 화면 테스트 24개.
