@@ -39,15 +39,15 @@ G3·G4는 조건(CI 통과, 열린 질문·결함 없음)을 채우면 자동으
 | QA | `.claude/skills/qa/` | `tests/acceptance/`, `docs/qa/{에픽 키}/qa-report.md` |
 | Review | `.claude/skills/reviewer/` | 문서 대조 리뷰, `docs/review/{에픽}/review.md`, PR 리뷰(COMMENT) |
 
-Gate(G1~G5)는 사람이 승인한다. 승인 전에는 다음 단계를 시작하지 않는다.
+G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작하지 않는다. G3·G4는 0.6.0부터 `docs/gates.md`(파이프라인 repo)의 자동 조건을 모두 채울 때만 넘어가고, 못 채우면 멈추고 묻는다. merge는 사람이 하거나 사람이 "merge해줘"라고 할 때 agent가 CI를 다시 확인하고 squash merge한다.
 
 ## 3. 현재 상태
 
 | 항목 | 값 |
 | --- | --- |
-| 갱신 | 2026-12-13, PR #1·PR #2 모두 main에 merge, KAN-10 완료. 프로젝트 분석 리포트 추가 (`docs/analysis/2026-12-13-report.md`) |
-| 단계 | 첫 사이클 G5까지 완료. KAN-4 API (PR #1, 6bb61b1)와 웹 화면 KAN-10 (PR #2, 75f40b1)이 main에 squash merge됨 (2026-12-13). 열린 PR 없음 |
-| 다음 할 일 | 1) KAN-11(정책서 8장 경로 수준 오류 코드 검토, `docs/review/KAN-4/review.md` R-10)을 기획 skill 범위 변경 절차(8-1)로 G1부터 진행, 끝나면 에픽 KAN-4 완료. 2) 사이클 회고와 skill 보강은 끝남(회고 Confluence 753741, skill 0.6.0). 3) 사람이 하라고 할 때 merge된 `agent/*` 브랜치 정리. 4) GitHub 기본 브랜치를 `agent/planner`에서 `main`으로 바꾸기(사람) |
+| 갱신 | 2026-12-13 오후. 첫 사이클(PR #1, PR #2) merge, 회고 끝, skill 0.6.0 복사, 분석 리포트 추가(PR #3). KAN-11 두 번째 사이클은 새 세션으로 넘김 |
+| 단계 | 첫 사이클 G5까지 완료. 열린 PR 없음. 두 번째 사이클(KAN-11)은 아직 시작 전, Jira 해야 할 일 |
+| 다음 할 일 | 1) 새 세션에서 KAN-11 두 번째 사이클을 G1부터: 계획·입력·Gate·기록 위치·시작 프롬프트는 `docs/HANDOFF.md` 5장과 9장. 2) 끝나면 에픽 KAN-4 완료, 두 번째 회고(첫 회고와 같은 형식). 3) 분석 리포트 높음 2건은 사람이 정하면 이슈로. 4) 사람: GitHub 기본 브랜치를 `main`으로, 폐기 Confluence 페이지 삭제, 브랜치 정리는 요청 시 |
 | 테스트 | main 159개 통과, 1개 건너뜀(실제 API 테스트는 키가 있을 때만), 커버리지 99%, 화면 테스트 24개(CI `ui`). QA `docs/qa/KAN-4/qa-report.md`, `docs/qa/KAN-10/qa-report.md`, 리뷰 `docs/review/KAN-4/review.md`, `docs/review/KAN-10/review.md` |
 | 에픽 | KAN-4 진행 중 (스토리 KAN-5~10 완료, 작업 KAN-11 해야 할 일) |
 | 분석 리포트 | `docs/analysis/2026-12-13-report.md` (2026-12-13, main d1632e5 기준). 코드 리뷰 높음 2건(LLM 대기 중 SQLite 잠금, 동시 전송 시 한도·seq 경쟁), 맥락 문서 점검, 제안 다음 할 일. 아직 Jira 이슈로 만들지 않음 |
