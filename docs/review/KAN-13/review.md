@@ -90,3 +90,12 @@ QA 시점 231 passed에 Review 테스트 실행 4건(함수 3개)을 더해 235.
 2. **R-3**: p95 측정을 후속 티켓으로 둘지(권장) 또는 PR 1에 넣을지.
 3. merge 방법: squash 권장. 제목 `KAN-13: Todo update/delete API and assistant tools (PR 1) (#9)` 형식. 쌓인 PR 아님.
 4. merge 뒤: KAN-18·KAN-19·KAN-11 Jira 완료 전환과 merge 커밋 코멘트, main 기준 `CLAUDE.md`·`README.md` 상태 갱신, PR 2 `agent/dev-KAN-13-2`를 main에서 시작.
+
+## G5 결정 (2026-12-13, 사람)
+
+| 항목 | 결정 |
+| --- | --- |
+| R-2 | spec 7장을 코드에 맞춘다(라우트 틀, id 없음). 코드는 그대로 |
+| R-3 | p95 측정은 후속 작업 KAN-24(백로그, `next-sprint`) |
+| merge | squash merge ("제안대로 진행" 지시) |
+

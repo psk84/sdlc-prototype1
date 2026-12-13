@@ -164,7 +164,7 @@ def delete(self, uow, user_id: str, todo_id: object) -> Todo   # 지운 할 일(
 
 ## 7. 로그 (POL-17)
 
-새 경로도 기존 요청 로그를 그대로 쓴다: `method`, `path`(예: `/v1/todos/0b6c…`, 할 일 id 포함), `status`, `duration_ms`, `error_code`. 할 일 제목과 기한은 남기지 않는다. 도구 실행은 기존처럼 로그에 도구 이름만 남는다.
+새 경로도 기존 요청 로그를 그대로 쓴다: `method`, `path`(라우트 틀 `/v1/todos/{todo_id}`, 할 일 id는 남기지 않음. 기존 경로와 같은 방식, G5 R-2), `status`, `duration_ms`, `error_code`. 할 일 제목과 기한은 남기지 않는다. 도구 실행은 기존처럼 로그에 도구 이름만 남는다.
 
 ## 8. AC → 테스트 매핑
 
@@ -232,3 +232,4 @@ Dev는 같은 동작의 단위·API 테스트(`tests/unit`, `tests/api`)를 따�
 | --- | --- |
 | 2026-12-13 | 최초 작성 (Spec Agent) |
 | 2026-12-13 | G2 승인(사람): W-1~W-6 spec대로, SQ-1 함께 담음, SQ-2 허용 |
+| 2026-12-13 | G5 결정(사람): 7장 로그 `path`를 코드에 맞춰 라우트 틀로 고침(R-2). p95 측정은 후속 KAN-24(R-3) |
