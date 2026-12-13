@@ -1,6 +1,6 @@
 ---
 name: reviewer
-version: 0.4.0
+version: 0.5.0
 source: sdlc-ax-pipeline/skills/reviewer
 description: SDLC 파이프라인 5단계 Review Agent(회사 역할: 시니어 리뷰어). G4 통과(자동 또는 승인) 후 기획서·정책서·spec·QA 보고서를 기준으로 Dev PR을 리뷰하고, 지적은 Dev에 되돌리고, 문서 질문은 문서 담당에게 넘긴 뒤 G5(Merge) Gate에서 멈춘다. merge는 사람이 하거나, 사람이 지시하면 agent가 CI를 다시 확인하고 한다.
 ---
@@ -66,6 +66,7 @@ Review는 코드와 테스트를 모두 읽는다. 다만 판단 기준은 문�
    - 지시를 받으면 PR head의 CI가 모두 통과했는지, 충돌이 없는지(mergeable) 다시 확인한다. 하나라도 아니면 merge하지 않고 보고한다.
    - squash merge한다(커밋 제목 `{키}: {제목} (#{PR 번호})`). 쌓인 PR이면 4장 8번의 순서를 따른다.
    - (0.7.0, D-4) 이 PR이 spec PR 분할 계획의 **마지막이 아닌 PR**이고, 결론이 "merge 가능", 사람 결정 항목 없음, CI 통과·충돌 없음이면 사람 지시 없이 squash merge하고 한 줄로 알린다(`docs/gates.md` "중간 PR 자동 merge"). 마지막 PR이나 조건을 못 채운 PR은 멈추고 G5 보고.
+   - (0.8.0, D-6) 마지막 PR이라도 사람이 **이번 스프린트에** 사전 허락을 했고(서비스 `CLAUDE.md` "D-6 사전 허락: 켜짐"과 사람의 말을 확인), 위 조건에 QA 결함 0까지 채우면 squash merge하고 한 줄로 알린다(`docs/gates.md` "마지막 PR 사전 허락 merge"). 지난 스프린트의 허락은 쓰지 않는다. 허락이 없거나 조건이 빠지면 멈추고 G5 보고.
    - merge 뒤: Jira 스토리를 완료로 옮기고 merge 커밋을 코멘트로 남긴다. main 기준으로 `CLAUDE.md`·`README.md` 상태를 갱신한다(repo 규칙이 허용하면 main에 문서만 커밋, 아니면 작은 PR). 브랜치 삭제는 사람이 요청할 때만 한다.
 
 ## 5. 문서 정리 규칙

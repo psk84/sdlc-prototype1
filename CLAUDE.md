@@ -16,7 +16,8 @@
 | Notion 페이지 | 공부 › 27년도 공부 › AI › SDLC AX › prototype1 |
 | 문서 경로 | 기획 `docs/planning/`, spec `docs/specs/{에픽 키}/`, 분석 리포트 `docs/analysis/` |
 | PR 크기 기준 | 변경 400줄 안팎, 넘으면 spec의 커밋 순서대로 나눈다 |
-| skill 원본 | sdlc-ax-pipeline 0.7.0 (`.claude/skills/SOURCE.md`) |
+| skill 원본 | sdlc-ax-pipeline 0.8.0 (`.claude/skills/SOURCE.md`) |
+| D-6 사전 허락 | **꺼짐** (스프린트 3에서만 켜졌음, 22:27 사람 지시). 다음 스프린트는 시작 때 사람에게 새로 묻는다 (gates.md "마지막 PR 사전 허락 merge") |
 
 ## 1. 새 세션이 가장 먼저 할 일
 
@@ -47,7 +48,7 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 | --- | --- |
 | 갱신 | 2026-12-13 23:40 KST. KAN-28 PR 2(#23)·PR 3(#24) merge, KAN-28 완료, 회고 KAN-26 완료 (클라우드 세션, 22:22 세션 교체). 사람 지시(22:27): 이번 스프린트는 이상 없으면 마지막 PR도 묻지 말고 merge, 기록은 Confluence·GitHub wiki·Notion, 회고는 HTML 브리핑으로 세 곳에 "스프린트 3 회고", Jira 스프린트 종료는 사람이 |
 | 단계 | **스프린트 2 종료** (2026-12-13). 작업 모두 완료, 회고 sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle2.md`. 결과 보고서(HTML) Confluence·Notion. 테스트 236개 + 화면 45개. 개입 7 |
-| 다음 할 일 | 사람이 Jira 스프린트 3 종료, 회고 결정 D-6·D-7·D-8 답. 다음 스프린트 시작 때 개선 I-19~I-26을 파이프라인 0.7.1로. wiki는 `docs/wiki/` 사본을 로컬 세션이 옮긴다(클라우드 세션 push 403). 후속 후보: KAN-28 리뷰 R-14(목록 요청 순번). 하네스 다음 증분 후보: 승인(묻기), 활동 기록 조회 API, KAN-23 리뷰 R-5·R-6 |
+| 다음 할 일 | 사람이 Jira 스프린트 3 종료. 회고 결정 D-6·D-7·D-8은 채택(23:42 "셋 다 예", 파이프라인 0.8.0). 다음 스프린트 시작 때 개선 I-19~I-26을 파이프라인 0.8.1로 넣고, D-6 사전 허락을 묻는다. wiki는 `docs/wiki/` 사본을 로컬 세션이 옮긴다(클라우드 세션 push 403). 후속 후보: KAN-28 리뷰 R-14(목록 요청 순번). 하네스 다음 증분 후보: 승인(묻기), 활동 기록 조회 API, KAN-23 리뷰 R-5·R-6 |
 | 테스트 | main 240개 통과, 1개 건너뜀(실제 API 테스트는 키가 있을 때만), 커버리지 99%, 화면 테스트 45개(CI `ui`). PR #11 이후 CI에 `build`(이미지) 추가, main CI 성공 시 deploy 워크플로가 ECR push. QA·리뷰 문서 `docs/qa/{KAN-4,KAN-10,KAN-13}/`, `docs/review/{KAN-4,KAN-10,KAN-13}/` |
 | 에픽 | KAN-4, KAN-13 완료. 스프린트 3: **KAN-28 오늘 브리핑·다가오는 일·반복 할 일**(스토리 KAN-29~32, 기획 KAN-17 완료), **KAN-21 하네스 엔지니어링 레이어**(KAN-22 설계 완료, KAN-23 개발 1차), KAN-24 p95, KAN-25 화면 다듬기, KAN-26 회고, KAN-27 EKS 배포(PR #11, 완료) |
 | 분석 리포트 | `docs/analysis/2026-12-13-report.md` (2026-12-13, main d1632e5 기준). 코드 리뷰 높음 2건(LLM 대기 중 SQLite 잠금, 동시 전송 시 한도·seq 경쟁), 맥락 문서 점검, 제안 다음 할 일. 아직 Jira 이슈로 만들지 않음 |

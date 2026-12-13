@@ -8,7 +8,7 @@
 
 ### 0-1. 한 줄 요약
 
-스프린트 3 개발 PR 9개가 모두 merge됐다. 22:15에 KAN-28 PR 2 개발 도중 멈췄고, 22:22에 클라우드 세션이 이어받아 **PR 2를 #23으로 merge(23:00, `caa6a49`)하고 PR 3를 #24로 merge(23:24, `9615ffd`)했다. KAN-28 에픽 완료.** 회고 KAN-26 완료(23:40): 원본 sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle3.md`, HTML 브리핑 `docs/briefs/sprint3-retro.html`, Confluence 852315, Notion SDLC AX › 스프린트 3 회고. 사람 결정 대기: D-6·D-7·D-8, 개선 I-19~I-26은 다음 스프린트 시작 때 0.7.1로. 클라우드 세션은 GitHub wiki에 push할 권한이 없어(403) wiki 사본을 `docs/wiki/`에 두었다. 로컬 세션이 wiki에 옮긴다. 사람이 이번 스프린트에 한해 "이상이 없으면 마지막 PR도 묻지 말고 merge"하라고 했다(22:27). Jira 스프린트 3 종료는 사람이 직접 한다.
+스프린트 3 개발 PR 9개가 모두 merge됐다. 22:15에 KAN-28 PR 2 개발 도중 멈췄고, 22:22에 클라우드 세션이 이어받아 **PR 2를 #23으로 merge(23:00, `caa6a49`)하고 PR 3를 #24로 merge(23:24, `9615ffd`)했다. KAN-28 에픽 완료.** 회고 KAN-26 완료(23:40): 원본 sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle3.md`, HTML 브리핑 `docs/briefs/sprint3-retro.html`, Confluence 852315, Notion SDLC AX › 스프린트 3 회고. 회고 결정 D-6·D-7·D-8은 23:42 "셋 다 예"로 채택, 파이프라인 0.8.0으로 반영하고 복사했다. 개선 I-19~I-26은 다음 스프린트 시작 때 0.8.1로. D-6 사전 허락은 스프린트 3에서만 켜졌고 다음 스프린트는 새로 묻는다. 클라우드 세션은 GitHub wiki에 push할 권한이 없어(403) wiki 사본을 `docs/wiki/`에 두었다. 로컬 세션이 wiki에 옮긴다. 사람이 이번 스프린트에 한해 "이상이 없으면 마지막 PR도 묻지 말고 merge"하라고 했다(22:27). Jira 스프린트 3 종료는 사람이 직접 한다.
 
 ### 0-2. 스프린트 3 진행표
 
@@ -105,7 +105,7 @@ Jira 스프린트 id 3, 시작 2026-12-13 19:25 KST. 계획서 Confluence 819430
 | 스프린트 2 (사이클 2) | **종료** (Jira 스프린트 id 2, closed). KAN-11 경로 수준 오류 코드(PR #4, #6), KAN-13 할 일 수정·삭제(기획 #5, spec #7, API·도구 #9, 화면 #10), KAN-16 벤치마킹(#8). 회고 KAN-12 완료 |
 | 결과 보고서 | HTML. Confluence 753904(첨부 `sprint2-report.html`), Notion 사본(HTML 미리보기), claude.ai 페이지(소유자 전용) |
 | 회고 | sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle2.md`, Confluence 753869, Notion 사본. 2시간 22분, 스프린트 중 개입 6번(+ 회고 결정 1번) |
-| 파이프라인 | sdlc-ax-pipeline **0.7.0** (b751885). prototype1 `.claude/skills/` 복사본 0.7.0 (bf3dbb2) |
+| 파이프라인 | sdlc-ax-pipeline **0.8.0** (e9597c8). prototype1 `.claude/skills/` 복사본 0.8.0 |
 | main | bf3dbb2. 테스트 단위·API 236개 통과(1개 건너뜀: 실제 API 키 필요), 커버리지 99%, 화면 테스트 45개(CI `ui`) |
 | Jira 완료 | KAN-4, 11~16, 18~20 |
 | Jira 백로그 | KAN-17 벤치마킹 기능 → 개발 요구사항, **KAN-21 하네스 에픽**(KAN-22 분석·설계, KAN-23 개발 1차), KAN-24 p95 측정, KAN-25 화면 다듬기(R-7·R-9·R-10) |
