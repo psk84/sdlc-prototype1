@@ -176,3 +176,11 @@ uv run ruff format --check .             # 82 files already formatted
 3. **R-8·R-9**: 후속 티켓(같은 에픽)으로 둘지, 기록만 할지.
 4. merge 방법: squash 권장. 제목 `KAN-13: Todo edit/delete in screen (PR 2) (#10)` 형식. 쌓인 PR 아님.
 5. merge 뒤: KAN-20 완료 전환과 merge 커밋 코멘트, 에픽 KAN-13 완료 여부 판단, main 기준 `CLAUDE.md`·`README.md` 상태 갱신.
+
+## G5 결정 (PR 2, 2026-12-13, 사람 "제안대로")
+
+| 항목 | 결정 |
+| --- | --- |
+| R-8 | merge 전에 고침: 날짜를 덜 입력하면(`validity.badInput`) 요청 없이 `INVALID_REQUEST` 문구, 입력 유지. 테스트 `test_partial_due_date_is_rejected_not_cleared`(옛 코드에서 실패 확인) |
+| R-7, R-9, R-10 | 후속 작업 하나로 묶음(백로그) |
+| merge | squash merge |

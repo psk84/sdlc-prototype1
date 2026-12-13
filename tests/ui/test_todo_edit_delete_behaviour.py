@@ -188,3 +188,24 @@ def test_reload_failure_after_delete_removes_row(page: Page, live_server):
     kept = page.locator(f'#todo-list li.todo[data-id="{ids["남길 일"]}"]')
     expect(kept.locator('button[data-action="edit"]')).to_be_enabled()
     assert [t["title"] for t in api_todos(live_server.url)] == ["남길 일"]
+
+
+def test_partial_due_date_is_rejected_not_cleared(page: Page, live_server):
+    container = live_server.app.state.container
+    with container.uow_factory() as uow:
+        container.todo_service.add(uow, USER_ID, "기한 있는 일", "2026-12-20")
+        uow.commit()
+    enter_user_id(page, live_server.url)
+    sent = []
+    page.on("request", lambda r: sent.append(r) if _patch_or_delete(r) else None)
+    row = page.locator("#todo-list li.todo").first
+    row.locator('button[data-action="edit"]').click()
+    due = row.locator('input[name="due_date"]')
+    due.focus()
+    page.keyboard.press("Backspace")  # 한 칸(월/일/연)만 지워 덜 입력된 날짜를 만든다
+    assert due.evaluate("el => el.validity.badInput") is True
+    row.locator('button[data-action="save"]').click()
+    expect(page.locator("#todo-notice")).to_be_visible()
+    expect(row.locator('input[name="due_date"]')).to_be_visible()
+    assert sent == []
+    assert api_todos(live_server.url)[0]["due_date"] == "2026-12-20"

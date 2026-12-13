@@ -325,9 +325,11 @@ async function runTodoAction(row, work, { deletes = false } = {}) {
 
 function saveTodo(row, todo) {
   const title = row.querySelector('input[name="title"]').value.trim();
-  const due = row.querySelector('input[name="due_date"]').value || null;
+  const dueInput = row.querySelector('input[name="due_date"]');
+  const due = dueInput.value || null;
   const length = [...title].length;
-  if (length === 0 || length > MAX_TODO_TITLE_CHARS) {
+  // 날짜를 덜 입력하면 value가 ""라 "기한 없음"으로 오인한다. badInput이면 막는다 (Review R-8).
+  if (length === 0 || length > MAX_TODO_TITLE_CHARS || dueInput.validity.badInput) {
     showTodoNotice(messageFor("INVALID_REQUEST")); // 요청 없이, 입력값 유지 (AC9-3)
     return;
   }
