@@ -6,7 +6,7 @@
 
 | 시각 | 단계 | 내용 | 근거 |
 | --- | --- | --- | --- |
-| 19:19 | 준비 | 스프린트 3 계획 브리핑(HTML) 작성, Confluence 753936 첨부. 사본 `docs/reports/sprint3-brief.html` | HANDOFF 8장 |
+| 19:19 | 준비 | 스프린트 3 계획 브리핑(HTML) 작성, Confluence 753936 첨부. 사본 `docs/briefs/sprint3-brief.html` | HANDOFF 8장 |
 | 19:25 | **개입 1: 시작** | 사람 "시작하자". Jira 스프린트 3(id 3) 생성·시작. 다른 세션의 PR #11(EKS 배포)을 KAN-27로 merge | #11, 커밋 19:27 |
 | 19:33~19:44 | 기획·설계 | KAN-17 기획(F8~F10, S10~S13, POL-29~36), KAN-22 하네스 설계서. 스토리 KAN-29~32 | #12, #13 |
 | 19:37~20:05 | **개입 2: G1 묶음** | "제안대로" (설계 DH-1~DH-8 기본값) | 커밋 20:05 |
@@ -38,7 +38,7 @@
 | QA 보고서 | `docs/qa/<키>/qa-report.md` (KAN-23은 PR 1·PR 2 절, KAN-28은 PR 1 절) |
 | 리뷰 보고서 | `docs/review/<키>/review.md` |
 | 성능 기준 | `docs/perf/README.md` |
-| 계획 브리핑 | `docs/reports/sprint3-brief.html` |
+| 계획 브리핑 | `docs/briefs/sprint3-brief.html` |
 
 ## 3. 할 일
 
