@@ -45,9 +45,9 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 | 항목 | 값 |
 | --- | --- |
-| 갱신 | 2026-12-13 15:09. 스프린트 2 시작(15:04), GitHub main 보호·merge 뒤 브랜치 자동 삭제 설정, KAN-11·KAN-13 기획안을 브랜치에 쓰고 G1 보고 (로컬 세션 Orca) |
-| 단계 | **스프린트 2 (사이클 2) 진행 중** (Jira 스프린트 id 2, 2026-12-13 15:04 시작). **G1 대기**: KAN-11 `agent/plan-KAN-11`(안 A 추천: POL-24, AC1-4 좁힘, AC1-5), KAN-13 `agent/plan-KAN-13`(F7, S7~S9, POL-25~28, Q-5~7 기본값). 검토 페이지 Confluence 786543 + Notion 사본, wiki `스프린트-2-기록-1-기획`. 계획서 Confluence 852109. **KAN-16**(KAN-13 아래 벤치마킹 기획: 피클·Muse 기능 분석, 이번 스프린트는 개발 없음, 검토는 G2 보고에 묶음) 추가, 다음 스프린트 후보 KAN-17(백로그). 회고 KAN-12. 개입 횟수 지금까지 2(시작 지시, 작업 추가) |
-| 다음 할 일 | 1) 사람 G1 결정을 받으면: 두 plan 브랜치를 PR로 merge(KAN-11 먼저, KAN-13은 그 위로 rebase. main 보호: CI test·ui 필수), KAN-13 아래 스토리 S7~S9 생성·스프린트 2 추가·추적표 키 채우기, Confluence·Notion 정책서·기획서 사본 반영. 2) Spec(KAN-11은 KAN-4 spec 4.1, KAN-13은 `docs/specs/KAN-13/spec.md`) → G2 한 번에. 3) Dev·QA·Review → G5. 4) 회고 KAN-12, 스프린트 종료. 5) 사람: GitHub 기본 브랜치를 `main`으로 |
+| 갱신 | 2026-12-13 15:31. G1 승인 → 기획 PR #4·#5 merge, 스토리 KAN-18~20, Spec 두 브랜치와 KAN-16 벤치마킹 기획서 작성, G2 보고 (로컬 세션 Orca) |
+| 단계 | **스프린트 2 진행 중** (Jira 스프린트 id 2). **G2 대기**: KAN-11 `agent/spec-KAN-11`(KAN-4 spec 4.1.1, AC1-5), KAN-13 `agent/spec-KAN-13`(`docs/specs/KAN-13/spec.md`, PR 2개 계획, W-1~6, SQ-1·2), KAN-16 `agent/plan-KAN-16`(`docs/planning/02-benchmark.md`, 다음 스프린트 추천 B-3·B-1·B-2). 검토 페이지 Confluence 753814. 스토리 S7 KAN-18, S8 KAN-19, S9 KAN-20. 개입 3(시작, 작업 추가, G1) |
+| 다음 할 일 | 1) 사람 G2 결정 → spec 두 브랜치·벤치마킹 브랜치 PR merge, KAN-4 spec 사본(Confluence 819235·Notion)에 4.1.1 반영. 2) Dev PR 1 `agent/dev-KAN-13-1`(S7·S8 + KAN-11 AC1-5 인수 테스트) → G3·G4 자동 → Review → G5. 3) PR 2 `agent/dev-KAN-13-2`(S9 화면, `messages.js`·정책서 8장 표·기존 문구 테스트) → G5. 4) 회고 KAN-12, 스프린트 종료. 5) 사람: GitHub 기본 브랜치를 `main`으로 |
 | 테스트 | main 159개 통과, 1개 건너뜀(실제 API 테스트는 키가 있을 때만), 커버리지 99%, 화면 테스트 24개(CI `ui`). QA `docs/qa/KAN-4/qa-report.md`, `docs/qa/KAN-10/qa-report.md`, 리뷰 `docs/review/KAN-4/review.md`, `docs/review/KAN-10/review.md` |
 | 에픽 | KAN-4 진행 중 (스토리 KAN-5~10 완료, 작업 KAN-11 해야 할 일). KAN-13 할 일 수정·삭제(로드맵 R3) 해야 할 일, 스토리는 G1 뒤 생성. KAN-12(사이클 2 회고)는 에픽 밖 |
 | 분석 리포트 | `docs/analysis/2026-12-13-report.md` (2026-12-13, main d1632e5 기준). 코드 리뷰 높음 2건(LLM 대기 중 SQLite 잠금, 동시 전송 시 한도·seq 경쟁), 맥락 문서 점검, 제안 다음 할 일. 아직 Jira 이슈로 만들지 않음 |
