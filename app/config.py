@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     root_path: str = ""
     # 사용자별 전송 표시 만료 (KAN-23 spec 4.2, POL-39). LLM 마감보다 길어야 한다.
     send_lease_seconds: float = 60.0
+    # 목록 도구 결과 상한 (KAN-23 spec 5.1, DH-7)
+    tool_result_cap: int = Field(default=50, ge=1)
+    # 도구 활동 기록 보관 일수 (KAN-23 spec 5.3, DH-5)
+    activity_retention_days: int = Field(default=90, ge=1)
 
     @model_validator(mode="after")
     def _lease_longer_than_llm_timeout(self) -> Settings:

@@ -84,3 +84,29 @@ class SendLeaseRow(Base):
     user_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     lease_id: Mapped[str] = mapped_column(String(36), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+
+
+class ActivityRecordRow(Base):
+    """도구 활동 기록 (KAN-23 spec 5.3, POL-38, 0003_activity_records).
+
+    대화 FK는 없다(W-7): 대화가 지워지는 기능이 생겨도 기록은 남는다.
+    """
+
+    __tablename__ = "activity_records"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    conversation_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    request_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    tool_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    risk: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    decision: Mapped[str] = mapped_column(String(8), nullable=False)
+    target_todo_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    target_title: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    result_code: Mapped[str] = mapped_column(String(32), nullable=False)
+    state: Mapped[str] = mapped_column(String(16), nullable=False)
+    attempted_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+    finalized_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+
+    __table_args__ = (Index("ix_activity_user_attempted", "user_id", "attempted_at"),)

@@ -5,9 +5,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from app.domain.models import Conversation, Message, Todo, TodoStatus
+
+if TYPE_CHECKING:
+    from app.application.harness.activity import ActivityRecord
 
 # ---- LLM ----
 
@@ -114,11 +117,22 @@ class SendLeaseRepository(Protocol):
     def release(self, user_id: str, lease_id: str) -> None: ...
 
 
+class ActivityRepository(Protocol):
+    """도구 활동 기록 (KAN-23 spec 5.3, POL-38)."""
+
+    def add_many(self, records: Sequence[ActivityRecord]) -> None: ...
+
+    def delete_older_than(self, user_id: str, cutoff: datetime) -> int:
+        """그 사용자의 `attempted_at < cutoff` 기록을 지우고 지운 수를 돌려준다."""
+        ...
+
+
 class UnitOfWork(Protocol):
     conversations: ConversationRepository
     messages: MessageRepository
     todos: TodoRepository
     send_leases: SendLeaseRepository
+    activities: ActivityRepository
 
     def __enter__(self) -> UnitOfWork: ...
 

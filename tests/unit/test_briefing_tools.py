@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime
 
 import pytest
@@ -10,9 +9,9 @@ import pytest
 from app.adapters.outbound.clock import FixedClock
 from app.adapters.outbound.persistence.migrate import run_migrations
 from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
-from app.application.assistant_tools import TOOL_RESULT_ITEMS_MAX, TOOL_SPECS, AssistantTools
-from app.application.ports import ToolCall
+from app.application.harness.registry import DEFAULT_RESULT_CAP
 from app.application.todo_service import TodoService
+from tests.unit.tool_helpers import ToolRunner, make_executor, tool_specs
 
 
 @pytest.fixture
@@ -20,27 +19,23 @@ def env():
     engine = build_engine("sqlite://")
     run_migrations(engine)
     clock = FixedClock(datetime(2026, 12, 13, 1, 0, tzinfo=UTC))
-    tools = AssistantTools(TodoService(clock))
-    yield SqlUnitOfWorkFactory(engine), tools, clock
+    runner = ToolRunner(SqlUnitOfWorkFactory(engine), make_executor(TodoService(clock)), clock)
+    yield runner, clock
     engine.dispose()
 
 
 def run(env, name, args=None, user="a"):
-    uow_factory, tools, _ = env
-    with uow_factory() as uow:
-        out = json.loads(tools.execute(uow, user, ToolCall("c", name, args or {})))
-        uow.commit()
-    return out
+    return env[0](user, name, args or {})
 
 
 def add(env, title, due=None, user="a"):
     todo = run(env, "add_todo", {"title": title, "due_date": due}, user)["todo"]
-    env[2].advance(seconds=1)
+    env[1].advance(seconds=1)
     return todo
 
 
 def test_new_tools_take_no_input():
-    specs = {s.name: s for s in TOOL_SPECS}
+    specs = {s.name: s for s in tool_specs()}
     for name in ("get_briefing", "list_upcoming"):
         assert specs[name].input_schema == {"type": "object", "properties": {}}
         assert specs[name].description
@@ -87,17 +82,17 @@ def test_list_upcoming_result_shape(env):
 
 
 def test_list_upcoming_caps_at_fifty(env):
-    for i in range(TOOL_RESULT_ITEMS_MAX + 2):
+    for i in range(DEFAULT_RESULT_CAP + 2):
         add(env, f"할 일 {i}", "2026-12-15")
     out = run(env, "list_upcoming")
-    assert len(out["items"]) == TOOL_RESULT_ITEMS_MAX == 50
+    assert len(out["items"]) == DEFAULT_RESULT_CAP == 50
     assert out["items"][0]["title"] == "할 일 0"  # 같은 기한은 먼저 만든 순
     assert out["truncated"] is True
     assert out["total"] == 52
 
 
 def test_list_upcoming_exactly_fifty_is_not_truncated(env):
-    for i in range(TOOL_RESULT_ITEMS_MAX):
+    for i in range(DEFAULT_RESULT_CAP):
         add(env, f"할 일 {i}", "2026-12-15")
     out = run(env, "list_upcoming")
     assert (len(out["items"]), out["truncated"], out["total"]) == (50, False, 50)

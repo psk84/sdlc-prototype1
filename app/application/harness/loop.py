@@ -10,10 +10,13 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from app.application.ports import LlmMessage, LlmPort, ToolCall, ToolSpec, UnitOfWork
 from app.domain.errors import LlmUnavailableError
+
+if TYPE_CHECKING:
+    from app.application.harness.activity import ActivityLog
 
 MAX_TOOL_ROUNDS = 5
 
@@ -24,6 +27,8 @@ class ToolContext:
     conversation_id: str
     uow: UnitOfWork  # 루프에서는 StagedUnitOfWork
     today: date
+    # 요청 하나의 활동 기록 (KAN-23 spec 5.3). 없으면 기록하지 않는다(도구 단위 테스트).
+    activity: ActivityLog | None = None
 
 
 @dataclass

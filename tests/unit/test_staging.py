@@ -170,7 +170,7 @@ def test_changes_are_grouped_per_tool_call(env):
     ]
 
 
-@pytest.mark.parametrize("name", ["conversations", "messages", "send_leases"])
+@pytest.mark.parametrize("name", ["conversations", "messages", "send_leases", "activities"])
 def test_tools_cannot_reach_other_repositories(env, name):
     staged = StagedUnitOfWork(env[0])
     with pytest.raises(RuntimeError):

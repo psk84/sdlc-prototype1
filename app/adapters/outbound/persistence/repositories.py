@@ -12,11 +12,13 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.adapters.outbound.persistence.orm import (
+    ActivityRecordRow,
     ConversationRow,
     MessageRow,
     SendLeaseRow,
     TodoRow,
 )
+from app.application.harness.activity import ActivityRecord
 from app.application.ports import SeqConflictError
 from app.domain.models import Conversation, Message, Role, Todo, TodoStatus
 
@@ -301,6 +303,43 @@ class SqlSendLeaseRepository:
         )
 
 
+class SqlActivityRepository:
+    """도구 활동 기록 (KAN-23 spec 5.3, POL-38)."""
+
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def add_many(self, records: Sequence[ActivityRecord]) -> None:
+        self._s.add_all(
+            ActivityRecordRow(
+                id=r.id,
+                user_id=r.user_id,
+                conversation_id=r.conversation_id,
+                request_id=r.request_id,
+                seq=r.seq,
+                tool_name=r.tool_name,
+                risk=r.risk,
+                decision=r.decision,
+                target_todo_id=r.target_todo_id,
+                target_title=r.target_title,
+                result_code=r.result_code,
+                state=r.state.value,
+                attempted_at=r.attempted_at,
+                finalized_at=r.finalized_at,
+            )
+            for r in records
+        )
+        self._s.flush()
+
+    def delete_older_than(self, user_id: str, cutoff: datetime) -> int:
+        result = self._s.execute(
+            delete(ActivityRecordRow)
+            .where(ActivityRecordRow.user_id == user_id, ActivityRecordRow.attempted_at < cutoff)
+            .execution_options(synchronize_session=False)
+        )
+        return int(result.rowcount or 0)
+
+
 class SqlUnitOfWork:
     def __init__(self, session_factory: sessionmaker[Session], write: bool = False) -> None:
         self._factory = session_factory
@@ -315,6 +354,7 @@ class SqlUnitOfWork:
         self.messages = SqlMessageRepository(self.session)
         self.todos = SqlTodoRepository(self.session)
         self.send_leases = SqlSendLeaseRepository(self.session)
+        self.activities = SqlActivityRepository(self.session)
         return self
 
     def __exit__(self, *exc: object) -> None:
