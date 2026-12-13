@@ -48,3 +48,15 @@ def test_system_prompt_has_delete_rules():
     assert "지우지 말고 되물어" in text
     assert "지운 할 일의 제목" in text
     assert "수정, 삭제" in text
+
+
+def test_system_prompt_has_briefing_rules():
+    # KAN-28 spec 4.6 (POL-31). AC10-5의 "물을 때만" 조각.
+    text = system_prompt.build(date(2026, 12, 13))
+    assert (
+        "- 사용자가 오늘 할 일이나 급한 일을 물으면 get_briefing으로 확인하고, "
+        "기한 지남과 오늘 마감을 먼저 알려." in text
+    )
+    assert "- 브리핑은 사용자가 물을 때만 해. 묻지 않았는데 먼저 브리핑하지 마." in text
+    assert "- 이번 주 마감이나 다가오는 일을 물으면 list_upcoming을 써." in text
+    assert "repeat" not in text  # 반복 줄은 KAN-28 PR 2
