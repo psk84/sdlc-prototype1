@@ -17,8 +17,11 @@ from app.application.todo_service import TodoService
 from app.application.tools import todo_tools
 
 
-def make_executor(todos: TodoService, briefing: BriefingService | None = None) -> RegistryExecutor:
-    return RegistryExecutor(ToolRegistry(todo_tools.definitions(todos, briefing)), PolicyGate())
+def make_executor(
+    todos: TodoService, briefing: BriefingService | None = None, cap: int = 50
+) -> RegistryExecutor:
+    registry = ToolRegistry(todo_tools.definitions(todos, briefing, cap))
+    return RegistryExecutor(registry, PolicyGate(), cap_default=cap)
 
 
 def tool_specs() -> list[ToolSpec]:

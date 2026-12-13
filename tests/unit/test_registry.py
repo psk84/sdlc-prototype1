@@ -18,6 +18,7 @@ from app.application.harness.registry import (
     Risk,
     ToolDefinition,
     ToolRegistry,
+    cap_items,
 )
 from app.application.harness.staging import StagedUnitOfWork
 from app.application.ports import ToolCall
@@ -146,3 +147,36 @@ def test_h13_denied_or_ask_tool_is_not_run(uow_factory, decision, code):
     assert out["message"]
     assert calls == []
     assert ctx.uow.groups == []
+
+
+# ---- 결과 상한 (spec 5.1, DH-7) ----
+
+
+def test_cap_items_leaves_non_lists_alone():
+    assert cap_items({"todo": {"id": "x"}}, 1) == {"todo": {"id": "x"}}
+    assert cap_items({"error": "X", "message": "m"}, 1) == {"error": "X", "message": "m"}
+    assert cap_items({"items": "nope"}, 1) == {"items": "nope"}
+
+
+def test_tool_cap_wins_over_default(uow_factory):
+    items = {"items": list(range(5)), "extra": 1}
+    defs = [
+        _definition("own", run=lambda c, a: dict(items), result_cap=2),
+        _definition("plain", run=lambda c, a: dict(items)),
+    ]
+    executor = RegistryExecutor(ToolRegistry(defs), _allow("own", "plain"), cap_default=3)
+    own = json.loads(executor.execute(ToolCall("c1", "own", {}), _ctx(uow_factory)))
+    plain = json.loads(executor.execute(ToolCall("c2", "plain", {}), _ctx(uow_factory)))
+    assert own == {"items": [0, 1], "extra": 1, "truncated": True, "total": 5}
+    assert plain == {"items": [0, 1, 2], "extra": 1, "truncated": True, "total": 5}
+
+
+def test_tool_result_cap_setting():
+    from pydantic import ValidationError
+
+    from app.config import Settings
+
+    assert Settings(_env_file=None).tool_result_cap == 50
+    assert Settings(_env_file=None, tool_result_cap=10).tool_result_cap == 10
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, tool_result_cap=0)

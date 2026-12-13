@@ -9,13 +9,15 @@ from __future__ import annotations
 from typing import Any
 
 from app.application.briefing_service import Briefing, BriefingGroup, BriefingService
-from app.application.harness.registry import Risk, ToolContext, ToolDefinition, ToolResult
+from app.application.harness.registry import (
+    DEFAULT_RESULT_CAP,
+    Risk,
+    ToolContext,
+    ToolDefinition,
+    ToolResult,
+)
 from app.application.todo_service import UNSET, TodoService, parse_status
 from app.domain.models import Todo
-
-# 도구 결과 상한 (하네스 설계 DH-7). KAN-23 PR 2의 레지스트리가 붙이기 전까지
-# list_upcoming 실행기에서 직접 자른다 (KAN-28 spec 4.3).
-TOOL_RESULT_ITEMS_MAX = 50
 
 _NO_INPUT: dict[str, Any] = {"type": "object", "properties": {}}
 _TODO_ID_INPUT: dict[str, Any] = {
@@ -61,9 +63,15 @@ def _result_todo_id(_args: dict[str, Any], result: ToolResult) -> str | None:
 
 
 def definitions(
-    todos: TodoService, briefing: BriefingService | None = None
+    todos: TodoService,
+    briefing: BriefingService | None = None,
+    result_cap: int = DEFAULT_RESULT_CAP,
 ) -> list[ToolDefinition]:
-    """레지스트리에 등록할 도구. 순서가 LLM에 넘기는 순서다."""
+    """레지스트리에 등록할 도구. 순서가 LLM에 넘기는 순서다.
+
+    목록 도구(`list_todos`, `list_upcoming`)의 결과 상한은 `result_cap`(설정 TOOL_RESULT_CAP)이고,
+    레지스트리 실행기가 자르고 `truncated`, `total`을 붙인다(DH-7). 도구는 전체를 돌려준다.
+    """
     briefing = briefing or BriefingService(todos.clock)
 
     def add_todo(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
@@ -97,13 +105,10 @@ def definitions(
 
     def list_upcoming(ctx: ToolContext, _args: dict[str, Any]) -> ToolResult:
         upcoming = briefing.upcoming(ctx.uow, ctx.user_id, ctx.today)
-        shown = upcoming.items[:TOOL_RESULT_ITEMS_MAX]
         return {
             "today": upcoming.today.isoformat(),
             "until": upcoming.until.isoformat(),
-            "items": [todo_to_dict(t) for t in shown],
-            "truncated": len(shown) < len(upcoming.items),
-            "total": len(upcoming.items),
+            "items": [todo_to_dict(t) for t in upcoming.items],
         }
 
     return [
@@ -140,6 +145,7 @@ def definitions(
             },
             risk=Risk.READ,
             run=list_todos,
+            result_cap=result_cap,
         ),
         ToolDefinition(
             name="complete_todo",
@@ -200,5 +206,6 @@ def definitions(
             input_schema=_NO_INPUT,
             risk=Risk.READ,
             run=list_upcoming,
+            result_cap=result_cap,
         ),
     ]

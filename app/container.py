@@ -61,7 +61,8 @@ def build_container(
     uow_factory = SqlUnitOfWorkFactory(engine)
     todo_service = TodoService(clock)
     briefing_service = BriefingService(clock)
-    registry = ToolRegistry(todo_tools.definitions(todo_service, briefing_service))
+    cap = settings.tool_result_cap
+    registry = ToolRegistry(todo_tools.definitions(todo_service, briefing_service, cap))
     return Container(
         settings=settings,
         engine=engine,
@@ -72,7 +73,7 @@ def build_container(
         chat=ChatService(
             uow_factory=uow_factory,
             llm=llm,
-            tools=RegistryExecutor(registry, PolicyGate()),
+            tools=RegistryExecutor(registry, PolicyGate(), cap_default=cap),
             clock=clock,
             daily_limit=settings.daily_message_limit,
             timeout_s=settings.llm_timeout_seconds,

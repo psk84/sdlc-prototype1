@@ -9,8 +9,8 @@ import pytest
 from app.adapters.outbound.clock import FixedClock
 from app.adapters.outbound.persistence.migrate import run_migrations
 from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
+from app.application.harness.registry import DEFAULT_RESULT_CAP
 from app.application.todo_service import TodoService
-from app.application.tools.todo_tools import TOOL_RESULT_ITEMS_MAX
 from tests.unit.tool_helpers import ToolRunner, make_executor, tool_specs
 
 
@@ -82,17 +82,17 @@ def test_list_upcoming_result_shape(env):
 
 
 def test_list_upcoming_caps_at_fifty(env):
-    for i in range(TOOL_RESULT_ITEMS_MAX + 2):
+    for i in range(DEFAULT_RESULT_CAP + 2):
         add(env, f"할 일 {i}", "2026-12-15")
     out = run(env, "list_upcoming")
-    assert len(out["items"]) == TOOL_RESULT_ITEMS_MAX == 50
+    assert len(out["items"]) == DEFAULT_RESULT_CAP == 50
     assert out["items"][0]["title"] == "할 일 0"  # 같은 기한은 먼저 만든 순
     assert out["truncated"] is True
     assert out["total"] == 52
 
 
 def test_list_upcoming_exactly_fifty_is_not_truncated(env):
-    for i in range(TOOL_RESULT_ITEMS_MAX):
+    for i in range(DEFAULT_RESULT_CAP):
         add(env, f"할 일 {i}", "2026-12-15")
     out = run(env, "list_upcoming")
     assert (len(out["items"]), out["truncated"], out["total"]) == (50, False, 50)

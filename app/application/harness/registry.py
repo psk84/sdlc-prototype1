@@ -79,6 +79,8 @@ class ToolRegistry:
 
 UNKNOWN_TOOL: ToolResult = {"error": "UNKNOWN_TOOL", "message": "알 수 없는 도구예요."}
 TOOL_DENIED: ToolResult = {"error": "TOOL_DENIED", "message": "이 도구는 쓸 수 없어요."}
+DEFAULT_RESULT_CAP = 50  # DH-7, 설정 TOOL_RESULT_CAP
+
 TOOL_NEEDS_APPROVAL: ToolResult = {
     "error": "TOOL_NEEDS_APPROVAL",
     "message": "이 도구는 사용자 승인이 있어야 쓸 수 있어요.",
@@ -86,11 +88,14 @@ TOOL_NEEDS_APPROVAL: ToolResult = {
 
 
 class RegistryExecutor:
-    """레지스트리 조회 → 판단 → 묶음 시작 → 실행 → 묶음 끝 → JSON (spec 5.4)."""
+    """레지스트리 조회 → 판단 → 묶음 시작 → 실행 → 묶음 끝 → 상한 → JSON (spec 5.4)."""
 
-    def __init__(self, registry: ToolRegistry, gate: PolicyGate) -> None:
+    def __init__(
+        self, registry: ToolRegistry, gate: PolicyGate, cap_default: int = DEFAULT_RESULT_CAP
+    ) -> None:
         self.registry = registry
         self.gate = gate
+        self.cap_default = cap_default
 
     def specs(self) -> list[ToolSpec]:
         return self.registry.specs()
@@ -107,6 +112,7 @@ class RegistryExecutor:
         else:
             args = call.arguments if isinstance(call.arguments, dict) else {}
             result = self._run(definition, call, args, ctx)
+            result = cap_items(result, definition.result_cap or self.cap_default)
         return _dumps(result)
 
     def _run(
@@ -122,6 +128,17 @@ class RegistryExecutor:
             return {"error": exc.code, "message": exc.message}
         finally:
             ctx.uow.end_group()  # type: ignore[attr-defined]
+
+
+def cap_items(result: ToolResult, cap: int) -> ToolResult:
+    """목록 결과(`items`)를 앞 `cap`개로 자르고 `truncated`, `total`을 붙인다 (spec 5.1, DH-7).
+
+    도구 코드는 전체를 돌려주고 상한은 여기서만 붙인다. 목록이 아닌 결과는 그대로 둔다.
+    """
+    items = result.get("items")
+    if not isinstance(items, list):
+        return result
+    return {**result, "items": items[:cap], "truncated": len(items) > cap, "total": len(items)}
 
 
 def _dumps(result: ToolResult) -> str:
