@@ -191,6 +191,14 @@ function renderTodos() {
   applyTodoBusy();
 }
 
+// 지금 그려진 줄의 기한 지남 표시를 state.today에 맞춘다. 줄을 새로 만들지 않는다 (Review R-9).
+function applyOverdueMarks() {
+  for (const li of el.todoList.querySelectorAll("li.todo")) {
+    const todo = state.todos.find((t) => t.id === li.dataset.id);
+    li.classList.toggle("overdue", Boolean(todo) && isOverdue(todo));
+  }
+}
+
 // 요청 중에는 할 일 영역의 버튼과 탭을 막는다. 입력칸은 막지 않는다 (KAN-25 R-9, W-1).
 function applyTodoBusy() {
   for (const tab of el.todoTabs) tab.disabled = state.todoBusy;
@@ -335,7 +343,8 @@ async function loadSummary() {
     state.summary = { overdue: data.overdue.count, due_today: data.due_today.count, rest: data.rest.count };
     state.today = data.today;
     renderSummary();
-    renderTodos(); // 기한 지남 표시가 today에 따라 바뀐다
+    // 기한 지남 표시만 제자리에서 고친다. 목록을 다시 그리면 고치기 중인 입력값과 초점이 사라진다 (Review R-9).
+    applyOverdueMarks();
   }, showTodoNotice);
 }
 

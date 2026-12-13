@@ -8,10 +8,11 @@ Dev가 쓴 동작 테스트다. AC13 인수 테스트는 QA가 `tests/ui/test_ac
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
 from tests.ui.ac6_helpers import USER_ID, enter_user_id, todos
 
@@ -172,3 +173,28 @@ def test_summary_failure_shows_todo_notice(page: Page, live_server):
     enter_user_id(page, live_server.url)
     expect(page.locator("#todo-notice")).to_have_text(TEXT_INTERNAL_ERROR)
     expect(page.locator("#notice")).to_be_hidden()
+
+
+def test_late_summary_keeps_edit_input_and_marks_overdue_in_place(page: Page, live_server):
+    """Review R-9: 요약 응답이 고치기 중에 늦게 와도 입력값·초점이 남고 기한 지남 표시만 붙는다."""
+    live_server.clock.set(TODAY_NOW)
+    past = _seed(live_server, "지난 일", "2026-12-10")
+    held: list[Route] = []
+    page.route("**/v1/todos/briefing", lambda route: held.append(route))
+    enter_user_id(page, live_server.url)
+    row = _row(page, past)
+    expect(row).to_be_visible()
+    expect(row).not_to_have_class(re.compile(r"\boverdue\b"))  # 브리핑 today를 아직 모른다
+    row.locator('button[data-action="edit"]').click()
+    title = row.locator('input[name="title"]')
+    title.fill("고치는 중")
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(50)
+    assert len(held) == 1
+    held[0].continue_()
+    expect(_count(page, "overdue")).to_have_text("1")
+    expect(row).to_have_class(re.compile(r"\boverdue\b"))
+    expect(title).to_have_value("고치는 중")
+    expect(title).to_be_focused()
