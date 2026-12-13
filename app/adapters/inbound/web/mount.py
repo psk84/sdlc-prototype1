@@ -10,7 +10,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -26,6 +26,15 @@ SECURITY_HEADERS: dict[str, str] = {
 }
 
 
+def route_path(request: Request) -> str:
+    """root_path(경로 접두사)를 뺀 앱 기준 경로. 접두사가 없으면 그대로."""
+    path = request.url.path
+    root = request.scope.get("root_path", "")
+    if root and (path == root or path.startswith(root + "/")):
+        return path[len(root) :] or "/"
+    return path
+
+
 def is_web_path(path: str) -> bool:
     return path == "/" or path == "/static" or path.startswith("/static/")
 
@@ -33,11 +42,16 @@ def is_web_path(path: str) -> bool:
 async def security_headers_middleware(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
-    if request.url.path.startswith("/static/"):
+    root = request.scope.get("root_path", "")
+    if root and request.url.path == root:
+        # 화면은 상대 경로(static/, v1/)를 쓰므로 접두사 끝에 / 가 있어야 한다.
+        return RedirectResponse(f"{root}/", status_code=308)
+    path = route_path(request)
+    if path.startswith("/static/"):
         # 정적 파일은 마운트라 요청 로그에 라우트 경로가 없다. 마운트 경로만 남긴다 (spec 4장).
         request.state.log_path = "/static"
     response = await call_next(request)
-    if is_web_path(request.url.path):
+    if is_web_path(path):
         for name, value in SECURITY_HEADERS.items():
             response.headers[name] = value
     return response

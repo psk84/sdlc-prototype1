@@ -1,4 +1,5 @@
 // /v1 API 호출 래퍼 (KAN-10 spec 3.2, 3.3, KAN-13 spec 6장). 모든 요청에 X-User-Id 헤더를 붙인다 (POL-21).
+// 경로는 페이지 기준 상대 경로(v1/...)라 /<서비스>/ 접두사 아래에서도 동작한다.
 import { messageFor } from "./messages.js";
 
 export const NETWORK_ERROR = "NETWORK_ERROR";
@@ -41,28 +42,28 @@ export function createApi(getUserId) {
 
   return {
     listConversations(offset = 0, limit = 20) {
-      return request("GET", `/v1/conversations?limit=${limit}&offset=${offset}`);
+      return request("GET", `v1/conversations?limit=${limit}&offset=${offset}`);
     },
     createConversation() {
-      return request("POST", "/v1/conversations", {});
+      return request("POST", "v1/conversations", {});
     },
     listMessages(conversationId) {
-      return request("GET", `/v1/conversations/${encodeURIComponent(conversationId)}/messages`);
+      return request("GET", `v1/conversations/${encodeURIComponent(conversationId)}/messages`);
     },
     sendMessage(conversationId, content) {
-      return request("POST", `/v1/conversations/${encodeURIComponent(conversationId)}/messages`, { content });
+      return request("POST", `v1/conversations/${encodeURIComponent(conversationId)}/messages`, { content });
     },
     listTodos(status) {
       const query = status ? `?status=${encodeURIComponent(status)}` : "";
-      return request("GET", `/v1/todos${query}`);
+      return request("GET", `v1/todos${query}`);
     },
     // KAN-13 spec 5장. changes에는 바꾼 필드만 넣는다 (due_date: null = 기한 지우기).
     updateTodo(todoId, changes) {
-      return request("PATCH", `/v1/todos/${encodeURIComponent(todoId)}`, changes);
+      return request("PATCH", `v1/todos/${encodeURIComponent(todoId)}`, changes);
     },
     // 성공은 204, 본문 없음 → null을 돌려준다.
     deleteTodo(todoId) {
-      return request("DELETE", `/v1/todos/${encodeURIComponent(todoId)}`);
+      return request("DELETE", `v1/todos/${encodeURIComponent(todoId)}`);
     },
   };
 }

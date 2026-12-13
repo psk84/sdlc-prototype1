@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     daily_message_limit: int = 100
     database_url: str = "sqlite:///./data/app.db"
     log_level: str = "INFO"
+    # 경로 접두사 뒤에서 서비스할 때 (예: ALB가 /assistant/* 를 그대로 넘김). 비우면 루트.
+    root_path: str = ""
 
 
 @lru_cache
