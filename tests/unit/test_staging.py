@@ -185,3 +185,22 @@ def test_commit_and_rollback_do_nothing(env):
         staged.rollback()
     assert len(staged.groups) == 1
     assert _db_titles(uow_factory) == []
+
+
+def test_apply_skips_whole_group_when_one_target_is_missing(env):
+    from app.application.harness.staging import OpGroup, apply_groups
+
+    uow_factory, _, _ = env
+    _seed(uow_factory, "keep", "남김")
+    new = Todo("n1", "alice", "다음 회차", TodoStatus.OPEN, None, NOW)
+    other = Todo("n2", "alice", "다른 묶음", TodoStatus.OPEN, None, NOW + timedelta(seconds=1))
+    groups = [
+        OpGroup("c1", [UpdateOp("gone", "alice", {"status": TodoStatus.DONE}), AddOp(new)]),
+        OpGroup("c2", [AddOp(other), UpdateOp("keep", "alice", {"title": "고침"})]),
+        OpGroup("c3", [DeleteOp("gone", "alice")]),
+    ]
+    with uow_factory() as uow:
+        skipped = apply_groups(uow.todos, groups)
+        uow.commit()
+    assert [g.call_id for g in skipped] == ["c1", "c3"]
+    assert _db_titles(uow_factory) == ["고침", "다른 묶음"]

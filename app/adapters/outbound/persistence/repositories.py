@@ -17,6 +17,7 @@ from app.adapters.outbound.persistence.orm import (
     SendLeaseRow,
     TodoRow,
 )
+from app.application.ports import SeqConflictError
 from app.domain.models import Conversation, Message, Role, Todo, TodoStatus
 
 
@@ -129,7 +130,10 @@ class SqlMessageRepository:
                 created_at=message.created_at,
             )
         )
-        self._s.flush()
+        try:
+            self._s.flush()
+        except IntegrityError as exc:
+            raise SeqConflictError() from exc
 
     def list_all(self, conversation_id: str) -> Sequence[Message]:
         rows = self._s.scalars(

@@ -71,6 +71,7 @@ def build_container(
             daily_limit=settings.daily_message_limit,
             timeout_s=settings.llm_timeout_seconds,
             monotonic=monotonic or time.monotonic,
+            lease_seconds=settings.send_lease_seconds,
         ),
         todo_service=todo_service,
     )

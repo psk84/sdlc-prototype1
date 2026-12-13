@@ -74,8 +74,14 @@ class ConversationRepository(Protocol):
     def touch(self, conversation_id: str, at: datetime) -> None: ...
 
 
+class SeqConflictError(Exception):
+    """메시지 seq 유일 인덱스 위반. 적용 단계가 한 번 다시 한다 (KAN-23 spec 4.4)."""
+
+
 class MessageRepository(Protocol):
-    def add(self, message: Message) -> None: ...
+    def add(self, message: Message) -> None:
+        """seq가 이미 쓰였으면 SeqConflictError."""
+        ...
 
     def list_all(self, conversation_id: str) -> Sequence[Message]: ...
 

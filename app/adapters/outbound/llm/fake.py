@@ -6,6 +6,7 @@ API 키 없이 로컬 실행과 테스트를 하기 위한 기본 LLM이다.
 from __future__ import annotations
 
 import copy
+import threading
 import time
 from collections import deque
 from collections.abc import Iterable
@@ -16,15 +17,21 @@ from app.application.ports import LlmMessage, LlmResponse, ToolSpec
 from app.domain.errors import LlmUnavailableError
 
 DEFAULT_REPLY = "알겠어요."
+WAIT_LIMIT_S = 10.0
 
 
 @dataclass
 class FakeStep:
-    """각본 한 줄. response, error, delay_s 중 필요한 것만 채운다."""
+    """각본 한 줄. response, error, delay_s, wait 중 필요한 것만 채운다.
+
+    wait: 이 Event가 놓일 때까지 실제로 막는다(동시성 테스트용, KAN-23 spec 8장).
+    WAIT_LIMIT_S 안에 놓이지 않으면 LLM 오류로 끝나 테스트가 멈추지 않는다.
+    """
 
     response: LlmResponse | None = None
     error: Exception | None = None
     delay_s: float = 0.0
+    wait: threading.Event | None = None
 
 
 @dataclass
@@ -64,6 +71,8 @@ class FakeLlm:
         if not self.script:
             return LlmResponse(text=DEFAULT_REPLY)
         step = self.script.popleft()
+        if step.wait is not None and not step.wait.wait(WAIT_LIMIT_S):
+            raise LlmUnavailableError()
         if step.delay_s:
             if step.delay_s >= timeout_s:
                 # 마감까지 답이 없는 경우: 실제로는 기다리지 않고, 가상 시계만 마감까지 움직인다.

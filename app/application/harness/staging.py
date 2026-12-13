@@ -46,6 +46,7 @@ class OpGroup:
 
     call_id: str | None
     ops: list[Op] = field(default_factory=list)
+    tool_name: str | None = None
 
 
 def _copy(todo: Todo) -> Todo:
@@ -71,8 +72,8 @@ class StagedTodos:
 
     # ---- 묶음 ----
 
-    def begin_group(self, call_id: str | None) -> None:
-        self._group = OpGroup(call_id)
+    def begin_group(self, call_id: str | None, tool_name: str | None = None) -> None:
+        self._group = OpGroup(call_id, tool_name=tool_name)
         self.groups.append(self._group)
 
     def end_group(self) -> None:
@@ -176,8 +177,8 @@ class StagedUnitOfWork:
         """변경이 있는 묶음만, 쌓인 순서대로."""
         return [g for g in self.staged.groups if g.ops]
 
-    def begin_group(self, call_id: str | None) -> None:
-        self.staged.begin_group(call_id)
+    def begin_group(self, call_id: str | None, tool_name: str | None = None) -> None:
+        self.staged.begin_group(call_id, tool_name)
 
     def end_group(self) -> None:
         self.staged.end_group()
@@ -205,3 +206,37 @@ class StagedUnitOfWork:
 
     def rollback(self) -> None:
         return None
+
+
+# ---- 적용 (spec 4.5, DH-4) ----
+
+
+def _target_exists(todos: TodoRepository, op: Op) -> bool:
+    if isinstance(op, AddOp):
+        return True
+    return todos.get(op.todo_id, op.user_id) is not None
+
+
+def apply_groups(todos: TodoRepository, groups: Sequence[OpGroup]) -> list[OpGroup]:
+    """적용 트랜잭션의 저장소에 묶음을 쌓인 순서대로 반영하고, 건너뛴 묶음을 돌려준다.
+
+    묶음 안의 변경 중 하나라도 대상이 없으면(루프 중 화면에서 지움) 그 묶음 전체를
+    건너뛴다(W-4). 대상 없음은 이 트랜잭션 안의 읽기 기준이다.
+    """
+    skipped: list[OpGroup] = []
+    for group in groups:
+        if not all(_target_exists(todos, op) for op in group.ops):
+            skipped.append(group)
+            continue
+        for op in group.ops:
+            if isinstance(op, AddOp):
+                todos.add(op.todo)
+            elif isinstance(op, UpdateOp):
+                current = todos.get(op.todo_id, op.user_id)
+                assert current is not None
+                for name, value in op.fields.items():
+                    setattr(current, name, value)  # 바뀐 필드만 쓴다
+                todos.save(current)
+            else:
+                todos.delete(op.todo_id, op.user_id)
+    return skipped

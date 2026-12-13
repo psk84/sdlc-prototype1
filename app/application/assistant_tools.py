@@ -6,6 +6,7 @@ import json
 from typing import Any
 
 from app.application.harness.loop import ToolContext
+from app.application.harness.staging import StagedUnitOfWork
 from app.application.ports import ToolCall, ToolSpec, UnitOfWork
 from app.application.todo_service import UNSET, TodoService, TodoValidationError, parse_status
 from app.domain.errors import TodoNotFoundError
@@ -147,4 +148,11 @@ class AssistantToolsExecutor:
         return TOOL_SPECS
 
     def execute(self, call: ToolCall, ctx: ToolContext) -> str:
-        return self._tools.execute(ctx.uow, ctx.user_id, call)
+        """도구 하나의 변경을 한 묶음으로 모은다 (spec 4.3)."""
+        uow = ctx.uow
+        assert isinstance(uow, StagedUnitOfWork)
+        uow.begin_group(call.id, call.name)
+        try:
+            return self._tools.execute(uow, ctx.user_id, call)
+        finally:
+            uow.end_group()
