@@ -64,6 +64,10 @@ class TodoService:
     def __init__(self, clock: Clock) -> None:
         self._clock = clock
 
+    @property
+    def clock(self) -> Clock:
+        return self._clock
+
     def add(self, uow: UnitOfWork, user_id: str, title: object, due_date: object) -> Todo:
         todo = Todo(
             id=new_id(),
