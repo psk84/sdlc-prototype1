@@ -100,7 +100,7 @@ def list_todos(
 def update_todo(user_id: UserId, c: ContainerDep, todo_id: str, body: UpdateTodoIn) -> TodoOut:
     """제목·기한 수정 (KAN-13 spec 5장, POL-25). 하루 메시지 한도와 무관."""
     sent = body.model_fields_set
-    with c.uow_factory() as uow:
+    with c.uow_factory(write=True) as uow:
         todo = c.todo_service.update(
             uow,
             user_id,
@@ -120,7 +120,7 @@ def update_todo(user_id: UserId, c: ContainerDep, todo_id: str, body: UpdateTodo
 )
 def delete_todo(user_id: UserId, c: ContainerDep, todo_id: str) -> Response:
     """영구 삭제 (KAN-13 spec 5장, POL-26)."""
-    with c.uow_factory() as uow:
+    with c.uow_factory(write=True) as uow:
         c.todo_service.delete(uow, user_id, todo_id)
         uow.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

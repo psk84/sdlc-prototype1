@@ -141,11 +141,11 @@ def test_lease_release_failure_keeps_original_error(env, caplog):
     real_factory = chat._uow
     calls = {"n": 0}
 
-    def flaky_factory():
+    def flaky_factory(write=False):
         calls["n"] += 1
         if calls["n"] == 2:  # 준비 다음, 실패 뒤 표시 풀기
             raise RuntimeError("db down")
-        return real_factory()
+        return real_factory(write)
 
     chat._uow = flaky_factory
     caplog.set_level(logging.WARNING, logger="app.chat")

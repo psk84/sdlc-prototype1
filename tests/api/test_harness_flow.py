@@ -225,3 +225,23 @@ def test_h7_field_level_update_keeps_screen_change(client, container, fake_llm):
     assert req.join().status_code == 201
     (todo,) = client.get("/v1/todos", headers=headers()).json()["items"]
     assert (todo["title"], todo["due_date"]) == ("화면 제목", "2026-12-24")
+
+
+def test_h1_other_user_write_is_not_blocked_while_llm_waits(client, container, fake_llm):
+    cid = new_conversation(client, "alice")
+    bobs = seed_todo(container, "밥의 할 일", user="bob")
+    gate = threading.Event()
+    fake_llm.queue(tool("add_todo", "c1", title="앨리스 할 일"))
+    fake_llm.extend([FakeStep(wait=gate, response=LlmResponse(text="추가했어요."))])
+    req = Background(lambda: send(client, cid, user="alice"))
+    wait_until(lambda: len(fake_llm.calls) == 2)
+
+    started = time.monotonic()
+    r = client.patch(f"/v1/todos/{bobs}", headers=headers("bob"), json={"title": "밥이 고침"})
+    assert r.status_code == 200
+    assert time.monotonic() - started < 1.0
+
+    gate.set()
+    assert req.join().status_code == 201
+    items = client.get("/v1/todos", headers=headers("alice")).json()["items"]
+    assert [t["title"] for t in items] == ["앨리스 할 일"]

@@ -35,7 +35,7 @@ class ConversationService:
         conversation = Conversation(
             id=new_id(), user_id=user_id, title=clean, created_at=now, last_message_at=now
         )
-        with self._uow() as uow:
+        with self._uow(write=True) as uow:
             uow.conversations.add(conversation)
             uow.commit()
         return conversation

@@ -130,4 +130,6 @@ class UnitOfWork(Protocol):
 
 
 class UnitOfWorkFactory(Protocol):
-    def __call__(self) -> UnitOfWork: ...
+    def __call__(self, write: bool = False) -> UnitOfWork:
+        """write=True: 쓰기 트랜잭션. SQLite에서는 BEGIN IMMEDIATE (KAN-23 spec 4.6)."""
+        ...

@@ -105,7 +105,7 @@ class ChatService:
     # ---- ① 준비 ----
 
     def _prepare(self, user_id: str, conversation_id: str, text: str) -> _Prepared:
-        with self._uow() as uow:
+        with self._uow(write=True) as uow:
             if uow.conversations.get(conversation_id, user_id) is None:
                 raise ConversationNotFoundError()
             now = self._clock.now()
@@ -139,7 +139,7 @@ class ChatService:
         raise AssertionError("unreachable")  # pragma: no cover
 
     def _apply(self, prep: _Prepared, reply: str, groups: list[OpGroup]) -> tuple[Message, Message]:
-        with self._uow() as uow:
+        with self._uow(write=True) as uow:
             saved_at = self._clock.now()
             self._check_daily_limit(uow, prep.user_id, saved_at)  # 준비 뒤 다른 전송 (P-2)
             for group in apply_groups(uow.todos, groups):
@@ -173,7 +173,7 @@ class ChatService:
     def _release_after_failure(self, prep: _Prepared) -> None:
         """실패한 요청의 전송 표시를 푼다. 이것마저 실패하면 60초 뒤 만료에 맡긴다."""
         try:
-            with self._uow() as uow:
+            with self._uow(write=True) as uow:
                 uow.send_leases.release(prep.user_id, prep.lease_id)
                 uow.commit()
         except Exception:
