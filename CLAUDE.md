@@ -46,10 +46,10 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 | 항목 | 값 |
 | --- | --- |
 | 갱신 | 2026-12-13 오후. 첫 사이클(PR #1, PR #2) merge, 회고 끝, skill 0.6.0 복사, 분석 리포트 추가(PR #3). 로컬 세션(Orca)이 이어받아 Jira 스프린트 기능을 켜고 사이클 2 스프린트를 준비함 |
-| 단계 | 첫 사이클 G5까지 완료. 열린 PR 없음. 두 번째 사이클(KAN-11)은 스프린트 "사이클 2 · KAN-11 경로 오류 코드"(Jira 스프린트 id 2, KAN-11·KAN-12)로 준비됨, **사람이 시작하라고 할 때까지 시작 전** |
+| 단계 | 첫 사이클 G5까지 완료. 열린 PR 없음. **스프린트 2 (사이클 2)** 준비됨(Jira 스프린트 id 2): KAN-11 경로 오류 코드 + 새 기능 KAN-13 할 일 수정·삭제(기획 KAN-14, 개발 KAN-15) + 회고 KAN-12. **사람이 시작하라고 할 때까지 시작 전**. 계획서: Confluence 852109, Notion 스프린트 2, GitHub wiki `스프린트-2` |
 | 다음 할 일 | 1) 새 세션에서 KAN-11 두 번째 사이클을 G1부터: 계획·입력·Gate·기록 위치·시작 프롬프트는 `docs/HANDOFF.md` 5장과 9장. 2) 끝나면 에픽 KAN-4 완료, 두 번째 회고(첫 회고와 같은 형식). 3) 분석 리포트 높음 2건은 사람이 정하면 이슈로. 4) 사람: GitHub 기본 브랜치를 `main`으로, 폐기 Confluence 페이지 삭제, 브랜치 정리는 요청 시 |
 | 테스트 | main 159개 통과, 1개 건너뜀(실제 API 테스트는 키가 있을 때만), 커버리지 99%, 화면 테스트 24개(CI `ui`). QA `docs/qa/KAN-4/qa-report.md`, `docs/qa/KAN-10/qa-report.md`, 리뷰 `docs/review/KAN-4/review.md`, `docs/review/KAN-10/review.md` |
-| 에픽 | KAN-4 진행 중 (스토리 KAN-5~10 완료, 작업 KAN-11 해야 할 일). KAN-12(사이클 2 회고 작업)는 에픽 밖 |
+| 에픽 | KAN-4 진행 중 (스토리 KAN-5~10 완료, 작업 KAN-11 해야 할 일). KAN-13 할 일 수정·삭제(로드맵 R3) 해야 할 일, 스토리는 G1 뒤 생성. KAN-12(사이클 2 회고)는 에픽 밖 |
 | 분석 리포트 | `docs/analysis/2026-12-13-report.md` (2026-12-13, main d1632e5 기준). 코드 리뷰 높음 2건(LLM 대기 중 SQLite 잠금, 동시 전송 시 한도·seq 경쟁), 맥락 문서 점검, 제안 다음 할 일. 아직 Jira 이슈로 만들지 않음 |
 | 웹 화면 KAN-10 | 완료. PR #2 merge (75f40b1). QA AC6 7개 통과·결함 0, Review 주요 1·경미 5 수정, 제안 4 기록(R-7~R-10), RQ-1 결정으로 기획서 AC6-5 넓힘. 화면은 서버 실행 후 `http://127.0.0.1:8000/`, UI 테스트는 `uv run pytest -m ui` |
 
@@ -72,7 +72,8 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 | --- | --- |
 | 서비스 과제 원본 문서 | 이 repo `docs/` |
 | 서비스 과제 사본 | Confluence MFS › [2027] project › prototype1, Notion SDLC AX › prototype1, 분석 리포트는 GitHub wiki에도 |
-| 작업 관리 | Jira KAN |
+| 작업 관리 | Jira KAN (사이클마다 스프린트 하나) |
+| 스프린트 계획·기록 | Confluence prototype1 폴더 › "스프린트 N (사이클 N)" 페이지와 그 하위, Notion prototype1 아래 같은 페이지, GitHub wiki `스프린트-N`(기록은 `스프린트-N-...`) |
 | 파이프라인 자체의 개선 기록 | Confluence SDLC 자동화 폴더, Jira SDLC (이 repo에는 skill만 둔다) |
 
 ## 6. 실행 방법
