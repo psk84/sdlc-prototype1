@@ -67,7 +67,7 @@ def test_update_done_keeps_status_and_completed_at(env):
         uow.commit()
     saved = _get(env, todo.id)
     assert saved.status is TodoStatus.DONE
-    assert saved.completed_at == done.completed_at
+    assert saved.completed_at == done.todo.completed_at
     assert saved.created_at == todo.created_at
 
 

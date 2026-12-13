@@ -204,3 +204,160 @@ def test_apply_skips_whole_group_when_one_target_is_missing(env):
         uow.commit()
     assert [g.call_id for g in skipped] == ["c1", "c3"]
     assert _db_titles(uow_factory) == ["고침", "다른 묶음"]
+
+
+def test_repeat_change_is_staged_as_field_and_applied(env):
+    """반복 규칙도 필드 단위 변경으로 모아 두고 적용한다 (KAN-28 spec 4.5)."""
+    from app.application.harness.staging import apply_groups
+    from app.domain.models import Repeat, RepeatKind
+
+    uow_factory, _, _ = env
+    _seed(uow_factory, "x", "보고")
+    staged = StagedUnitOfWork(uow_factory)
+    todo = staged.todos.get("x", "alice")
+    todo.repeat = Repeat(RepeatKind.DAILY)
+    staged.todos.save(todo)
+    (group,) = staged.groups
+    (op,) = group.ops
+    assert isinstance(op, UpdateOp) and op.fields == {"repeat": Repeat(RepeatKind.DAILY)}
+    with uow_factory() as uow:
+        assert uow.todos.get("x", "alice").repeat is None  # 아직 DB에 없다
+        assert apply_groups(uow.todos, staged.groups) == []
+        uow.commit()
+    with uow_factory() as uow:
+        assert uow.todos.get("x", "alice").repeat == Repeat(RepeatKind.DAILY)
+
+
+# ---- 반복 할 일 완료 (KAN-28 spec 4.5) ----
+
+
+def _seed_repeat(uow_factory, todo_id, title="주간 보고"):
+    from app.domain.models import Repeat, RepeatKind, Weekday
+
+    rule = Repeat(RepeatKind.WEEKLY, (Weekday.MON, Weekday.THU))
+    with uow_factory() as uow:
+        uow.todos.add(
+            Todo(todo_id, "alice", title, TodoStatus.OPEN, date(2026, 12, 14), NOW, None, rule)
+        )
+        uow.commit()
+    return rule
+
+
+def _delete_in_db(uow_factory, todo_id):
+    with uow_factory() as uow:
+        uow.todos.delete(todo_id, "alice")
+        uow.commit()
+
+
+def test_complete_repeat_stages_next_in_same_group_and_applies(env):
+    from app.application.harness.staging import apply_groups
+
+    uow_factory, svc, _ = env
+    rule = _seed_repeat(uow_factory, "r")
+    staged = StagedUnitOfWork(uow_factory)
+    staged.begin_group("c1", "complete_todo")
+    result = svc.complete(staged, "alice", "r")
+    staged.end_group()
+    (group,) = staged.groups
+    update, add = group.ops
+    assert isinstance(update, UpdateOp) and update.fields["status"] is TodoStatus.DONE
+    assert isinstance(add, AddOp) and add.todo.id == result.next.id
+    assert add.requires == (("r", "alice"),)
+    # 같은 메시지 안의 목록에 다음 회차가 보인다
+    assert [t.id for t in staged.todos.list("alice", TodoStatus.OPEN)] == [result.next.id]
+    with uow_factory() as uow:
+        assert apply_groups(uow.todos, staged.groups) == []
+        uow.commit()
+    with uow_factory() as uow:
+        (nxt,) = uow.todos.list("alice", TodoStatus.OPEN)
+        assert nxt.due_date == date(2026, 12, 17) and nxt.repeat == rule
+
+
+def test_next_occurrence_is_skipped_with_missing_target(env):
+    from app.application.harness.staging import apply_groups
+
+    uow_factory, svc, _ = env
+    _seed_repeat(uow_factory, "r")
+    staged = StagedUnitOfWork(uow_factory)
+    staged.begin_group("c1", "complete_todo")
+    svc.complete(staged, "alice", "r")
+    staged.end_group()
+    _delete_in_db(uow_factory, "r")  # 루프 중 화면에서 지움
+    with uow_factory() as uow:
+        skipped = apply_groups(uow.todos, staged.groups)
+        uow.commit()
+    assert skipped == staged.groups
+    assert _db_titles(uow_factory) == []
+
+
+def test_next_occurrence_is_skipped_even_if_update_merged_into_earlier_group(env):
+    """앞 호출(c1)이 고친 회차를 c2가 완료하면 상태 변경은 c1의 변경에 합쳐진다.
+    대상이 없어지면 c2의 다음 회차 추가도 건너뛴다."""
+    from app.application.harness.staging import apply_groups
+
+    uow_factory, svc, _ = env
+    _seed_repeat(uow_factory, "r")
+    staged = StagedUnitOfWork(uow_factory)
+    staged.begin_group("c1", "update_todo")
+    svc.update(staged, "alice", "r", title="주간 보고서")
+    staged.end_group()
+    staged.begin_group("c2", "complete_todo")
+    result = svc.complete(staged, "alice", "r")
+    staged.end_group()
+    first, second = staged.groups
+    assert [type(op) for op in second.ops] == [AddOp]
+    assert result.next.title == "주간 보고서"
+    _delete_in_db(uow_factory, "r")
+    with uow_factory() as uow:
+        skipped = apply_groups(uow.todos, staged.groups)
+        uow.commit()
+    assert skipped == [first, second]
+    assert _db_titles(uow_factory) == []
+
+
+def test_complete_repeat_added_in_same_request(env):
+    """같은 메시지에서 만든 반복 할 일을 완료하면 두 추가가 모두 적용된다."""
+    from app.application.harness.staging import apply_groups
+
+    uow_factory, svc, _ = env
+    staged = StagedUnitOfWork(uow_factory)
+    staged.begin_group("c1", "add_todo")
+    added = svc.add(staged, "alice", "운동", None, {"kind": "DAILY"})
+    staged.end_group()
+    staged.begin_group("c2", "complete_todo")
+    result = svc.complete(staged, "alice", added.id)
+    staged.end_group()
+    # 앞 묶음(c1)의 추가에 묶인다. c1은 대상 없음으로 건너뛸 일이 없어 둘 다 적용된다 (R-4)
+    assert staged.groups[1].ops[0].requires == ((added.id, "alice"),)
+    with uow_factory() as uow:
+        assert apply_groups(uow.todos, staged.groups) == []
+        uow.commit()
+    with uow_factory() as uow:
+        assert uow.todos.get(added.id, "alice").status is TodoStatus.DONE
+        assert uow.todos.get(result.next.id, "alice").status is TodoStatus.OPEN
+
+
+def test_next_of_next_is_skipped_when_first_next_was_skipped(env):
+    """c1이 r을 완료해 만든 다음 회차 n1을 c2가 완료하면 n2는 n1에 묶인다. 루프 중 r이
+    지워져 c1(n1 추가 포함)을 건너뛰면 c2의 n2 추가도 건너뛴다 (spec 4.5, R-4)."""
+    from app.application.harness.staging import apply_groups
+
+    uow_factory, svc, _ = env
+    _seed_repeat(uow_factory, "r")
+    staged = StagedUnitOfWork(uow_factory)
+    staged.begin_group("c1", "complete_todo")
+    first = svc.complete(staged, "alice", "r")
+    staged.end_group()
+    staged.begin_group("c2", "complete_todo")
+    second = svc.complete(staged, "alice", first.next.id)
+    staged.end_group()
+    c1, c2 = staged.groups
+    (add,) = c2.ops
+    assert add.todo.id == second.next.id
+    assert add.requires == ((first.next.id, "alice"),)
+    _delete_in_db(uow_factory, "r")
+    with uow_factory() as uow:
+        skipped = apply_groups(uow.todos, staged.groups)
+        uow.commit()
+    assert skipped == [c1, c2]
+    assert _db_titles(uow_factory) == []

@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime
 from pydantic import BaseModel, ConfigDict, field_serializer
 
 from app.application.briefing_service import Briefing, BriefingGroup, Upcoming
-from app.domain.models import Conversation, Message, Todo
+from app.domain.models import Conversation, Message, Repeat, Todo
 
 
 def _iso_utc(value: datetime) -> str:
@@ -79,7 +79,13 @@ class SendMessageOut(BaseModel):
 
 class RepeatOut(BaseModel):
     kind: str
-    weekdays: list[str]
+    weekdays: list[str]  # DAILY는 빈 배열 (KAN-28 spec 5장)
+
+    @classmethod
+    def of(cls, r: Repeat | None) -> RepeatOut | None:
+        if r is None:
+            return None
+        return cls(kind=r.kind.value, weekdays=[d.value for d in r.weekdays])
 
 
 class TodoOut(_Out):
@@ -89,7 +95,7 @@ class TodoOut(_Out):
     due_date: date | None
     created_at: datetime
     completed_at: datetime | None
-    repeat: RepeatOut | None = None  # KAN-28 PR 1은 항상 null (spec 5장, 11장)
+    repeat: RepeatOut | None = None  # 반복 규칙 (KAN-28 spec 5장), 없으면 null
 
     @field_serializer("created_at")
     def _ser_created(self, v: datetime) -> str:
@@ -108,6 +114,7 @@ class TodoOut(_Out):
             due_date=t.due_date,
             created_at=t.created_at,
             completed_at=t.completed_at,
+            repeat=RepeatOut.of(t.repeat),
         )
 
 

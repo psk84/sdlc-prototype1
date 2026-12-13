@@ -17,14 +17,36 @@ from app.application.harness.registry import (
     ToolResult,
 )
 from app.application.todo_service import UNSET, TodoService, parse_status
-from app.domain.models import Todo
+from app.domain.models import Repeat, Todo
 
 _NO_INPUT: dict[str, Any] = {"type": "object", "properties": {}}
+# 반복 규칙 입력 스키마 (KAN-28 spec 4.4). 검사는 domain/repeat.parse_repeat이 한다.
+_REPEAT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "kind": {"type": "string", "enum": ["DAILY", "WEEKLY"]},
+        "weekdays": {
+            "type": "array",
+            "items": {"type": "string", "enum": ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]},
+            "uniqueItems": True,
+            "maxItems": 7,
+        },
+    },
+    "required": ["kind"],
+}
+
 _TODO_ID_INPUT: dict[str, Any] = {
     "type": "object",
     "properties": {"todo_id": {"type": "string", "description": "할 일 id"}},
     "required": ["todo_id"],
 }
+
+
+def repeat_to_dict(repeat: Repeat | None) -> dict[str, Any] | None:
+    """`{"kind": "WEEKLY", "weekdays": ["MON", "THU"]}`. DAILY는 빈 요일 목록 (spec 4.1)."""
+    if repeat is None:
+        return None
+    return {"kind": repeat.kind.value, "weekdays": [d.value for d in repeat.weekdays]}
 
 
 def todo_to_dict(todo: Todo) -> dict[str, Any]:
@@ -35,7 +57,7 @@ def todo_to_dict(todo: Todo) -> dict[str, Any]:
         "due_date": todo.due_date.isoformat() if todo.due_date else None,
         "created_at": todo.created_at.isoformat(),
         "completed_at": todo.completed_at.isoformat() if todo.completed_at else None,
-        "repeat": None,  # 반복 규칙은 KAN-28 PR 2에서 채운다 (spec 4.1)
+        "repeat": repeat_to_dict(todo.repeat),
     }
 
 
@@ -75,7 +97,9 @@ def definitions(
     briefing = briefing or BriefingService(todos.clock)
 
     def add_todo(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
-        todo = todos.add(ctx.uow, ctx.user_id, args.get("title"), args.get("due_date"))
+        todo = todos.add(
+            ctx.uow, ctx.user_id, args.get("title"), args.get("due_date"), args.get("repeat")
+        )
         return {"todo": todo_to_dict(todo)}
 
     def list_todos(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
@@ -83,16 +107,23 @@ def definitions(
         return {"items": [todo_to_dict(t) for t in items]}
 
     def complete_todo(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
-        return {"todo": todo_to_dict(todos.complete(ctx.uow, ctx.user_id, args.get("todo_id")))}
+        done = todos.complete(ctx.uow, ctx.user_id, args.get("todo_id"))
+        # 반복 할 일이면 이번에 생긴 다음 회차, 아니면 null (spec 4.4)
+        return {
+            "todo": todo_to_dict(done.todo),
+            "next": todo_to_dict(done.next) if done.next is not None else None,
+        }
 
     def update_todo(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
-        # 키가 있으면 값이 null이어도 넘긴다 (due_date: null = 기한 지우기).
+        # 키가 있으면 값이 null이어도 넘긴다
+        # (due_date: null = 기한 지우기, repeat: null = 반복 끄기).
         todo = todos.update(
             ctx.uow,
             ctx.user_id,
             args.get("todo_id"),
             title=args.get("title", UNSET),
             due_date=args.get("due_date", UNSET),
+            repeat=args.get("repeat", UNSET),
         )
         return {"todo": todo_to_dict(todo)}
 
@@ -114,7 +145,10 @@ def definitions(
     return [
         ToolDefinition(
             name="add_todo",
-            description="사용자의 할 일을 하나 추가한다.",
+            description=(
+                "사용자의 할 일을 하나 추가한다. 되풀이되는 일이면 repeat를 넣는다. "
+                "반복 할 일은 마감일이 없으면 규칙에 맞는 가장 가까운 날로 정해진다."
+            ),
             input_schema={
                 "type": "object",
                 "properties": {
@@ -122,6 +156,10 @@ def definitions(
                     "due_date": {
                         "type": "string",
                         "description": "마감일, YYYY-MM-DD. 없으면 생략",
+                    },
+                    "repeat": {
+                        **_REPEAT_SCHEMA,
+                        "description": "반복 규칙. 매일은 DAILY, 매주 요일은 WEEKLY와 weekdays",
                     },
                 },
                 "required": ["title"],
@@ -149,7 +187,10 @@ def definitions(
         ),
         ToolDefinition(
             name="complete_todo",
-            description="할 일 하나를 완료로 바꾼다. 이미 완료면 그대로 둔다.",
+            description=(
+                "할 일 하나를 완료로 바꾼다. 이미 완료면 그대로 둔다. "
+                "반복 할 일이면 다음 회차가 생긴다."
+            ),
             input_schema=_TODO_ID_INPUT,
             risk=Risk.WRITE,
             run=complete_todo,
@@ -158,8 +199,9 @@ def definitions(
         ToolDefinition(
             name="update_todo",
             description=(
-                "할 일의 제목이나 마감일을 바꾼다. 바꿀 것만 넣는다. "
-                "마감일을 없애려면 due_date에 null을 넣는다. 완료 처리는 complete_todo로 한다."
+                "할 일의 제목, 마감일, 반복을 바꾼다. 바꿀 것만 넣는다. "
+                "마감일을 없애려면 due_date에 null을 넣는다. "
+                "반복을 그만하려면 repeat에 null을 넣는다. 완료 처리는 complete_todo로 한다."
             ),
             input_schema={
                 "type": "object",
@@ -169,6 +211,10 @@ def definitions(
                     "due_date": {
                         "type": ["string", "null"],
                         "description": "새 마감일, YYYY-MM-DD. 없애려면 null",
+                    },
+                    "repeat": {
+                        "anyOf": [_REPEAT_SCHEMA, {"type": "null"}],
+                        "description": "새 반복 규칙. 반복을 그만하려면 null",
                     },
                 },
                 "required": ["todo_id"],

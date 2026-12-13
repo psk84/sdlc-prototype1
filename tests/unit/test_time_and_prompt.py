@@ -59,7 +59,6 @@ def test_system_prompt_has_briefing_rules():
     )
     assert "- 브리핑은 사용자가 물을 때만 해. 묻지 않았는데 먼저 브리핑하지 마." in text
     assert "- 이번 주 마감이나 다가오는 일을 물으면 list_upcoming을 써." in text
-    assert "repeat" not in text  # 반복 줄은 KAN-28 PR 2
 
 
 def test_system_prompt_has_truncated_rule():

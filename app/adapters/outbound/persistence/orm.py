@@ -72,6 +72,8 @@ class TodoRow(Base):
     due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
     completed_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    # 반복 규칙 (KAN-28 spec 7장, 0004_todo_repeat_rule): NULL, "DAILY", "WEEKLY:MON,THU"
+    repeat_rule: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
     __table_args__ = (Index("ix_todos_user_status_created", "user_id", "status", "created_at"),)
 

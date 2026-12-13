@@ -21,6 +21,7 @@ from app.adapters.outbound.persistence.orm import (
 from app.application.harness.activity import ActivityRecord
 from app.application.ports import SeqConflictError
 from app.domain.models import Conversation, Message, Role, Todo, TodoStatus
+from app.domain.repeat import from_storage, to_storage
 
 WRITE_OPTION = "sqlite_write"  # 이 실행 옵션이 있으면 SQLite에서 BEGIN IMMEDIATE
 
@@ -97,6 +98,7 @@ def _to_todo(row: TodoRow) -> Todo:
         due_date=row.due_date,
         created_at=row.created_at,
         completed_at=row.completed_at,
+        repeat=from_storage(row.repeat_rule),  # 알 수 없는 값은 ValueError (spec 7장)
     )
 
 
@@ -224,6 +226,7 @@ class SqlTodoRepository:
                 due_date=todo.due_date,
                 created_at=todo.created_at,
                 completed_at=todo.completed_at,
+                repeat_rule=to_storage(todo.repeat),
             )
         )
         self._s.flush()
@@ -249,6 +252,7 @@ class SqlTodoRepository:
         row.status = todo.status.value
         row.due_date = todo.due_date
         row.completed_at = todo.completed_at
+        row.repeat_rule = to_storage(todo.repeat)
         self._s.flush()
 
     def delete(self, todo_id: str, user_id: str) -> bool:
