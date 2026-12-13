@@ -43,11 +43,11 @@ Gate(G1~G5)는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 | 항목 | 값 |
 | --- | --- |
 | 갱신 | 2026-12-12, KAN-4 Review 완료 · KAN-10 Review 완료 |
-| 단계 | G5(Merge) 승인 대기. PR #1 (`agent/dev-KAN-4` → main), PR #2 (`agent/dev-KAN-10` → `agent/dev-KAN-4`). merge는 사람이 한다 |
-| 다음 할 일 | G5 결정 완료(RQ-1 대화 제목 strip 유지, R-10은 후속 KAN-11). 사람이 PR #1 merge (squash 권장)한 뒤 Jira KAN-4~9 완료. PR #1은 아직 사람의 merge를 기다린다. 웹 화면 KAN-10은 Review 완료(merge 가능, `docs/review/KAN-10/review.md`), G5 대기: RQ-1은 결정됨(기획서 AC6-5를 429까지 넓힘, 2026-12-13). PR #1 merge 뒤 PR #2 대상을 main으로 바꾸고 main을 merge해 충돌 정리·CI 확인 후 merge (squash 권장), Jira KAN-10 완료 |
-| 테스트 | PR #1 브랜치 136개 통과, 1개 건너뜀(실제 API 테스트는 키가 있을 때만), 커버리지 99%. 이 브랜치(KAN-10) 159개 통과, 1개 건너뜀, 커버리지 99%, 화면 테스트 24개(CI `ui`). QA `docs/qa/KAN-4/qa-report.md`, `docs/qa/KAN-10/qa-report.md`, 리뷰 `docs/review/KAN-4/review.md`, `docs/review/KAN-10/review.md` |
+| 단계 | KAN-4 API는 main에 merge됨 (PR #1, 2026-12-13 squash, 6bb61b1). 웹 화면 PR #2 (`agent/dev-KAN-10` → main) G5(Merge) 승인 대기. merge는 사람이 하거나 사람이 지시한다 |
+| 다음 할 일 | PR #2 merge (squash 권장) 후 Jira KAN-10 완료, `agent/dev-KAN-*` 브랜치 정리, 사이클 회고. KAN-4 쪽 후속은 KAN-11(정책서 8장 경로 오류 코드). PR #2는 main 대상으로 바꿨고 main을 merge함(충돌 없음, 내용 동일) |
+| 테스트 | main(KAN-4) 136개 통과, 1개 건너뜀(실제 API 테스트는 키가 있을 때만), 커버리지 99%. 이 브랜치(KAN-10) 159개 통과, 1개 건너뜀, 커버리지 99%, 화면 테스트 24개(CI `ui`). QA `docs/qa/KAN-4/qa-report.md`, `docs/qa/KAN-10/qa-report.md`, 리뷰 `docs/review/KAN-4/review.md`, `docs/review/KAN-10/review.md` |
 | 에픽 | KAN-4 (스토리 KAN-5~9) |
-| 웹 화면 KAN-10 | Dev 완료, PR #2 (`agent/dev-KAN-10` → `agent/dev-KAN-4`, PR #1 merge 후 main으로 대상 변경). QA 완료: AC6 7개 중 7개 통과, 결함 0 (`docs/qa/KAN-10/qa-report.md`). Review 완료: merge 가능, 주요 1·경미 5 수정, 제안 4 기록, RQ-1 결정: 기획서 AC6-5 넓힘 (`docs/review/KAN-10/review.md`, CI `ui` 잡 24 passed). G5(Merge) 승인 대기. 화면은 서버 실행 후 `http://127.0.0.1:8000/`, UI 테스트는 `uv run pytest -m ui` |
+| 웹 화면 KAN-10 | Dev 완료, PR #2 (`agent/dev-KAN-10` → main). QA 완료: AC6 7개 중 7개 통과, 결함 0 (`docs/qa/KAN-10/qa-report.md`). Review 완료: merge 가능, 주요 1·경미 5 수정, 제안 4 기록, RQ-1 결정: 기획서 AC6-5 넓힘 (`docs/review/KAN-10/review.md`, CI `ui` 잡 24 passed). G5(Merge) 승인 대기. 화면은 서버 실행 후 `http://127.0.0.1:8000/`, UI 테스트는 `uv run pytest -m ui` |
 
 결정된 미결 사항: LLM은 Claude API(테스트는 가짜 LLM), 저장소는 SQLite + SQLAlchemy, 첫 기능은 할 일 관리, 하루 메시지 100개.
 
