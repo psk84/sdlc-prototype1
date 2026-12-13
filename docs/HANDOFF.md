@@ -1,6 +1,6 @@
 # HANDOFF — 다음 세션이 이어받기
 
-갱신: 2026-12-13 20:25 KST (로컬 세션 Orca). **스프린트 3 진행 중**, G1 확정, G2 승인, KAN-24(PR #16)·KAN-25(PR #17) merge, KAN-23 PR 1 진행. 현재 상태는 `CLAUDE.md` 3장과 wiki 작업 메모리가 기준이다. 아래 2~5장은 시작 전 계획 기록.
+갱신: 2026-12-13 20:25 KST (로컬 세션 Orca). **스프린트 3 진행 중**, G1 확정, G2 승인, KAN-24·KAN-25·KAN-23 PR 1·KAN-28 PR 1 merge, KAN-33(Allure) 추가, KAN-23 PR 2 진행. 현재 상태는 `CLAUDE.md` 3장과 wiki 작업 메모리가 기준이다. 아래 2~5장은 시작 전 계획 기록.
 
 이 문서는 새 세션(로컬 Claude Code든 클라우드 agent든)이 시작할 때 한 번 읽는 인수인계서다. 현재 상태의 기준은 항상 루트 `CLAUDE.md` 3장이고, 파이프라인 규칙은 psk84/sdlc-ax-pipeline `docs/gates.md`다. 사본: Confluence prototype1 폴더 "세션 인계", Notion prototype1 "세션 인계", GitHub wiki [작업 지침]·[작업 메모리].
 
@@ -135,6 +135,7 @@ Atlassian 사이트 psk84 (cloudId `e5321f85-1043-4a4a-8fc0-1baf65a78d2c`), Conf
 | KAN-28 spec | 753993 | 4359a8f1-9c98-8171-8aa1-d210523eed4d |
 | KAN-25 spec | 754016 | 4359a8f1-9c98-8197-b21d-c72df8c6364c |
 | KAN-23 spec | 754039 | 4359a8f1-9c98-813f-abff-e5ddb279c3b3 |
+| KAN-33 spec | 819510 | 4359a8f1-9c98-8161-a14f-c99209d9945b |
 | KAN-24 spec | 852281 | 4359a8f1-9c98-8161-a124-c16ae35f520f |
 | 스프린트 3 계획 브리핑 (시작 전, HTML 첨부 `sprint3-brief.html`) | 753936 | 4359a8f1-9c98-8112-802b-f88c4f1e21e2 |
 | 스프린트 2 회고 (SDLC 자동화) | 753869 | 4359a8f1-9c98-8125-8555-df960cb6db84 |
