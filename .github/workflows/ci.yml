@@ -16,7 +16,15 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run pytest -m "not ui" --cov --cov-fail-under=85
+      - run: uv run pytest -m "not ui and not perf" --cov --cov-fail-under=85
+      # p95 측정 (KAN-24 spec). 결과 파일은 아티팩트로 올린다.
+      - run: uv run pytest -m perf -p no:cacheprovider
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-report
+          path: reports/perf.json
+          if-no-files-found: warn
 
   ui:
     runs-on: ubuntu-latest
