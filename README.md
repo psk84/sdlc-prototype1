@@ -54,6 +54,20 @@ curl -s -X DELETE localhost:8000/v1/todos/<id> -H 'X-User-Id: me'   # 204
 
 환경 변수는 `.env.example`을 참고하세요.
 
+## 테스트 리포트
+
+테스트 결과는 Allure 리포트(HTML)로 모읍니다(KAN-33). CI에서만 만들고, 로컬 기본 실행(`uv run pytest`)은 결과 파일을 쓰지 않으며 Node가 필요 없습니다.
+
+- **CI에서 보기**: PR(또는 main push)의 CI 실행 화면 → Artifacts → `allure-report`를 내려받아 압축을 풀고 `index.html`을 엽니다. 작업 `allure-report`가 `test`·`ui` 결과를 하나로 합칩니다. 같은 repo 브랜치의 PR에는 요약 코멘트가 달립니다. 아티팩트는 14일 보관합니다.
+- **분류**: 층(parentSuite)은 폴더(`Dev 단위`, `Dev API`, `QA 인수`, `화면`, `성능`), feature·story는 테스트 이름(`test_ac25_3_...` → `AC25-3`, `test_h2_...` → `H-2`), Jira 링크는 `tests/allure_support.py`의 매핑 표에서 정해집니다. 기획서에 스토리가 더해지면 그 표에 한 줄을 더합니다.
+- **화면 테스트 실패**: 실패한 순간의 화면 스크린샷이 리포트에 첨부됩니다.
+- **로컬에서 만들기(선택)**:
+
+```bash
+uv run pytest --alluredir allure-results              # 결과 파일 (화면 테스트는 -m ui 추가)
+npx allure@3 generate allure-results -o allure-report # Node 22.18 이상 필요
+```
+
 ## 배포
 
 AWS EKS에 컨테이너로 배포합니다. 흐름과 설정은 [docs/deploy.md](docs/deploy.md).
