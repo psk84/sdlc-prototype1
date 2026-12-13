@@ -83,7 +83,7 @@ GitHub는 `gh auth login`으로 로그인해 두면 Claude Code가 `gh`로 PR, C
 - `docs/review/KAN-4/review.md`의 R-10: 정의되지 않은 경로·메서드는 헤더 검사 전에 `NOT_FOUND`(404), `METHOD_NOT_ALLOWED`(405), `HTTP_ERROR`를 준다. 정책서 8장 코드 목록에 없다. 같은 파일 끝 "G5 결정"에 "후속으로 미룸, KAN-11"이 있다.
 - `docs/planning/01-policy.md` 8장 에러 코드 표(화면 문구 POL-23 칸 포함).
 - 코드 위치: `app/adapters/inbound/http/errors.py`.
-- 웹 화면(KAN-10)이 이 코드를 어떻게 보여 주는지: `docs/specs/KAN-10/spec.md`, `app/static/`.
+- 웹 화면(KAN-10)이 이 코드를 어떻게 보여 주는지: `docs/specs/KAN-10/spec.md`, `app/adapters/inbound/web/static/` (`messages.js`가 오류 문구).
 
 ### 5-3. 단계와 Gate (0.6.0)
 
