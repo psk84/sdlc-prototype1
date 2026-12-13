@@ -1,6 +1,6 @@
 # HANDOFF — 다음 세션이 이어받기
 
-갱신: 2026-12-13 20:00 KST (로컬 세션 Orca). **스프린트 3 진행 중**, G1 확정, G2 묶음 검토 대기(PR #14, #15). 현재 상태는 `CLAUDE.md` 3장과 wiki 작업 메모리가 기준이다. 아래 2~5장은 시작 전 계획 기록.
+갱신: 2026-12-13 20:25 KST (로컬 세션 Orca). **스프린트 3 진행 중**, G1 확정, G2 승인, KAN-24(PR #16)·KAN-25(PR #17) G5 대기. 현재 상태는 `CLAUDE.md` 3장과 wiki 작업 메모리가 기준이다. 아래 2~5장은 시작 전 계획 기록.
 
 이 문서는 새 세션(로컬 Claude Code든 클라우드 agent든)이 시작할 때 한 번 읽는 인수인계서다. 현재 상태의 기준은 항상 루트 `CLAUDE.md` 3장이고, 파이프라인 규칙은 psk84/sdlc-ax-pipeline `docs/gates.md`다. 사본: Confluence prototype1 폴더 "세션 인계", Notion prototype1 "세션 인계", GitHub wiki [작업 지침]·[작업 메모리].
 
