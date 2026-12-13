@@ -7,6 +7,7 @@ from typing import Any
 
 from app.adapters.outbound.clock import SystemClock
 from app.application.briefing_service import BriefingService
+from app.application.harness.activity import ActivityRecorder
 from app.application.harness.loop import ToolContext
 from app.application.harness.policy import PolicyGate
 from app.application.harness.registry import RegistryExecutor, ToolRegistry
@@ -21,7 +22,7 @@ def make_executor(
     todos: TodoService, briefing: BriefingService | None = None, cap: int = 50
 ) -> RegistryExecutor:
     registry = ToolRegistry(todo_tools.definitions(todos, briefing, cap))
-    return RegistryExecutor(registry, PolicyGate(), cap_default=cap)
+    return RegistryExecutor(registry, PolicyGate(), ActivityRecorder(), todos.clock, cap)
 
 
 def tool_specs() -> list[ToolSpec]:

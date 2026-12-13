@@ -12,8 +12,10 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
+from app.application.harness.activity import ActivityRecorder
 from app.application.harness.loop import ToolContext
-from app.application.ports import ToolCall, ToolSpec
+from app.application.harness.staging import OpGroup
+from app.application.ports import Clock, ToolCall, ToolSpec
 from app.application.todo_service import TodoValidationError
 from app.domain.errors import TodoNotFoundError
 
@@ -88,13 +90,21 @@ TOOL_NEEDS_APPROVAL: ToolResult = {
 
 
 class RegistryExecutor:
-    """레지스트리 조회 → 판단 → 묶음 시작 → 실행 → 묶음 끝 → 상한 → JSON (spec 5.4)."""
+    """레지스트리 조회 → 판단 → 기록(시도) → 묶음 시작 → 실행 → 묶음 끝 → 상한 → 기록(결과)
+    → JSON (spec 5.4)."""
 
     def __init__(
-        self, registry: ToolRegistry, gate: PolicyGate, cap_default: int = DEFAULT_RESULT_CAP
+        self,
+        registry: ToolRegistry,
+        gate: PolicyGate,
+        recorder: ActivityRecorder,
+        clock: Clock,
+        cap_default: int = DEFAULT_RESULT_CAP,
     ) -> None:
         self.registry = registry
         self.gate = gate
+        self.recorder = recorder
+        self.clock = clock
         self.cap_default = cap_default
 
     def specs(self) -> list[ToolSpec]:
@@ -103,6 +113,19 @@ class RegistryExecutor:
     def execute(self, call: ToolCall, ctx: ToolContext) -> str:
         definition = self.registry.get(call.name)
         decision = self.gate.decide(definition, ctx)
+        record = None
+        if ctx.activity is not None:
+            record = self.recorder.attempt(
+                ctx.activity,
+                ctx.user_id,
+                ctx.conversation_id,
+                call.name,
+                definition,
+                decision,
+                self.clock.now(),
+            )
+        group: OpGroup | None = None
+        target: str | None = None
         if definition is None:
             result = UNKNOWN_TOOL  # 기존 코드 유지 (SQ-3, W-6)
         elif decision is Decision.DENY:
@@ -111,23 +134,27 @@ class RegistryExecutor:
             result = TOOL_NEEDS_APPROVAL  # 1차에는 쓰지 않는다. 실행하지 않는다
         else:
             args = call.arguments if isinstance(call.arguments, dict) else {}
-            result = self._run(definition, call, args, ctx)
+            group = ctx.uow.begin_group(call.id, call.name)  # type: ignore[attr-defined]
+            try:
+                result = self._run(definition, args, ctx)
+            finally:
+                ctx.uow.end_group()  # type: ignore[attr-defined]
             result = cap_items(result, definition.result_cap or self.cap_default)
+            if definition.target_of is not None:
+                target = definition.target_of(args, result)
+        if record is not None:
+            self.recorder.result(record, result, target, group)
         return _dumps(result)
 
-    def _run(
-        self, definition: ToolDefinition, call: ToolCall, args: dict[str, Any], ctx: ToolContext
-    ) -> ToolResult:
-        """도구 하나의 변경을 한 묶음으로 모은다 (spec 4.3)."""
-        ctx.uow.begin_group(call.id, call.name)  # type: ignore[attr-defined]
+    @staticmethod
+    def _run(definition: ToolDefinition, args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+        """입력 오류만 결과로 바꾼다. 그 밖의 예외는 그대로 올린다(요청 실패)."""
         try:
             return definition.run(ctx, args)
         except TodoValidationError as exc:
             return {"error": exc.tool_code, "message": exc.message}
         except TodoNotFoundError as exc:
             return {"error": exc.code, "message": exc.message}
-        finally:
-            ctx.uow.end_group()  # type: ignore[attr-defined]
 
 
 def cap_items(result: ToolResult, cap: int) -> ToolResult:

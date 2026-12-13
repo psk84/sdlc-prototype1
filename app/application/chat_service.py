@@ -5,6 +5,7 @@
 ③ 적용(짧은 쓰기 트랜잭션): 한도 다시 세기, 변경 적용, 메시지 저장, 전송 표시 풀기
 
 ②·③에서 실패하면 모아 둔 변경은 버리고 전송 표시만 별도 트랜잭션으로 푼다(POL-8).
+활동 기록(spec 5.3)은 ③에서 확정해 저장하고, 실패하면 "취소됨"으로 같은 짧은 트랜잭션에 저장한다.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from app.application import system_prompt
+from app.application.harness.activity import ActivityLog, ActivityRecord
 from app.application.harness.loop import MAX_TOOL_ROUNDS, HarnessLoop, ToolContext
 from app.application.harness.registry import RegistryExecutor
 from app.application.harness.staging import OpGroup, StagedUnitOfWork, apply_groups
@@ -78,6 +80,7 @@ class ChatService:
         self._clock = clock
         self._daily_limit = daily_limit
         self._lease = timedelta(seconds=lease_seconds)
+        self._recorder = tools.recorder
         self._loop = HarnessLoop(llm, tools, timeout_s, MAX_TOOL_ROUNDS, monotonic)
 
     def send(self, user_id: str, conversation_id: str, content: str) -> ChatResult:
@@ -88,15 +91,16 @@ class ChatService:
             raise InvalidRequestError(f"메시지는 {MESSAGE_MAX}자까지 보낼 수 있어요.")
 
         prep = self._prepare(user_id, conversation_id, text)
+        log = ActivityLog(request_id=prep.lease_id)
         try:
             staged = StagedUnitOfWork(self._uow)
-            ctx = ToolContext(user_id, conversation_id, staged, prep.today)
+            ctx = ToolContext(user_id, conversation_id, staged, prep.today, log)
             outcome = self._loop.run(system_prompt.build(prep.today), prep.messages, ctx)
             user_message, assistant_message = self._apply_with_retry(
-                prep, outcome.reply, staged.groups
+                prep, outcome.reply, staged.groups, log.records
             )
         except Exception:
-            self._release_after_failure(prep)
+            self._release_after_failure(prep, log.records)
             raise
         return ChatResult(user_message, assistant_message, outcome.rounds)
 
@@ -125,22 +129,29 @@ class ChatService:
     # ---- ③ 적용 ----
 
     def _apply_with_retry(
-        self, prep: _Prepared, reply: str, groups: list[OpGroup]
+        self, prep: _Prepared, reply: str, groups: list[OpGroup], records: list[ActivityRecord]
     ) -> tuple[Message, Message]:
         for attempt in range(1, APPLY_ATTEMPTS + 1):
             try:
-                return self._apply(prep, reply, groups)
+                return self._apply(prep, reply, groups, records)
             except SeqConflictError:
                 if attempt == APPLY_ATTEMPTS:
                     raise
                 logger.warning("apply retry reason=seq_conflict")
         raise AssertionError("unreachable")  # pragma: no cover
 
-    def _apply(self, prep: _Prepared, reply: str, groups: list[OpGroup]) -> tuple[Message, Message]:
+    def _apply(
+        self,
+        prep: _Prepared,
+        reply: str,
+        groups: list[OpGroup],
+        records: list[ActivityRecord],
+    ) -> tuple[Message, Message]:
         with self._uow(write=True) as uow:
             saved_at = self._clock.now()
             self._check_daily_limit(uow, prep.user_id, saved_at)  # 준비 뒤 다른 전송 (P-2)
-            for group in apply_groups(uow.todos, groups):
+            skipped = apply_groups(uow.todos, groups)
+            for group in skipped:
                 logger.info("tool group skipped reason=target_missing tool=%s", group.tool_name)
             seq = uow.messages.next_seq(prep.conversation_id)
             user_message = Message(
@@ -164,14 +175,21 @@ class ChatService:
             uow.messages.add(user_message)
             uow.messages.add(assistant_message)
             uow.conversations.touch(prep.conversation_id, saved_at)
+            self._recorder.finalize(records, skipped, saved_at)
+            self._recorder.save(uow, records)
             uow.send_leases.release(prep.user_id, prep.lease_id)
             uow.commit()
         return user_message, assistant_message
 
-    def _release_after_failure(self, prep: _Prepared) -> None:
-        """실패한 요청의 전송 표시를 푼다. 이것마저 실패하면 60초 뒤 만료에 맡긴다."""
+    def _release_after_failure(self, prep: _Prepared, records: list[ActivityRecord]) -> None:
+        """실패한 요청의 활동 기록을 "취소됨"으로 남기고 전송 표시를 푼다.
+
+        이것마저 실패하면 표시는 60초 뒤 만료에 맡긴다(원래 예외를 그대로 올린다).
+        """
         try:
             with self._uow(write=True) as uow:
+                self._recorder.cancel(records, self._clock.now())
+                self._recorder.save(uow, records)
                 uow.send_leases.release(prep.user_id, prep.lease_id)
                 uow.commit()
         except Exception:

@@ -72,9 +72,10 @@ class StagedTodos:
 
     # ---- 묶음 ----
 
-    def begin_group(self, call_id: str | None, tool_name: str | None = None) -> None:
+    def begin_group(self, call_id: str | None, tool_name: str | None = None) -> OpGroup:
         self._group = OpGroup(call_id, tool_name=tool_name)
         self.groups.append(self._group)
+        return self._group
 
     def end_group(self) -> None:
         self._group = None
@@ -177,8 +178,8 @@ class StagedUnitOfWork:
         """변경이 있는 묶음만, 쌓인 순서대로."""
         return [g for g in self.staged.groups if g.ops]
 
-    def begin_group(self, call_id: str | None, tool_name: str | None = None) -> None:
-        self.staged.begin_group(call_id, tool_name)
+    def begin_group(self, call_id: str | None, tool_name: str | None = None) -> OpGroup:
+        return self.staged.begin_group(call_id, tool_name)
 
     def end_group(self) -> None:
         self.staged.end_group()
@@ -194,6 +195,10 @@ class StagedUnitOfWork:
     @property
     def send_leases(self) -> Any:
         raise RuntimeError("tools must not use send_leases")
+
+    @property
+    def activities(self) -> Any:
+        raise RuntimeError("tools must not use activities")
 
     def __enter__(self) -> StagedUnitOfWork:
         return self

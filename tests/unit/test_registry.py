@@ -10,6 +10,7 @@ import pytest
 from app.adapters.outbound.clock import FixedClock
 from app.adapters.outbound.persistence.migrate import run_migrations
 from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
+from app.application.harness.activity import ActivityRecorder
 from app.application.harness.loop import ToolContext
 from app.application.harness.policy import DECISIONS, PolicyGate
 from app.application.harness.registry import (
@@ -37,6 +38,10 @@ def _definition(name: str, risk: Risk = Risk.READ, run=None, **kw) -> ToolDefini
         run=run or (lambda ctx, args: {"ok": True}),
         **kw,
     )
+
+
+def _executor(defs, gate, cap: int = 50) -> RegistryExecutor:
+    return RegistryExecutor(ToolRegistry(defs), gate, ActivityRecorder(), FixedClock(NOW), cap)
 
 
 def _allow(*names: str) -> PolicyGate:
@@ -87,7 +92,7 @@ def test_unexpected_exception_propagates_and_closes_group(uow_factory):
     def boom(ctx, args):
         raise RuntimeError("boom")
 
-    executor = RegistryExecutor(ToolRegistry([_definition("boom", run=boom)]), _allow("boom"))
+    executor = _executor([_definition("boom", run=boom)], _allow("boom"))
     ctx = _ctx(uow_factory)
     with pytest.raises(RuntimeError):
         executor.execute(ToolCall("c1", "boom", {}), ctx)
@@ -101,7 +106,7 @@ def test_non_dict_arguments_become_empty(uow_factory):
         seen.update(args=args)
         return {}
 
-    executor = RegistryExecutor(ToolRegistry([_definition("t", run=capture)]), _allow("t"))
+    executor = _executor([_definition("t", run=capture)], _allow("t"))
     out = executor.execute(ToolCall("c1", "t", "nope"), _ctx(uow_factory))  # type: ignore[arg-type]
     assert json.loads(out) == {}
     assert seen["args"] == {}
@@ -124,7 +129,7 @@ def test_unknown_and_unlisted_tools_are_denied():
 
 
 def test_h13_unknown_tool_keeps_code(uow_factory):
-    executor = RegistryExecutor(ToolRegistry([_definition("t")]), PolicyGate())
+    executor = _executor([_definition("t")], PolicyGate())
     out = json.loads(executor.execute(ToolCall("c1", "delete_everything", {}), _ctx(uow_factory)))
     assert out == {"error": "UNKNOWN_TOOL", "message": "알 수 없는 도구예요."}
 
@@ -140,7 +145,7 @@ def test_h13_denied_or_ask_tool_is_not_run(uow_factory, decision, code):
         return {}
 
     gate = PolicyGate({"list_todos": decision})  # 판단표를 바꾼 게이트
-    executor = RegistryExecutor(ToolRegistry([_definition("list_todos", run=run)]), gate)
+    executor = _executor([_definition("list_todos", run=run)], gate)
     ctx = _ctx(uow_factory)
     out = json.loads(executor.execute(ToolCall("c1", "list_todos", {}), ctx))
     assert out["error"] == code
@@ -164,7 +169,7 @@ def test_tool_cap_wins_over_default(uow_factory):
         _definition("own", run=lambda c, a: dict(items), result_cap=2),
         _definition("plain", run=lambda c, a: dict(items)),
     ]
-    executor = RegistryExecutor(ToolRegistry(defs), _allow("own", "plain"), cap_default=3)
+    executor = _executor(defs, _allow("own", "plain"), cap=3)
     own = json.loads(executor.execute(ToolCall("c1", "own", {}), _ctx(uow_factory)))
     plain = json.loads(executor.execute(ToolCall("c2", "plain", {}), _ctx(uow_factory)))
     assert own == {"items": [0, 1], "extra": 1, "truncated": True, "total": 5}
