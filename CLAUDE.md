@@ -14,7 +14,7 @@
 | Jira 프로젝트 | KAN (에픽 KAN-4) |
 | Confluence 폴더 | MFS › [2027] project › prototype1 (852015) |
 | Notion 페이지 | 공부 › AI › SDLC AX › prototype1 |
-| 문서 경로 | 기획 `docs/planning/`, spec `docs/specs/{에픽 키}/` |
+| 문서 경로 | 기획 `docs/planning/`, spec `docs/specs/{에픽 키}/`, 분석 리포트 `docs/analysis/` |
 | PR 크기 기준 | 변경 400줄 안팎, 넘으면 spec의 커밋 순서대로 나눈다 |
 | skill 원본 | sdlc-ax-pipeline 0.5.0 (`.claude/skills/SOURCE.md`) |
 
@@ -43,11 +43,12 @@ Gate(G1~G5)는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 | 항목 | 값 |
 | --- | --- |
-| 갱신 | 2026-12-13, PR #1·PR #2 모두 main에 merge, KAN-10 완료 |
+| 갱신 | 2026-12-13, PR #1·PR #2 모두 main에 merge, KAN-10 완료. 프로젝트 분석 리포트 추가 (`docs/analysis/2026-12-13-report.md`) |
 | 단계 | 첫 사이클 G5까지 완료. KAN-4 API (PR #1, 6bb61b1)와 웹 화면 KAN-10 (PR #2, 75f40b1)이 main에 squash merge됨 (2026-12-13). 열린 PR 없음 |
 | 다음 할 일 | 1) KAN-11(정책서 8장 경로 수준 오류 코드 검토, `docs/review/KAN-4/review.md` R-10)을 기획 skill 범위 변경 절차(8-1)로 G1부터 진행, 끝나면 에픽 KAN-4 완료. 2) 사이클 회고와 skill 보강(sdlc-ax-pipeline `docs/HANDOFF.md` 4장). 3) 사람이 하라고 할 때 merge된 `agent/*` 브랜치 정리. 4) GitHub 기본 브랜치를 `agent/planner`에서 `main`으로 바꾸기(사람) |
 | 테스트 | main 159개 통과, 1개 건너뜀(실제 API 테스트는 키가 있을 때만), 커버리지 99%, 화면 테스트 24개(CI `ui`). QA `docs/qa/KAN-4/qa-report.md`, `docs/qa/KAN-10/qa-report.md`, 리뷰 `docs/review/KAN-4/review.md`, `docs/review/KAN-10/review.md` |
 | 에픽 | KAN-4 진행 중 (스토리 KAN-5~10 완료, 작업 KAN-11 해야 할 일) |
+| 분석 리포트 | `docs/analysis/2026-12-13-report.md` (2026-12-13, main d1632e5 기준). 코드 리뷰 높음 2건(LLM 대기 중 SQLite 잠금, 동시 전송 시 한도·seq 경쟁), 맥락 문서 점검, 제안 다음 할 일. 아직 Jira 이슈로 만들지 않음 |
 | 웹 화면 KAN-10 | 완료. PR #2 merge (75f40b1). QA AC6 7개 통과·결함 0, Review 주요 1·경미 5 수정, 제안 4 기록(R-7~R-10), RQ-1 결정으로 기획서 AC6-5 넓힘. 화면은 서버 실행 후 `http://127.0.0.1:8000/`, UI 테스트는 `uv run pytest -m ui` |
 
 결정된 미결 사항: LLM은 Claude API(테스트는 가짜 LLM), 저장소는 SQLite + SQLAlchemy, 첫 기능은 할 일 관리, 하루 메시지 100개.
@@ -67,7 +68,7 @@ Gate(G1~G5)는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 | 무엇 | 어디 |
 | --- | --- |
 | 서비스 과제 원본 문서 | 이 repo `docs/` |
-| 서비스 과제 사본 | Confluence MFS › [2027] project › prototype1, Notion SDLC AX › prototype1 |
+| 서비스 과제 사본 | Confluence MFS › [2027] project › prototype1, Notion SDLC AX › prototype1, 분석 리포트는 GitHub wiki에도 |
 | 작업 관리 | Jira KAN |
 | 파이프라인 자체의 개선 기록 | Confluence SDLC 자동화 폴더, Jira SDLC (이 repo에는 skill만 둔다) |
 
