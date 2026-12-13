@@ -25,10 +25,10 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 | 1. KAN-10 웹 화면 | 완료. G1~G5, PR #2 main에 merge (2026-12-13). QA `docs/qa/KAN-10/qa-report.md`, 리뷰 `docs/review/KAN-10/review.md` |
 | 회고와 파이프라인 0.6.0 | 완료. G3·G4 자동, 요청 시 agent merge |
 | 파이프라인 0.6.1 | 완료. 한 사이클 = Jira 스프린트 하나, 문서 채널(wiki에 작업 지침·작업 메모리·개발 가이드). skill 복사본 `.claude/skills/` (0.6.1) |
-| 스프린트 2 (사이클 2) | 계획됨, 시작 전: KAN-11 경로 수준 오류 코드, KAN-13 할 일 수정·삭제 |
-| 2. KAN-11 정책서 경로 오류 코드 | 시작 전. 새 세션에서 G1부터, 계획은 [docs/HANDOFF.md](docs/HANDOFF.md) 5장 |
+| 스프린트 2 (사이클 2) | 진행 중. G1·G2 승인. KAN-11 경로 수준 오류 코드(spec 4.1.1), KAN-13 할 일 수정·삭제 Dev PR 1(API·도구, PR #9) QA·Review 완료·G5 대기, PR 2(화면) 예정. KAN-16 벤치마킹(피클·Muse, 하네스 분석) |
+| 스프린트 3 (예정) | 기능 KAN-17 + 하네스 엔지니어링 트랙 KAN-21(분석 KAN-22, 개발 KAN-23) 병렬 |
 
-테스트 159개 통과·1개 건너뜀(커버리지 99%), 화면 테스트 24개.
+테스트 235개 통과·1개 건너뜀(`uv run pytest -q -m "not ui"`, 커버리지 99%), 화면 테스트 24개.
 
 ## 실행
 
@@ -46,6 +46,8 @@ curl -s -X POST localhost:8000/v1/conversations -H 'X-User-Id: me' -H 'Content-T
 curl -s -X POST localhost:8000/v1/conversations/<id>/messages -H 'X-User-Id: me' \
   -H 'Content-Type: application/json' -d '{"content": "내일 우유 사기 추가해줘"}'
 curl -s localhost:8000/v1/todos -H 'X-User-Id: me'
+curl -s -X PATCH localhost:8000/v1/todos/<id> -H 'X-User-Id: me' -H 'Content-Type: application/json' -d '{"title":"새 제목","due_date":null}'
+curl -s -X DELETE localhost:8000/v1/todos/<id> -H 'X-User-Id: me'   # 204
 ```
 
 환경 변수는 `.env.example`을 참고하세요.

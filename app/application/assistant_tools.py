@@ -1,4 +1,4 @@
-"""LLM에 주는 도구 3개와 실행기 (spec 6.2, 6.3)."""
+"""LLM에 주는 도구 5개와 실행기 (KAN-4 spec 6.2·6.3, KAN-13 spec 4.3)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import json
 from typing import Any
 
 from app.application.ports import ToolCall, ToolSpec, UnitOfWork
-from app.application.todo_service import TodoService, TodoValidationError, parse_status
+from app.application.todo_service import UNSET, TodoService, TodoValidationError, parse_status
 from app.domain.errors import TodoNotFoundError
 from app.domain.models import Todo
 
@@ -49,6 +49,36 @@ TOOL_SPECS: list[ToolSpec] = [
             "required": ["todo_id"],
         },
     ),
+    ToolSpec(
+        name="update_todo",
+        description=(
+            "할 일의 제목이나 마감일을 바꾼다. 바꿀 것만 넣는다. "
+            "마감일을 없애려면 due_date에 null을 넣는다. 완료 처리는 complete_todo로 한다."
+        ),
+        input_schema={
+            "type": "object",
+            "properties": {
+                "todo_id": {"type": "string", "description": "할 일 id"},
+                "title": {"type": "string", "description": "새 제목 (1~200자)"},
+                "due_date": {
+                    "type": ["string", "null"],
+                    "description": "새 마감일, YYYY-MM-DD. 없애려면 null",
+                },
+            },
+            "required": ["todo_id"],
+        },
+    ),
+    ToolSpec(
+        name="delete_todo",
+        description=(
+            "할 일 하나를 영구히 지운다. 사용자가 그 할 일을 지우라고 분명히 말했을 때만 쓴다."
+        ),
+        input_schema={
+            "type": "object",
+            "properties": {"todo_id": {"type": "string", "description": "할 일 id"}},
+            "required": ["todo_id"],
+        },
+    ),
 ]
 
 
@@ -81,6 +111,19 @@ class AssistantTools:
             elif call.name == "complete_todo":
                 todo = self._todos.complete(uow, user_id, args.get("todo_id"))
                 result = {"todo": todo_to_dict(todo)}
+            elif call.name == "update_todo":
+                # 키가 있으면 값이 null이어도 넘긴다 (due_date: null = 기한 지우기).
+                todo = self._todos.update(
+                    uow,
+                    user_id,
+                    args.get("todo_id"),
+                    title=args.get("title", UNSET),
+                    due_date=args.get("due_date", UNSET),
+                )
+                result = {"todo": todo_to_dict(todo)}
+            elif call.name == "delete_todo":
+                todo = self._todos.delete(uow, user_id, args.get("todo_id"))
+                result = {"deleted": todo_to_dict(todo)}
             else:
                 result = {"error": "UNKNOWN_TOOL", "message": "알 수 없는 도구예요."}
         except TodoValidationError as exc:

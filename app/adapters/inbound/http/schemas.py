@@ -26,6 +26,12 @@ class SendMessageIn(BaseModel):
     content: str
 
 
+class UpdateTodoIn(BaseModel):
+    # 보낸 키는 model_fields_set으로 구분한다 (KAN-13 spec 5장).
+    title: str | None = None
+    due_date: str | None = None
+
+
 class ConversationOut(_Out):
     id: str
     title: str

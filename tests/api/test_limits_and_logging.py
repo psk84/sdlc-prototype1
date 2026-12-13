@@ -101,3 +101,51 @@ def test_unhandled_error_is_500_fixed_message(client, container, monkeypatch, ca
     assert r.status_code == 500
     assert r.json()["error"]["code"] == "INTERNAL_ERROR"
     assert "secret internals" not in r.text
+
+
+@pytest.mark.parametrize(
+    ("tool", "args"),
+    [("update_todo", {"title": "바뀔 뻔한 제목", "due_date": None}), ("delete_todo", {})],
+)
+def test_update_delete_tool_rolls_back_when_llm_fails_later(
+    client, container, fake_llm, tool, args
+):
+    """KAN-13 spec 4.2: 커밋은 호출한 쪽. LLM이 나중에 실패하면 수정·삭제도 없던 일이 된다."""
+    with container.uow_factory() as uow:
+        todo = container.todo_service.add(uow, "alice", "원래 제목", "2026-12-14")
+        uow.commit()
+    cid = client.post("/v1/conversations", headers=headers(), json={}).json()["id"]
+    fake_llm.queue(
+        LlmResponse(text=None, tool_calls=[ToolCall("t1", tool, {"todo_id": todo.id, **args})])
+    )
+    fake_llm.extend([FakeStep(error=TimeoutError())])
+    assert _send(client, cid).status_code == 503
+    items = client.get("/v1/todos", headers=headers()).json()["items"]
+    assert [(i["title"], i["due_date"]) for i in items] == [("원래 제목", "2026-12-14")]
+
+
+def test_patch_delete_log_has_no_title_or_due(client, container, caplog):
+    """KAN-13 spec 7장: 새 경로 로그에 할 일 제목·기한을 남기지 않는다."""
+    with container.uow_factory() as uow:
+        todo = container.todo_service.add(uow, "alice", "비밀 할 일", "2026-12-14")
+        uow.commit()
+    caplog.set_level(logging.INFO, logger="app")
+    client.patch(
+        f"/v1/todos/{todo.id}",
+        headers=headers(),
+        json={"title": "비밀 새 제목", "due_date": "2031-01-02"},
+    )
+    client.patch(f"/v1/todos/{todo.id}", headers=headers(), json={"title": "x" * 201})
+    client.delete(f"/v1/todos/{todo.id}", headers=headers())
+    client.delete(f"/v1/todos/{todo.id}", headers=headers())
+
+    lines = [r.getMessage() for r in caplog.records if r.name == "app.request"]
+    assert len(lines) == 4
+    joined = "\n".join(lines)
+    for secret in ["비밀 할 일", "비밀 새 제목", "2026-12-14", "2031-01-02", "x" * 50]:
+        assert secret not in joined
+    assert "method=PATCH" in lines[0] and "status=200" in lines[0]
+    assert "path=/v1/todos/{todo_id}" in lines[0]
+    assert "error_code=INVALID_REQUEST" in lines[1]
+    assert "method=DELETE" in lines[2] and "status=204" in lines[2]
+    assert "error_code=TODO_NOT_FOUND" in lines[3]

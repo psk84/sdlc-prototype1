@@ -95,6 +95,8 @@ class TodoRepository(Protocol):
 
     def save(self, todo: Todo) -> None: ...
 
+    def delete(self, todo_id: str, user_id: str) -> bool: ...
+
 
 class UnitOfWork(Protocol):
     conversations: ConversationRepository
