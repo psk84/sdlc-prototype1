@@ -91,7 +91,7 @@
 
 ## merge 전 사람이 확인할 것
 
-1. RQ-1 결정(merge와 무관, 기획 문서 정리).
+1. ~~RQ-1 결정(merge와 무관, 기획 문서 정리).~~ 결정됨(아래 "G5 결정").
 2. PR #1이 먼저 merge되어야 한다. `agent/dev-KAN-4` 브랜치를 지우기 전에 PR #2의 대상을 main으로 바꾼다.
 3. PR #1을 squash로 merge했다면 `agent/dev-KAN-10`에 main을 merge해 충돌(주로 `CLAUDE.md`·`README.md`의 현재 상태 표)을 풀고, CI `test`·`ui`가 다시 성공하는지 확인한다. diff가 KAN-10 변경(정적 파일, `mount.py`, 테스트, 문서)만 남았는지 본다.
 4. merge 방법: squash 권장(PR #1과 같은 방식, 리뷰 수정 커밋은 지적 ID로 나뉘어 있어 기록은 PR에 남는다).
@@ -106,3 +106,9 @@
 | 화면 테스트 `uv run pytest -m ui` (CI `ui` 잡) | 15 통과 (스모크 2, AC6 13) | 24 통과 (스모크 2, AC6 13, Review 9) |
 | `ruff check .`, `ruff format --check .` | 통과 | 통과 |
 | CI 왕복 | | 1회 (첫 실행 성공) |
+
+## G5 결정
+
+| ID | 결정 (2026-12-13, 사용자) | 반영 |
+| --- | --- | --- |
+| RQ-1 | 기획서 넓히기 | `docs/planning/01-requirements.md` AC6-5를 "429·503 모두 입력한 문장이 남는다"로 고침, 변경 이력 추가. spec·코드·테스트는 이미 이렇게 동작하므로 바꾸지 않음. Confluence·Notion 기획서 사본도 같이 고침 |
