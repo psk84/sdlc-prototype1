@@ -98,10 +98,21 @@ class TodoRepository(Protocol):
     def delete(self, todo_id: str, user_id: str) -> bool: ...
 
 
+class SendLeaseRepository(Protocol):
+    """사용자별 전송 표시 (KAN-23 spec 4.1, POL-39)."""
+
+    def acquire(self, user_id: str, lease_id: str, now: datetime, expires_at: datetime) -> bool:
+        """표시가 없거나 만료됐으면 잡고 True. 다른 요청이 잡고 있으면 False."""
+        ...
+
+    def release(self, user_id: str, lease_id: str) -> None: ...
+
+
 class UnitOfWork(Protocol):
     conversations: ConversationRepository
     messages: MessageRepository
     todos: TodoRepository
+    send_leases: SendLeaseRepository
 
     def __enter__(self) -> UnitOfWork: ...
 

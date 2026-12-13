@@ -6,11 +6,17 @@ from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import Engine, create_engine, func, select
+from sqlalchemy import Engine, create_engine, delete, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.adapters.outbound.persistence.orm import ConversationRow, MessageRow, TodoRow
+from app.adapters.outbound.persistence.orm import (
+    ConversationRow,
+    MessageRow,
+    SendLeaseRow,
+    TodoRow,
+)
 from app.domain.models import Conversation, Message, Role, Todo, TodoStatus
 
 
@@ -222,6 +228,46 @@ class SqlTodoRepository:
         return True
 
 
+class SqlSendLeaseRepository:
+    """사용자별 전송 표시 (KAN-23 spec 4.2). 여러 파드에서도 DB 한 곳으로 직렬화한다."""
+
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def acquire(self, user_id: str, lease_id: str, now: datetime, expires_at: datetime) -> bool:
+        current = self._s.execute(
+            select(SendLeaseRow.lease_id, SendLeaseRow.expires_at).where(
+                SendLeaseRow.user_id == user_id
+            )
+        ).first()
+        if current is None:
+            try:
+                with self._s.begin_nested():
+                    self._s.add(
+                        SendLeaseRow(user_id=user_id, lease_id=lease_id, expires_at=expires_at)
+                    )
+            except IntegrityError:
+                return False  # 동시에 다른 요청이 먼저 넣었다
+            return True
+        old_lease_id, old_expires_at = current
+        if old_expires_at > now:
+            return False
+        result = self._s.execute(
+            update(SendLeaseRow)
+            .where(SendLeaseRow.user_id == user_id, SendLeaseRow.lease_id == old_lease_id)
+            .values(lease_id=lease_id, expires_at=expires_at)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
+    def release(self, user_id: str, lease_id: str) -> None:
+        self._s.execute(
+            delete(SendLeaseRow)
+            .where(SendLeaseRow.user_id == user_id, SendLeaseRow.lease_id == lease_id)
+            .execution_options(synchronize_session=False)
+        )
+
+
 class SqlUnitOfWork:
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         self._factory = session_factory
@@ -231,6 +277,7 @@ class SqlUnitOfWork:
         self.conversations = SqlConversationRepository(self.session)
         self.messages = SqlMessageRepository(self.session)
         self.todos = SqlTodoRepository(self.session)
+        self.send_leases = SqlSendLeaseRepository(self.session)
         return self
 
     def __exit__(self, *exc: object) -> None:
