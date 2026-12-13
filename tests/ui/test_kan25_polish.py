@@ -136,5 +136,103 @@ def test_ac25_4_tab_click_ignored_while_delete_pending_then_failure(page: Page, 
     expect(_todo_notice(page)).to_have_text(TEXT_INTERNAL_ERROR)
     expect(_tab(page, "OPEN")).to_have_attribute("aria-selected", "true")
     expect(row.locator('button[data-action="confirm-delete"]')).to_be_enabled()
+    expect(row.locator('button[data-action="confirm-delete"]')).to_be_focused()  # 실패 초점 (R-10)
     expect(row.locator('button[data-action="cancel-delete"]')).to_be_enabled()
     expect(all_tab).to_be_enabled()
+
+
+# ---- AC25-5 ~ AC25-8 (R-10): 키보드와 초점 ----
+
+
+def _record_writes(page: Page) -> list:
+    sent: list = []
+    page.on(
+        "request",
+        lambda r: (
+            sent.append(r) if r.method in ("PATCH", "DELETE") and "/v1/todos/" in r.url else None
+        ),
+    )
+    return sent
+
+
+def _api_titles(live_server) -> list[str]:
+    container = live_server.app.state.container
+    with container.uow_factory() as uow:
+        return [t.title for t in container.todo_service.list(uow, USER_ID, None)]
+
+
+def test_ac25_5_enter_saves_and_focuses_edit_button(page: Page, live_server):
+    [todo_id] = _seed(live_server, "엔터로 고칠 일")
+    enter_user_id(page, live_server.url)
+    row = _row(page, todo_id)
+    row.locator('button[data-action="edit"]').click()
+    title = row.locator('input[name="title"]')
+    expect(title).to_be_focused()
+    title.fill("엔터로 고친 일")
+    title.press("Enter")
+    expect(row.locator(".title")).to_have_text("엔터로 고친 일")
+    expect(row.locator('button[data-action="edit"]')).to_be_focused()
+    assert _api_titles(live_server) == ["엔터로 고친 일"]
+
+
+def test_ac25_6_escape_cancels_edit_without_request(page: Page, live_server):
+    [todo_id] = _seed(live_server, "그대로 둘 일")
+    enter_user_id(page, live_server.url)
+    sent = _record_writes(page)
+    row = _row(page, todo_id)
+    row.locator('button[data-action="edit"]').click()
+    row.locator('input[name="title"]').fill("버릴 입력")
+    row.locator('input[name="title"]').press("Escape")
+    expect(page.locator('#todo-list input[name="title"]')).to_have_count(0)
+    expect(row.locator(".title")).to_have_text("그대로 둘 일")
+    expect(row.locator('button[data-action="edit"]')).to_be_focused()
+    assert sent == []
+
+
+def test_ac25_7_escape_cancels_delete_confirm_without_request(page: Page, live_server):
+    [todo_id] = _seed(live_server, "남길 일")
+    enter_user_id(page, live_server.url)
+    sent = _record_writes(page)
+    row = _row(page, todo_id)
+    row.locator('button[data-action="delete"]').click()
+    confirm = row.locator('button[data-action="confirm-delete"]')
+    expect(confirm).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(confirm).to_have_count(0)
+    expect(row.locator('button[data-action="edit"]')).to_be_focused()
+    assert sent == []
+    assert _api_titles(live_server) == ["남길 일"]
+
+
+def _delete(page: Page, todo_id: str) -> None:
+    row = _row(page, todo_id)
+    row.locator('button[data-action="delete"]').click()
+    row.locator('button[data-action="confirm-delete"]').click()
+    expect(row).to_have_count(0)
+
+
+def test_ac25_8_focus_after_delete_next_previous_then_list(page: Page, live_server):
+    first, middle, last = _seed(live_server, "첫째", "가운데", "마지막")
+    enter_user_id(page, live_server.url)
+    expect(todos(page)).to_have_count(3)
+    _delete(page, middle)  # 다음 줄로
+    expect(_row(page, last).locator('button[data-action="edit"]')).to_be_focused()
+    _delete(page, last)  # 다음 줄이 없으면 이전 줄로 (W-3)
+    expect(_row(page, first).locator('button[data-action="edit"]')).to_be_focused()
+    _delete(page, first)  # 남은 줄이 없으면 목록으로
+    expect(page.locator("#todo-list")).to_be_focused()
+    assert _api_titles(live_server) == []
+
+
+def test_save_failure_focuses_title_input(page: Page, live_server):
+    """R-10 표 "실패(입력값 유지)": 고치기 실패 뒤 초점은 그 줄 제목 칸."""
+    [todo_id] = _seed(live_server, "실패할 일")
+    enter_user_id(page, live_server.url)
+    page.route("**/v1/todos/*", _error(500, "INTERNAL_ERROR"))
+    row = _row(page, todo_id)
+    row.locator('button[data-action="edit"]').click()
+    row.locator('input[name="title"]').fill("저장 안 될 제목")
+    row.locator('button[data-action="save"]').click()
+    expect(_todo_notice(page)).to_have_text(TEXT_INTERNAL_ERROR)
+    expect(row.locator('input[name="title"]')).to_be_focused()
+    expect(row.locator('input[name="title"]')).to_have_value("저장 안 될 제목")
