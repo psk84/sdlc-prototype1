@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+import allure
 import pytest
 import uvicorn
 from fastapi import FastAPI
@@ -22,9 +23,22 @@ from app.adapters.outbound.clock import FixedClock
 from app.adapters.outbound.llm.fake import FakeLlm
 from app.config import Settings
 from app.main import create_app
+from tests.allure_support import attach_failure_screenshot
 
 # 2026-12-12 12:00 KST (tests/conftest.py와 같은 시각)
 DEFAULT_NOW = datetime(2026, 12, 12, 3, 0, tzinfo=UTC)
+
+
+def _attach_png(png: bytes) -> None:
+    allure.attach(png, name="screenshot", attachment_type=allure.attachment_type.PNG)
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo):
+    """실패한 화면 테스트의 스크린샷을 Allure에 붙인다 (KAN-33 spec 2.3)."""
+    outcome = yield
+    page = getattr(item, "funcargs", {}).get("page")
+    attach_failure_screenshot(page, outcome.get_result(), _attach_png)
 
 
 @dataclass
