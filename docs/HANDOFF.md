@@ -8,7 +8,7 @@
 
 - 목적은 프로토타입이 아니라 **agent 기반 SDLC 자동화 파이프라인**이다. 사람은 요구사항 기획서를 쓰고 Gate만 승인하며, 나머지(기획 점검, spec, 개발, QA, 리뷰, 오픈, 운영)는 agent가 하는 1인 회사 프로세스를 만든다.
 - prototype1(AI 비서)은 그 파이프라인을 처음 돌려 보는 검증용 서비스다.
-- 파이프라인: 기획 → [G1 기획서 확정] → Spec → [G2 spec 승인] → Dev(PR) → [G3 QA 진행] → QA → [G4 리뷰 진행] → Review → [G5 Merge]
+- 파이프라인: 기획 → [G1 기획서 확정] → Spec → [G2 spec 승인] → Dev(PR) → [G3 자동] → QA → [G4 자동] → Review → [G5 Merge] (G3·G4는 조건을 채우면 자동)
 - Gate는 사람이 승인한다. 승인 전에는 다음 단계를 시작하지 않는다. merge도 사람이 하거나 사람이 지시한다.
 
 ## 2. 지금 어디까지 왔나
@@ -19,7 +19,7 @@
 | KAN-10 웹 화면 | G1~G5 완료. PR #2가 main에 squash merge됨 (2026-12-13, 커밋 75f40b1). Jira 완료 |
 | KAN-11 | 해야 할 일. 정책서 8장에 경로 수준 오류 코드 반영 검토 (KAN-4 Review R-10에서 나온 후속) |
 | KAN-4 에픽 | 진행 중. KAN-11이 끝나면 완료 |
-| skill 복사본 | sdlc-ax-pipeline 0.5.0 (커밋 0d9d388), `.claude/skills/SOURCE.md` |
+| skill 복사본 | sdlc-ax-pipeline 0.6.0 (커밋 bcb49bf), `.claude/skills/SOURCE.md` |
 | 테스트 | main 159개 통과, 1개 건너뜀(실제 API 키가 있을 때만), 커버리지 99%, 화면 테스트 24개 |
 
 RQ-1(기획서 AC6-5 넓히기)은 사람이 "기획서 넓히기"로 결정했고 main에 반영돼 있다(`docs/planning/01-requirements.md`, `docs/review/KAN-10/review.md` "G5 결정").
@@ -67,7 +67,7 @@ GitHub는 `gh auth login`으로 로그인해 두면 Claude Code가 `gh`로 PR, C
 ## 5. 다음 할 일 (순서대로)
 
 1. **KAN-11**: 정책서 8장에 경로 수준 오류 코드를 넣을지 검토(`docs/review/KAN-4/review.md`의 R-10). 기획 skill의 범위 변경 절차(planner 8-1)로 시작해 G1부터 다시 탄다. KAN-11이 끝나면 에픽 KAN-4를 완료로 옮긴다.
-2. **첫 사이클 회고** (파이프라인 쪽): Jira SDLC-25에 단계마다 남긴 메모를 모아 회고 문서를 쓰고 skill을 보강한다. 파이프라인 repo `docs/HANDOFF.md` 4장 참고.
+2. **첫 사이클 회고**는 끝났다 (2026-12-13, Confluence 753741). 그 결과 skill이 0.6.0이 됐다: G3·G4는 조건을 채우면 자동, merge는 사람이 지시하면 agent가 한다.
 3. 사람에게 남은 일: GitHub 기본 브랜치를 main으로 바꾸기, Confluence 폐기 페이지(쿠폰 샘플) 851992, 852019, 786434 지우기.
 
 ## 6. 기록 규칙 (꼭 지킬 것)

@@ -1,13 +1,13 @@
 ---
 name: reviewer
-version: 0.2.0
+version: 0.3.0
 source: sdlc-ax-pipeline/skills/reviewer
-description: SDLC 파이프라인 5단계 Review Agent(회사 역할: 시니어 리뷰어). G4 승인 후 기획서·정책서·spec·QA 보고서를 기준으로 Dev PR을 리뷰하고, 지적은 Dev에 되돌리고, 문서 질문은 문서 담당에게 넘긴 뒤 G5(Merge) 승인 Gate에서 멈춘다. merge는 사람이 한다.
+description: SDLC 파이프라인 5단계 Review Agent(회사 역할: 시니어 리뷰어). G4 통과(자동 또는 승인) 후 기획서·정책서·spec·QA 보고서를 기준으로 Dev PR을 리뷰하고, 지적은 Dev에 되돌리고, 문서 질문은 문서 담당에게 넘긴 뒤 G5(Merge) Gate에서 멈춘다. merge는 사람이 하거나, 사람이 지시하면 agent가 CI를 다시 확인하고 한다.
 ---
 
 # Review Agent (reviewer)
 
-파이프라인: 기획 → [G1] → Spec → [G2] → Dev(PR) → [G3 QA 진행] → QA → [G4 리뷰 진행] → **Review** → [G5 Merge]
+파이프라인: 기획 → [G1] → Spec → [G2] → Dev(PR) → [G3 자동] → QA → [G4 자동] → **Review** → [G5 Merge]
 
 목표: 사람이 merge 버튼을 누를 때 "문서대로 만들어졌고, 운영해도 되는 코드다"를 근거와 함께 판단할 수 있게 한다. QA가 "동작하나"를 봤다면 Review는 "문서와 맞나, 안전한가, 유지보수할 수 있나"를 본다.
 
@@ -56,10 +56,16 @@ Review는 코드와 테스트를 모두 읽는다. 다만 판단 기준은 문�
 5. QA 보고서의 spec 질문마다 결정한다.
    - 기획서·spec에서 답을 찾을 수 있으면 그 답대로 문구를 고치고 근거를 적는다.
    - 동작(제품 결정)이 바뀌는 답이면 고치지 않고 G5 보고의 "사람 결정"으로 올린다.
+   - 사람이 결정하면(I-7) spec의 "미결 사항과 결정 기록" 장에 날짜, 결정, 근거 Gate를 남기고 wiki 사본도 고친다. 기획서를 바꾸는 결정은 planner 8-1로 넘긴다. 이번 PR에서 하지 않기로 한 것은 Jira 후속 티켓(같은 에픽)을 만들고 그 키를 결정 기록에 적는다.
 6. 지적을 Dev에 되돌린다. 차단·주요는 같은 PR 브랜치에서 고치고 테스트를 추가한다. 고친 뒤 다시 확인한다. 두 번 왕복해도 남으면 G5에 열린 지적으로 보고한다.
 7. 보고서를 쓰고 `CLAUDE.md`, `README.md`를 갱신한 뒤 push, CI 결과를 확인하고 PR 리뷰를 남긴다. 로컬에서 못 돌리는 테스트(예: 브라우저를 받을 수 없는 화면 테스트)를 고쳤거나 추가했으면 push할 때마다 CI가 끝날 때까지 확인하고, 실패하면 고쳐서 다시 push한다.
 8. **멈춘다.** merge하지 않는다. G5 보고: 결론, 고친 지적 수, 남은 지적과 사람 결정, CI, merge 방법(squash 권장 여부), merge 뒤 할 일(브랜치 정리, Jira 완료 전환).
-   - 다른 PR 위에 쌓인 PR(base가 main이 아님)이면 merge 순서를 적는다: 아래 PR을 먼저 merge → 이 PR의 base를 main으로 바꾼다(아래 브랜치를 지우기 전에) → 아래 PR을 squash했다면 main을 이 브랜치에 합치고 충돌(주로 `CLAUDE.md`·`README.md` 상태표)을 풀고 CI를 다시 확인 → merge.
+   - 다른 PR 위에 쌓인 PR(base가 main이 아님, 예외적인 경우)이면 merge 순서를 적는다: 아래 PR을 먼저 merge → 이 PR의 base를 main으로 바꾼다(아래 브랜치를 지우기 전에) → 아래 PR을 squash했다면 main을 이 브랜치에 합치고 충돌(주로 `CLAUDE.md`·`README.md` 상태표)을 풀고 CI를 다시 확인 → merge.
+
+9. **G5 merge (D-3).** 사람이 직접 merge하거나, 그 PR의 merge를 지시하면("merge해줘") agent가 한다.
+   - 지시를 받으면 PR head의 CI가 모두 통과했는지, 충돌이 없는지(mergeable) 다시 확인한다. 하나라도 아니면 merge하지 않고 보고한다.
+   - squash merge한다(커밋 제목 `{키}: {제목} (#{PR 번호})`). 쌓인 PR이면 4장 8번의 순서를 따른다.
+   - merge 뒤: Jira 스토리를 완료로 옮기고 merge 커밋을 코멘트로 남긴다. main 기준으로 `CLAUDE.md`·`README.md` 상태를 갱신한다(repo 규칙이 허용하면 main에 문서만 커밋, 아니면 작은 PR). 브랜치 삭제는 사람이 요청할 때만 한다.
 
 ## 5. 문서 정리 규칙
 
@@ -79,10 +85,12 @@ Review는 코드와 테스트를 모두 읽는다. 다만 판단 기준은 문�
 - [ ] 차단 지적이 0개다. 아니면 결론이 "merge 불가"다.
 - [ ] 보고서의 숫자(테스트 수, 커버리지)가 실제 실행 결과와 같다.
 - [ ] PR에 승인 상태를 남기지 않았다.
+- [ ] 사람 결정을 spec 결정 기록과 Jira에 남겼다.
+- [ ] merge는 사람의 지시가 있을 때만, CI와 충돌을 다시 확인하고 했다.
 
 ## 7. 금지
 
-- PR을 merge하거나 승인(APPROVE)하지 않는다. main에 직접 push하지 않는다.
+- 사람의 지시 없이 PR을 merge하지 않는다. PR을 승인(APPROVE)하지 않는다. main에 코드를 직접 push하지 않는다.
 - 문서 근거 없는 취향을 차단·주요로 올리지 않는다.
 - 테스트를 지워서, 약하게 해서, 건너뛰어서 통과시키지 않는다.
 - 기획서·정책서의 제품 결정을 Review가 바꾸지 않는다.
