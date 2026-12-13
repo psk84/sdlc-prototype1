@@ -45,13 +45,17 @@ def test_save_without_changes_sends_no_request(page: Page, live_server):
 def test_editing_another_row_discards_previous_input(page: Page, live_server):
     _seed(live_server, "첫째 일", "둘째 일")
     enter_user_id(page, live_server.url)
-    first = page.locator("#todo-list li.todo").nth(0)
+    expect(todos(page)).to_have_count(2)
+    # 같은 시각에 만든 할 일은 순서가 정해져 있지 않다. data-id로 찾는다.
+    ids = {t["title"]: t["id"] for t in api_todos(live_server.url)}
+    first = page.locator(f'#todo-list li.todo[data-id="{ids["첫째 일"]}"]')
+    second = page.locator(f'#todo-list li.todo[data-id="{ids["둘째 일"]}"]')
     first.locator('button[data-action="edit"]').click()
     first.locator('input[name="title"]').fill("버릴 입력")
-    page.locator("#todo-list li.todo").nth(1).locator('button[data-action="edit"]').click()
+    second.locator('button[data-action="edit"]').click()
     expect(page.locator('#todo-list input[name="title"]')).to_have_count(1)
-    expect(page.locator("#todo-list li.todo").nth(0)).to_contain_text("첫째 일")
-    expect(page.locator('#todo-list input[name="title"]')).to_have_value("둘째 일")
+    expect(first).to_contain_text("첫째 일")
+    expect(second.locator('input[name="title"]')).to_have_value("둘째 일")
 
 
 def test_server_error_keeps_edit_state_and_input(page: Page, live_server):
