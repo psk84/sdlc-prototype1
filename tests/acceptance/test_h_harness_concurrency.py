@@ -1,8 +1,9 @@
-"""KAN-23 PR 1 하네스 루프 구조 인수 테스트: H-1, H-2, H-3, H-5, H-6, H-7.
+"""KAN-23 하네스 루프 구조 인수 테스트: H-1, H-2, H-3, H-5, H-6, H-7.
 
 기대값: docs/specs/KAN-23/spec.md 4장(준비 → 루프 → 적용, 4.5 대상 없음), 7장(로그),
 8장 H-n 표, 정책서 POL-8·POL-39·8장 `SEND_IN_PROGRESS` 행, 설계서 docs/design/harness.md 7장.
-(PR 2) 활동 기록 부분은 이 파일에서 다루지 않는다.
+(PR 2) H-5·H-6의 활동 기록 부분: spec 5.3 흐름 3·4, POL-38, DH-4. 기록은 PR #22 본문
+"QA에 넘길 것"의 방법(`ActivityRecordRow`를 `container.uow_factory()`로)으로 읽는다.
 
 하네스: PR #18 본문 "QA에 넘길 것"의 방법만 쓴다.
 - 동시성 테스트는 파일 SQLite(임시 경로). `settings` 픽스처를 덮는다.
@@ -22,7 +23,7 @@ from typing import Any
 import pytest
 
 from app.adapters.outbound.llm.fake import FakeStep
-from app.adapters.outbound.persistence.orm import SendLeaseRow
+from app.adapters.outbound.persistence.orm import ActivityRecordRow, SendLeaseRow
 from app.application.ports import LlmResponse
 from app.config import Settings
 from tests.acceptance.helpers import (
@@ -90,6 +91,22 @@ def wait_llm_calls(fake_llm, n: int) -> None:
 def lease_count(container, user: str) -> int:
     with container.uow_factory() as uow:
         return uow.session.query(SendLeaseRow).filter_by(user_id=user).count()
+
+
+def activity_rows(container, user: str = "alice") -> list[dict[str, Any]]:
+    """PR #22 "QA에 넘길 것": 활동 기록 읽기."""
+    with container.uow_factory() as uow:
+        rows = (
+            uow.session.query(ActivityRecordRow)
+            .filter(ActivityRecordRow.user_id == user)
+            .order_by(ActivityRecordRow.attempted_at, ActivityRecordRow.seq)
+            .all()
+        )
+        out = [
+            {c.name: getattr(r, c.name) for c in ActivityRecordRow.__table__.columns} for r in rows
+        ]
+        uow.session.expunge_all()
+    return out
 
 
 def user_messages(client, conv_id: str, user: str = "alice") -> list[dict]:
@@ -239,6 +256,26 @@ def test_h5_llm_error_after_add_todo_saves_nothing_and_frees_lease(client, fake_
     assert again.status_code == 201, again.text
 
 
+def test_h5_llm_error_after_add_todo_records_one_cancelled_activity(client, fake_llm, container):
+    """(PR 2) spec 8장 H-5 "활동 기록 1건 CANCELLED", 5.3 흐름 2·4."""
+    conv_id = create_conversation(client)
+    fake_llm.queue(tool_response(tool_call("add_todo", title="우유 사기")))
+    fake_llm.extend([FakeStep(error=TimeoutError())])
+
+    resp = send(client, conv_id, "우유 사기 추가해줘")
+    assert_error(resp, 503, "LLM_UNAVAILABLE")
+    assert todos(client) == []
+
+    (row,) = activity_rows(container)
+    assert row["state"] == "CANCELLED"
+    assert row["tool_name"] == "add_todo"
+    assert row["risk"] == "WRITE"
+    assert row["decision"] == "ALLOW"
+    assert row["result_code"] == "OK", "실행은 됐고 적용만 취소됐다"
+    assert row["target_title"] == "우유 사기"
+    assert row["conversation_id"] == conv_id
+
+
 # --- H-6 (DH-4, W-4) -------------------------------------------------------
 
 
@@ -281,6 +318,29 @@ def test_h6_skip_is_logged_without_todo_id_or_title(client, fake_llm, caplog):
     assert x["id"] not in everything
     assert "지워질 할 일" not in everything
     assert "새 제목" not in everything
+
+
+def test_h6_missing_target_is_recorded_as_target_missing(client, fake_llm, caplog, container):
+    """(PR 2) spec 8장 H-6 "X 기록 TARGET_MISSING", 5.3 흐름 3, DH-4 "활동 기록에 대상 없음"."""
+    x, resp = _h6_run(client, fake_llm, caplog)
+    assert resp.status_code == 201, resp.text
+    (y,) = todos(client)
+
+    rows = activity_rows(container)
+    groups: dict[str, list[dict]] = {}
+    for r in rows:
+        groups.setdefault(r["request_id"], []).append(r)
+    (h6,) = [g for g in groups.values() if any(r["tool_name"] == "update_todo" for r in g)]
+    h6.sort(key=lambda r: r["seq"])
+    assert [r["tool_name"] for r in h6] == ["update_todo", "add_todo"]
+    update, add = h6
+    assert update["state"] == "TARGET_MISSING"
+    assert update["target_todo_id"] == x["id"]
+    assert update["risk"] == "WRITE"
+    assert update["decision"] == "ALLOW"
+    assert add["state"] == "APPLIED"
+    assert add["target_todo_id"] == y["id"]
+    assert add["target_title"] == "새 할 일 Y"
 
 
 # --- H-7 (필드 단위) -------------------------------------------------------
