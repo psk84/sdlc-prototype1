@@ -288,16 +288,25 @@ function setRowBusy(row, busy) {
   for (const button of row.querySelectorAll("button")) button.disabled = busy;
 }
 
+// 성공·TODO_NOT_FOUND 뒤 목록 다시 조회. 다시 조회가 실패해도 줄이 버튼이 막힌 채 남지 않도록
+// 보기 상태로 다시 그린다(Review R-5). gone이면 그 할 일을 지금 목록에서 뺀다.
+async function refreshTodosAfterAction(generation, goneId) {
+  state.todoEdit = null;
+  if (goneId) state.todos = state.todos.filter((t) => t.id !== goneId);
+  await loadTodos();
+  if (generation === state.generation) renderTodos();
+}
+
 // 고치기·지우기 요청 결과 처리 (KAN-13 spec 6.1).
-async function runTodoAction(row, work) {
+async function runTodoAction(row, work, { deletes = false } = {}) {
   const generation = state.generation;
+  const todoId = row.dataset.id;
   setRowBusy(row, true);
   try {
     await work();
     if (generation !== state.generation) return;
     clearTodoNotice();
-    state.todoEdit = null;
-    await loadTodos();
+    await refreshTodosAfterAction(generation, deletes ? todoId : null);
   } catch (error) {
     if (generation !== state.generation) return;
     const code = error instanceof ApiError ? error.code : "INTERNAL_ERROR";
@@ -307,8 +316,7 @@ async function runTodoAction(row, work) {
     }
     showTodoNotice(messageFor(code));
     if (code === "TODO_NOT_FOUND") {
-      state.todoEdit = null;
-      await loadTodos();
+      await refreshTodosAfterAction(generation, todoId);
       return;
     }
     setRowBusy(row, false); // 고치기 상태와 입력값 유지
@@ -355,7 +363,7 @@ function onTodoAction(button) {
       break;
     case "confirm-delete":
       clearTodoNotice();
-      runTodoAction(row, () => api.deleteTodo(todo.id));
+      runTodoAction(row, () => api.deleteTodo(todo.id), { deletes: true });
       break;
   }
 }
