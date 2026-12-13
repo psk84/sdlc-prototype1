@@ -83,7 +83,8 @@ def definitions(
         return {"items": [todo_to_dict(t) for t in items]}
 
     def complete_todo(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
-        return {"todo": todo_to_dict(todos.complete(ctx.uow, ctx.user_id, args.get("todo_id")))}
+        done = todos.complete(ctx.uow, ctx.user_id, args.get("todo_id"))
+        return {"todo": todo_to_dict(done.todo)}
 
     def update_todo(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
         # 키가 있으면 값이 null이어도 넘긴다 (due_date: null = 기한 지우기).

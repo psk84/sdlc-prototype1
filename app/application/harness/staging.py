@@ -22,6 +22,9 @@ UPDATABLE_FIELDS = ("title", "due_date", "status", "completed_at", "repeat")
 @dataclass
 class AddOp:
     todo: Todo
+    # 같은 도구 호출에서 먼저 바꾼 DB 할 일. 적용할 때 하나라도 없으면 이 추가도 건너뛴다
+    # (반복 할 일의 다음 회차는 완료한 회차가 있어야 생긴다, KAN-28 spec 4.5).
+    requires: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass
@@ -47,6 +50,8 @@ class OpGroup:
     call_id: str | None
     ops: list[Op] = field(default_factory=list)
     tool_name: str | None = None
+    # 이 묶음에서 바꾼 DB 할 일 (todo_id, user_id). 바뀐 필드가 앞 묶음의 변경에 합쳐져도 남는다.
+    touched: list[tuple[str, str]] = field(default_factory=list)
 
 
 def _copy(todo: Todo) -> Todo:
@@ -124,7 +129,8 @@ class StagedTodos:
         return sorted(items, key=_sort_key)
 
     def add(self, todo: Todo) -> None:
-        op = AddOp(_copy(todo))
+        requires = tuple(self._group.touched) if self._group is not None else ()
+        op = AddOp(_copy(todo), requires)
         self._adds[todo.id] = op
         self._append(op)
 
@@ -141,6 +147,8 @@ class StagedTodos:
             if getattr(todo, name) != getattr(previous, name)
         }
         self._current[todo.id] = _copy(todo)
+        if self._group is not None and (todo.id, todo.user_id) not in self._group.touched:
+            self._group.touched.append((todo.id, todo.user_id))
         if not changed:
             return
         if todo.id in self._updates:
@@ -218,7 +226,7 @@ class StagedUnitOfWork:
 
 def _target_exists(todos: TodoRepository, op: Op) -> bool:
     if isinstance(op, AddOp):
-        return True
+        return all(todos.get(todo_id, user_id) is not None for todo_id, user_id in op.requires)
     return todos.get(op.todo_id, op.user_id) is not None
 
 
