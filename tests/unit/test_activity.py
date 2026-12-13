@@ -148,8 +148,7 @@ def test_sql_repository_round_trip_and_delete(uow_factory):
         recorder.result(r, {})
     recorder.finalize(log.records, [], NOW)
     with uow_factory(write=True) as uow:
-        recorder.save(uow, log.records)
-        recorder.save(uow, [])  # 빈 목록은 아무것도 하지 않는다
+        recorder.save(uow, "u", log.records, NOW)  # 지우기가 먼저라 넣은 91일 전 기록은 남는다
         uow.commit()
     with uow_factory() as uow:
         rows = uow.session.query(ActivityRecordRow).order_by(ActivityRecordRow.seq).all()
@@ -163,3 +162,20 @@ def test_sql_repository_round_trip_and_delete(uow_factory):
         uow.commit()
     with uow_factory() as uow:
         assert [r.id for r in uow.session.query(ActivityRecordRow)] == [new.id]
+
+
+def test_save_deletes_old_records_of_that_user_even_without_new_records(uow_factory):
+    recorder = ActivityRecorder(retention_days=90)
+    log = ActivityLog("req")
+    for user in ("u", "v"):
+        rec = recorder.attempt(log, user, "c", "list_todos", None, Decision.DENY, NOW)
+        rec.attempted_at = NOW - timedelta(days=91)
+    recorder.cancel(log.records, NOW)
+    with uow_factory(write=True) as uow:
+        uow.activities.add_many(log.records)
+        uow.commit()
+    with uow_factory(write=True) as uow:
+        recorder.save(uow, "u", [], NOW)
+        uow.commit()
+    with uow_factory() as uow:
+        assert [r.user_id for r in uow.session.query(ActivityRecordRow)] == ["v"]

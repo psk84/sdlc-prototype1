@@ -185,3 +185,13 @@ def test_tool_result_cap_setting():
     assert Settings(_env_file=None, tool_result_cap=10).tool_result_cap == 10
     with pytest.raises(ValidationError):
         Settings(_env_file=None, tool_result_cap=0)
+
+
+def test_activity_retention_setting():
+    from pydantic import ValidationError
+
+    from app.config import Settings
+
+    assert Settings(_env_file=None).activity_retention_days == 90
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, activity_retention_days=0)

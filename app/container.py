@@ -74,7 +74,13 @@ def build_container(
         chat=ChatService(
             uow_factory=uow_factory,
             llm=llm,
-            tools=RegistryExecutor(registry, PolicyGate(), ActivityRecorder(), clock, cap),
+            tools=RegistryExecutor(
+                registry,
+                PolicyGate(),
+                ActivityRecorder(settings.activity_retention_days),
+                clock,
+                cap,
+            ),
             clock=clock,
             daily_limit=settings.daily_message_limit,
             timeout_s=settings.llm_timeout_seconds,

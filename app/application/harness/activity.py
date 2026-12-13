@@ -9,7 +9,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
@@ -81,7 +81,13 @@ def _result_todo(result: dict[str, Any], todo_id: str) -> dict[str, Any] | None:
     return None
 
 
+DEFAULT_RETENTION_DAYS = 90  # DH-5, 설정 ACTIVITY_RETENTION_DAYS
+
+
 class ActivityRecorder:
+    def __init__(self, retention_days: int = DEFAULT_RETENTION_DAYS) -> None:
+        self._retention = timedelta(days=retention_days)
+
     def attempt(
         self,
         log: ActivityLog,
@@ -150,7 +156,14 @@ class ActivityRecorder:
             record.state = ActivityState.CANCELLED
             record.finalized_at = now
 
-    def save(self, uow: UnitOfWork, records: list[ActivityRecord]) -> None:
-        """확정한 기록을 이 UnitOfWork(적용 또는 실패 트랜잭션)에 넣는다."""
+    def save(
+        self, uow: UnitOfWork, user_id: str, records: list[ActivityRecord], now: datetime
+    ) -> None:
+        """확정한 기록을 이 UnitOfWork(적용 또는 실패 트랜잭션)에 넣는다.
+
+        같은 트랜잭션에서 그 사용자의 보관 기간이 지난 기록을 지운다(DH-5). 예약 작업이 없어서
+        메시지 전송이 끝날 때마다(도구를 안 써도) 지운다.
+        """
+        uow.activities.delete_older_than(user_id, now - self._retention)
         if records:
             uow.activities.add_many(records)

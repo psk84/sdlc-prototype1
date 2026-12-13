@@ -176,7 +176,7 @@ class ChatService:
             uow.messages.add(assistant_message)
             uow.conversations.touch(prep.conversation_id, saved_at)
             self._recorder.finalize(records, skipped, saved_at)
-            self._recorder.save(uow, records)
+            self._recorder.save(uow, prep.user_id, records, saved_at)
             uow.send_leases.release(prep.user_id, prep.lease_id)
             uow.commit()
         return user_message, assistant_message
@@ -188,8 +188,9 @@ class ChatService:
         """
         try:
             with self._uow(write=True) as uow:
-                self._recorder.cancel(records, self._clock.now())
-                self._recorder.save(uow, records)
+                now = self._clock.now()
+                self._recorder.cancel(records, now)
+                self._recorder.save(uow, prep.user_id, records, now)
                 uow.send_leases.release(prep.user_id, prep.lease_id)
                 uow.commit()
         except Exception:

@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import logging
 import threading
+from datetime import timedelta
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app.adapters.outbound.llm.fake import FakeLlm, FakeStep
 from app.adapters.outbound.persistence.orm import ActivityRecordRow
@@ -171,3 +173,65 @@ def test_activity_records_are_not_logged(client, container, fake_llm, caplog):
     fake_llm.queue(tool("add_todo", title="비밀 제목"), "추가했어요.")
     assert send(client, cid).status_code == 201
     assert all("비밀 제목" not in r.getMessage() for r in caplog.records)
+
+
+# ---- 보관 (DH-5, H-16) ----
+
+
+def put_record(container, user: str, attempted_at, record_id: str) -> None:
+    with container.uow_factory(write=True) as uow:
+        uow.session.add(
+            ActivityRecordRow(
+                id=record_id,
+                user_id=user,
+                conversation_id="conv",
+                request_id="req",
+                seq=1,
+                tool_name="add_todo",
+                risk="WRITE",
+                decision="ALLOW",
+                result_code="OK",
+                state="APPLIED",
+                attempted_at=attempted_at,
+                finalized_at=attempted_at,
+            )
+        )
+        uow.commit()
+
+
+def test_h16_old_records_are_deleted_when_user_sends(client, container, fake_llm, clock):
+    cid = new_conversation(client)
+    put_record(container, "alice", clock.now() - timedelta(days=91), "alice-91")
+    put_record(container, "alice", clock.now() - timedelta(days=90), "alice-90")
+    put_record(container, "bob", clock.now() - timedelta(days=91), "bob-91")
+    fake_llm.queue("안녕하세요.")  # 도구를 안 써도 지운다
+    assert send(client, cid).status_code == 201
+    assert [r.id for r in records(container, "alice")] == ["alice-90"]  # 90일째는 남는다
+    assert [r.id for r in records(container, "bob")] == ["bob-91"]  # 다른 사용자는 그대로
+
+
+def test_h16_failed_request_also_deletes_old_records(client, container, fake_llm, clock):
+    cid = new_conversation(client)
+    put_record(container, "alice", clock.now() - timedelta(days=91), "alice-91")
+    fake_llm.extend([FakeStep(error=TimeoutError())])
+    assert send(client, cid).status_code == 503
+    assert records(container) == []
+
+
+def test_retention_days_come_from_setting(tmp_path, fake_llm, clock, monotonic):
+    from app.main import create_app
+
+    settings = Settings(
+        _env_file=None, database_url=f"sqlite:///{tmp_path}/r.db", activity_retention_days=7
+    )
+    app = create_app(settings=settings, llm=fake_llm, clock=clock, monotonic=monotonic)
+    container = app.state.container
+    try:
+        with TestClient(app) as c:
+            cid = new_conversation(c)
+            put_record(container, "alice", clock.now() - timedelta(days=8), "old")
+            put_record(container, "alice", clock.now() - timedelta(days=6), "recent")
+            assert send(c, cid).status_code == 201
+            assert [r.id for r in records(container)] == ["recent"]
+    finally:
+        container.engine.dispose()
