@@ -8,6 +8,9 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # Allure 결과 수집 (KAN-33 spec 2.4). 아래 `- run:` 줄은 그대로 두고 env로만 더한다.
+    env:
+      PYTEST_ADDOPTS: "--alluredir=allure-results --allure-link-pattern=issue:https://psk84.atlassian.net/browse/{}"
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -25,9 +28,19 @@ jobs:
           name: perf-report
           path: reports/perf.json
           if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: allure-results-test
+          path: allure-results/
+          if-no-files-found: warn
+          retention-days: 14
 
   ui:
     runs-on: ubuntu-latest
+    # Allure 결과 수집 (KAN-33 spec 2.4). 아래 `- run:` 줄은 그대로 두고 env로만 더한다.
+    env:
+      PYTEST_ADDOPTS: "--alluredir=allure-results --allure-link-pattern=issue:https://psk84.atlassian.net/browse/{}"
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -36,3 +49,45 @@ jobs:
       - run: uv sync --locked
       - run: uv run playwright install --with-deps chromium
       - run: uv run pytest -m ui
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: allure-results-ui
+          path: allure-results/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # test·ui 결과를 Allure 리포트 하나로 합친다 (KAN-33 spec 2.4). 체크아웃 없이 결과 파일만 쓴다.
+  allure-report:
+    needs: [test, ui]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+      checks: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: allure-results-*
+          merge-multiple: true
+          path: allure-results
+      # 두 결과가 모두 없으면 실패한다 (W-7)
+      - run: test -n "$(ls -A allure-results 2>/dev/null)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install -g allure@3
+      - run: allure generate allure-results -o allure-report
+      - uses: actions/upload-artifact@v4
+        with:
+          name: allure-report
+          path: allure-report/
+          retention-days: 14
+      # 같은 repo 브랜치의 PR에만 요약 코멘트 (W-2)
+      - uses: allure-framework/allure-action@v0
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          report-directory: allure-report
+          github-token: ${{ secrets.GITHUB_TOKEN }}
