@@ -68,7 +68,7 @@ tests/ui/test_ac6_*.py             # QA: AC6 인수 테스트 (Playwright)
 - `LLM_UNAVAILABLE`(503), `INTERNAL_ERROR`(500), 네트워크 오류: 입력창 문장을 그대로 둔다(AC6-5). 저장되지 않았으므로 이력에도 붙이지 않는다.
 - `DAILY_LIMIT_EXCEEDED`(429): 문구 표시, 입력창 문장 유지.
 - `INVALID_REQUEST`(400): 문구 표시. 화면이 먼저 공백·4,000자 초과를 막으므로 보통 나오지 않는다.
-- `CONVERSATION_NOT_FOUND`(404): 문구 표시 후 대화 목록 다시 조회, 선택 해제.
+- `CONVERSATION_NOT_FOUND`(404): 문구 표시 후 대화 목록 다시 조회, 선택 해제. 메시지 보내기와 대화 이력 조회(`GET .../messages`) 모두 같다. 보내기였다면 입력창 문장은 그대로 둔다.
 - 알 수 없는 코드: `INTERNAL_ERROR` 문구.
 
 ### 3.4 표시 규칙 (POL-22)
@@ -85,7 +85,7 @@ tests/ui/test_ac6_*.py             # QA: AC6 인수 테스트 (Playwright)
 | `GET /static/{파일}` | `StaticFiles`(디렉터리 `app/adapters/inbound/web/static`). 없는 파일은 404 |
 | 보안 헤더 (`/`, `/static/*`) | `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` |
 | 인증 | `/`, `/static`은 `X-User-Id`가 필요 없다(브라우저가 처음 여는 페이지). `/v1` 규칙은 그대로 |
-| 로그 | 기존 요청 로그 미들웨어가 그대로 남긴다. 정적 파일도 경로·상태만 남는다(POL-17) |
+| 로그 | 기존 요청 로그 미들웨어가 그대로 남긴다. 정적 파일도 경로·상태만 남는다(POL-17). 경로는 라우트 경로이므로 `/`는 `path=/`, 정적 파일은 파일 이름 없이 마운트 경로 `path=/static`으로 남긴다 |
 | OpenAPI | `/`, `/static`은 스키마에 넣지 않는다(`include_in_schema=False`) |
 
 KAN-4 spec 4.1의 404 형식(`NOT_FOUND`)은 `/static`의 없는 파일에도 그대로 쓴다.
@@ -107,7 +107,7 @@ KAN-4 spec 4.1의 404 형식(`NOT_FOUND`)은 `/static`의 없는 파일에도 �
 
 | 종류 | 담당 | 내용 |
 | --- | --- | --- |
-| 서버 테스트 `tests/api/test_web_static.py` | Dev | `/` 200·HTML, `/static/app.js` 200·JS 타입, 없는 파일 404 형식, 보안 헤더, `/`에 `X-User-Id` 불필요, OpenAPI에 없음, 정적 파일에 `innerHTML`·외부 URL(`http://`, `https://`) 문자열 없음 |
+| 서버 테스트 `tests/api/test_web_static.py` | Dev | `/` 200·HTML, `/static/app.js` 200·JS 타입, 없는 파일 404 형식, 보안 헤더, `/`에 `X-User-Id` 불필요, OpenAPI에 없음, 정적 파일에 `innerHTML`·`@import`·외부 URL(`http://`, `https://`, `src`·`href`·`url()`·`import`의 `//host`) 문자열 없음, 정적 파일 요청 로그 경로 |
 | UI 인수 테스트 `tests/ui/` | QA | Playwright Chromium, 헤드리스. 픽스처가 임시 SQLite·FakeLlm(각본)·FixedClock으로 uvicorn을 별도 스레드에 띄운다. 마커 `ui` |
 | CI | Dev | 기존 잡은 `-m "not ui"`. 새 잡 `ui`: `playwright install --with-deps chromium` 후 `pytest -m ui` |
 
@@ -156,3 +156,4 @@ Dev 작업 순서 (커밋 단위):
 | --- | --- |
 | 2026-12-12 | 최초 작성 (Spec Agent, 사용자 요청으로 웹 화면 추가) |
 | 2026-12-12 | G2 승인: SQ-4~6 기본값 채택 |
+| 2026-12-12 | Review 정리(R-1~R-3): 3.3 404 처리가 대화 이력 조회에도 적용됨을 명시, 4장 정적 파일 로그 경로를 `path=/static`으로 명시, 7장 Dev 서버 테스트 항목에 `//host`·`@import`·로그 경로 추가 |

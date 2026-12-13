@@ -1,0 +1,60 @@
+// /v1 API 호출 래퍼 (KAN-10 spec 3.2, 3.3). 모든 요청에 X-User-Id 헤더를 붙인다 (POL-21).
+import { messageFor } from "./messages.js";
+
+export const NETWORK_ERROR = "NETWORK_ERROR";
+
+export class ApiError extends Error {
+  constructor(code, status) {
+    super(messageFor(code));
+    this.name = "ApiError";
+    this.code = code;
+    this.status = status;
+  }
+}
+
+export function createApi(getUserId) {
+  async function request(method, path, body) {
+    const headers = { "X-User-Id": getUserId() };
+    const init = { method, headers };
+    if (body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      init.body = JSON.stringify(body);
+    }
+    let response;
+    try {
+      response = await fetch(path, init);
+    } catch {
+      throw new ApiError(NETWORK_ERROR, 0);
+    }
+    let data = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+    if (!response.ok) {
+      const code = data && data.error && typeof data.error.code === "string" ? data.error.code : "INTERNAL_ERROR";
+      throw new ApiError(code, response.status);
+    }
+    return data;
+  }
+
+  return {
+    listConversations(offset = 0, limit = 20) {
+      return request("GET", `/v1/conversations?limit=${limit}&offset=${offset}`);
+    },
+    createConversation() {
+      return request("POST", "/v1/conversations", {});
+    },
+    listMessages(conversationId) {
+      return request("GET", `/v1/conversations/${encodeURIComponent(conversationId)}/messages`);
+    },
+    sendMessage(conversationId, content) {
+      return request("POST", `/v1/conversations/${encodeURIComponent(conversationId)}/messages`, { content });
+    },
+    listTodos(status) {
+      const query = status ? `?status=${encodeURIComponent(status)}` : "";
+      return request("GET", `/v1/todos${query}`);
+    },
+  };
+}

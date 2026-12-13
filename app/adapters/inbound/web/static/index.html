@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 비서</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>AI 비서</h1>
+    <div class="user">
+      <span>사용자 ID: <strong id="user-id-label"></strong></span>
+      <button type="button" id="change-user">ID 바꾸기</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="panel conversations" aria-label="대화 목록">
+      <button type="button" id="new-conversation" class="primary">새 대화</button>
+      <ul id="conversation-list" class="list"></ul>
+      <button type="button" id="more-conversations" hidden>더 보기</button>
+    </aside>
+
+    <section class="panel chat" aria-label="대화">
+      <h2 id="chat-title">대화를 고르거나 새로 시작하세요</h2>
+      <ol id="message-list" class="messages" aria-live="polite"></ol>
+      <p id="notice" class="notice" role="alert" hidden></p>
+      <p id="typing" class="typing" hidden>답하는 중…</p>
+      <form id="composer" class="composer">
+        <label for="message-input" class="sr-only">메시지</label>
+        <textarea id="message-input" rows="3" placeholder="메시지를 입력하세요. Enter 보내기, Shift+Enter 줄바꿈"></textarea>
+        <div class="composer-bar">
+          <span id="char-count" class="char-count">0 / 4,000</span>
+          <button type="submit" id="send-button" class="primary" disabled>보내기</button>
+        </div>
+      </form>
+    </section>
+
+    <aside class="panel todos" aria-label="할 일">
+      <h2>할 일</h2>
+      <div class="tabs" role="tablist" aria-label="할 일 상태">
+        <button type="button" role="tab" data-status="OPEN" aria-selected="true">OPEN</button>
+        <button type="button" role="tab" data-status="DONE" aria-selected="false">DONE</button>
+        <button type="button" role="tab" data-status="" aria-selected="false">전체</button>
+      </div>
+      <ul id="todo-list" class="list"></ul>
+      <p id="todo-empty" class="empty" hidden>할 일이 없어요.</p>
+    </aside>
+  </main>
+
+  <footer class="footer">개인용 화면이에요. 로그인이 없으니 공개 인터넷에 열지 마세요.</footer>
+
+  <dialog id="user-dialog" aria-labelledby="user-dialog-title">
+    <form id="user-form" method="dialog">
+      <h2 id="user-dialog-title">사용자 ID 입력</h2>
+      <p>이 브라우저에만 저장돼요. 영문, 숫자, -, _ 로 64자까지 쓸 수 있어요.</p>
+      <label for="user-id-input">사용자 ID</label>
+      <input id="user-id-input" name="user-id" autocomplete="off" maxlength="64" required>
+      <p id="user-id-error" class="error" role="alert" hidden></p>
+      <button type="submit" class="primary">시작하기</button>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -1,6 +1,6 @@
 ---
 name: qa
-version: 0.1.0
+version: 0.1.2
 source: sdlc-ax-pipeline/skills/qa
 description: SDLC 파이프라인 4단계 QA Agent(회사 역할: QA 엔지니어). G3 승인 후 spec과 기획서의 수용 기준(AC)만 보고 인수 테스트를 써서 Dev PR에 돌리고, 결함은 Dev에 되돌린 뒤 G4(리뷰 진행) 승인 Gate에서 멈춘다.
 ---
@@ -25,8 +25,8 @@ description: SDLC 파이프라인 4단계 QA Agent(회사 역할: QA 엔지니�
 
 ## 2. 출력
 
-1. 인수 테스트: `tests/acceptance/`. AC 하나에 테스트 함수 하나 이상, 이름에 AC ID (`test_ac2_3_...`). 테스트는 공개 API(HTTP)와 하네스 픽스처로만 검증한다.
-2. QA 보고서: `docs/qa/{에픽 키}/qa-report.md` — AC별 결과표(AC, 테스트, 결과, 비고), 결함 목록, 남은 위험, 실행 명령과 숫자.
+1. 인수 테스트: 기본 위치는 `tests/acceptance/`. spec이 위치를 정하면(예: 화면 테스트 `tests/ui/`) spec을 따른다. AC 하나에 테스트 함수 하나 이상, 이름에 AC ID (`test_ac2_3_...`). 테스트는 공개 인터페이스(HTTP API, 화면의 접근성 이름·문서에 적힌 선택자)와 하네스 픽스처로만 검증한다. 화면 테스트는 구현 HTML·JS를 읽지 않고 Dev PR의 "QA에 넘길 것"에 적힌 선택자만 쓴다. 로컬에서 브라우저를 못 받으면 CI 결과로 판정한다.
+2. QA 보고서: `docs/qa/{에픽 키}/qa-report.md` — AC별 결과표(AC, 테스트, 결과, 비고), 결함 목록, 남은 위험, 실행 명령과 숫자. "하네스 요청"에는 재현하지 못한 오류 코드·상황과 하네스 사용법을 찾느라 막힌 곳을 적는다. Review가 이것을 확인해 문서에 남긴다.
 3. 커밋: Dev PR 브랜치(`agent/dev-{에픽 키}`)에 `QA:` 접두사 커밋으로 push. Dev 코드 파일은 건드리지 않는다.
 4. Jira: 스토리별 AC 결과 코멘트. 결함은 해당 스토리에 코멘트(또는 프로젝트 규칙에 따라 버그 티켓).
 5. repo 인계 문서와 파이프라인 기록: Dev와 같다(7장).
