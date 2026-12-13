@@ -348,7 +348,7 @@ class RegistryExecutor:                       # harness/registry.py
 
 ## 12. 미결 사항과 결정 기록
 
-| ID | 질문 | 기본값 |
+| ID | 질문 | 기본값 (G2 결정 2026-12-13: 모두 기본값) |
 | --- | --- | --- |
 | SQ-1 | 운영 마이그레이션을 앱 시작 시 자동으로 하나, 배포 단계(Job)로 따로 하나? | 1차는 앱 시작 시 자동. 파드 여러 개가 동시에 시작하면 PostgreSQL에서 `pg_advisory_lock`으로 한 번만 실행되게 `run_migrations`가 잠금을 잡는다. 배포 Job 분리는 infra 쪽과 함께 다음 증분 |
 | SQ-2 | `create_schema()`를 남겨 테스트 속도용으로 쓰나? | 지운다. 모든 경로가 마이그레이션을 거쳐야 스키마 차이를 잡는다(메모리 SQLite에서 수십 ms) |
@@ -361,3 +361,4 @@ class RegistryExecutor:                       # harness/registry.py
 | 날짜 | 내용 |
 | --- | --- |
 | 2026-12-13 | 최초 작성 (Spec Agent). 정책서 4-1장 POL-37~39·POL-8 보완을 같은 브랜치에서 반영 |
+| 2026-12-13 | G2 승인(사람, "제안대로"): AC보다 넓은 동작·미결 사항의 W·SQ 모두 기본값 |
