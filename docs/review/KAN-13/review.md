@@ -99,3 +99,88 @@ QA 시점 231 passed에 Review 테스트 실행 4건(함수 3개)을 더해 235.
 | R-3 | p95 측정은 후속 작업 KAN-24(백로그, `next-sprint`) |
 | merge | squash merge ("제안대로 진행" 지시) |
 
+
+---
+
+# PR 2 — KAN-20 화면 고치기·지우기 (Dev PR 2/2)
+
+작성: Review Agent · 2026-12-13 · 대상: PR #10 (`agent/dev-KAN-13-2` → `main`), 리뷰 시작 커밋 `add5d6c` · 기준: `docs/specs/KAN-13/spec.md` 6장(6.1~6.4)·8장 AC9·11장 W-5·W-6, `docs/specs/KAN-10/spec.md`(textContent만, CSP, 외부 URL 없음, 브라우저 대화상자 없음), `docs/planning/01-policy.md` POL-22·23·28과 8장 "화면 문구", `docs/qa/KAN-13/qa-report.md` 9장 · skill: reviewer 0.3.0
+
+## PR 2 결론
+
+**merge 가능.** AC·POL 위반, XSS, 거짓으로 통과하는 테스트가 없다(차단 0). 주요 1건(R-5: 고치기·지우기 성공 뒤 목록 다시 조회가 실패하면 줄이 버튼이 막힌 고치기 상태로 남음)을 Dev 역할로 고치고 테스트 2개로 고정했다. spec 6.1의 AC 밖 동작 중 테스트가 없던 3가지에 테스트를 더했고(R-6) 모두 처음부터 통과했다. 경미 3건(R-7~R-9)은 사람 확인 또는 후속, 제안 1건(R-10)은 기록만.
+
+시작 시점 확인: 커밋 `add5d6c`의 CI `test`·`ui` 성공, `MERGEABLE`, base `main`(쌓인 PR 아님).
+
+## PR 2 지적 목록
+
+| ID | 심각도 | 파일:줄 | 근거 | 내용 | 처리 |
+| --- | --- | --- | --- | --- | --- |
+| R-5 | 주요 | `static/app.js` `runTodoAction` | spec 6.1 "요청 중에는 그 줄의 버튼을 막는다", "성공: 목록을 다시 조회" | 성공(또는 `TODO_NOT_FOUND`) 뒤 `state.todoEdit = null`만 하고 `loadTodos()`에 다시 그리기를 맡겼다. 다시 조회가 실패하면(500·네트워크) `renderTodos()`가 불리지 않아 줄이 고치기 폼 그대로, 저장·취소 버튼이 `disabled`로 남는다. 탭을 바꾸기 전까지 그 줄을 쓸 수 없다. 지우기 성공 뒤 실패하면 지운 줄도 남는다 | 고침(`52623e9`): `refreshTodosAfterAction`이 다시 조회 뒤(현재 세대일 때) 보기 상태로 다시 그리고, 지운·없는 할 일은 지금 목록에서 뺀다. 테스트 `test_todo_edit_delete_behaviour.py::test_reload_failure_after_save_leaves_row_usable`, `::test_reload_failure_after_delete_removes_row` — 고치기 전 코드에서 둘 다 실패, 고친 뒤 통과 |
+| R-6 | 경미 | `tests/ui/test_todo_edit_delete_behaviour.py` (없던 테스트) | spec 6.1, QA 9.6 "남은 위험" | AC 밖 spec 동작에 테스트가 없었다: (1) 서버 400 → 같은 `INVALID_REQUEST` 문구, 입력값 유지 (2) 401 → 저장값 지우고 ID 입력 (3) 요청 중 그 줄 버튼 막기 | 테스트 3개 추가(`52623e9`): `test_server_400_shows_invalid_request_and_keeps_input`, `test_unauthorized_on_delete_resets_user`, `test_row_buttons_disabled_while_request_pending`. 모두 처음부터 통과, 코드 결함 없음 |
+| R-7 | 경미 | `static/app.js` `loadTodos` → `guarded` → `handleError` | spec 6.2 "할 일 오류는 여기에만" | 할 일 목록 조회 실패(시작, 탭, 고치기 뒤 다시 조회)는 KAN-10 때처럼 `#notice`(메시지 알림 줄)에 나온다. 고치기·지우기 요청 자체의 오류는 `#todo-notice`로 맞게 간다. "할 일 오류"에 목록 조회 실패가 들어가는지 spec이 분명하지 않다 | 코드 그대로(R-5 테스트가 지금 동작 `#notice`를 고정). 사람 확인(아래). 목록 조회 실패도 `#todo-notice`로 옮기기로 하면 Dev 후속(작은 변경) |
+| R-8 | 경미 | `static/app.js` `saveTodo` | spec 6.1 "기한 입력칸(`type=date`, 비우면 기한 없음)" | 기한을 덜 입력한 경우(예: 연도만) 브라우저가 `value`를 `""`로 주므로 "비움"과 구별되지 않아 저장 시 `due_date: null`로 기존 기한이 지워진다. `input.validity.badInput`으로 막을 수 있다 | 후속 제안. 브라우저·로케일마다 입력 방식이 달라 안정적인 화면 테스트를 만들기 어려워 이번 PR에서 고치지 않음 |
+| R-9 | 경미 | `static/app.js` `runTodoAction` | spec 6.1·6.2 | 요청이 진행 중일 때 다른 줄 고치기를 시작하면, 앞 요청이 성공해 목록을 다시 그릴 때 새 줄의 입력값이 버려진다(spec "다시 그리면 보기로"와 같은 규칙). 또 요청 중 탭을 바꾼 뒤 그 요청이 실패하면 새 탭에 앞 줄의 오류 문구가 뜬다(6.2 "탭을 바꾸면 지운다"와 어긋남). 둘 다 사용자가 요청 중에 다른 동작을 해야 생긴다 | 기록. 필요하면 후속(진행 중 요청에 세대 번호를 하나 더 두는 방식) |
+| R-10 | 제안 | `static/app.js` | 문서 근거 없음 | 키보드: 제목 칸에서 Enter 저장·Esc 취소가 없고, 저장·취소·지우기 뒤 초점이 `body`로 간다. 지우기 확인 상태에서 초점이 확인 버튼으로 가지 않는다 | 기록만 |
+
+## PR 2 문서 대조표
+
+| 대상 | 결과 | 근거 |
+| --- | --- | --- |
+| spec 6.1 줄 상태 3가지 | 맞음 | 보기(제목·기한·고치기·지우기), 고치기(`input[name=title]` value, `type=date`, 저장·취소), 지우기 확인(문장·지우기 확인·취소). 바뀐 필드만 PATCH, 안 바뀌면 요청 없음(W-5 테스트) |
+| 6.1 한 번에 한 줄 | 맞음 | `state.todoEdit` 하나, 다른 줄 고치기 시 앞 줄 입력 버림(W-6 테스트) |
+| 6.1 요청 중 버튼 막기 | 맞음 (R-5 고친 뒤) | `setRowBusy`, 클릭 처리기가 `disabled`를 다시 확인. R-6 테스트 |
+| 6.1 제목 검사 | 맞음 | strip(JS `trim`) 뒤 코드 포인트 0 또는 >200이면 요청 없이 `INVALID_REQUEST`, 입력 유지. 서버 400도 같음(R-6). 서버는 Python `strip()`이라 드문 유니코드 공백에서 기준이 조금 다를 수 있으나 서버가 최종 검사 |
+| 6.1 성공·404·401·기타 | 맞음 (R-5 고친 뒤) | 성공 → 알림 지우고 지금 탭 다시 조회. 404 → `#todo-notice` 문구 + 다시 조회. 401 → `resetUser`. 기타·네트워크 → 그 코드 문구(모르면 `INTERNAL_ERROR`), 고치기 상태 유지. 응답 도착 시 세대(`state.generation`)가 바뀌었으면 버림 |
+| 6.1 AC9-5 다시 그리기 | 맞음 | `loadTodos`가 `todoEdit`를 비우고 다시 그림 |
+| 6.1 표시 (POL-22) | 맞음 | 제목·문구는 `textContent`, 입력칸은 `value`, 선택자 id는 `CSS.escape`. `innerHTML`·`style` 속성·인라인 스크립트 없음, CSP(`script-src 'self'; style-src 'self'`) 무변경, 외부 URL 없음 |
+| 6.2 `#todo-notice` | 맞음 (R-7 확인) | 목록 위 `<p id="todo-notice" class="notice" role="alert" hidden>`. 고치기·지우기 오류는 여기만(테스트가 `#notice` 숨김 확인). 다음 동작 시작·탭 전환·ID 바꾸기에서 지움 |
+| 6.3 문구·정책서 8장 | 맞음 | `messages.js` 두 문구가 정책서 8장 표와 글자 그대로 같음(`test_screen_texts_match_policy_table`), "바뀌는 화면 문구" 메모 정리, 정책서 변경 이력 한 줄. 기존 테스트 상수 갱신 |
+| 6.4 선택자 | 맞음 | 표의 선택자 전부 코드에 있음 |
+| POL-23 | 맞음 | 코드별 정해진 문구, 실패 시 입력값 유지 |
+| POL-28 | 맞음 | 제목·기한 고치기, 줄 안 확인(브라우저 `confirm` 없음 — AC9-2 테스트가 `dialog` 0개 확인), 실패 시 입력값 유지 |
+| KAN-10 spec 규칙 | 맞음 | textContent만, CSP, 외부 URL 없음, 브라우저 대화상자 없음 |
+| 8장 AC9-1~AC9-6 | 맞음 | QA 인수 테스트 11개(`test_ac9_todo_edit_delete.py`)가 Then을 화면과 API 저장값 양쪽으로 확인. 건너뛰기·xfail 없음 |
+| 11장 W-5·W-6 | 맞음 | Dev 화면 테스트 |
+
+## PR 2 QA 질문·하네스 요청 처리
+
+QA spec 질문 없음(QA 보고서 9.4). QA가 보고한 Dev 테스트 불안정은 `add5d6c`에서 `data-id`로 찾도록 고쳐졌다(이번 리뷰 중 `-m ui` 전체 통과).
+
+| 요청 | 확인 | 반영 |
+| --- | --- | --- |
+| HR-4 (선택) | `live_server.app.state.container`의 `uow_factory()`는 context manager이고 `commit()` 없이 나가면 롤백(`SqlUnitOfWork.__exit__`). `todo_service.add(uow, user_id, title, due_date)` — 코드로 확인 | `CLAUDE.md` "가짜 어댑터 사용법"에 "할 일 직접 넣기" 행, `tests/ui/ac6_helpers.py` 주석(`2b01f98`) |
+| HR-5 (선택) | `SqlTodoRepository.list`는 `created_at` 오름차순, 같으면 `id` 오름차순. `id`는 uuid4(`app/application/ids.py`)라 같은 시각이면 순서가 사실상 무작위 | 같은 표에 "할 일 목록 순서" 행(`data-id`로 찾기 또는 `clock.advance`), `ac6_helpers.py` 주석(`2b01f98`). spec은 이번 지시 범위상 고치지 않음 |
+
+## PR 2 숫자 (실제 실행 결과)
+
+```bash
+uv run pytest -q -m "not ui" --cov=app   # 236 passed, 1 skipped, 44 deselected · TOTAL 966 stmts, 5 miss, 99%
+uv run pytest -q -m ui                   # 44 passed, 237 deselected
+uv run ruff check .                      # All checks passed!
+uv run ruff format --check .             # 82 files already formatted
+```
+
+화면 테스트: QA 시점 39개 + Review 5개(R-5 2개, R-6 3개) = 44.
+
+## PR 2 남은 위험
+
+1. R-7~R-9는 열린 경미 지적이다. 사용자가 요청 중 다른 동작을 하거나 목록 조회가 실패할 때만 드러난다.
+2. 좁은 화면 배치·Safari는 확인하지 않았다(CI는 chromium).
+3. PR 1 남은 위험(POL-27은 지시문으로만 지켜짐, 분석 리포트 높음 2건, p95 KAN-24)은 그대로.
+
+## PR 2 merge 전 사람이 확인할 것 (G5)
+
+1. **R-5 수정 확인**: `52623e9`의 `refreshTodosAfterAction`(다시 조회 실패 시 보기 상태로 다시 그리고 지운 줄은 목록에서 뺌).
+2. **R-7**: 할 일 목록 조회 실패 문구를 지금처럼 `#notice`에 둘지(KAN-10 동작 유지), `#todo-notice`로 옮길지. 옮기면 Dev 후속, spec 6.2 문구 정리는 Spec 담당.
+3. **R-8·R-9**: 후속 티켓(같은 에픽)으로 둘지, 기록만 할지.
+4. merge 방법: squash 권장. 제목 `KAN-13: Todo edit/delete in screen (PR 2) (#10)` 형식. 쌓인 PR 아님.
+5. merge 뒤: KAN-20 완료 전환과 merge 커밋 코멘트, 에픽 KAN-13 완료 여부 판단, main 기준 `CLAUDE.md`·`README.md` 상태 갱신.
+
+## G5 결정 (PR 2, 2026-12-13, 사람 "제안대로")
+
+| 항목 | 결정 |
+| --- | --- |
+| R-8 | merge 전에 고침: 날짜를 덜 입력하면(`validity.badInput`) 요청 없이 `INVALID_REQUEST` 문구, 입력 유지. 테스트 `test_partial_due_date_is_rejected_not_cleared`(옛 코드에서 실패 확인) |
+| R-7, R-9, R-10 | 후속 작업 하나로 묶음(백로그) |
+| merge | squash merge |

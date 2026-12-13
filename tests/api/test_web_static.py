@@ -142,6 +142,7 @@ def test_screen_texts_match_policy_table():
         "UNAUTHORIZED",
         "INVALID_REQUEST",
         "CONVERSATION_NOT_FOUND",
+        "TODO_NOT_FOUND",
         "DAILY_LIMIT_EXCEEDED",
         "LLM_UNAVAILABLE",
         "INTERNAL_ERROR",
@@ -160,3 +161,9 @@ def test_app_keeps_user_id_under_spec_key():
     js = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
     assert 'const USER_ID_KEY = "aibo.userId";' in js
     assert "const USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;" in js
+
+
+def test_api_wrapper_has_todo_update_delete():
+    js = (STATIC_DIR / "api.js").read_text(encoding="utf-8")
+    assert 'request("PATCH", `/v1/todos/${encodeURIComponent(todoId)}`, changes)' in js
+    assert 'request("DELETE", `/v1/todos/${encodeURIComponent(todoId)}`)' in js

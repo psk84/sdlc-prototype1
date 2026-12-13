@@ -33,7 +33,9 @@ from tests.ui.ac6_helpers import (
 pytestmark = pytest.mark.ui
 
 TEXT_UNAUTHORIZED = "사용자 ID를 확인해 주세요. 영문, 숫자, -, _ 로 64자까지 쓸 수 있어요."
-TEXT_INVALID_REQUEST = "입력을 확인해 주세요. 메시지는 4,000자까지 보낼 수 있어요."
+TEXT_INVALID_REQUEST = (
+    "입력을 확인해 주세요. 메시지는 4,000자, 할 일 제목은 200자까지 쓸 수 있어요."
+)
 TEXT_NOT_FOUND = "대화를 찾을 수 없어요. 목록을 새로 고쳤어요."
 TEXT_INTERNAL_ERROR = "문제가 생겼어요. 잠시 뒤 다시 시도해 주세요."
 NO_SELECTION_TITLE = "대화를 고르거나 새로 시작하세요"
@@ -222,7 +224,7 @@ def test_change_user_clears_screen_and_checks_id_format(page: Page, live_server)
 # ---- spec 3 할 일: 전체 탭, 기한 표시, 보기 전용 ----
 
 
-def test_todo_panel_all_tab_due_date_and_read_only(page: Page, live_server):
+def test_todo_panel_all_tab_due_date_and_row_actions(page: Page, live_server):
     enter_user_id(page, live_server.url)
     live_server.fake_llm.queue(
         tool_call("add_todo", {"title": "우유 사기", "due_date": "2026-12-13"}), "추가했어요."
@@ -243,4 +245,8 @@ def test_todo_panel_all_tab_due_date_and_read_only(page: Page, live_server):
     page.get_by_role("tab", name="전체", exact=True).click()
     expect(todos(page)).to_have_count(2)
     expect(page.locator('#todo-list li.todo[data-status="DONE"]')).to_have_count(1)
-    expect(page.locator("#todo-list button, #todo-list input")).to_have_count(0)
+    # KAN-13 spec 6.1: 보기 상태의 줄에는 고치기·지우기 버튼만 있다(완료 버튼·입력칸 없음).
+    expect(page.locator("#todo-list input")).to_have_count(0)
+    expect(page.locator("#todo-list button")).to_have_count(4)
+    expect(page.locator('#todo-list button[data-action="edit"]')).to_have_count(2)
+    expect(page.locator('#todo-list button[data-action="delete"]')).to_have_count(2)

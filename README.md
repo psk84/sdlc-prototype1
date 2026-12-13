@@ -25,10 +25,10 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 | 1. KAN-10 웹 화면 | 완료. G1~G5, PR #2 main에 merge (2026-12-13). QA `docs/qa/KAN-10/qa-report.md`, 리뷰 `docs/review/KAN-10/review.md` |
 | 회고와 파이프라인 0.6.0 | 완료. G3·G4 자동, 요청 시 agent merge |
 | 파이프라인 0.6.1 | 완료. 한 사이클 = Jira 스프린트 하나, 문서 채널(wiki에 작업 지침·작업 메모리·개발 가이드). skill 복사본 `.claude/skills/` (0.6.1) |
-| 스프린트 2 (사이클 2) | 진행 중. G1·G2 승인. KAN-11 경로 수준 오류 코드(spec 4.1.1), KAN-13 할 일 수정·삭제 Dev PR 1(API·도구, PR #9) QA·Review 완료·G5 대기, PR 2(화면) 예정. KAN-16 벤치마킹(피클·Muse, 하네스 분석) |
+| 스프린트 2 (사이클 2) | 진행 중. KAN-11 경로 수준 오류 코드 완료. KAN-13 할 일 수정·삭제: PR 1(API·도구, #9) merge, PR 2(화면 고치기·지우기) 진행. KAN-16 벤치마킹(피클·Muse, 하네스 분석) 완료 |
 | 스프린트 3 (예정) | 기능 KAN-17 + 하네스 엔지니어링 트랙 KAN-21(분석 KAN-22, 개발 KAN-23) 병렬 |
 
-테스트 235개 통과·1개 건너뜀(`uv run pytest -q -m "not ui"`, 커버리지 99%), 화면 테스트 24개.
+테스트 236개 통과·1개 건너뜀(`uv run pytest -q -m "not ui"`, 커버리지 99%), 화면 테스트 44개(`uv run pytest -q -m ui`).
 
 ## 실행
 
