@@ -116,4 +116,7 @@ QA는 애플리케이션 코드(`app/`)와 Dev의 단위·API 테스트 코드�
 
 ### 6. CI와 Allure 리포트
 
-(push 뒤 채움)
+- CI 실행(QA 커밋 `173096a`): https://github.com/psk84/sdlc-prototype1/actions/runs/49111803753 — `test`, `ui`, `allure-report`, `build` 모두 pass
+- Allure 리포트: 위 실행의 artifact `allure-report` (`gh run download 49111803753 -n allure-report`로 받아 `index.html`을 연다)
+- `summary.json`: total 522, passed 521, skipped 1, status passed
+- `data/test-results/*.json` 확인: QA의 새 테스트 19개가 모두 있고 모두 passed, parentSuite `QA 인수`, story는 이름의 H id 그대로(H-5 1개, H-6 1개, H-13 3개, H-14 4개, H-15 9개, H-16 1개), 각 테스트에 issue 링크 `https://psk84.atlassian.net/browse/KAN-23`
