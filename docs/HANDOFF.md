@@ -1,6 +1,6 @@
 # HANDOFF — 다음 세션이 이어받기
 
-갱신: 2026-12-13 23:05 KST (22:22에 클라우드 세션으로 교체해 이어서 진행 중). 22:15에 로컬 세션 Orca가 사람 요청으로 일시 정지했다. 스프린트 3 진행 중. **새 세션은 바로 아래 0장부터 읽고 이어서 한다.** 현재 상태의 기준은 0장 → `CLAUDE.md` 3장 → wiki 작업 메모리 순서다. 아래 2~5장은 스프린트 3 시작 전 계획 기록이라 지난 내용이 섞여 있다.
+갱신: 2026-12-13 23:35 KST (22:22에 클라우드 세션으로 교체해 이어서 진행). **KAN-28 끝, 개발 PR 9개 모두 merge. 남은 것은 회고 KAN-26.** 22:15에 로컬 세션 Orca가 사람 요청으로 일시 정지했다. 스프린트 3 진행 중. **새 세션은 바로 아래 0장부터 읽고 이어서 한다.** 현재 상태의 기준은 0장 → `CLAUDE.md` 3장 → wiki 작업 메모리 순서다. 아래 2~5장은 스프린트 3 시작 전 계획 기록이라 지난 내용이 섞여 있다.
 
 이 문서는 새 세션(로컬 Claude Code든 클라우드 agent든)이 시작할 때 한 번 읽는 인수인계서다. 현재 상태의 기준은 항상 루트 `CLAUDE.md` 3장이고, 파이프라인 규칙은 psk84/sdlc-ax-pipeline `docs/gates.md`다. 사본: Confluence prototype1 폴더 "세션 인계", Notion prototype1 "세션 인계", GitHub wiki [작업 지침]·[작업 메모리].
 
@@ -8,7 +8,7 @@
 
 ### 0-1. 한 줄 요약
 
-스프린트 3에서 개발 PR 9개 중 8개가 merge됐다. 22:15에 KAN-28 PR 2 개발 도중 멈췄고, 22:22에 클라우드 세션이 이어받아 **PR 2를 #23으로 끝내고 D-4로 merge했다(23:00, `caa6a49`)**. 남은 것: KAN-28 PR 3(화면, 마지막) → 회고 KAN-26. 사람이 이번 스프린트에 한해 "이상이 없으면 마지막 PR도 묻지 말고 merge"하라고 했다(22:27). Jira 스프린트 3 종료는 사람이 직접 한다.
+스프린트 3 개발 PR 9개가 모두 merge됐다. 22:15에 KAN-28 PR 2 개발 도중 멈췄고, 22:22에 클라우드 세션이 이어받아 **PR 2를 #23으로 merge(23:00, `caa6a49`)하고 PR 3를 #24로 merge(23:24, `9615ffd`)했다. KAN-28 에픽 완료.** 남은 것: 회고 KAN-26. 클라우드 세션은 GitHub wiki에 push할 권한이 없어(403) wiki 사본을 `docs/wiki/`에 두었다. 로컬 세션이 wiki에 옮긴다. 사람이 이번 스프린트에 한해 "이상이 없으면 마지막 PR도 묻지 말고 merge"하라고 했다(22:27). Jira 스프린트 3 종료는 사람이 직접 한다.
 
 ### 0-2. 스프린트 3 진행표
 
@@ -27,8 +27,8 @@ Jira 스프린트 id 3, 시작 2026-12-13 19:25 KST. 계획서 Confluence 819430
 | KAN-33 Allure 테스트 리포트 (사람이 추가 요청) | ✅ spec G2 "계속 진행해줘", G5 "merge해줘" | #19, #21 |
 | KAN-23 PR 2 (레지스트리, 정책 판단, 결과 상한, 활동 기록) | ✅ G5 "머지해줘" → **KAN-23 완료** | #22, main 6b1ab03 |
 | KAN-28 PR 2 반복 할 일 (S12, KAN-31) | ✅ merge (D-4, 세션 교체 후) → KAN-31 완료 | #23, main caa6a49 |
-| **KAN-28 PR 3 화면 (S13, KAN-32)** | 🔄 다음 (사람 사전 허락으로 이상 없으면 agent merge) | — |
-| KAN-26 회고 | ⏳ 스프린트 끝에 | — |
+| KAN-28 PR 3 화면 (S13, KAN-32) | ✅ merge (사람 사전 허락, 23:24) → KAN-32·**KAN-28 완료** | #24, main 9615ffd |
+| **KAN-26 회고** | 🔄 진행 중 | sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle3.md` |
 
 사람 개입 횟수(회고용): **8번** = 시작, G1, G2, G5 묶음 1, Allure 결정, KAN-33 G2, KAN-33 G5, KAN-23 G5. (진행상황 질문, 위치 확인 같은 질문은 개입으로 세지 않았다. 이번 정지·재개 요청은 회고에 "세션 교체 1번"으로 따로 적는다.)
 
@@ -56,7 +56,7 @@ Jira 스프린트 id 3, 시작 2026-12-13 19:25 KST. 계획서 Confluence 819430
 
 **PR 2 다음 흐름**: G3 자동(한 줄) → QA agent(앱 코드 안 읽음, AC12-n 인수 테스트, `docs/qa/KAN-28/qa-report.md`에 "PR 2" 절) → G4 자동(한 줄) → Review(`docs/review/KAN-28/review.md` "PR 2" 절, CLAUDE.md 가짜 어댑터 표에 반복 관련 줄) → 중간 PR이므로 D-4 조건이면 agent squash merge하고 한 줄 알림 → Jira KAN-28/KAN-31 댓글.
 
-### 0-4. 그다음: KAN-28 PR 3 (화면, 마지막) → 회고
+### 0-4. KAN-28 PR 3 (✅ #24, `9615ffd`, QA `AC13` 5/5, 리뷰 R-9 주요 1건 수정) → 회고
 
 - PR 3 = S13/KAN-32: 오늘 요약, "다가오는 일" 탭, 반복 표시. `app/adapters/inbound/web/static/`. 화면 테스트(`-m ui`, Playwright). 마지막 PR이라 **사람 G5**("merge해줘" / "제안대로"). merge 뒤 KAN-28 완료, KAN-29~32 상태 정리.
 - 회고 KAN-26: 지난 회고(sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle2.md`)와 같은 형식. 단계별 시각, agent 작업 시간, Gate 대기, 개입 수(0-2), 결함 수(지금까지 QA 결함 0). 저장: sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle3.md` + Confluence SDLC 자동화 폴더(65869) + Notion SDLC AX(전체 사본). 결과 보고서(HTML)를 낼지는 사람에게 묻는다.
