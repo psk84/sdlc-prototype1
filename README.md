@@ -14,6 +14,8 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 | 정책서 | [docs/planning/01-policy.md](docs/planning/01-policy.md) |
 | 요구사항 기획서 | [docs/planning/01-requirements.md](docs/planning/01-requirements.md) |
 | spec | [docs/specs/KAN-4/spec.md](docs/specs/KAN-4/spec.md) |
+| spec (웹 화면) | [docs/specs/KAN-10/spec.md](docs/specs/KAN-10/spec.md) |
+| 분석 리포트 (2026-12-13) | [docs/analysis/2026-12-13-report.md](docs/analysis/2026-12-13-report.md) |
 
 ## 진행 상황
 
