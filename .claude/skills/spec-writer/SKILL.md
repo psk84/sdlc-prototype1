@@ -1,6 +1,6 @@
 ---
 name: spec-writer
-version: 0.2.0
+version: 0.2.1
 source: sdlc-ax-pipeline/skills/spec-writer
 description: SDLC 파이프라인 2단계 Spec Agent(회사 역할: 테크리드). G1에서 확정된 정책서와 요구사항 기획서를 받아 Dev Agent가 질문 없이 구현할 수 있는 기술 spec을 쓰고, G2 승인 Gate에서 멈춘다.
 ---
@@ -73,6 +73,7 @@ description: SDLC 파이프라인 2단계 Spec Agent(회사 역할: 테크리드
 - [ ] 요청의 모르는 필드, 경계값(빈 문자열, 공백만, 최대), 횟수 정의가 숫자로 정해져 있다.
 - [ ] AC보다 넓은 동작을 모두 목록에 올렸다.
 - [ ] 미결 사항마다 기본값이 있다.
+- [ ] (I-17) "기존 성능 테스트에 더한다"처럼 이미 있는 테스트·도구를 가리키면 repo에 실제로 있는지 확인했다. 없으면 이 spec의 작업으로 넣거나 후속 티켓으로 적는다.
 - [ ] repo 원본, Confluence, Notion 내용이 같다.
 
 ## 6. 금지

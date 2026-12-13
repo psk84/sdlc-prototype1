@@ -1,6 +1,6 @@
 ---
 name: reviewer
-version: 0.3.0
+version: 0.3.1
 source: sdlc-ax-pipeline/skills/reviewer
 description: SDLC 파이프라인 5단계 Review Agent(회사 역할: 시니어 리뷰어). G4 통과(자동 또는 승인) 후 기획서·정책서·spec·QA 보고서를 기준으로 Dev PR을 리뷰하고, 지적은 Dev에 되돌리고, 문서 질문은 문서 담당에게 넘긴 뒤 G5(Merge) Gate에서 멈춘다. merge는 사람이 하거나, 사람이 지시하면 agent가 CI를 다시 확인하고 한다.
 ---
@@ -78,6 +78,7 @@ Review는 코드와 테스트를 모두 읽는다. 다만 판단 기준은 문�
 - [ ] CI 통과, 충돌 없음을 확인했다.
 - [ ] spec 모든 절에 대조 결과가 있다.
 - [ ] AC 밖 spec 동작의 테스트 여부를 확인했다.
+- [ ] (I-16) 화면이 있으면 실패 경로(성공 뒤 후속 요청 실패, 덜 입력된 값, 요청 중 다른 동작)를 확인했다.
 - [ ] QA 하네스 요청을 처리했다.
 - [ ] 쌓인 PR이면 merge 순서를 G5 보고에 적었다.
 - [ ] POL-n 전부를 코드에서 확인했다.
