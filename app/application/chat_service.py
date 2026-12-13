@@ -16,8 +16,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from app.application import system_prompt
-from app.application.assistant_tools import AssistantTools, AssistantToolsExecutor
 from app.application.harness.loop import MAX_TOOL_ROUNDS, HarnessLoop, ToolContext
+from app.application.harness.registry import RegistryExecutor
 from app.application.harness.staging import OpGroup, StagedUnitOfWork, apply_groups
 from app.application.ids import new_id
 from app.application.ports import (
@@ -67,7 +67,7 @@ class ChatService:
         self,
         uow_factory: UnitOfWorkFactory,
         llm: LlmPort,
-        tools: AssistantTools,
+        tools: RegistryExecutor,
         clock: Clock,
         daily_limit: int,
         timeout_s: float,
@@ -78,9 +78,7 @@ class ChatService:
         self._clock = clock
         self._daily_limit = daily_limit
         self._lease = timedelta(seconds=lease_seconds)
-        self._loop = HarnessLoop(
-            llm, AssistantToolsExecutor(tools), timeout_s, MAX_TOOL_ROUNDS, monotonic
-        )
+        self._loop = HarnessLoop(llm, tools, timeout_s, MAX_TOOL_ROUNDS, monotonic)
 
     def send(self, user_id: str, conversation_id: str, content: str) -> ChatResult:
         text = content.strip() if isinstance(content, str) else ""

@@ -13,12 +13,13 @@ from app.adapters.outbound.llm.anthropic_llm import AnthropicLlm
 from app.adapters.outbound.llm.fake import FakeLlm
 from app.adapters.outbound.persistence.migrate import run_migrations
 from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
-from app.application.assistant_tools import AssistantTools
 from app.application.briefing_service import BriefingService
 from app.application.chat_service import ChatService
 from app.application.conversation_service import ConversationService
+from app.application.harness.registry import RegistryExecutor, ToolRegistry
 from app.application.ports import Clock, LlmPort, UnitOfWorkFactory
 from app.application.todo_service import TodoService
+from app.application.tools import todo_tools
 from app.config import Settings
 
 
@@ -59,6 +60,7 @@ def build_container(
     uow_factory = SqlUnitOfWorkFactory(engine)
     todo_service = TodoService(clock)
     briefing_service = BriefingService(clock)
+    registry = ToolRegistry(todo_tools.definitions(todo_service, briefing_service))
     return Container(
         settings=settings,
         engine=engine,
@@ -69,7 +71,7 @@ def build_container(
         chat=ChatService(
             uow_factory=uow_factory,
             llm=llm,
-            tools=AssistantTools(todo_service, briefing_service),
+            tools=RegistryExecutor(registry),
             clock=clock,
             daily_limit=settings.daily_message_limit,
             timeout_s=settings.llm_timeout_seconds,

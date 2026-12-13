@@ -11,11 +11,11 @@ from app.adapters.outbound.llm.anthropic_llm import (
     LlmConfigError,
     to_anthropic_messages,
 )
-from app.application.assistant_tools import TOOL_SPECS
 from app.application.ports import LlmMessage, ToolCall
 from app.config import Settings
 from app.container import build_llm
 from app.domain.errors import LlmUnavailableError
+from tests.unit.tool_helpers import tool_specs
 
 
 class FakeMessages:
@@ -105,7 +105,7 @@ def test_complete_parses_text_and_tool_use():
     )
     fm = FakeMessages(response=response)
     llm = AnthropicLlm(model="m", api_key="k", max_tokens=55, client=client_with(fm))
-    out = llm.complete("sys", [LlmMessage(role="user", content="hi")], TOOL_SPECS, 7.5)
+    out = llm.complete("sys", [LlmMessage(role="user", content="hi")], tool_specs(), 7.5)
     assert out.text == "추가할게요"
     assert [(c.id, c.name, c.arguments) for c in out.tool_calls] == [
         ("u1", "add_todo", {"title": "a"}),
@@ -147,6 +147,6 @@ def test_live_round_trip():
     settings = Settings(llm_provider="anthropic")
     llm = build_llm(settings)
     out = llm.complete(
-        "짧게 답해.", [LlmMessage(role="user", content="안녕이라고만 답해")], TOOL_SPECS, 30
+        "짧게 답해.", [LlmMessage(role="user", content="안녕이라고만 답해")], tool_specs(), 30
     )
     assert out.text or out.tool_calls

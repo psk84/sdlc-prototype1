@@ -6,12 +6,12 @@ from app.adapters.outbound.clock import FixedClock
 from app.adapters.outbound.llm.fake import FakeLlm, FakeStep
 from app.adapters.outbound.persistence.migrate import run_migrations
 from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
-from app.application.assistant_tools import AssistantTools
 from app.application.chat_service import MAX_TOOL_ROUNDS, ChatService
 from app.application.conversation_service import ConversationService
 from app.application.ports import LlmResponse, ToolCall
 from app.application.todo_service import TodoService
 from app.domain.errors import LlmUnavailableError
+from tests.unit.tool_helpers import make_executor
 
 
 class FakeMonotonic:
@@ -30,7 +30,7 @@ def svc():
     uow = SqlUnitOfWorkFactory(engine)
     llm = FakeLlm()
     mono = FakeMonotonic()
-    chat = ChatService(uow, llm, AssistantTools(TodoService(clock)), clock, 100, 30.0, mono)
+    chat = ChatService(uow, llm, make_executor(TodoService(clock)), clock, 100, 30.0, mono)
     conv = ConversationService(uow, clock).create("a", None)
     yield chat, llm, mono, conv.id
     engine.dispose()

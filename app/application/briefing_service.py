@@ -59,8 +59,9 @@ class BriefingService:
     def today(self) -> date:
         return kst_today(self._clock.now())
 
-    def briefing(self, uow: UnitOfWork, user_id: str) -> Briefing:
-        today = self.today()
+    def briefing(self, uow: UnitOfWork, user_id: str, today: date | None = None) -> Briefing:
+        """today를 주면 그 날짜 기준(도구는 준비 단계 날짜를 넘긴다). 없으면 지금 KST 날짜."""
+        today = today or self.today()
         overdue: list[Todo] = []
         due_today: list[Todo] = []
         rest = 0
@@ -73,8 +74,8 @@ class BriefingService:
                 due_today.append(todo)
         return Briefing(today, _group(overdue), _group(due_today), rest)
 
-    def upcoming(self, uow: UnitOfWork, user_id: str) -> Upcoming:
-        today = self.today()
+    def upcoming(self, uow: UnitOfWork, user_id: str, today: date | None = None) -> Upcoming:
+        today = today or self.today()
         until = today + timedelta(days=UPCOMING_DAYS - 1)
         items = [
             t

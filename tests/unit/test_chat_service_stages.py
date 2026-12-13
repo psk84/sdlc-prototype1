@@ -17,13 +17,13 @@ from app.adapters.outbound.persistence.repositories import (
     SqlUnitOfWorkFactory,
     build_engine,
 )
-from app.application.assistant_tools import AssistantTools
 from app.application.chat_service import ChatService
 from app.application.conversation_service import ConversationService
 from app.application.ports import LlmResponse, SeqConflictError, ToolCall
 from app.application.todo_service import TodoService
 from app.domain.errors import DailyLimitExceededError
 from app.domain.models import Message, Role
+from tests.unit.tool_helpers import make_executor
 
 NOW = datetime(2026, 12, 12, 3, 0, tzinfo=UTC)
 
@@ -35,7 +35,7 @@ def env():
     clock = FixedClock(NOW)
     uow = SqlUnitOfWorkFactory(engine)
     llm = FakeLlm()
-    chat = ChatService(uow, llm, AssistantTools(TodoService(clock)), clock, 100, 30.0, lambda: 0.0)
+    chat = ChatService(uow, llm, make_executor(TodoService(clock)), clock, 100, 30.0, lambda: 0.0)
     conv = ConversationService(uow, clock).create("a", None)
     yield chat, llm, uow, conv.id
     engine.dispose()

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime
 
 import pytest
@@ -10,9 +9,9 @@ import pytest
 from app.adapters.outbound.clock import FixedClock
 from app.adapters.outbound.persistence.migrate import run_migrations
 from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
-from app.application.assistant_tools import TOOL_RESULT_ITEMS_MAX, TOOL_SPECS, AssistantTools
-from app.application.ports import ToolCall
 from app.application.todo_service import TodoService
+from app.application.tools.todo_tools import TOOL_RESULT_ITEMS_MAX
+from tests.unit.tool_helpers import ToolRunner, make_executor, tool_specs
 
 
 @pytest.fixture
@@ -20,27 +19,23 @@ def env():
     engine = build_engine("sqlite://")
     run_migrations(engine)
     clock = FixedClock(datetime(2026, 12, 13, 1, 0, tzinfo=UTC))
-    tools = AssistantTools(TodoService(clock))
-    yield SqlUnitOfWorkFactory(engine), tools, clock
+    runner = ToolRunner(SqlUnitOfWorkFactory(engine), make_executor(TodoService(clock)), clock)
+    yield runner, clock
     engine.dispose()
 
 
 def run(env, name, args=None, user="a"):
-    uow_factory, tools, _ = env
-    with uow_factory() as uow:
-        out = json.loads(tools.execute(uow, user, ToolCall("c", name, args or {})))
-        uow.commit()
-    return out
+    return env[0](user, name, args or {})
 
 
 def add(env, title, due=None, user="a"):
     todo = run(env, "add_todo", {"title": title, "due_date": due}, user)["todo"]
-    env[2].advance(seconds=1)
+    env[1].advance(seconds=1)
     return todo
 
 
 def test_new_tools_take_no_input():
-    specs = {s.name: s for s in TOOL_SPECS}
+    specs = {s.name: s for s in tool_specs()}
     for name in ("get_briefing", "list_upcoming"):
         assert specs[name].input_schema == {"type": "object", "properties": {}}
         assert specs[name].description

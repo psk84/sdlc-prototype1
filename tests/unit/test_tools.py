@@ -1,4 +1,3 @@
-import json
 from datetime import UTC, datetime
 
 import pytest
@@ -6,9 +5,9 @@ import pytest
 from app.adapters.outbound.clock import FixedClock
 from app.adapters.outbound.persistence.migrate import run_migrations
 from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
-from app.application.assistant_tools import TOOL_SPECS, AssistantTools
 from app.application.ports import ToolCall
 from app.application.todo_service import TodoService
+from tests.unit.tool_helpers import ToolRunner, make_executor, tool_specs
 
 
 @pytest.fixture
@@ -16,21 +15,17 @@ def env():
     engine = build_engine("sqlite://")
     run_migrations(engine)
     clock = FixedClock(datetime(2026, 12, 12, 3, 0, tzinfo=UTC))
-    tools = AssistantTools(TodoService(clock))
-    yield SqlUnitOfWorkFactory(engine), tools, clock
+    runner = ToolRunner(SqlUnitOfWorkFactory(engine), make_executor(TodoService(clock)), clock)
+    yield runner, clock
     engine.dispose()
 
 
 def run(env, user, name, args):
-    uow_factory, tools, _ = env
-    with uow_factory() as uow:
-        out = json.loads(tools.execute(uow, user, ToolCall("c", name, args)))
-        uow.commit()
-    return out
+    return env[0](user, name, args)
 
 
 def test_specs_have_no_user_id_input():
-    for spec in TOOL_SPECS:
+    for spec in tool_specs():
         assert "user_id" not in spec.input_schema.get("properties", {})
 
 
@@ -55,7 +50,7 @@ def test_add_todo_errors(env, args, code):
 
 
 def test_add_list_complete_idempotent(env):
-    _, _, clock = env
+    _, clock = env
     added = run(env, "a", "add_todo", {"title": " 책 반납 ", "due_date": "2026-12-15"})["todo"]
     assert added["title"] == "책 반납"
     assert added["status"] == "OPEN"
@@ -82,14 +77,12 @@ def test_tools_are_scoped_to_user(env):
 
 def test_unknown_tool_and_bad_args(env):
     assert run(env, "a", "delete_everything", {})["error"] == "UNKNOWN_TOOL"
-    uow_factory, tools, _ = env
-    with uow_factory() as uow:
-        out = json.loads(tools.execute(uow, "a", ToolCall("c", "list_todos", "nope")))  # type: ignore[arg-type]
+    out = env[0].raw("a", ToolCall("c", "list_todos", "nope"))  # type: ignore[arg-type]
     assert out == {"items": []}
 
 
 def test_tool_names_kan13_kan28():
-    assert [s.name for s in TOOL_SPECS] == [
+    assert [s.name for s in tool_specs()] == [
         "add_todo",
         "list_todos",
         "complete_todo",

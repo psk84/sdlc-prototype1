@@ -1,0 +1,113 @@
+"""도구 정의와 레지스트리, 레지스트리 실행기 (KAN-23 spec 5.1·5.4, POL-37, DH-2).
+
+도구마다 이름·설명·입력 스키마·위험 등급·실행기를 한 곳(`ToolDefinition`)에 둔다.
+`RegistryExecutor`가 루프의 도구 실행기다(spec 4.3 `ToolExecutor`).
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any
+
+from app.application.harness.loop import ToolContext
+from app.application.ports import ToolCall, ToolSpec
+from app.application.todo_service import TodoValidationError
+from app.domain.errors import TodoNotFoundError
+
+__all__ = [
+    "UNKNOWN_TOOL",
+    "Decision",
+    "RegistryExecutor",
+    "Risk",
+    "ToolContext",
+    "ToolDefinition",
+    "ToolRegistry",
+]
+
+
+class Risk(StrEnum):
+    READ = "READ"
+    WRITE = "WRITE"
+    IRREVERSIBLE = "IRREVERSIBLE"
+
+
+class Decision(StrEnum):
+    ALLOW = "ALLOW"
+    DENY = "DENY"
+    ASK = "ASK"
+
+
+ToolResult = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ToolDefinition:
+    name: str
+    description: str
+    input_schema: dict[str, Any]
+    risk: Risk
+    # 입력 오류는 TodoValidationError·TodoNotFoundError로 내면 실행기가 {"error": 코드}로 바꾼다.
+    run: Callable[[ToolContext, dict[str, Any]], ToolResult]
+    result_cap: int | None = None  # 목록 결과의 "items" 최대 개수 (DH-7)
+    target_of: Callable[[dict[str, Any], ToolResult], str | None] | None = None
+
+    def spec(self) -> ToolSpec:
+        return ToolSpec(self.name, self.description, self.input_schema)
+
+
+class ToolRegistry:
+    def __init__(self, definitions: Iterable[ToolDefinition]) -> None:
+        self._by_name: dict[str, ToolDefinition] = {}
+        for definition in definitions:
+            if definition.name in self._by_name:
+                raise ValueError(f"duplicate tool name: {definition.name}")
+            self._by_name[definition.name] = definition
+
+    def get(self, name: str) -> ToolDefinition | None:
+        return self._by_name.get(name)
+
+    def specs(self) -> list[ToolSpec]:
+        """LLM에 넘길 목록, 등록 순서."""
+        return [d.spec() for d in self._by_name.values()]
+
+
+UNKNOWN_TOOL: ToolResult = {"error": "UNKNOWN_TOOL", "message": "알 수 없는 도구예요."}
+
+
+class RegistryExecutor:
+    """레지스트리 조회 → 묶음 시작 → 실행 → 묶음 끝 → JSON (spec 5.4)."""
+
+    def __init__(self, registry: ToolRegistry) -> None:
+        self.registry = registry
+
+    def specs(self) -> list[ToolSpec]:
+        return self.registry.specs()
+
+    def execute(self, call: ToolCall, ctx: ToolContext) -> str:
+        definition = self.registry.get(call.name)
+        if definition is None:
+            return _dumps(UNKNOWN_TOOL)
+        args = call.arguments if isinstance(call.arguments, dict) else {}
+        result = self._run(definition, call, args, ctx)
+        return _dumps(result)
+
+    def _run(
+        self, definition: ToolDefinition, call: ToolCall, args: dict[str, Any], ctx: ToolContext
+    ) -> ToolResult:
+        """도구 하나의 변경을 한 묶음으로 모은다 (spec 4.3)."""
+        ctx.uow.begin_group(call.id, call.name)  # type: ignore[attr-defined]
+        try:
+            return definition.run(ctx, args)
+        except TodoValidationError as exc:
+            return {"error": exc.tool_code, "message": exc.message}
+        except TodoNotFoundError as exc:
+            return {"error": exc.code, "message": exc.message}
+        finally:
+            ctx.uow.end_group()  # type: ignore[attr-defined]
+
+
+def _dumps(result: ToolResult) -> str:
+    return json.dumps(result, ensure_ascii=False)
