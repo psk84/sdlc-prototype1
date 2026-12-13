@@ -114,7 +114,10 @@ def list_upcoming(user_id: UserId, c: ContainerDep) -> UpcomingOut:
 
 @v1.patch("/todos/{todo_id}", response_model=TodoOut, responses={404: {"model": ErrorOut}})
 def update_todo(user_id: UserId, c: ContainerDep, todo_id: str, body: UpdateTodoIn) -> TodoOut:
-    """제목·기한 수정 (KAN-13 spec 5장, POL-25). 하루 메시지 한도와 무관."""
+    """제목·기한 수정 (KAN-13 spec 5장, POL-25). 하루 메시지 한도와 무관.
+
+    반복은 받지 않는다(KAN-28 spec 5장, Q-12). 반복 할 일의 기한은 서비스가 규칙과 맞춰 본다.
+    """
     sent = body.model_fields_set
     with c.uow_factory(write=True) as uow:
         todo = c.todo_service.update(
