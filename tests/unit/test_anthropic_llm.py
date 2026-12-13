@@ -115,7 +115,13 @@ def test_complete_parses_text_and_tool_use():
     assert fm.kwargs["max_tokens"] == 55
     assert fm.kwargs["timeout"] == 7.5
     assert fm.kwargs["system"] == "sys"
-    assert {t["name"] for t in fm.kwargs["tools"]} == {"add_todo", "list_todos", "complete_todo"}
+    assert {t["name"] for t in fm.kwargs["tools"]} == {
+        "add_todo",
+        "list_todos",
+        "complete_todo",
+        "update_todo",
+        "delete_todo",
+    }
 
 
 def test_errors_become_llm_unavailable():

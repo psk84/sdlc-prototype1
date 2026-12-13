@@ -89,3 +89,56 @@ def test_unknown_tool_and_bad_args(env):
     with uow_factory() as uow:
         out = json.loads(tools.execute(uow, "a", ToolCall("c", "list_todos", "nope")))  # type: ignore[arg-type]
     assert out == {"items": []}
+
+
+def test_tool_names_kan13():
+    assert [s.name for s in TOOL_SPECS] == [
+        "add_todo",
+        "list_todos",
+        "complete_todo",
+        "update_todo",
+        "delete_todo",
+    ]
+
+
+def test_update_todo_due_only_and_clear(env):
+    added = run(env, "a", "add_todo", {"title": "견적서", "due_date": "2026-12-13"})["todo"]
+    out = run(env, "a", "update_todo", {"todo_id": added["id"], "due_date": "2026-12-14"})
+    assert out["todo"]["due_date"] == "2026-12-14"
+    assert out["todo"]["title"] == "견적서"
+    cleared = run(env, "a", "update_todo", {"todo_id": added["id"], "due_date": None})
+    assert cleared["todo"]["due_date"] is None
+
+
+@pytest.mark.parametrize(
+    ("args", "code"),
+    [
+        ({}, "NO_CHANGES"),
+        ({"title": "x" * 201}, "TITLE_TOO_LONG"),
+        ({"title": None}, "INVALID_TITLE"),
+        ({"due_date": "내일"}, "INVALID_DUE_DATE"),
+    ],
+)
+def test_update_todo_errors(env, args, code):
+    added = run(env, "a", "add_todo", {"title": "t"})["todo"]
+    out = run(env, "a", "update_todo", {"todo_id": added["id"], **args})
+    assert out["error"] == code
+    assert out["message"]
+
+
+def test_delete_todo_returns_deleted(env):
+    added = run(env, "a", "add_todo", {"title": "지울 것"})["todo"]
+    out = run(env, "a", "delete_todo", {"todo_id": added["id"]})
+    assert out["deleted"]["title"] == "지울 것"
+    assert run(env, "a", "list_todos", {})["items"] == []
+    again = run(env, "a", "delete_todo", {"todo_id": added["id"]})
+    assert again["error"] == "TODO_NOT_FOUND"
+
+
+def test_update_and_delete_other_users_todo(env):
+    bob = run(env, "bob", "add_todo", {"title": "bob"})["todo"]
+    assert run(env, "a", "update_todo", {"todo_id": bob["id"], "title": "x"})["error"] == (
+        "TODO_NOT_FOUND"
+    )
+    assert run(env, "a", "delete_todo", {"todo_id": bob["id"]})["error"] == "TODO_NOT_FOUND"
+    assert run(env, "bob", "list_todos", {})["items"][0]["title"] == "bob"

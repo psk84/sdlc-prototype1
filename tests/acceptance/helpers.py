@@ -38,6 +38,9 @@ def create_conversation(client: TestClient, user: str = "alice", title: str | No
     return resp.json()["id"]
 
 
+# FakeLlm 각본(fake_llm.queue)이 비면 기본 답변 "알겠어요."로 끝난다
+# (app/adapters/outbound/llm/fake.py DEFAULT_REPLY). 한도 채우기처럼 반복 전송할 때
+# 각본 없이 send()만 불러도 201이다.
 def send(client: TestClient, conv_id: str, content: str, user: str = "alice"):
     return client.post(
         f"/v1/conversations/{conv_id}/messages", json={"content": content}, headers=h(user)
@@ -50,6 +53,8 @@ def history(client: TestClient, conv_id: str, user: str = "alice") -> list[dict[
     return resp.json()["items"]
 
 
+# status를 생략하면(None) GET /v1/todos는 OPEN·DONE 전체를 돌려준다(KAN-4 spec 4장).
+# OPEN만 보려면 status="OPEN"을 넘긴다.
 def todos(client: TestClient, user: str = "alice", status: str | None = None) -> list[dict]:
     params = {} if status is None else {"status": status}
     resp = client.get("/v1/todos", params=params, headers=h(user))
