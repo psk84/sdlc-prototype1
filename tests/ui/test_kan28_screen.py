@@ -59,6 +59,7 @@ def test_summary_counts_and_overdue_alert(page: Page, live_server):
     expect(_count(page, "rest")).to_have_text("2")
     expect(page.locator('#todo-summary [data-group="overdue"]')).to_have_class("alert")
     expect(page.locator("#todo-summary")).to_have_attribute("aria-label", "오늘 요약")
+    expect(page.get_by_role("group", name="오늘 요약")).to_be_visible()  # Review R-12
 
 
 def test_empty_user_has_zero_summary_and_upcoming_empty_text(page: Page, live_server):
