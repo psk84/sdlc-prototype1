@@ -12,6 +12,8 @@
 
 ### 0-2. 스프린트 3 진행표
 
+시간 순 상세 기록(회고용)은 `docs/sprints/sprint3-progress.md`.
+
 Jira 스프린트 id 3, 시작 2026-12-13 19:25 KST. 계획서 Confluence 819430.
 
 | 작업 | 상태 | PR / 근거 |
@@ -70,7 +72,13 @@ Jira 스프린트 id 3, 시작 2026-12-13 19:25 KST. 계획서 Confluence 819430
 | 보안 | API 키는 로컬 `.env`만, repo에 push 금지. 채팅에 붙여 넣었던 키는 사람이 교체 권장. repo 비공개 전환·GitHub secret 설정은 사람이 다시 확인하지 않아 **하지 않았다** |
 | 브랜치·worktree 정리 | merge된 `agent/*`와 worktree(`-kan23`, `-kan23b`, `-kan25`, `-kan28`, `-kan33`, `-kan33dev`)는 사람이 하라고 할 때만 |
 
-### 0-6. 이 세션이 쓰던 작업 방식 (그대로 이어서)
+### 0-6. 아래 2·3·5장에서 지난 내용
+
+- PR #11(EKS 배포)은 스프린트 3 시작 때 KAN-27로 merge됨(19:26). 더 묻지 않는다.
+- GitHub 기본 브랜치는 이미 `main`.
+- 2장 표와 5장 계획은 시작 전 기록. 실제 진행은 0-2와 `docs/sprints/sprint3-progress.md`.
+
+### 0-7. 이 세션이 쓰던 작업 방식 (그대로 이어서)
 
 - 오케스트레이터(메인 세션)는 Jira·문서·merge·리뷰를 하고, Dev·QA는 백그라운드 agent에 worktree(`../sdlc-prototpy1-<키>`)를 줘서 맡긴다. QA agent는 `app/`를 읽지 않는다.
 - PR merge 직후 main 상태 커밋은 한 번에 묶는다(열린 PR이 BEHIND 되는 것을 줄임). BEHIND면 `gh pr update-branch` → CI 재확인 → merge.
