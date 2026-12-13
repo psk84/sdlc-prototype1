@@ -46,6 +46,8 @@ const state = {
   todos: [],
   // 고치기·지우기 확인 중인 줄 (KAN-13 spec 6.1). 한 번에 한 줄. { id, mode: "edit" | "confirm" }
   todoEdit: null,
+  // 고치기·지우기 요청이 진행 중이면 true. 그동안 할 일 버튼과 탭을 막는다 (KAN-25 R-9).
+  todoBusy: false,
 };
 
 const api = createApi(() => state.userId);
@@ -151,6 +153,13 @@ function renderTodos() {
   });
   el.todoList.replaceChildren(...items);
   el.todoEmpty.hidden = items.length > 0 || state.userId === null;
+  applyTodoBusy();
+}
+
+// 요청 중에는 할 일 영역의 버튼과 탭을 막는다. 입력칸은 막지 않는다 (KAN-25 R-9, W-1).
+function applyTodoBusy() {
+  for (const tab of el.todoTabs) tab.disabled = state.todoBusy;
+  for (const button of el.todoList.querySelectorAll("button[data-action]")) button.disabled = state.todoBusy;
 }
 
 function actionButton(action, label) {
@@ -200,22 +209,23 @@ function render() {
 }
 
 // ---- 에러 처리 ----
-function handleError(error) {
+// show: 문구를 보일 곳. 대화 오류는 #notice, 할 일 오류는 #todo-notice (KAN-25 R-7).
+function handleError(error, show = showNotice) {
   const code = error instanceof ApiError ? error.code : "INTERNAL_ERROR";
   if (code === "UNAUTHORIZED") {
     resetUser(messageFor("UNAUTHORIZED"));
     return;
   }
-  showNotice(messageFor(code));
+  show(messageFor(code));
 }
 
 // 비동기 작업을 감싼다. 그 사이 ID가 바뀌었으면 결과를 버린다.
-async function guarded(work) {
+async function guarded(work, show = showNotice) {
   const generation = state.generation;
   try {
     await work(() => generation === state.generation);
   } catch (error) {
-    if (generation === state.generation) handleError(error);
+    if (generation === state.generation) handleError(error, show);
   }
 }
 
@@ -267,6 +277,7 @@ async function selectConversation(id) {
 
 // ---- 할 일 ----
 // 목록을 다시 그리면 고치기·확인 중인 줄은 보기로 돌아간다 (KAN-13 spec 6.1, AC9-5).
+// 조회 실패 문구는 #todo-notice에 보인다 (KAN-25 R-7).
 async function loadTodos() {
   await guarded(async (current) => {
     const status = state.todoStatus;
@@ -275,7 +286,7 @@ async function loadTodos() {
     state.todos = data.items;
     state.todoEdit = null;
     renderTodos();
-  });
+  }, showTodoNotice);
 }
 
 function setTodoMode(id, mode) {
@@ -284,8 +295,40 @@ function setTodoMode(id, mode) {
   renderTodos();
 }
 
-function setRowBusy(row, busy) {
-  for (const button of row.querySelectorAll("button")) button.disabled = busy;
+// 할 일 줄 안의 요소. 줄이 없으면 null.
+function todoRowControl(id, selector) {
+  return el.todoList.querySelector(`li.todo[data-id="${CSS.escape(id)}"] ${selector}`);
+}
+
+// 저장·지우기 성공 뒤 초점 (KAN-25 R-10). 같은 줄의 고치기 버튼, 그 줄이 없으면 다음 줄,
+// 없으면 이전 줄(fallbackIds 순서), 모두 없으면 할 일 목록 (W-3).
+function focusAfterTodoAction(todoId, fallbackIds) {
+  for (const id of [todoId, ...fallbackIds]) {
+    const button = todoRowControl(id, 'button[data-action="edit"]');
+    if (button) {
+      button.focus();
+      return;
+    }
+  }
+  el.todoList.focus();
+}
+
+// 실패로 고치기·확인 상태가 남으면 그 줄의 제목 칸 또는 지우기 확인 버튼으로 초점 (KAN-25 R-10).
+function focusFailedTodoRow(todoId) {
+  const mode = state.todoEdit && state.todoEdit.id === todoId ? state.todoEdit.mode : null;
+  if (mode === "edit") todoRowControl(todoId, 'input[name="title"]')?.focus();
+  if (mode === "confirm") todoRowControl(todoId, 'button[data-action="confirm-delete"]')?.focus();
+}
+
+// 고치기·지우기 취소: 보기 상태, 초점은 그 줄 고치기 버튼 (KAN-25 R-10).
+function cancelTodoMode(id) {
+  setTodoMode(id, "view");
+  todoRowControl(id, 'button[data-action="edit"]')?.focus();
+}
+
+function setTodoBusy(busy) {
+  state.todoBusy = busy;
+  applyTodoBusy();
 }
 
 // 성공·TODO_NOT_FOUND 뒤 목록 다시 조회. 다시 조회가 실패해도 줄이 버튼이 막힌 채 남지 않도록
@@ -297,15 +340,20 @@ async function refreshTodosAfterAction(generation, goneId) {
   if (generation === state.generation) renderTodos();
 }
 
-// 고치기·지우기 요청 결과 처리 (KAN-13 spec 6.1).
+// 고치기·지우기 요청 결과 처리 (KAN-13 spec 6.1). 시작부터 다시 조회까지 todoBusy (KAN-25 R-9).
 async function runTodoAction(row, work, { deletes = false } = {}) {
   const generation = state.generation;
   const todoId = row.dataset.id;
-  setRowBusy(row, true);
+  const order = state.todos.map((t) => t.id);
+  const index = order.indexOf(todoId);
+  const fallbackIds = [...order.slice(index + 1), ...order.slice(0, index).reverse()]; // 다음 줄, 이전 줄
+  let rowGone = false; // 목록을 다시 조회했으면 true (성공, TODO_NOT_FOUND)
+  setTodoBusy(true);
   try {
     await work();
     if (generation !== state.generation) return;
     clearTodoNotice();
+    rowGone = true;
     await refreshTodosAfterAction(generation, deletes ? todoId : null);
   } catch (error) {
     if (generation !== state.generation) return;
@@ -316,10 +364,17 @@ async function runTodoAction(row, work, { deletes = false } = {}) {
     }
     showTodoNotice(messageFor(code));
     if (code === "TODO_NOT_FOUND") {
+      rowGone = true;
       await refreshTodosAfterAction(generation, todoId);
-      return;
     }
-    setRowBusy(row, false); // 고치기 상태와 입력값 유지
+    // 그 밖의 실패는 고치기·확인 상태와 입력값을 그대로 둔다 (AC9-3).
+  } finally {
+    // 다시 그리지 않고 버튼만 푼다. 실패로 남은 고치기 줄의 입력값을 지키기 위해서다.
+    if (generation === state.generation) {
+      setTodoBusy(false);
+      if (rowGone) focusAfterTodoAction(todoId, fallbackIds);
+      else focusFailedTodoRow(todoId);
+    }
   }
 }
 
@@ -337,7 +392,7 @@ function saveTodo(row, todo) {
   if (title !== todo.title) changes.title = title;
   if (due !== (todo.due_date || null)) changes.due_date = due;
   if (Object.keys(changes).length === 0) {
-    setTodoMode(todo.id, "view"); // 바뀐 것이 없으면 요청 없이 보기로 (W-5)
+    cancelTodoMode(todo.id); // 바뀐 것이 없으면 요청 없이 보기로 (W-5)
     return;
   }
   clearTodoNotice();
@@ -351,14 +406,15 @@ function onTodoAction(button) {
   switch (button.dataset.action) {
     case "edit":
       setTodoMode(todo.id, "edit");
-      el.todoList.querySelector(`li.todo[data-id="${CSS.escape(todo.id)}"] input[name="title"]`)?.focus();
+      todoRowControl(todo.id, 'input[name="title"]')?.focus();
       break;
     case "delete":
       setTodoMode(todo.id, "confirm");
+      todoRowControl(todo.id, 'button[data-action="confirm-delete"]')?.focus();
       break;
     case "cancel":
     case "cancel-delete":
-      setTodoMode(todo.id, "view");
+      cancelTodoMode(todo.id);
       break;
     case "save":
       saveTodo(row, todo);
@@ -446,6 +502,7 @@ function clearScreen() {
   state.todoStatus = "OPEN";
   state.todos = [];
   state.todoEdit = null;
+  state.todoBusy = false;
   el.messageInput.value = "";
   clearNotice();
   clearTodoNotice();
@@ -502,16 +559,21 @@ el.composer.addEventListener("submit", (event) => {
 
 el.messageInput.addEventListener("input", renderComposer);
 
+// 한글 조합 중 누른 키인지. 조합 중 Enter는 보내기·저장으로 쓰지 않는다.
+function isComposing(event) {
+  return event.isComposing || event.keyCode === 229;
+}
+
 // Enter 보내기, Shift+Enter 줄바꿈. 한글 조합 중 Enter는 보내지 않는다.
 el.messageInput.addEventListener("keydown", (event) => {
-  if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+  if (event.key !== "Enter" || event.shiftKey || isComposing(event)) return;
   event.preventDefault();
   sendMessage();
 });
 
 for (const tab of el.todoTabs) {
   tab.addEventListener("click", () => {
-    if (tab.dataset.status === state.todoStatus) return;
+    if (state.todoBusy || tab.dataset.status === state.todoStatus) return;
     state.todoStatus = tab.dataset.status;
     state.todos = [];
     state.todoEdit = null;
@@ -523,7 +585,23 @@ for (const tab of el.todoTabs) {
 
 el.todoList.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-action]");
-  if (button && !button.disabled) onTodoAction(button);
+  if (button && !button.disabled && !state.todoBusy) onTodoAction(button);
+});
+
+// 고치기 폼: 제목·기한 칸에서 Enter 저장, Esc 취소. 지우기 확인 상태: Esc 취소 (KAN-25 R-10).
+el.todoList.addEventListener("keydown", (event) => {
+  if (state.todoBusy || !state.todoEdit) return;
+  const row = event.target.closest("li.todo");
+  const todo = row && state.todos.find((t) => t.id === row.dataset.id);
+  if (!todo || state.todoEdit.id !== todo.id) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    cancelTodoMode(todo.id);
+  } else if (event.key === "Enter" && state.todoEdit.mode === "edit" && event.target.matches("input")) {
+    if (isComposing(event)) return;
+    event.preventDefault();
+    saveTodo(row, todo);
+  }
 });
 
 el.newConversation.addEventListener("click", () => {
