@@ -1,0 +1,92 @@
+# main CI가 성공하면: arm64 이미지 빌드 → ECR push → gitops 저장소에 이미지 태그 변경 PR
+# 배포 승인은 gitops PR을 사람이 머지하는 것 (ArgoCD가 sync)
+name: deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-northeast-2
+  SERVICE: assistant
+
+jobs:
+  image:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - id: meta
+        run: echo "tag=${HEAD_SHA:0:12}" >> "$GITHUB_OUTPUT"
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ECR_PUSH_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.SERVICE }}:${{ steps.meta.outputs.tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  gitops-pr:
+    needs: image
+    if: vars.GITOPS_REPO != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.GITOPS_REPO }}
+          token: ${{ secrets.GITOPS_TOKEN }}
+          path: gitops
+
+      - name: 이미지 태그 변경 PR
+        working-directory: gitops
+        env:
+          GH_TOKEN: ${{ secrets.GITOPS_TOKEN }}
+          TAG: ${{ needs.image.outputs.tag }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          SOURCE_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          file="apps/${SERVICE}/values.yaml"
+          yq -i ".image.tag = \"${TAG}\"" "$file"
+          if git diff --quiet; then echo "변경 없음"; exit 0; fi
+          branch="deploy/${SERVICE}-${TAG}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "deploy(${SERVICE}): ${TAG}"
+          git push -u origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "deploy(${SERVICE}): ${TAG}" \
+            --body "소스: https://github.com/${SOURCE_REPO}/commit/${HEAD_SHA}
+
+          머지하면 ArgoCD가 \`${SERVICE}\`에 배포합니다."

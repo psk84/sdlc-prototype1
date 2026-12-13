@@ -9,7 +9,7 @@
 | 항목 | 값 |
 | --- | --- |
 | 서비스 | AI 비서: 대화로 할 일을 관리하는 API |
-| 스택 | Python 3.12, FastAPI, SQLAlchemy 2 + SQLite, uv, pytest, 헥사고날 |
+| 스택 | Python 3.12, FastAPI, SQLAlchemy 2 + SQLite(로컬)·PostgreSQL(운영), uv, pytest, 헥사고날. 배포: EKS + ArgoCD (`docs/deploy.md`) |
 | repo | psk84/sdlc-prototype1 |
 | Jira 프로젝트 | KAN (에픽 KAN-4) |
 | Confluence 폴더 | MFS › [2027] project › prototype1 (852015) |

@@ -32,8 +32,9 @@ def test_index_served_without_user_header(client):
 
 def test_index_links_only_local_assets(client):
     html = client.get("/").text
-    assert 'src="/static/app.js"' in html
-    assert 'href="/static/styles.css"' in html
+    # 상대 경로: /<서비스>/ 접두사 아래에서도 같은 출처의 자산을 쓴다 (docs/deploy.md)
+    assert 'src="static/app.js"' in html
+    assert 'href="static/styles.css"' in html
     assert "<style" not in html
     assert "style=" not in html
 

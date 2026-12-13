@@ -52,6 +52,10 @@ curl -s -X DELETE localhost:8000/v1/todos/<id> -H 'X-User-Id: me'   # 204
 
 환경 변수는 `.env.example`을 참고하세요.
 
+## 배포
+
+AWS EKS에 컨테이너로 배포합니다. 흐름과 설정은 [docs/deploy.md](docs/deploy.md).
+
 ## 웹 화면
 
 ```bash

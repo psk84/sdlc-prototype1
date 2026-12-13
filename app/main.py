@@ -27,7 +27,7 @@ def create_app(
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s %(message)s")
     logging.getLogger("app").setLevel(settings.log_level.upper())
 
-    app = FastAPI(title="AI 비서 API", version="0.1.0")
+    app = FastAPI(title="AI 비서 API", version="0.1.0", root_path=settings.root_path.rstrip("/"))
     app.state.container = build_container(settings, llm=llm, clock=clock, monotonic=monotonic)
     install_error_handlers(app)
     app.middleware("http")(request_log_middleware)
