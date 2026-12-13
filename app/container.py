@@ -16,6 +16,7 @@ from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory,
 from app.application.briefing_service import BriefingService
 from app.application.chat_service import ChatService
 from app.application.conversation_service import ConversationService
+from app.application.harness.policy import PolicyGate
 from app.application.harness.registry import RegistryExecutor, ToolRegistry
 from app.application.ports import Clock, LlmPort, UnitOfWorkFactory
 from app.application.todo_service import TodoService
@@ -71,7 +72,7 @@ def build_container(
         chat=ChatService(
             uow_factory=uow_factory,
             llm=llm,
-            tools=RegistryExecutor(registry),
+            tools=RegistryExecutor(registry, PolicyGate()),
             clock=clock,
             daily_limit=settings.daily_message_limit,
             timeout_s=settings.llm_timeout_seconds,

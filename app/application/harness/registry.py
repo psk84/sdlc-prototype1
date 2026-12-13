@@ -10,12 +10,15 @@ import json
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from app.application.harness.loop import ToolContext
 from app.application.ports import ToolCall, ToolSpec
 from app.application.todo_service import TodoValidationError
 from app.domain.errors import TodoNotFoundError
+
+if TYPE_CHECKING:
+    from app.application.harness.policy import PolicyGate
 
 __all__ = [
     "UNKNOWN_TOOL",
@@ -75,23 +78,35 @@ class ToolRegistry:
 
 
 UNKNOWN_TOOL: ToolResult = {"error": "UNKNOWN_TOOL", "message": "알 수 없는 도구예요."}
+TOOL_DENIED: ToolResult = {"error": "TOOL_DENIED", "message": "이 도구는 쓸 수 없어요."}
+TOOL_NEEDS_APPROVAL: ToolResult = {
+    "error": "TOOL_NEEDS_APPROVAL",
+    "message": "이 도구는 사용자 승인이 있어야 쓸 수 있어요.",
+}
 
 
 class RegistryExecutor:
-    """레지스트리 조회 → 묶음 시작 → 실행 → 묶음 끝 → JSON (spec 5.4)."""
+    """레지스트리 조회 → 판단 → 묶음 시작 → 실행 → 묶음 끝 → JSON (spec 5.4)."""
 
-    def __init__(self, registry: ToolRegistry) -> None:
+    def __init__(self, registry: ToolRegistry, gate: PolicyGate) -> None:
         self.registry = registry
+        self.gate = gate
 
     def specs(self) -> list[ToolSpec]:
         return self.registry.specs()
 
     def execute(self, call: ToolCall, ctx: ToolContext) -> str:
         definition = self.registry.get(call.name)
+        decision = self.gate.decide(definition, ctx)
         if definition is None:
-            return _dumps(UNKNOWN_TOOL)
-        args = call.arguments if isinstance(call.arguments, dict) else {}
-        result = self._run(definition, call, args, ctx)
+            result = UNKNOWN_TOOL  # 기존 코드 유지 (SQ-3, W-6)
+        elif decision is Decision.DENY:
+            result = TOOL_DENIED
+        elif decision is Decision.ASK:
+            result = TOOL_NEEDS_APPROVAL  # 1차에는 쓰지 않는다. 실행하지 않는다
+        else:
+            args = call.arguments if isinstance(call.arguments, dict) else {}
+            result = self._run(definition, call, args, ctx)
         return _dumps(result)
 
     def _run(
