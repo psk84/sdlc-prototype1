@@ -200,22 +200,23 @@ function render() {
 }
 
 // ---- 에러 처리 ----
-function handleError(error) {
+// show: 문구를 보일 곳. 대화 오류는 #notice, 할 일 오류는 #todo-notice (KAN-25 R-7).
+function handleError(error, show = showNotice) {
   const code = error instanceof ApiError ? error.code : "INTERNAL_ERROR";
   if (code === "UNAUTHORIZED") {
     resetUser(messageFor("UNAUTHORIZED"));
     return;
   }
-  showNotice(messageFor(code));
+  show(messageFor(code));
 }
 
 // 비동기 작업을 감싼다. 그 사이 ID가 바뀌었으면 결과를 버린다.
-async function guarded(work) {
+async function guarded(work, show = showNotice) {
   const generation = state.generation;
   try {
     await work(() => generation === state.generation);
   } catch (error) {
-    if (generation === state.generation) handleError(error);
+    if (generation === state.generation) handleError(error, show);
   }
 }
 
@@ -267,6 +268,7 @@ async function selectConversation(id) {
 
 // ---- 할 일 ----
 // 목록을 다시 그리면 고치기·확인 중인 줄은 보기로 돌아간다 (KAN-13 spec 6.1, AC9-5).
+// 조회 실패 문구는 #todo-notice에 보인다 (KAN-25 R-7).
 async function loadTodos() {
   await guarded(async (current) => {
     const status = state.todoStatus;
@@ -275,7 +277,7 @@ async function loadTodos() {
     state.todos = data.items;
     state.todoEdit = null;
     renderTodos();
-  });
+  }, showTodoNotice);
 }
 
 function setTodoMode(id, mode) {
