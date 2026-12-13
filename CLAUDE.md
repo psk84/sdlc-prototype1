@@ -20,6 +20,7 @@
 
 ## 1. 새 세션이 가장 먼저 할 일
 
+0. 로컬 Claude Code로 처음 이어받으면 `docs/HANDOFF.md`(인수인계서, 맥북 준비, 기록 ID, 시작 프롬프트)를 먼저 읽는다.
 1. 이 파일의 **3. 현재 상태**를 읽고 지금 단계와 다음 할 일을 확인한다.
 2. 기획은 `docs/planning/`, spec은 `docs/specs/KAN-4/spec.md`를 읽는다. 정책 번호(POL-n)와 수용 기준(AC)은 이 문서들이 기준이다.
 3. 지금 단계의 skill(`.claude/skills/<단계>/SKILL.md`)을 읽고 그 절차를 따른다.
@@ -42,7 +43,7 @@ Gate(G1~G5)는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 | 항목 | 값 |
 | --- | --- |
-| 갱신 | 2026-12-12, KAN-4 Review 완료 · KAN-10 Review 완료 |
+| 갱신 | 2026-12-13, PR #1 merge · PR #2 CI 통과(merge 가능) · 로컬 인수인계서 `docs/HANDOFF.md` 작성 |
 | 단계 | KAN-4 API는 main에 merge됨 (PR #1, 2026-12-13 squash, 6bb61b1). 웹 화면 PR #2 (`agent/dev-KAN-10` → main) G5(Merge) 승인 대기. merge는 사람이 하거나 사람이 지시한다 |
 | 다음 할 일 | PR #2 merge (squash 권장) 후 Jira KAN-10 완료, `agent/dev-KAN-*` 브랜치 정리, 사이클 회고. KAN-4 쪽 후속은 KAN-11(정책서 8장 경로 오류 코드). PR #2는 main 대상으로 바꿨고 main을 merge함(충돌 없음, 내용 동일) |
 | 테스트 | main(KAN-4) 136개 통과, 1개 건너뜀(실제 API 테스트는 키가 있을 때만), 커버리지 99%. 이 브랜치(KAN-10) 159개 통과, 1개 건너뜀, 커버리지 99%, 화면 테스트 24개(CI `ui`). QA `docs/qa/KAN-4/qa-report.md`, `docs/qa/KAN-10/qa-report.md`, 리뷰 `docs/review/KAN-4/review.md`, `docs/review/KAN-10/review.md` |

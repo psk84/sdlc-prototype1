@@ -5,6 +5,7 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 - 기술: Python + FastAPI, 헥사고날 아키텍처
 - 작업 관리: Jira KAN (에픽 KAN-4)
 - 작업 흐름과 현재 상태: [CLAUDE.md](CLAUDE.md)
+- 로컬 Claude Code로 이어받기: [docs/HANDOFF.md](docs/HANDOFF.md)
 
 ## 문서
 
