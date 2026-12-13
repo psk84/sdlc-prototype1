@@ -95,7 +95,7 @@ tests/
 | UNAUTHORIZED | 401 | 헤더 없음·형식 오류 |
 | INVALID_REQUEST | 400 | 본문·쿼리 검증 실패. FastAPI의 422 검증 오류도 400으로 바꾼다 |
 | CONVERSATION_NOT_FOUND | 404 | 대화 없음 또는 다른 사용자 |
-| TODO_NOT_FOUND | 404 | (MVP API에는 할 일 단건 경로가 없어 도구 결과로만 쓴다, 6장) |
+| TODO_NOT_FOUND | 404 | 할 일 단건 경로(`PATCH`·`DELETE /v1/todos/{id}`, KAN-13 spec 5장)와 도구 결과(6장) |
 | DAILY_LIMIT_EXCEEDED | 429 | 5장 4단계 |
 | LLM_UNAVAILABLE | 503 | 5장 5단계 실패 |
 | INTERNAL_ERROR | 500 | 그 밖의 예외. message는 고정 문구, 스택은 응답에 넣지 않는다 |
@@ -279,3 +279,4 @@ LLM_PROVIDER=anthropic ASSISTANT_LLM_MODEL=<모델> ANTHROPIC_API_KEY=<키> uv r
 | 2026-12-12 | Review 정리(R-1~R-7): 도구 실패 결과 형식과 `UNKNOWN_TOOL`(6장, R-1), 도구 왕복 정의(5장, R-2), 로그에서 대화 제목 제외와 LLM 실패 종류 로그(11장, R-3·R-6), 저장값 strip과 빈 제목 400(3장, R-4), 가상 단조 시계(6장·8장, R-5), Anthropic 맥락의 맨 앞 비서 답변 제외(6장, R-7). 제목 strip 여부는 15-1 사람 결정(G5) |
 | 2026-12-12 | G5 결정: RQ-1 대화 제목 strip 유지(3장 반영). R-10 경로 오류 코드는 후속 KAN-11 |
 | 2026-12-13 | KAN-11 (G1 안 A): 4.1.1 경로 수준 오류(POL-24), AC1-4 문구 정리, AC1-5 매핑 추가. 코드 변경 없음, 테스트만 추가 |
+| 2026-12-13 | KAN-13 Dev PR 1: 4.1 `TODO_NOT_FOUND` 행을 할 일 단건 경로(`PATCH`·`DELETE /v1/todos/{id}`)와 도구 결과로 갱신 |

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request, status
+from fastapi import APIRouter, Query, Request, Response, status
 
 from app.adapters.inbound.http.deps import ContainerDep, UserId
 from app.adapters.inbound.http.schemas import (
@@ -18,8 +18,9 @@ from app.adapters.inbound.http.schemas import (
     SendMessageOut,
     TodoListOut,
     TodoOut,
+    UpdateTodoIn,
 )
-from app.application.todo_service import parse_status
+from app.application.todo_service import UNSET, parse_status
 
 health_router = APIRouter()
 v1 = APIRouter(prefix="/v1", responses={401: {"model": ErrorOut}, 400: {"model": ErrorOut}})
@@ -93,3 +94,33 @@ def list_todos(
     with c.uow_factory() as uow:
         items = c.todo_service.list(uow, user_id, todo_status)
     return TodoListOut(items=[TodoOut.of(t) for t in items])
+
+
+@v1.patch("/todos/{todo_id}", response_model=TodoOut, responses={404: {"model": ErrorOut}})
+def update_todo(user_id: UserId, c: ContainerDep, todo_id: str, body: UpdateTodoIn) -> TodoOut:
+    """제목·기한 수정 (KAN-13 spec 5장, POL-25). 하루 메시지 한도와 무관."""
+    sent = body.model_fields_set
+    with c.uow_factory() as uow:
+        todo = c.todo_service.update(
+            uow,
+            user_id,
+            todo_id,
+            title=body.title if "title" in sent else UNSET,
+            due_date=body.due_date if "due_date" in sent else UNSET,
+        )
+        uow.commit()
+    return TodoOut.of(todo)
+
+
+@v1.delete(
+    "/todos/{todo_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses={404: {"model": ErrorOut}},
+)
+def delete_todo(user_id: UserId, c: ContainerDep, todo_id: str) -> Response:
+    """영구 삭제 (KAN-13 spec 5장, POL-26)."""
+    with c.uow_factory() as uow:
+        c.todo_service.delete(uow, user_id, todo_id)
+        uow.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
