@@ -7,6 +7,7 @@ const USER_ID_KEY = "aibo.userId";
 const USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const PAGE_SIZE = 20;
 const MAX_MESSAGE_CHARS = 4000;
+const MAX_TODO_TITLE_CHARS = 200;
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -26,6 +27,7 @@ const el = {
   todoTabs: document.querySelectorAll(".tabs [role=tab]"),
   todoList: $("todo-list"),
   todoEmpty: $("todo-empty"),
+  todoNotice: $("todo-notice"),
   userDialog: $("user-dialog"),
   userForm: $("user-form"),
   userInput: $("user-id-input"),
@@ -42,6 +44,8 @@ const state = {
   sending: false,
   todoStatus: "OPEN", // "OPEN", "DONE", "" (전체)
   todos: [],
+  // 고치기·지우기 확인 중인 줄 (KAN-13 spec 6.1). 한 번에 한 줄. { id, mode: "edit" | "confirm" }
+  todoEdit: null,
 };
 
 const api = createApi(() => state.userId);
@@ -80,6 +84,17 @@ function clearNotice() {
   el.notice.hidden = true;
 }
 
+// 할 일 오류는 #todo-notice에만 보인다 (KAN-13 spec 6.2).
+function showTodoNotice(text) {
+  el.todoNotice.textContent = text;
+  el.todoNotice.hidden = false;
+}
+
+function clearTodoNotice() {
+  el.todoNotice.textContent = "";
+  el.todoNotice.hidden = true;
+}
+
 // ---- 렌더링 ----
 function renderConversations() {
   const items = state.conversations.map((c) => {
@@ -115,12 +130,51 @@ function renderTodos() {
     const li = document.createElement("li");
     li.className = t.status === "DONE" ? "todo done" : "todo";
     li.dataset.status = t.status;
-    li.append(textElement("span", "title", t.title));
-    if (t.due_date) li.append(textElement("span", "due", `기한 ${t.due_date}`));
+    li.dataset.id = t.id;
+    const mode = state.todoEdit && state.todoEdit.id === t.id ? state.todoEdit.mode : "view";
+    if (mode === "edit") {
+      li.append(todoEditForm(t));
+    } else {
+      li.append(textElement("span", "title", t.title));
+      if (t.due_date) li.append(textElement("span", "due", `기한 ${t.due_date}`));
+      if (mode === "confirm") {
+        li.append(
+          textElement("span", "confirm-text", "이 할 일을 지울까요?"),
+          actionButton("confirm-delete", "지우기 확인"),
+          actionButton("cancel-delete", "취소"),
+        );
+      } else {
+        li.append(actionButton("edit", "고치기"), actionButton("delete", "지우기"));
+      }
+    }
     return li;
   });
   el.todoList.replaceChildren(...items);
   el.todoEmpty.hidden = items.length > 0 || state.userId === null;
+}
+
+function actionButton(action, label) {
+  const button = textElement("button", "todo-action", label);
+  button.type = "button";
+  button.dataset.action = action;
+  return button;
+}
+
+// 고치기 폼. 값은 value로 넣는다 (AC9-6, POL-22).
+function todoEditForm(todo) {
+  const form = document.createElement("div");
+  form.className = "todo-edit";
+  const title = document.createElement("input");
+  title.name = "title";
+  title.value = todo.title;
+  title.setAttribute("aria-label", "할 일 제목");
+  const due = document.createElement("input");
+  due.name = "due_date";
+  due.type = "date";
+  due.value = todo.due_date || "";
+  due.setAttribute("aria-label", "기한");
+  form.append(title, due, actionButton("save", "저장"), actionButton("cancel", "취소"));
+  return form;
 }
 
 // 서버와 같은 기준: 앞뒤 공백을 뺀 글자 수(코드 포인트) 1~4,000자.
@@ -211,15 +265,99 @@ async function selectConversation(id) {
   });
 }
 
-// ---- 할 일 (보기 전용) ----
+// ---- 할 일 ----
+// 목록을 다시 그리면 고치기·확인 중인 줄은 보기로 돌아간다 (KAN-13 spec 6.1, AC9-5).
 async function loadTodos() {
   await guarded(async (current) => {
     const status = state.todoStatus;
     const data = await api.listTodos(status);
     if (!current() || state.todoStatus !== status) return;
     state.todos = data.items;
+    state.todoEdit = null;
     renderTodos();
   });
+}
+
+function setTodoMode(id, mode) {
+  clearTodoNotice();
+  state.todoEdit = mode === "view" ? null : { id, mode };
+  renderTodos();
+}
+
+function setRowBusy(row, busy) {
+  for (const button of row.querySelectorAll("button")) button.disabled = busy;
+}
+
+// 고치기·지우기 요청 결과 처리 (KAN-13 spec 6.1).
+async function runTodoAction(row, work) {
+  const generation = state.generation;
+  setRowBusy(row, true);
+  try {
+    await work();
+    if (generation !== state.generation) return;
+    clearTodoNotice();
+    state.todoEdit = null;
+    await loadTodos();
+  } catch (error) {
+    if (generation !== state.generation) return;
+    const code = error instanceof ApiError ? error.code : "INTERNAL_ERROR";
+    if (code === "UNAUTHORIZED") {
+      resetUser(messageFor("UNAUTHORIZED"));
+      return;
+    }
+    showTodoNotice(messageFor(code));
+    if (code === "TODO_NOT_FOUND") {
+      state.todoEdit = null;
+      await loadTodos();
+      return;
+    }
+    setRowBusy(row, false); // 고치기 상태와 입력값 유지
+  }
+}
+
+function saveTodo(row, todo) {
+  const title = row.querySelector('input[name="title"]').value.trim();
+  const due = row.querySelector('input[name="due_date"]').value || null;
+  const length = [...title].length;
+  if (length === 0 || length > MAX_TODO_TITLE_CHARS) {
+    showTodoNotice(messageFor("INVALID_REQUEST")); // 요청 없이, 입력값 유지 (AC9-3)
+    return;
+  }
+  const changes = {};
+  if (title !== todo.title) changes.title = title;
+  if (due !== (todo.due_date || null)) changes.due_date = due;
+  if (Object.keys(changes).length === 0) {
+    setTodoMode(todo.id, "view"); // 바뀐 것이 없으면 요청 없이 보기로 (W-5)
+    return;
+  }
+  clearTodoNotice();
+  runTodoAction(row, () => api.updateTodo(todo.id, changes));
+}
+
+function onTodoAction(button) {
+  const row = button.closest("li.todo");
+  const todo = row && state.todos.find((t) => t.id === row.dataset.id);
+  if (!todo) return;
+  switch (button.dataset.action) {
+    case "edit":
+      setTodoMode(todo.id, "edit");
+      el.todoList.querySelector(`li.todo[data-id="${CSS.escape(todo.id)}"] input[name="title"]`)?.focus();
+      break;
+    case "delete":
+      setTodoMode(todo.id, "confirm");
+      break;
+    case "cancel":
+    case "cancel-delete":
+      setTodoMode(todo.id, "view");
+      break;
+    case "save":
+      saveTodo(row, todo);
+      break;
+    case "confirm-delete":
+      clearTodoNotice();
+      runTodoAction(row, () => api.deleteTodo(todo.id));
+      break;
+  }
 }
 
 async function createConversation() {
@@ -297,8 +435,10 @@ function clearScreen() {
   state.sending = false;
   state.todoStatus = "OPEN";
   state.todos = [];
+  state.todoEdit = null;
   el.messageInput.value = "";
   clearNotice();
+  clearTodoNotice();
   render();
 }
 
@@ -364,10 +504,17 @@ for (const tab of el.todoTabs) {
     if (tab.dataset.status === state.todoStatus) return;
     state.todoStatus = tab.dataset.status;
     state.todos = [];
+    state.todoEdit = null;
+    clearTodoNotice();
     renderTodos();
     loadTodos();
   });
 }
+
+el.todoList.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-action]");
+  if (button && !button.disabled) onTodoAction(button);
+});
 
 el.newConversation.addEventListener("click", () => {
   clearNotice();

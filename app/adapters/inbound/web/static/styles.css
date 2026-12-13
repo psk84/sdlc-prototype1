@@ -112,6 +112,12 @@ button.primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
 .todo { display: flex; flex-direction: column; gap: 2px; }
 .todo .title { overflow-wrap: anywhere; }
 .todo.done .title { text-decoration: line-through; color: #59636e; }
+.todo .todo-action { align-self: flex-start; font-size: 0.8rem; padding: 2px 8px; margin-top: 2px; }
+.todo .confirm-text { font-size: 0.85rem; color: #9a3412; }
+.todo-edit { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.todo-edit input[name="title"] { flex: 1 1 100%; min-width: 0; }
+.todo-edit input { font: inherit; padding: 4px 6px; }
+.todo button:disabled { opacity: 0.5; cursor: wait; }
 .empty { color: #59636e; margin: 0; }
 
 .footer {
