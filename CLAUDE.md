@@ -95,7 +95,7 @@ uv run ruff check . && uv run ruff format --check .
 | 위치 | 역할 |
 | --- | --- |
 | `app/domain/` | 모델(Conversation, Message, Todo)과 도메인 에러. 프레임워크 import 금지 |
-| `app/application/` | 서비스(대화, 메시지 전송, 할 일), 포트(LlmPort, 저장소, Clock), 도구 5개, 시스템 프롬프트. 프레임워크 import 금지 |
+| `app/application/` | 서비스(대화, 메시지 전송, 할 일, 브리핑), 하네스(`harness/`: 루프, 모아 두기), 포트(LlmPort, 저장소, 전송 표시, Clock), 도구 7개, 시스템 프롬프트. 프레임워크 import 금지 |
 | `app/adapters/inbound/http/` | FastAPI 라우터, 스키마, X-User-Id 의존성, 에러 변환, 요청 로그 |
 | `app/adapters/inbound/web/` | 웹 화면(KAN-10): `/`, `/static`, 보안 헤더, 정적 HTML·CSS·JS |
 | `app/adapters/outbound/` | SQLAlchemy 저장소·UnitOfWork, FakeLlm·AnthropicLlm, 시계 |
