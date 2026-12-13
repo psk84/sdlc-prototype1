@@ -119,6 +119,7 @@ Atlassian 사이트 psk84 (cloudId `e5321f85-1043-4a4a-8fc0-1baf65a78d2c`), Conf
 | 문서 | Confluence | Notion |
 | --- | --- | --- |
 | prototype1 폴더 | 852015 | 4349a8f1-9c98-81d4-aabc-f379e684aa6e |
+| 세션 인계 (이 문서 사본) | 786604 | 4359a8f1-9c98-81eb-a460-cd66e13839c2 |
 | 01. 정책서 | 819212 | 4349a8f1-9c98-81b4-9b6a-d86fc00cfed5 |
 | 02. 요구사항 기획서 | 786456 | 4349a8f1-9c98-810f-8d21-cc51064c46c9 |
 | KAN-4 spec | 819235 | 4349a8f1-9c98-81ec-8521-e0f543f0251a |
