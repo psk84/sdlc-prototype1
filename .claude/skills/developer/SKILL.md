@@ -1,6 +1,6 @@
 ---
 name: developer
-version: 0.2.0
+version: 0.2.1
 source: sdlc-ax-pipeline/skills/developer
 description: SDLC 파이프라인 3단계 Dev Agent(회사 역할: 개발자). G2에서 승인된 spec대로 코드와 단위·API 테스트를 쓰고 PR을 올린 뒤, G3(QA 진행) 조건을 확인한다. 조건을 채우면 자동으로 QA로 넘기고, 못 채우면 멈춘다.
 ---
@@ -62,6 +62,8 @@ description: SDLC 파이프라인 3단계 Dev Agent(회사 역할: 개발자). G
 - [ ] 커밋이 작업 순서 단위이고 메시지에 스토리 키가 있다.
 - [ ] PR이 spec의 PR 분할 계획과 맞다. 크기 기준을 넘으면 이유를 PR에 적었다.
 - [ ] 화면이 있으면 PR 본문에 QA용 선택자 목록이 있다.
+- [ ] (I-15) 테스트가 같은 시각(고정 시계)에 만든 행의 순서에 기대지 않는다. 줄은 id로 찾거나 시계를 움직여 순서를 만든다.
+- [ ] (I-16) 화면 흐름의 실패 경로를 테스트했다: 성공 뒤 후속 요청(목록 다시 조회)이 실패할 때, 덜 입력된 입력(`validity.badInput` 등), 요청 중 버튼 잠금과 풀림.
 - [ ] 포매터·린터 설정이 `docs/`(spec 안 코드 블록)와 `.claude/`를 건드리지 않는다.
 
 ## 6. 금지
