@@ -100,6 +100,19 @@ tests/
 | LLM_UNAVAILABLE | 503 | 5장 5단계 실패 |
 | INTERNAL_ERROR | 500 | 그 밖의 예외. message는 고정 문구, 스택은 응답에 넣지 않는다 |
 
+#### 4.1.1 경로 수준 오류 (POL-24, 2026-12-13 추가, KAN-11)
+
+라우팅 단계에서 정해지므로 `X-User-Id` 검사(401)와 본문 검증(400)보다 먼저 응답한다. 이미 `app/adapters/inbound/http/errors.py`의 `StarletteHTTPException` 처리기가 이렇게 동작하므로 코드는 바꾸지 않는다.
+
+| 코드 | HTTP | 발생 | message |
+| --- | --- | --- | --- |
+| NOT_FOUND | 404 | 어떤 라우트에도 맞지 않는 경로(`/v1` 아래와 밖 모두) | 경로를 찾을 수 없어요. |
+| METHOD_NOT_ALLOWED | 405 | 경로는 맞지만 메서드가 없음. 응답의 `Allow` 헤더는 프레임워크 기본값을 그대로 둔다 | 허용되지 않은 메서드예요. |
+| HTTP_ERROR | 그 상태 | 그 밖에 프레임워크가 `HTTPException`으로 낸 상태(지금 경로에서는 나오지 않음) | 요청을 처리하지 못했어요. |
+
+- 응답 형식은 위 JSON과 같다. 로그의 `error_code`에도 같은 코드가 남는다(11장).
+- 대화·할 일의 "없음"(`CONVERSATION_NOT_FOUND`, `TODO_NOT_FOUND`)과 다르다. 이 둘은 경로가 맞고 사용자 확인을 마친 뒤에만 나온다.
+
 ## 5. 메시지 보내기 흐름 (`POST /v1/conversations/{id}/messages`)
 
 전체를 **하나의 트랜잭션(UnitOfWork)** 으로 처리한다. 어느 단계든 실패하면 롤백해서 사용자 메시지, 비서 메시지, 도구로 바뀐 할 일이 모두 저장되지 않는다(POL-8).
@@ -189,7 +202,8 @@ LLM 총 마감(5장)은 벽시계가 아니라 단조 시계(`time.monotonic`)�
 | AC1-1 | 제목 없이 생성 → 201, title "새 대화" | acceptance |
 | AC1-2 | 101자 제목 → 400 INVALID_REQUEST | acceptance |
 | AC1-3 | A 3개·B 1개 생성, A 목록 → 3개, last_message_at 내림차순 (FixedClock으로 시각 차이) | acceptance |
-| AC1-4 | 헤더 없이 각 `/v1` 경로 호출 → 401 | acceptance |
+| AC1-4 | 헤더 없이 정의된 각 `/v1` 경로 호출 → 401 | acceptance |
+| AC1-5 | 헤더 없이 `GET /v1/nope`·`GET /nope` → 404 `NOT_FOUND`, `DELETE /v1/conversations`·`PUT /v1/todos` → 405 `METHOD_NOT_ALLOWED`. 본문이 `{"error":{"code","message"}}` 형식 (2026-12-13 추가, KAN-11) | acceptance (로컬·CI) |
 | AC2-1 | FakeLlm "안녕하세요" → 201, 이력에 user·assistant 순서 | acceptance |
 | AC2-2 | 공백만, 4,001자 → 400, 이력 0건 | acceptance |
 | AC2-3 | 메시지 30개 미리 저장 후 전송 → FakeLlm이 받은 messages 길이 20, 마지막이 새 메시지 | acceptance |
@@ -264,3 +278,4 @@ LLM_PROVIDER=anthropic ASSISTANT_LLM_MODEL=<모델> ANTHROPIC_API_KEY=<키> uv r
 | 2026-12-12 | G2 승인: Python 유지, SQ-1~3 제안 기본값으로 결정 |
 | 2026-12-12 | Review 정리(R-1~R-7): 도구 실패 결과 형식과 `UNKNOWN_TOOL`(6장, R-1), 도구 왕복 정의(5장, R-2), 로그에서 대화 제목 제외와 LLM 실패 종류 로그(11장, R-3·R-6), 저장값 strip과 빈 제목 400(3장, R-4), 가상 단조 시계(6장·8장, R-5), Anthropic 맥락의 맨 앞 비서 답변 제외(6장, R-7). 제목 strip 여부는 15-1 사람 결정(G5) |
 | 2026-12-12 | G5 결정: RQ-1 대화 제목 strip 유지(3장 반영). R-10 경로 오류 코드는 후속 KAN-11 |
+| 2026-12-13 | KAN-11 (G1 안 A): 4.1.1 경로 수준 오류(POL-24), AC1-4 문구 정리, AC1-5 매핑 추가. 코드 변경 없음, 테스트만 추가 |
