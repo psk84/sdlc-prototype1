@@ -204,3 +204,25 @@ def test_apply_skips_whole_group_when_one_target_is_missing(env):
         uow.commit()
     assert [g.call_id for g in skipped] == ["c1", "c3"]
     assert _db_titles(uow_factory) == ["고침", "다른 묶음"]
+
+
+def test_repeat_change_is_staged_as_field_and_applied(env):
+    """반복 규칙도 필드 단위 변경으로 모아 두고 적용한다 (KAN-28 spec 4.5)."""
+    from app.application.harness.staging import apply_groups
+    from app.domain.models import Repeat, RepeatKind
+
+    uow_factory, _, _ = env
+    _seed(uow_factory, "x", "보고")
+    staged = StagedUnitOfWork(uow_factory)
+    todo = staged.todos.get("x", "alice")
+    todo.repeat = Repeat(RepeatKind.DAILY)
+    staged.todos.save(todo)
+    (group,) = staged.groups
+    (op,) = group.ops
+    assert isinstance(op, UpdateOp) and op.fields == {"repeat": Repeat(RepeatKind.DAILY)}
+    with uow_factory() as uow:
+        assert uow.todos.get("x", "alice").repeat is None  # 아직 DB에 없다
+        assert apply_groups(uow.todos, staged.groups) == []
+        uow.commit()
+    with uow_factory() as uow:
+        assert uow.todos.get("x", "alice").repeat == Repeat(RepeatKind.DAILY)

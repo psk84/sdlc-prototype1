@@ -34,6 +34,8 @@ def test_db_made_by_create_all_is_stamped_then_upgraded(tmp_path):
     initial = [Base.metadata.tables[n] for n in ("conversations", "messages", "todos")]
     Base.metadata.create_all(engine, tables=initial)
     with engine.begin() as conn:
+        # create_all을 쓰던 때(KAN-23 전)의 todos에는 0004의 칼럼이 없었다.
+        conn.execute(text("ALTER TABLE todos DROP COLUMN repeat_rule"))
         conn.execute(
             text(
                 "INSERT INTO todos (id, user_id, title, status, created_at) "
@@ -75,4 +77,45 @@ def test_memory_db_migrates_on_same_connection():
     run_migrations(engine)
     with engine.connect() as conn:
         assert {"conversations", "messages", "todos"} <= set(inspect(conn).get_table_names())
+    engine.dispose()
+
+
+def test_0004_adds_repeat_rule_to_existing_db_with_rows(tmp_path):
+    """0003까지 올라간 기존 DB에 행이 있어도 0004가 칼럼을 더하고 기존 행은 NULL(보통 할 일)."""
+    from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory
+
+    engine = build_engine(f"sqlite:///{tmp_path}/e.db")
+    with engine.begin() as conn:
+        command.upgrade(alembic_config(conn), "0003_activity_records")
+        assert "repeat_rule" not in {c["name"] for c in inspect(conn).get_columns("todos")}
+        conn.execute(
+            text(
+                "INSERT INTO todos (id, user_id, title, status, due_date, created_at) "
+                "VALUES ('t1', 'alice', '우유', 'OPEN', '2026-12-14', '2026-12-12 03:00:00')"
+            )
+        )
+    run_migrations(engine)
+    assert _head_revision(engine) == "0004_todo_repeat_rule"
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT repeat_rule FROM todos")).scalar_one() is None
+    with SqlUnitOfWorkFactory(engine)() as uow:
+        todo = uow.todos.get("t1", "alice")
+        assert todo is not None and todo.repeat is None and todo.title == "우유"
+    assert _diff(engine) == []
+    engine.dispose()
+
+
+def test_0004_downgrade_drops_repeat_rule_and_keeps_rows(tmp_path):
+    engine = build_engine(f"sqlite:///{tmp_path}/f.db")
+    run_migrations(engine)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO todos (id, user_id, title, status, created_at, repeat_rule) "
+                "VALUES ('t1', 'alice', '보고', 'OPEN', '2026-12-12 03:00:00', 'DAILY')"
+            )
+        )
+        command.downgrade(alembic_config(conn), "0003_activity_records")
+        assert "repeat_rule" not in {c["name"] for c in inspect(conn).get_columns("todos")}
+        assert conn.execute(text("SELECT count(*) FROM todos")).scalar_one() == 1
     engine.dispose()

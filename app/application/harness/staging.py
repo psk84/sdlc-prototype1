@@ -16,7 +16,7 @@ from app.application.ports import TodoRepository, UnitOfWorkFactory
 from app.domain.models import Todo, TodoStatus
 
 # 적용할 때 쓰는 필드. 바뀐 것만 UpdateOp.fields에 담는다 (필드 단위 변경).
-UPDATABLE_FIELDS = ("title", "due_date", "status", "completed_at")
+UPDATABLE_FIELDS = ("title", "due_date", "status", "completed_at", "repeat")
 
 
 @dataclass
