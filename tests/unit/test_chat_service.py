@@ -73,7 +73,7 @@ def test_deadline_passes_remaining_time(svc):
 
     slow = Advancing()
     slow.queue(tool_response(), tool_response(1), "늦음")
-    chat._llm = slow
+    chat._loop._llm = slow
     with pytest.raises(LlmUnavailableError):
         chat.send("a", cid, "hi")
     assert [round(c.timeout_s) for c in slow.calls] == [30, 18, 6]
@@ -87,7 +87,7 @@ def test_deadline_already_spent_before_next_round(svc):
             mono.t += timeout_s  # 정확히 마감에 도달
             return tool_response()
 
-    chat._llm = Exact()
+    chat._loop._llm = Exact()
     with pytest.raises(LlmUnavailableError):
         chat.send("a", cid, "hi")
 

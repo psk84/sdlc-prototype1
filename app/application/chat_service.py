@@ -11,7 +11,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from app.application import system_prompt
-from app.application.assistant_tools import TOOL_SPECS, AssistantTools
+from app.application.assistant_tools import AssistantTools, AssistantToolsExecutor
+from app.application.harness.loop import MAX_TOOL_ROUNDS, HarnessLoop, ToolContext
 from app.application.ids import new_id
 from app.application.ports import Clock, LlmMessage, LlmPort, UnitOfWorkFactory
 from app.application.time_utils import kst_day_bounds_utc, kst_today
@@ -19,12 +20,11 @@ from app.domain.errors import (
     ConversationNotFoundError,
     DailyLimitExceededError,
     InvalidRequestError,
-    LlmUnavailableError,
 )
 from app.domain.models import MESSAGE_MAX, Message, Role
 
 CONTEXT_HISTORY = 19  # 이전 메시지 19개 + 새 메시지 1개 = 20개 (spec 6.1)
-MAX_TOOL_ROUNDS = 5
+__all__ = ["MAX_TOOL_ROUNDS", "ChatResult", "ChatService"]
 
 
 @dataclass
@@ -46,12 +46,11 @@ class ChatService:
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         self._uow = uow_factory
-        self._llm = llm
-        self._tools = tools
         self._clock = clock
         self._daily_limit = daily_limit
-        self._timeout_s = timeout_s
-        self._monotonic = monotonic
+        self._loop = HarnessLoop(
+            llm, AssistantToolsExecutor(tools), timeout_s, MAX_TOOL_ROUNDS, monotonic
+        )
 
     def send(self, user_id: str, conversation_id: str, content: str) -> ChatResult:
         text = content.strip() if isinstance(content, str) else ""
@@ -73,7 +72,10 @@ class ChatService:
             llm_messages = [LlmMessage(role=m.role.value, content=m.content) for m in history]
             llm_messages.append(LlmMessage(role="user", content=text))
 
-            reply, rounds = self._run_llm(uow, user_id, llm_messages, kst_today(now))
+            today = kst_today(now)
+            ctx = ToolContext(user_id, conversation_id, uow, today)
+            outcome = self._loop.run(system_prompt.build(today), llm_messages, ctx)
+            reply, rounds = outcome.reply, outcome.rounds
 
             seq = uow.messages.next_seq(conversation_id)
             saved_at = self._clock.now()
@@ -101,29 +103,3 @@ class ChatService:
             uow.commit()
 
         return ChatResult(user_message, assistant_message, rounds)
-
-    def _run_llm(self, uow, user_id, messages, today) -> tuple[str, int]:  # type: ignore[no-untyped-def]
-        system = system_prompt.build(today)
-        deadline = self._monotonic() + self._timeout_s
-        rounds = 0
-        while True:
-            remaining = deadline - self._monotonic()
-            if remaining <= 0:
-                raise LlmUnavailableError()
-            rounds += 1
-            response = self._llm.complete(system, messages, TOOL_SPECS, remaining)
-            if self._monotonic() > deadline:
-                raise LlmUnavailableError()
-            if not response.tool_calls:
-                reply = (response.text or "").strip()
-                if not reply:
-                    raise LlmUnavailableError()
-                return reply, rounds
-            if rounds > MAX_TOOL_ROUNDS:
-                raise LlmUnavailableError()
-            messages.append(
-                LlmMessage(role="assistant", content=response.text, tool_calls=response.tool_calls)
-            )
-            for call in response.tool_calls:
-                result = self._tools.execute(uow, user_id, call)
-                messages.append(LlmMessage(role="tool", content=result, tool_call_id=call.id))
