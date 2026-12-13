@@ -292,6 +292,23 @@ def test_done_occurrence_title_and_matching_due_can_change(env):
     assert out.completed_at == done.completed_at and out.repeat == MON_THU_RULE
 
 
+@pytest.mark.parametrize(
+    ("due", "code"),
+    [("2026-12-15", "DUE_DATE_NOT_IN_REPEAT"), (None, "REPEAT_NEEDS_DUE_DATE")],
+)
+def test_done_occurrence_due_still_follows_its_rule(env, due, code):
+    """DONE 회차도 규칙을 그대로 가지므로 기한은 3.3 (5)를 따른다(SQ-1은 REPEAT_ON_DONE이
+    아니라는 뜻, POL-33). QA PR 2 참고 3, Review 결정 (R-6)."""
+    todo = _add(env, repeat=MON_THU)
+    done = _complete(env, todo.id).todo
+    with pytest.raises(TodoValidationError) as exc_info:
+        _update(env, todo.id, due_date=due)
+    assert _code(exc_info) == code
+    (kept,) = _all(env, status=TodoStatus.DONE)
+    assert kept.due_date == done.due_date and kept.repeat == MON_THU_RULE
+    assert len(_all(env, status=TodoStatus.OPEN)) == 1  # 새 회차가 더 생기지 않는다
+
+
 def test_delete_current_occurrence_ends_repeat(env):
     uow_factory, svc, _ = env
     todo = _add(env, repeat=MON_THU)
