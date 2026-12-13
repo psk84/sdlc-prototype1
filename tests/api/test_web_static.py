@@ -166,5 +166,5 @@ def test_app_keeps_user_id_under_spec_key():
 
 def test_api_wrapper_has_todo_update_delete():
     js = (STATIC_DIR / "api.js").read_text(encoding="utf-8")
-    assert 'request("PATCH", `/v1/todos/${encodeURIComponent(todoId)}`, changes)' in js
-    assert 'request("DELETE", `/v1/todos/${encodeURIComponent(todoId)}`)' in js
+    assert 'request("PATCH", `v1/todos/${encodeURIComponent(todoId)}`, changes)' in js
+    assert 'request("DELETE", `v1/todos/${encodeURIComponent(todoId)}`)' in js
