@@ -72,3 +72,69 @@ def test_ac25_2_tab_change_failure_then_success(page: Page, live_server):
     _tab(page, "OPEN").click()
     expect(todos(page)).to_have_count(1)
     expect(_todo_notice(page)).to_be_hidden()
+
+
+# ---- AC25-3, AC25-4 (R-9): 요청 중 버튼·탭 막기 ----
+
+
+def _row(page: Page, todo_id: str):
+    return page.locator(f'#todo-list li.todo[data-id="{todo_id}"]')
+
+
+def _hold(page: Page, method: str) -> list[Route]:
+    """`method` 요청(할 일 하나 경로)을 붙잡아 둔다. 테스트가 직접 놓는다."""
+    held: list[Route] = []
+
+    def handler(route: Route) -> None:
+        if route.request.method == method:
+            held.append(route)
+        else:
+            route.continue_()
+
+    page.route("**/v1/todos/*", handler)
+    return held
+
+
+def test_ac25_3_other_rows_and_tabs_blocked_while_saving(page: Page, live_server):
+    a_id, b_id = _seed(live_server, "줄 A", "줄 B")
+    enter_user_id(page, live_server.url)
+    expect(todos(page)).to_have_count(2)
+    held = _hold(page, "PATCH")
+    a, b = _row(page, a_id), _row(page, b_id)
+    a.locator('button[data-action="edit"]').click()
+    a.locator('input[name="title"]').fill("줄 A 고침")
+    a.locator('button[data-action="save"]').click()
+    expect(b.locator('button[data-action="edit"]')).to_be_disabled()
+    expect(b.locator('button[data-action="delete"]')).to_be_disabled()
+    for name in ("OPEN", "DONE", "전체"):
+        expect(_tab(page, name)).to_be_disabled()
+    expect(a.locator('input[name="title"]')).to_be_enabled()  # 입력칸은 막지 않는다 (W-1)
+    assert len(held) == 1
+    held[0].continue_()
+    expect(a).to_contain_text("줄 A 고침")
+    expect(b.locator('button[data-action="edit"]')).to_be_enabled()
+    for name in ("OPEN", "DONE", "전체"):
+        expect(_tab(page, name)).to_be_enabled()
+    b.locator('button[data-action="edit"]').click()
+    expect(b.locator('input[name="title"]')).to_have_value("줄 B")
+
+
+def test_ac25_4_tab_click_ignored_while_delete_pending_then_failure(page: Page, live_server):
+    [todo_id] = _seed(live_server, "지울 일")
+    enter_user_id(page, live_server.url)
+    held = _hold(page, "DELETE")
+    row = _row(page, todo_id)
+    row.locator('button[data-action="delete"]').click()
+    row.locator('button[data-action="confirm-delete"]').click()
+    all_tab = _tab(page, "전체")
+    expect(all_tab).to_be_disabled()
+    all_tab.click(force=True)  # 막힌 탭을 눌러도 바뀌지 않는다
+    all_tab.dispatch_event("click")
+    expect(_tab(page, "OPEN")).to_have_attribute("aria-selected", "true")
+    assert len(held) == 1
+    _error(500, "INTERNAL_ERROR")(held[0])
+    expect(_todo_notice(page)).to_have_text(TEXT_INTERNAL_ERROR)
+    expect(_tab(page, "OPEN")).to_have_attribute("aria-selected", "true")
+    expect(row.locator('button[data-action="confirm-delete"]')).to_be_enabled()
+    expect(row.locator('button[data-action="cancel-delete"]')).to_be_enabled()
+    expect(all_tab).to_be_enabled()

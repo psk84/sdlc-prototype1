@@ -46,6 +46,8 @@ const state = {
   todos: [],
   // 고치기·지우기 확인 중인 줄 (KAN-13 spec 6.1). 한 번에 한 줄. { id, mode: "edit" | "confirm" }
   todoEdit: null,
+  // 고치기·지우기 요청이 진행 중이면 true. 그동안 할 일 버튼과 탭을 막는다 (KAN-25 R-9).
+  todoBusy: false,
 };
 
 const api = createApi(() => state.userId);
@@ -151,6 +153,13 @@ function renderTodos() {
   });
   el.todoList.replaceChildren(...items);
   el.todoEmpty.hidden = items.length > 0 || state.userId === null;
+  applyTodoBusy();
+}
+
+// 요청 중에는 할 일 영역의 버튼과 탭을 막는다. 입력칸은 막지 않는다 (KAN-25 R-9, W-1).
+function applyTodoBusy() {
+  for (const tab of el.todoTabs) tab.disabled = state.todoBusy;
+  for (const button of el.todoList.querySelectorAll("button[data-action]")) button.disabled = state.todoBusy;
 }
 
 function actionButton(action, label) {
@@ -286,8 +295,9 @@ function setTodoMode(id, mode) {
   renderTodos();
 }
 
-function setRowBusy(row, busy) {
-  for (const button of row.querySelectorAll("button")) button.disabled = busy;
+function setTodoBusy(busy) {
+  state.todoBusy = busy;
+  applyTodoBusy();
 }
 
 // 성공·TODO_NOT_FOUND 뒤 목록 다시 조회. 다시 조회가 실패해도 줄이 버튼이 막힌 채 남지 않도록
@@ -299,11 +309,11 @@ async function refreshTodosAfterAction(generation, goneId) {
   if (generation === state.generation) renderTodos();
 }
 
-// 고치기·지우기 요청 결과 처리 (KAN-13 spec 6.1).
+// 고치기·지우기 요청 결과 처리 (KAN-13 spec 6.1). 시작부터 다시 조회까지 todoBusy (KAN-25 R-9).
 async function runTodoAction(row, work, { deletes = false } = {}) {
   const generation = state.generation;
   const todoId = row.dataset.id;
-  setRowBusy(row, true);
+  setTodoBusy(true);
   try {
     await work();
     if (generation !== state.generation) return;
@@ -317,11 +327,11 @@ async function runTodoAction(row, work, { deletes = false } = {}) {
       return;
     }
     showTodoNotice(messageFor(code));
-    if (code === "TODO_NOT_FOUND") {
-      await refreshTodosAfterAction(generation, todoId);
-      return;
-    }
-    setRowBusy(row, false); // 고치기 상태와 입력값 유지
+    if (code === "TODO_NOT_FOUND") await refreshTodosAfterAction(generation, todoId);
+    // 그 밖의 실패는 고치기·확인 상태와 입력값을 그대로 둔다 (AC9-3).
+  } finally {
+    // 다시 그리지 않고 버튼만 푼다. 실패로 남은 고치기 줄의 입력값을 지키기 위해서다.
+    if (generation === state.generation) setTodoBusy(false);
   }
 }
 
@@ -448,6 +458,7 @@ function clearScreen() {
   state.todoStatus = "OPEN";
   state.todos = [];
   state.todoEdit = null;
+  state.todoBusy = false;
   el.messageInput.value = "";
   clearNotice();
   clearTodoNotice();
@@ -513,7 +524,7 @@ el.messageInput.addEventListener("keydown", (event) => {
 
 for (const tab of el.todoTabs) {
   tab.addEventListener("click", () => {
-    if (tab.dataset.status === state.todoStatus) return;
+    if (state.todoBusy || tab.dataset.status === state.todoStatus) return;
     state.todoStatus = tab.dataset.status;
     state.todos = [];
     state.todoEdit = null;
@@ -525,7 +536,7 @@ for (const tab of el.todoTabs) {
 
 el.todoList.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-action]");
-  if (button && !button.disabled) onTodoAction(button);
+  if (button && !button.disabled && !state.todoBusy) onTodoAction(button);
 });
 
 el.newConversation.addEventListener("click", () => {
