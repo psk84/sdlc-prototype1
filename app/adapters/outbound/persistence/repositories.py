@@ -214,6 +214,17 @@ class SqlTodoRepository:
         row.completed_at = todo.completed_at
         self._s.flush()
 
+    def delete(self, todo_id: str, user_id: str) -> bool:
+        """행을 지운다 (KAN-13 spec 4.1, POL-26). 지웠으면 True."""
+        row = self._s.scalar(
+            select(TodoRow).where(TodoRow.id == todo_id, TodoRow.user_id == user_id)
+        )
+        if row is None:
+            return False
+        self._s.delete(row)
+        self._s.flush()
+        return True
+
 
 class SqlUnitOfWork:
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
