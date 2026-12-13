@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from datetime import UTC, datetime
 
+import allure
 import pytest
 from fastapi.testclient import TestClient
 
@@ -12,9 +13,21 @@ from app.adapters.outbound.clock import FixedClock, VirtualMonotonic
 from app.adapters.outbound.llm.fake import FakeLlm
 from app.config import Settings
 from app.main import create_app
+from tests.allure_support import labels_for
 
 # 2026-12-12 12:00 KST
 DEFAULT_NOW = datetime(2026, 12, 12, 3, 0, tzinfo=UTC)
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Allure 분류 (KAN-33 spec 2.1·2.2). 결과 파일은 `--alluredir`를 줄 때만 쓴다."""
+    for item in items:
+        rel_path = item.nodeid.split("::", 1)[0]  # rootdir(repo 루트) 기준 경로
+        for name, value in labels_for(rel_path, item.name):
+            if name == "issue":
+                item.add_marker(allure.issue(value, name=value))
+            else:
+                item.add_marker(allure.label(name, value))
 
 
 @pytest.fixture

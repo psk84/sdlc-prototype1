@@ -1,0 +1,104 @@
+"""KAN-33 Allure 분류 규칙 (spec 2.1·2.2, AC33-2·3·4)."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from tests.allure_support import labels_for
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _story_labels(test_name: str) -> dict[str, str]:
+    return {k: v for k, v in labels_for("tests/x.py", test_name) if k != "layer"}
+
+
+@pytest.mark.parametrize(
+    ("test_name", "expected"),
+    [
+        ("test_ac25_3_x", {"feature": "AC25", "story": "AC25-3", "issue": "KAN-25"}),
+        ("test_h2_x", {"feature": "H", "story": "H-2", "issue": "KAN-23"}),
+        ("test_ac1_5_x", {"feature": "AC1", "story": "AC1-5", "issue": "KAN-11"}),
+        ("test_ac1_4_x", {"feature": "AC1", "story": "AC1-4", "issue": "KAN-5"}),
+        ("test_ac7_2_x", {"feature": "AC7", "story": "AC7-2", "issue": "KAN-18"}),
+        ("test_ac10_1_x", {"feature": "AC10", "story": "AC10-1", "issue": "KAN-29"}),
+        ("test_ac33_1_x", {"feature": "AC33", "story": "AC33-1", "issue": "KAN-33"}),
+        ("test_ac6_1_x[chromium]", {"feature": "AC6", "story": "AC6-1", "issue": "KAN-10"}),
+        ("test_ac99_1_x", {"feature": "AC99", "story": "AC99-1", "issue": "KAN-99"}),
+        ("test_ac24_5", {"feature": "AC24", "story": "AC24-5", "issue": "KAN-24"}),
+        ("test_h11", {"feature": "H", "story": "H-11", "issue": "KAN-23"}),
+        ("test_update_title", {}),
+        ("test_ac6_x", {}),  # M이 없으면 "그 밖"
+        ("test_hello", {}),
+        ("test_ac12x_1", {}),
+    ],
+)
+def test_ac33_2_name_to_story_and_issue(test_name, expected):
+    assert _story_labels(test_name) == expected
+
+
+def test_ac33_2_leading_zero_is_kept():
+    assert _story_labels("test_ac06_1_x") == {"feature": "AC06", "story": "AC06-1"}
+
+
+@pytest.mark.parametrize(
+    ("rel_path", "expected"),
+    [
+        ("tests/unit/test_x.py", [("parentSuite", "Dev 단위"), ("layer", "unit")]),
+        ("tests/api/test_x.py", [("parentSuite", "Dev API"), ("layer", "api")]),
+        ("tests/acceptance/test_x.py", [("parentSuite", "QA 인수"), ("layer", "acceptance")]),
+        ("tests/ui/test_x.py", [("parentSuite", "화면"), ("layer", "ui")]),
+        ("tests/perf/test_x.py", [("parentSuite", "성능"), ("layer", "perf")]),
+        ("tests/test_x.py", []),
+        ("tests/other/test_x.py", []),
+        ("elsewhere/unit/test_x.py", []),
+    ],
+)
+def test_ac33_3_folder_to_layer(rel_path, expected):
+    assert labels_for(rel_path, "test_plain") == expected
+
+
+def test_ac33_3_layer_comes_before_story_labels():
+    assert labels_for("tests/ui/test_ac6_1.py", "test_ac6_1_first[chromium]") == [
+        ("parentSuite", "화면"),
+        ("layer", "ui"),
+        ("feature", "AC6"),
+        ("story", "AC6-1"),
+        ("issue", "KAN-10"),
+    ]
+
+
+def test_ac33_4_hook_writes_labels_and_issue_link_to_result_file(tmp_path):
+    env = {k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}
+    node = (
+        "tests/acceptance/test_ac24_perf_measurement.py"
+        "::test_ac24_5_baseline_table_has_all_routes_under_limit"
+    )
+    out = tmp_path / "results"
+    cmd = [sys.executable, "-m", "pytest", node, f"--alluredir={out}", "-p", "no:cacheprovider"]
+    proc = subprocess.run(
+        cmd,
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    results = [json.loads(p.read_text(encoding="utf-8")) for p in out.glob("*-result.json")]
+    assert len(results) == 1
+    labels = [(label["name"], label["value"]) for label in results[0]["labels"]]
+    assert ("parentSuite", "QA 인수") in labels
+    assert ("layer", "acceptance") in labels
+    assert ("feature", "AC24") in labels
+    assert ("story", "AC24-5") in labels
+    # SQ-10: hook의 parentSuite가 기본값(패키지 이름)을 대신한다
+    assert [v for k, v in labels if k == "parentSuite"] == ["QA 인수"]
+    issues = [link for link in results[0]["links"] if link["type"] == "issue"]
+    assert [link["name"] for link in issues] == ["KAN-24"]
