@@ -22,6 +22,31 @@ class TodoStatus(StrEnum):
     DONE = "DONE"
 
 
+class RepeatKind(StrEnum):
+    DAILY = "DAILY"
+    WEEKLY = "WEEKLY"
+
+
+class Weekday(StrEnum):
+    """date.isoweekday() 1~7과 같은 순서 (KAN-28 spec 3.2)."""
+
+    MON = "MON"
+    TUE = "TUE"
+    WED = "WED"
+    THU = "THU"
+    FRI = "FRI"
+    SAT = "SAT"
+    SUN = "SUN"
+
+
+@dataclass(frozen=True)
+class Repeat:
+    """반복 규칙 (POL-33). WEEKLY일 때만 weekdays가 있고, 월→일 순서로 정렬, 중복 없음."""
+
+    kind: RepeatKind
+    weekdays: tuple[Weekday, ...] = ()
+
+
 @dataclass
 class Conversation:
     id: str
@@ -51,3 +76,4 @@ class Todo:
     due_date: date | None
     created_at: datetime
     completed_at: datetime | None = None
+    repeat: Repeat | None = None
