@@ -108,6 +108,7 @@ button.primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
 .char-count.over { color: #cf222e; font-weight: 600; }
 
 .summary { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.85rem; }
+.summary[hidden] { display: none; }
 .summary span { padding: 2px 8px; border: 1px solid #d0d7de; border-radius: 999px; background: #f6f8fa; }
 .summary span.alert { border-color: #cf222e; background: #ffebe9; color: #a40e26; }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; }

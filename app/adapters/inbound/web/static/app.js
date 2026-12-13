@@ -24,6 +24,7 @@ const el = {
   messageInput: $("message-input"),
   charCount: $("char-count"),
   sendButton: $("send-button"),
+  todoSummary: $("todo-summary"),
   todoTabs: document.querySelectorAll(".tabs [role=tab]"),
   todoList: $("todo-list"),
   todoEmpty: $("todo-empty"),
@@ -42,8 +43,13 @@ const state = {
   selectedId: null,
   messages: [],
   sending: false,
-  todoStatus: "OPEN", // "OPEN", "DONE", "" (전체)
+  todoStatus: "OPEN", // "OPEN", "UPCOMING"(다가오는 일), "DONE", "" (전체)
   todos: [],
+  // "오늘" 요약 (KAN-28 spec 6.1). 브리핑 응답의 개수. 아직 못 받았으면 0.
+  summary: { overdue: 0, due_today: 0, rest: 0 },
+  // 브리핑 응답의 today(YYYY-MM-DD, 한국 날짜). 줄의 기한 지남 판단에 쓴다 (spec 6.4). 못 받았으면 null.
+  today: null,
+  summarySeq: 0, // 요약 요청 순번. 늦게 온 이전 응답은 버린다.
   // 고치기·지우기 확인 중인 줄 (KAN-13 spec 6.1). 한 번에 한 줄. { id, mode: "edit" | "confirm" }
   todoEdit: null,
   // 고치기·지우기 요청이 진행 중이면 true. 그동안 할 일 버튼과 탭을 막는다 (KAN-25 R-9).
@@ -124,6 +130,32 @@ function renderMessages() {
   el.messageList.scrollTop = el.messageList.scrollHeight;
 }
 
+// 반복 규칙 표시 문자열 (KAN-28 spec 3.2 label(), 6.3). "매일", "매주 월·목".
+const WEEKDAY_LABELS = Object.freeze({ MON: "월", TUE: "화", WED: "수", THU: "목", FRI: "금", SAT: "토", SUN: "일" });
+const WEEKDAY_ORDER = Object.keys(WEEKDAY_LABELS);
+
+function repeatLabel(repeat) {
+  if (repeat.kind === "DAILY") return "매일";
+  const days = [...repeat.weekdays].sort((a, b) => WEEKDAY_ORDER.indexOf(a) - WEEKDAY_ORDER.indexOf(b));
+  return `매주 ${days.map((d) => WEEKDAY_LABELS[d] ?? d).join("·")}`;
+}
+
+// 기한 지남: OPEN이고 기한이 브리핑 today보다 이르다 (spec 6.2, 6.4). 날짜 문자열 비교(YYYY-MM-DD).
+function isOverdue(todo) {
+  return todo.status === "OPEN" && Boolean(todo.due_date) && state.today !== null && todo.due_date < state.today;
+}
+
+const EMPTY_TEXT = Object.freeze({ UPCOMING: "7일 안에 마감인 할 일이 없어요.", default: "할 일이 없어요." });
+
+function renderSummary() {
+  el.todoSummary.hidden = state.userId === null;
+  for (const group of ["overdue", "due_today", "rest"]) {
+    const cell = el.todoSummary.querySelector(`[data-group="${group}"]`);
+    cell.querySelector("strong").textContent = String(state.summary[group]);
+    if (group === "overdue") cell.classList.toggle("alert", state.summary.overdue >= 1);
+  }
+}
+
 function renderTodos() {
   for (const tab of el.todoTabs) {
     tab.setAttribute("aria-selected", String(tab.dataset.status === state.todoStatus));
@@ -131,6 +163,7 @@ function renderTodos() {
   const items = state.todos.map((t) => {
     const li = document.createElement("li");
     li.className = t.status === "DONE" ? "todo done" : "todo";
+    if (isOverdue(t)) li.classList.add("overdue");
     li.dataset.status = t.status;
     li.dataset.id = t.id;
     const mode = state.todoEdit && state.todoEdit.id === t.id ? state.todoEdit.mode : "view";
@@ -139,6 +172,7 @@ function renderTodos() {
     } else {
       li.append(textElement("span", "title", t.title));
       if (t.due_date) li.append(textElement("span", "due", `기한 ${t.due_date}`));
+      if (t.repeat) li.append(textElement("span", "repeat", `반복 · ${repeatLabel(t.repeat)}`));
       if (mode === "confirm") {
         li.append(
           textElement("span", "confirm-text", "이 할 일을 지울까요?"),
@@ -152,6 +186,7 @@ function renderTodos() {
     return li;
   });
   el.todoList.replaceChildren(...items);
+  el.todoEmpty.textContent = EMPTY_TEXT[state.todoStatus] ?? EMPTY_TEXT.default;
   el.todoEmpty.hidden = items.length > 0 || state.userId === null;
   applyTodoBusy();
 }
@@ -204,6 +239,7 @@ function render() {
   el.userLabel.textContent = state.userId || "";
   renderConversations();
   renderMessages();
+  renderSummary();
   renderTodos();
   renderComposer();
 }
@@ -281,12 +317,31 @@ async function selectConversation(id) {
 async function loadTodos() {
   await guarded(async (current) => {
     const status = state.todoStatus;
-    const data = await api.listTodos(status);
+    // 다가오는 일은 서버가 정한 순서 그대로 보인다 (spec 6.2, AC13-2).
+    const data = status === "UPCOMING" ? await api.listUpcoming() : await api.listTodos(status);
     if (!current() || state.todoStatus !== status) return;
     state.todos = data.items;
     state.todoEdit = null;
     renderTodos();
   }, showTodoNotice);
+}
+
+// "오늘" 요약 다시 읽기 (spec 6.1). 실패 문구는 #todo-notice (spec 6.4).
+async function loadSummary() {
+  const seq = ++state.summarySeq;
+  await guarded(async (current) => {
+    const data = await api.getBriefing();
+    if (!current() || seq !== state.summarySeq) return;
+    state.summary = { overdue: data.overdue.count, due_today: data.due_today.count, rest: data.rest.count };
+    state.today = data.today;
+    renderSummary();
+    renderTodos(); // 기한 지남 표시가 today에 따라 바뀐다
+  }, showTodoNotice);
+}
+
+// 요약과 지금 보기의 목록을 함께 다시 읽는다 (spec 6.4, AC13-4).
+async function refreshTodoArea() {
+  await Promise.all([loadSummary(), loadTodos()]);
 }
 
 function setTodoMode(id, mode) {
@@ -336,7 +391,7 @@ function setTodoBusy(busy) {
 async function refreshTodosAfterAction(generation, goneId) {
   state.todoEdit = null;
   if (goneId) state.todos = state.todos.filter((t) => t.id !== goneId);
-  await loadTodos();
+  await refreshTodoArea();
   if (generation === state.generation) renderTodos();
 }
 
@@ -386,6 +441,11 @@ function saveTodo(row, todo) {
   // 날짜를 덜 입력하면 value가 ""라 "기한 없음"으로 오인한다. badInput이면 막는다 (Review R-8).
   if (length === 0 || length > MAX_TODO_TITLE_CHARS || dueInput.validity.badInput) {
     showTodoNotice(messageFor("INVALID_REQUEST")); // 요청 없이, 입력값 유지 (AC9-3)
+    return;
+  }
+  // 반복 할 일은 기한을 비울 수 없다. 요청 없이 같은 문구 (KAN-28 spec 6.3, W-6).
+  if (todo.repeat && due === null) {
+    showTodoNotice(messageFor("INVALID_REQUEST"));
     return;
   }
   const changes = {};
@@ -469,7 +529,7 @@ async function sendMessage() {
     el.messageInput.value = "";
     setSending(false);
     // 대화가 목록 맨 위로 오고, 비서가 바꾼 할 일이 보이도록 다시 조회한다.
-    await Promise.all([loadConversations({ reset: true }), loadTodos()]);
+    await Promise.all([loadConversations({ reset: true }), refreshTodoArea()]);
   } catch (error) {
     if (generation !== state.generation) return;
     // 실패한 요청은 저장되지 않으므로 이력에 붙이지 않고, 입력한 문장은 그대로 둔다 (POL-23).
@@ -503,6 +563,9 @@ function clearScreen() {
   state.todos = [];
   state.todoEdit = null;
   state.todoBusy = false;
+  state.summary = { overdue: 0, due_today: 0, rest: 0 };
+  state.today = null;
+  state.summarySeq += 1;
   el.messageInput.value = "";
   clearNotice();
   clearTodoNotice();
@@ -518,7 +581,7 @@ function resetUser(errorText) {
 
 async function start() {
   render();
-  await Promise.all([loadConversations({ reset: true }), loadTodos()]);
+  await Promise.all([loadConversations({ reset: true }), refreshTodoArea()]);
   if (state.selectedId === null && state.conversations.length > 0) {
     await selectConversation(state.conversations[0].id);
   }
