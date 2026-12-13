@@ -121,6 +121,8 @@ def test_complete_parses_text_and_tool_use():
         "complete_todo",
         "update_todo",
         "delete_todo",
+        "get_briefing",
+        "list_upcoming",
     }
 
 

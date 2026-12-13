@@ -14,6 +14,7 @@ from app.adapters.outbound.llm.fake import FakeLlm
 from app.adapters.outbound.persistence.migrate import run_migrations
 from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
 from app.application.assistant_tools import AssistantTools
+from app.application.briefing_service import BriefingService
 from app.application.chat_service import ChatService
 from app.application.conversation_service import ConversationService
 from app.application.ports import Clock, LlmPort, UnitOfWorkFactory
@@ -31,6 +32,7 @@ class Container:
     conversations: ConversationService
     chat: ChatService
     todo_service: TodoService
+    briefing_service: BriefingService
 
 
 def build_llm(settings: Settings) -> LlmPort:
@@ -56,6 +58,7 @@ def build_container(
     run_migrations(engine)
     uow_factory = SqlUnitOfWorkFactory(engine)
     todo_service = TodoService(clock)
+    briefing_service = BriefingService(clock)
     return Container(
         settings=settings,
         engine=engine,
@@ -66,7 +69,7 @@ def build_container(
         chat=ChatService(
             uow_factory=uow_factory,
             llm=llm,
-            tools=AssistantTools(todo_service),
+            tools=AssistantTools(todo_service, briefing_service),
             clock=clock,
             daily_limit=settings.daily_message_limit,
             timeout_s=settings.llm_timeout_seconds,
@@ -74,4 +77,5 @@ def build_container(
             lease_seconds=settings.send_lease_seconds,
         ),
         todo_service=todo_service,
+        briefing_service=briefing_service,
     )

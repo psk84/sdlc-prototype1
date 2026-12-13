@@ -90,6 +90,8 @@ def test_llm_receives_tools_and_timeout(client, fake_llm, settings):
         "complete_todo",
         "update_todo",
         "delete_todo",
+        "get_briefing",
+        "list_upcoming",
     }
     assert 0 < call.timeout_s <= settings.llm_timeout_seconds
     assert "2026-12-12" in call.system
