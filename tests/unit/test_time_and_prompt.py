@@ -40,3 +40,11 @@ def test_response_times_are_normalized_to_utc_z():
 
     assert _iso_utc(datetime(2026, 12, 12, 12, 0, tzinfo=KST)) == "2026-12-12T03:00:00Z"
     assert _iso_utc(datetime(2026, 12, 12, 3, 0, tzinfo=UTC)) == "2026-12-12T03:00:00Z"
+
+
+def test_system_prompt_has_delete_rules():
+    text = system_prompt.build(date(2026, 12, 13))
+    assert "분명히 말했을 때만" in text
+    assert "지우지 말고 되물어" in text
+    assert "지운 할 일의 제목" in text
+    assert "수정, 삭제" in text

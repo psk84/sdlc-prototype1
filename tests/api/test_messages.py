@@ -84,7 +84,13 @@ def test_llm_receives_tools_and_timeout(client, fake_llm, settings):
     cid = _conv(client)
     client.post(f"/v1/conversations/{cid}/messages", headers=headers(), json={"content": "hi"})
     call = fake_llm.calls[0]
-    assert {t.name for t in call.tools} == {"add_todo", "list_todos", "complete_todo"}
+    assert {t.name for t in call.tools} == {
+        "add_todo",
+        "list_todos",
+        "complete_todo",
+        "update_todo",
+        "delete_todo",
+    }
     assert 0 < call.timeout_s <= settings.llm_timeout_seconds
     assert "2026-12-12" in call.system
 
