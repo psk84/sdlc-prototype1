@@ -65,5 +65,13 @@ export function createApi(getUserId) {
     deleteTodo(todoId) {
       return request("DELETE", `v1/todos/${encodeURIComponent(todoId)}`);
     },
+    // KAN-28 spec 5장, 6.1. { today, overdue: {count, items, more}, due_today: {...}, rest: {count} }
+    getBriefing() {
+      return request("GET", "v1/todos/briefing");
+    },
+    // KAN-28 spec 5장, 6.2. { today, until, items } (items는 서버 순서 그대로)
+    listUpcoming() {
+      return request("GET", "v1/todos/upcoming");
+    },
   };
 }

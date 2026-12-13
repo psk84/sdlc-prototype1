@@ -143,7 +143,16 @@ def test_row_buttons_disabled_while_request_pending(page: Page, live_server):
     _seed(live_server, "기다릴 일")
     enter_user_id(page, live_server.url)
     pending: list[Route] = []
-    page.route("**/v1/todos/*", lambda route: pending.append(route))
+
+    # PATCH만 붙잡는다. 저장 뒤 다시 읽는 GET /v1/todos/briefing도 이 경로에 걸린다
+    # (KAN-28 Review R-10).
+    def hold_patch(route: Route) -> None:
+        if route.request.method == "PATCH":
+            pending.append(route)
+        else:
+            route.continue_()
+
+    page.route("**/v1/todos/*", hold_patch)
     row = page.locator("#todo-list li.todo").first
     row.locator('button[data-action="edit"]').click()
     row.locator('input[name="title"]').fill("바뀐 일")
@@ -154,6 +163,8 @@ def test_row_buttons_disabled_while_request_pending(page: Page, live_server):
     pending[0].continue_()
     expect(todos(page).first).to_contain_text("바뀐 일")
     expect(page.locator('#todo-list input[name="title"]')).to_have_count(0)
+    # 요약까지 다시 읽은 뒤 풀린다.
+    expect(row.locator('button[data-action="edit"]')).to_be_enabled()
 
 
 def test_reload_failure_after_save_leaves_row_usable(page: Page, live_server):

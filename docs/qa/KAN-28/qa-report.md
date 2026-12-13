@@ -119,3 +119,67 @@ QA는 애플리케이션 코드(`app/`)와 Dev의 단위·API 테스트(`tests/u
 - `uv run pytest -q tests/acceptance` → 181 passed
 - `uv run pytest -q` → 621 passed, 1 skipped, 56 deselected, 3 warnings (QA 테스트 37개 포함. 경고 3개는 Dev 단위 테스트 `tests/unit/test_root_path.py`의 FastAPI `root_path` 사용 중단 경고로 이번 범위와 무관)
 - `uv run ruff check . && uv run ruff format --check .` → 통과
+
+# PR 3
+
+대상: PR #24 "KAN-28: Today summary, upcoming tab and repeat label (PR 3/3)" (`agent/dev-KAN-28-3`) · 스토리 S13 (KAN-32) · 기준: spec 6장(6.1 요약, 6.2 다가오는 일, 6.3 반복 표시, 6.4 새로 고침, 6.5 QA용 선택자), 10장 AC13-1 ~ AC13-5(데이터는 AC10-1·AC11-1 행), 12장 W-4·W-6·W-8·W-9, 13장 SQ-1 ~ SQ-4, 정책서 POL-22·POL-30·POL-36과 8장 "화면 문구", 기획서 S13 AC, KAN-13 spec 6.4(줄·고치기·지우기 선택자).
+
+## 1. 결론
+
+PR 3 범위 수용 기준 5개(AC13-1 ~ AC13-5)를 새 화면 인수 테스트 파일 `tests/ui/test_ac13_screen.py`에 20개로 덮었다(AC 테스트 12개, spec 동작 테스트 8개). 이 세션에는 Playwright 브라우저가 없고 설치하지 않으므로 **화면 테스트를 로컬에서 돌리지 못했다. 판정은 CI `ui` 작업 결과로 한다.**
+
+**CI 결과 (오케스트레이터 추가, 커밋 6f9e420)**: [`ui` 작업](https://github.com/psk84/sdlc-prototype1/actions/runs/49120065670/job/151099106192)에서 `tests/ui/test_ac13_screen.py` 20개 모두 통과(화면 테스트 전체 83 passed). `test`, `allure-report`, `build`도 통과. 따라서 **AC13-1부터 AC13-5까지 5개 중 5개 통과, 코드 결함 0건.** 로컬에서는 문법, ruff 검사·포맷, 테스트 수집(20개)만 확인했다.
+
+QA는 애플리케이션 코드(`app/`)와 Dev 테스트(`tests/ui/test_kan28_screen.py` 등)를 읽지 않았다. 기대값은 위 문서에서만 가져왔고, 선택자는 spec 6.5와 PR #24 "QA에 넘길 것", KAN-13 spec 6.4만 썼다. 하네스는 `tests/ui/conftest.py`(`live_server`의 `.clock`, `.app.state.container`, `.fake_llm`), `tests/ui/ac6_helpers.py`, CLAUDE.md "가짜 어댑터 사용법"(할 일·반복 할 일 직접 넣기, `todo_service.complete`, `clock.set`, `clock.advance(seconds=1)`), 기존 QA 화면 테스트(`test_ac6_3_todo_refresh.py`, `test_ac9_todo_edit_delete.py`)의 FakeLlm 각본 방법만 썼다.
+
+## 2. AC별 결과
+
+오늘은 spec 10장 기본값 `FixedClock` 2026-12-13(일) 10:00 KST(01:00Z). 12-14 월, 12-15 화, 12-17 목. 할 일은 직접 넣고 넣을 때마다 시계를 1초 옮긴다. 테스트 파일은 모두 `tests/ui/test_ac13_screen.py`.
+
+| AC | 테스트 | 결과 | 비고 |
+| --- | --- | --- | --- |
+| AC13-1 | `test_ac13_1_summary_shows_counts_of_ac10_1_data_with_alert` | 통과 (CI) | spec 10장 AC10-1 데이터(OPEN 12-12 1, 12-13 2, 12-20 1, 없음 1, DONE 12-13 1) → `#todo-summary`(`aria-label="오늘 요약"`) 보임, 칸 이름 "기한 지남"·"오늘 마감"·"남은 일", 숫자 1 / 2 / 2. 기한 지남 칸만 `alert`. 요약이 탭보다 위(6.1) |
+| AC13-1 | `test_ac13_1_no_alert_when_nothing_overdue_and_done_is_not_counted` | 통과 (CI) | 오늘 마감 1 + 기한 지난 DONE 1 → 0 / 1 / 0, `alert` 없음(POL-30: DONE은 세지 않음) |
+| AC13-2 | `test_ac13_2_upcoming_tab_shows_same_todos_in_same_order_as_ac11_1` | 통과 (CI) | spec 10장 AC11-1 데이터(만든 순서를 기한과 섞음) → 탭 `.tabs [role=tab][data-status="UPCOMING"]` "다가오는 일" → 줄 3개가 "지난 일"(12-10), "오늘 마감 일"(12-13), "주말 장보기"(12-19) 순서. 줄 `data-id` 순서가 기대 id 순서이자 `GET /v1/todos/upcoming` 순서와 같음. 12-20·기한 없음·DONE 줄 없음, `#todo-empty` 숨김 |
+| AC13-2 | `test_ac13_2_same_due_date_rows_follow_server_order` | 통과 (CI) | 같은 기한 두 개(1초 간격) + 더 이른 기한 하나 → 기한 오름차순, 같으면 먼저 만든 것(3.1), API 순서와 같음 |
+| AC13-3 | `test_ac13_3_weekly_repeat_row_shows_label_and_edit_form_has_no_repeat_field` | 통과 (CI) | `WEEKLY [THU, MON]`(거꾸로 줌, 기한 없음) → 줄 기한 12-14, `.repeat` 글자 "반복 · 매주 월·목". 보통 할 일 줄에는 `.repeat` 없음. 고치기 폼: `input` 2개(`title`, `due_date`, 값 현재 값), `select`·`textarea` 없음(POL-36) |
+| AC13-3 | `test_ac13_3_daily_repeat_row_shows_every_day_label` | 통과 (CI) | `DAILY`(기한 없음) → 기한 12-13, "반복 · 매일". 다가오는 일 탭에서도 같은 표시(6.2 "줄 모양은 다른 탭과 같다") |
+| AC13-4 | `test_ac13_4_edit_refreshes_summary_and_list` | 통과 (CI) | 기한 지남 1 + 오늘 마감 1 → 화면에서 기한 지난 할 일의 기한을 12-13으로 저장 → 줄에 새 기한, `overdue` 줄 0, 요약 0 / 2 / 0, `alert` 사라짐 |
+| AC13-4 | `test_ac13_4_delete_refreshes_summary` | 통과 (CI) | 0 / 1 / 2에서 오늘 마감 줄 지우기 → 줄 사라짐, 요약 0 / 0 / 2 |
+| AC13-4 | `test_ac13_4_delete_in_upcoming_tab_refreshes_summary_and_upcoming_list` | 통과 (CI) | 다가오는 일 탭에서 12-15 줄 지우기 → 지금 보기(다가오는 일)가 새로 고쳐져 빈 목록 문구 "7일 안에 마감인 할 일이 없어요."(OPEN 목록으로 바뀌면 12-20 줄이 보여 실패), 요약 남은 일 2 → 1 |
+| AC13-4 | `test_ac13_4_assistant_completes_repeat_todo_shows_next_occurrence_and_new_summary` | 통과 (CI) | spec 10장 매핑: 반복 할 일(월·목, 기한 12-10 목, 기한 지남 1, 줄 `overdue`) + FakeLlm 각본 `complete_todo` → 답변 뒤 OPEN 탭에서 끝낸 회차 줄 사라지고 새 회차(새 id, 기한 12-14, POL-34, "반복 · 매주 월·목", `overdue` 아님) 보임, 요약 1 / 0 / 0 → 0 / 0 / 1, `alert` 사라짐 |
+| AC13-4 | `test_ac13_4_assistant_adds_todo_refreshes_summary_and_current_upcoming_view` | 통과 (CI) | 다가오는 일 탭(빈 목록)에서 각본 `add_todo{치과 예약, 12-15}` → 답변 뒤 지금 보기에 새 줄, 빈 목록 문구 숨김, 요약 0 / 0 / 1 |
+| AC13-5 | `test_ac13_5_no_todos_summary_zero_and_upcoming_empty_text` | 통과 (CI) | 할 일 없음 → 요약 보임, 0 / 0 / 0, `alert` 없음. OPEN 탭 `#todo-empty` "할 일이 없어요.", 다가오는 일 탭 `#todo-empty` "7일 안에 마감인 할 일이 없어요." |
+| 6.2·W-9 | `test_spec6_2_tabs_order_open_upcoming_done_all` | 통과 (CI) | 탭 4개, 순서 OPEN, 다가오는 일, DONE, 전체. 두 번째 탭의 `data-status="UPCOMING"` |
+| 6.2·W-8 | `test_spec6_2_overdue_class_on_open_rows_with_past_due_in_every_tab` | 통과 (CI) | AC10-1 데이터 → OPEN·다가오는 일·전체 탭 모두 `#todo-list li.todo.overdue`는 12-12 줄 하나. 오늘 마감·미래·기한 없음 줄은 아님. DONE 줄은 기한 12-13이라 이 테스트는 DONE 줄 표시 여부를 판단하지 않음(아래 3장 spec 질문) |
+| 6.3·W-4 | `test_spec12_w4_done_occurrence_still_shows_repeat_label` | 통과 (CI) | 완료한 반복 회차 → DONE 탭 줄(`data-status="DONE"`)에 "반복 · 매주 월·목" |
+| 6.3 | `test_spec6_3_clearing_due_of_repeat_todo_shows_invalid_request_without_patch` | 통과 (CI) | 반복 할 일 고치기 폼에서 기한을 비우고 저장 → `#todo-notice`에 `INVALID_REQUEST` 문구, `PATCH /v1/todos/{id}` 요청 0개, 저장값(기한 12-14, 규칙) 그대로 |
+| 6.3·W-6 | `test_spec6_3_w6_due_not_matching_rule_shows_invalid_request` | 통과 (CI) | 반복 할 일 기한을 화요일(12-15)로 저장 → 서버 400, `#todo-notice`에 기존 `INVALID_REQUEST` 문구, 저장값 그대로 |
+| 6.4 | `test_spec6_4_todo_not_found_refreshes_summary` | 통과 (CI) | API로 지운 할 일을 화면에서 고치기 → `TODO_NOT_FOUND` 문구, 줄 사라짐, 요약 0 / 1 / 1 → 0 / 0 / 1 |
+| 6.4 | `test_spec6_4_overdue_row_uses_briefing_today_at_kst_boundary` | 통과 (CI) | 시계 `2026-12-13T15:30:00Z`(KST 12-14 00:30) → 기한 12-13 줄만 `overdue`, 요약 1 / 1 / 0. 브라우저의 실제 시계·시간대가 아니라 브리핑 `today`를 쓰는지 확인 |
+| 6.4 | `test_spec6_4_summary_load_failure_shows_code_text_in_todo_notice` | 통과 (CI) | `GET /v1/todos/briefing`을 가로채 500 `INTERNAL_ERROR` → `#todo-notice`에 "문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.", `#notice`는 숨김(KAN-25 R-7) |
+
+## 3. 결함과 질문
+
+- 코드 결함: 없음 (CI `ui` 20개 통과).
+- spec 질문 1건(G4 조건에는 열린 질문으로 남지 않게, 리뷰에서 한 줄로 정하면 된다):
+  1. **기한이 지난 DONE 줄의 `overdue` 표시.** spec 6.2는 "기한이 오늘보다 이르면 줄에 `class="overdue"`(모든 탭 공통)", W-8은 "기한이 지난 줄에 `overdue` 강조(모든 탭)"라 글자 그대로 읽으면 DONE·전체 탭의 끝낸 줄도 표시한다. 반면 3.1·POL-30의 "기한 지남"은 OPEN만 대상이고, PR #24 본문은 요약과 맞추려고 OPEN 줄에만 적용했다고 밝혔다. QA는 OPEN만으로 읽는 쪽이 3.1의 용어 정의와 맞아 결함으로 보지 않았고, DONE 줄에 대한 기대값은 테스트에 넣지 않았다(실패하는 테스트를 쓰지 않음). Spec이 6.2에 "OPEN 할 일만" 한 줄을 더하면 끝난다.
+- 하네스 요청: 없음. 아래는 막히지 않은 참고 사항이다(G4 조건 아님).
+  1. 로컬에 브라우저가 없어 화면 테스트를 실행하지 못했다. 테스트는 문서의 선택자·문구만으로 썼고, CI `ui`에서 처음 실행된다. CI에서 실패하면 원인을 코드 결함 / 문서 문제 / 테스트 결함으로 다시 분류한다.
+  2. 요약 칸의 `alert`은 class 이름에 `alert` 단어가 있는지로, `overdue`도 같은 방식으로 본다(다른 class가 함께 있어도 통과).
+  3. AC13-3 "반복 규칙을 고치는 칸은 없다"는 spec 10장 문장("`input`은 제목·기한 두 개")에 더해 `select`·`textarea`가 없는지도 본다(POL-36 "화면에서 만들거나 고치지 않는다").
+  4. 요약 위치(6.1 "탭 위")는 요약 영역 아래쪽이 다가오는 일 탭 위쪽보다 위인지 화면 좌표로 본다.
+
+## 4. 남은 위험
+
+- 화면 테스트 결과가 CI에만 있다. CI 결과가 나오기 전까지 AC13-1 ~ AC13-5 통과를 주장하지 않는다.
+- AC13-4의 비서 답변은 FakeLlm 각본으로 고정했다. 실제 모델이 반복 회차를 완료하는 도구 호출을 고르는지는 키가 필요한 실제 API 테스트 범위다.
+- 요약 조회 실패는 500만 재현했다. 401(기존 규칙)과 네트워크 오류는 확인하지 않았다.
+- 탭 바꾸기 때 요약을 다시 읽지 않는 것(6.4 "탭 바꾸기(목록만)")은 화면 결과로 구분되지 않아 테스트하지 않았다.
+
+## 5. 실행 명령과 숫자
+
+- `uv run python -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" tests/ui/test_ac13_screen.py` → 통과
+- `uv run ruff check tests/ui && uv run ruff format --check tests/ui` → 통과
+- `uv run pytest --collect-only -q -m ui tests/ui/test_ac13_screen.py` → 20 tests collected
+- `uv run pytest -q -m ui tests/ui/test_ac13_screen.py` → 로컬 실행 불가(브라우저 없음). **CI `ui` 확인 대기**

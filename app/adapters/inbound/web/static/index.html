@@ -40,8 +40,14 @@
 
     <aside class="panel todos" aria-label="할 일">
       <h2>할 일</h2>
+      <div id="todo-summary" class="summary" role="group" aria-label="오늘 요약" hidden>
+        <span data-group="overdue">기한 지남 <strong>0</strong></span>
+        <span data-group="due_today">오늘 마감 <strong>0</strong></span>
+        <span data-group="rest">남은 일 <strong>0</strong></span>
+      </div>
       <div class="tabs" role="tablist" aria-label="할 일 상태">
         <button type="button" role="tab" data-status="OPEN" aria-selected="true">OPEN</button>
+        <button type="button" role="tab" data-status="UPCOMING" aria-selected="false">다가오는 일</button>
         <button type="button" role="tab" data-status="DONE" aria-selected="false">DONE</button>
         <button type="button" role="tab" data-status="" aria-selected="false">전체</button>
       </div>
