@@ -21,9 +21,9 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 | --- | --- |
 | 기획 (G1) | 확정 |
 | Spec (G2) | 승인 |
-| Dev (G3) | 완료, PR #1 |
+| Dev (G3) | 완료, PR #1 (KAN-4 API), PR #2 (KAN-10 웹 화면) |
 | QA (G4) | 완료, 수용 기준 22개 통과 (`docs/qa/KAN-4/qa-report.md`), 리뷰 진행 승인됨 |
-| 웹 화면 KAN-10 | 기획·spec 확정 (`docs/specs/KAN-10/spec.md`). Dev 완료, PR #2 (`agent/dev-KAN-10` → main). QA 완료, 수용 기준 7개 통과 (`docs/qa/KAN-10/qa-report.md`). Review 완료, merge 가능 (`docs/review/KAN-10/review.md`), merge 승인 대기. 테스트 159개 통과·1개 건너뜀(커버리지 99%), 화면 테스트 24개 |
+| 웹 화면 KAN-10 | 기획·spec 확정 (`docs/specs/KAN-10/spec.md`). Dev 완료, PR #2 (`agent/dev-KAN-10` → main). QA 완료, 수용 기준 7개 통과 (`docs/qa/KAN-10/qa-report.md`). Review 완료 (`docs/review/KAN-10/review.md`), PR #2 main에 merge됨 (2026-12-13). 테스트 159개 통과·1개 건너뜀(커버리지 99%), 화면 테스트 24개 |
 | Review (G5) | KAN-4 완료 (`docs/review/KAN-4/review.md`), PR #1 main에 merge됨 (2026-12-13) |
 
 ## 실행

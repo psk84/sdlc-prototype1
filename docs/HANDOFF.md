@@ -16,20 +16,20 @@
 | 항목 | 상태 |
 | --- | --- |
 | KAN-4 API (스토리 KAN-5~9) | G1~G5 완료. PR #1이 main에 squash merge됨 (2026-12-13, 커밋 6bb61b1). KAN-5~9 Jira 완료 |
-| KAN-10 웹 화면 | 기획·spec·Dev·QA·Review 완료. **PR #2 (`agent/dev-KAN-10` → main) G5(Merge) 승인 대기.** CI `test`·`ui` 통과, GitHub에서 merge 가능 상태. Jira 진행 중 |
+| KAN-10 웹 화면 | G1~G5 완료. PR #2가 main에 squash merge됨 (2026-12-13, 커밋 75f40b1). Jira 완료 |
 | KAN-11 | 해야 할 일. 정책서 8장에 경로 수준 오류 코드 반영 검토 (KAN-4 Review R-10에서 나온 후속) |
-| KAN-4 에픽 | 진행 중. KAN-10, KAN-11이 끝나면 완료 |
+| KAN-4 에픽 | 진행 중. KAN-11이 끝나면 완료 |
 | skill 복사본 | sdlc-ax-pipeline 0.5.0 (커밋 0d9d388), `.claude/skills/SOURCE.md` |
-| 테스트 | 이 브랜치 159개 통과, 1개 건너뜀(실제 API 키가 있을 때만), 커버리지 99%, 화면 테스트 24개 |
+| 테스트 | main 159개 통과, 1개 건너뜀(실제 API 키가 있을 때만), 커버리지 99%, 화면 테스트 24개 |
 
-RQ-1(기획서 AC6-5 넓히기)은 사람이 "기획서 넓히기"로 결정했고 이 브랜치에 반영돼 있다(`docs/planning/01-requirements.md`, `docs/review/KAN-10/review.md` "G5 결정"). PR #2가 merge되면 main에 들어간다.
+RQ-1(기획서 AC6-5 넓히기)은 사람이 "기획서 넓히기"로 결정했고 main에 반영돼 있다(`docs/planning/01-requirements.md`, `docs/review/KAN-10/review.md` "G5 결정").
 
 ## 3. 브랜치
 
 | 브랜치 | 내용 | 상태 |
 | --- | --- | --- |
-| `main` | KAN-4 API까지 | 기준 브랜치 |
-| `agent/dev-KAN-10` | KAN-10 웹 화면 + Review 수정 + RQ-1 + 이 문서 | PR #2, merge 대기 |
+| `main` | KAN-4 API + KAN-10 웹 화면 + 이 문서 | 기준 브랜치, 열린 PR 없음 |
+| `agent/dev-KAN-10` | PR #2 원본 | merge됨, 지워도 됨 |
 | `agent/dev-KAN-4` | PR #1 원본 | merge됨, 지워도 됨 |
 | `agent/plan-KAN-10`, `agent/spec` | 문서 단계 작업 브랜치 | main에 합쳐짐, 지워도 됨 |
 | `agent/planner` | 첫 기획 브랜치. 지금 GitHub 기본 브랜치 | 기본 브랜치를 main으로 바꾼 뒤 지워도 됨 |
@@ -43,7 +43,7 @@ mkdir -p ~/work && cd ~/work
 gh repo clone psk84/sdlc-ax-pipeline        # 파이프라인 skill 원본 (나란히 둔다)
 gh repo clone psk84/sdlc-prototype1
 cd sdlc-prototype1
-git checkout agent/dev-KAN-10               # PR #2 merge 전. merge 후에는 main
+git checkout main                           # GitHub 기본 브랜치가 아직 agent/planner라서 필요
 brew install uv                             # 없으면
 uv sync
 uv run pytest --cov                         # 화면 테스트 빼고 전부, API 키 불필요
@@ -66,11 +66,9 @@ GitHub는 `gh auth login`으로 로그인해 두면 Claude Code가 `gh`로 PR, C
 
 ## 5. 다음 할 일 (순서대로)
 
-1. **PR #2 merge** (G5, 사람). GitHub에서 squash merge하거나 Claude Code에 "PR #2 squash merge해줘"라고 지시한다(`gh pr merge 2 --squash`).
-2. merge 후: `git checkout main && git pull`, Jira KAN-10을 완료로 옮긴다. `CLAUDE.md` 3장과 `README.md` 진행 상황을 갱신한다.
-3. **KAN-11**: 정책서 8장에 경로 수준 오류 코드를 넣을지 검토(`docs/review/KAN-4/review.md`의 R-10). 기획 skill의 범위 변경 절차(planner 8-1)로 시작해 G1부터 다시 탄다. KAN-11이 끝나면 에픽 KAN-4를 완료로 옮긴다.
-4. **첫 사이클 회고** (파이프라인 쪽): Jira SDLC-25에 단계마다 남긴 메모를 모아 회고 문서를 쓰고 skill을 보강한다. 파이프라인 repo `docs/HANDOFF.md` 4장 참고.
-5. 사람에게 남은 일: GitHub 기본 브랜치를 main으로 바꾸기, Confluence 폐기 페이지(쿠폰 샘플) 851992, 852019, 786434 지우기.
+1. **KAN-11**: 정책서 8장에 경로 수준 오류 코드를 넣을지 검토(`docs/review/KAN-4/review.md`의 R-10). 기획 skill의 범위 변경 절차(planner 8-1)로 시작해 G1부터 다시 탄다. KAN-11이 끝나면 에픽 KAN-4를 완료로 옮긴다.
+2. **첫 사이클 회고** (파이프라인 쪽): Jira SDLC-25에 단계마다 남긴 메모를 모아 회고 문서를 쓰고 skill을 보강한다. 파이프라인 repo `docs/HANDOFF.md` 4장 참고.
+3. 사람에게 남은 일: GitHub 기본 브랜치를 main으로 바꾸기, Confluence 폐기 페이지(쿠폰 샘플) 851992, 852019, 786434 지우기.
 
 ## 6. 기록 규칙 (꼭 지킬 것)
 

@@ -43,12 +43,12 @@ Gate(G1~G5)는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 | 항목 | 값 |
 | --- | --- |
-| 갱신 | 2026-12-13, PR #1 merge · PR #2 CI 통과(merge 가능) · 로컬 인수인계서 `docs/HANDOFF.md` 작성 |
-| 단계 | KAN-4 API는 main에 merge됨 (PR #1, 2026-12-13 squash, 6bb61b1). 웹 화면 PR #2 (`agent/dev-KAN-10` → main) G5(Merge) 승인 대기. merge는 사람이 하거나 사람이 지시한다 |
-| 다음 할 일 | PR #2 merge (squash 권장) 후 Jira KAN-10 완료, `agent/dev-KAN-*` 브랜치 정리, 사이클 회고. KAN-4 쪽 후속은 KAN-11(정책서 8장 경로 오류 코드). PR #2는 main 대상으로 바꿨고 main을 merge함(충돌 없음, 내용 동일) |
-| 테스트 | main(KAN-4) 136개 통과, 1개 건너뜀(실제 API 테스트는 키가 있을 때만), 커버리지 99%. 이 브랜치(KAN-10) 159개 통과, 1개 건너뜀, 커버리지 99%, 화면 테스트 24개(CI `ui`). QA `docs/qa/KAN-4/qa-report.md`, `docs/qa/KAN-10/qa-report.md`, 리뷰 `docs/review/KAN-4/review.md`, `docs/review/KAN-10/review.md` |
-| 에픽 | KAN-4 (스토리 KAN-5~9) |
-| 웹 화면 KAN-10 | Dev 완료, PR #2 (`agent/dev-KAN-10` → main). QA 완료: AC6 7개 중 7개 통과, 결함 0 (`docs/qa/KAN-10/qa-report.md`). Review 완료: merge 가능, 주요 1·경미 5 수정, 제안 4 기록, RQ-1 결정: 기획서 AC6-5 넓힘 (`docs/review/KAN-10/review.md`, CI `ui` 잡 24 passed). G5(Merge) 승인 대기. 화면은 서버 실행 후 `http://127.0.0.1:8000/`, UI 테스트는 `uv run pytest -m ui` |
+| 갱신 | 2026-12-13, PR #1·PR #2 모두 main에 merge, KAN-10 완료 |
+| 단계 | 첫 사이클 G5까지 완료. KAN-4 API (PR #1, 6bb61b1)와 웹 화면 KAN-10 (PR #2, 75f40b1)이 main에 squash merge됨 (2026-12-13). 열린 PR 없음 |
+| 다음 할 일 | 1) KAN-11(정책서 8장 경로 수준 오류 코드 검토, `docs/review/KAN-4/review.md` R-10)을 기획 skill 범위 변경 절차(8-1)로 G1부터 진행, 끝나면 에픽 KAN-4 완료. 2) 사이클 회고와 skill 보강(sdlc-ax-pipeline `docs/HANDOFF.md` 4장). 3) 사람이 하라고 할 때 merge된 `agent/*` 브랜치 정리. 4) GitHub 기본 브랜치를 `agent/planner`에서 `main`으로 바꾸기(사람) |
+| 테스트 | main 159개 통과, 1개 건너뜀(실제 API 테스트는 키가 있을 때만), 커버리지 99%, 화면 테스트 24개(CI `ui`). QA `docs/qa/KAN-4/qa-report.md`, `docs/qa/KAN-10/qa-report.md`, 리뷰 `docs/review/KAN-4/review.md`, `docs/review/KAN-10/review.md` |
+| 에픽 | KAN-4 진행 중 (스토리 KAN-5~10 완료, 작업 KAN-11 해야 할 일) |
+| 웹 화면 KAN-10 | 완료. PR #2 merge (75f40b1). QA AC6 7개 통과·결함 0, Review 주요 1·경미 5 수정, 제안 4 기록(R-7~R-10), RQ-1 결정으로 기획서 AC6-5 넓힘. 화면은 서버 실행 후 `http://127.0.0.1:8000/`, UI 테스트는 `uv run pytest -m ui` |
 
 결정된 미결 사항: LLM은 Claude API(테스트는 가짜 LLM), 저장소는 SQLite + SQLAlchemy, 첫 기능은 할 일 관리, 하루 메시지 100개.
 
