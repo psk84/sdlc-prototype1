@@ -127,6 +127,9 @@ def api_conversations(base_url: str) -> list[dict]:
     return r.json()["items"]
 
 
+# 할 일 목록은 created_at 오름차순, 같으면 id(uuid4) 오름차순이다. FixedClock 아래 같은 시각에 만든
+# 할 일은 순서가 정해지지 않은 것과 같으니 줄은 data-id로 찾는다(QA HR-5). 대화 없이 할 일을 넣는
+# 방법은 CLAUDE.md "가짜 어댑터 사용법"의 "할 일 직접 넣기"(QA HR-4).
 def api_todos(base_url: str, status: str | None = None) -> list[dict]:
     params = {} if status is None else {"status": status}
     with api(base_url) as c:
