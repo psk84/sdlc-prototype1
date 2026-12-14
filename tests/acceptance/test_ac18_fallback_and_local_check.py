@@ -540,6 +540,8 @@ def _check_script_responses(second_cache_read: int) -> list[Any]:
         w.stream(
             w.text("할 일은 우유 사기 하나예요."), use=w.usage(1234, 56, second_cache_read, 0)
         ),
+        # (3) 스트림 전송 (KAN-50 spec 11.4, PR 2b에서 준비만 더함)
+        w.stream(w.text("우유 사기만 남았어요."), use=w.usage(1300, 9, 789, 0)),
     ]
 
 
@@ -552,7 +554,7 @@ def test_ac18_8_check_script_with_wire_mock_reports_steps_usage_and_cache_hit():
 
     # Then 모두 성공(0), 줄마다 stop_reason과 사용량, 캐시 적중 표시. 키·모델 이름은 찍지 않는다
     assert code == 0, output
-    assert len(wire.bodies) == 3
+    assert len(wire.bodies) == 4
     assert "tool_use" in output and "end_turn" in output
     for number in ("1234", "56", "789"):
         assert number in output, number

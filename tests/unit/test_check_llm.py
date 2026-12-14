@@ -66,6 +66,7 @@ def happy_wire(second_cache_read: int) -> w.Wire:
             w.stream(add, use=w.usage(100, 20, 0, 40)),
             w.stream(w.text("우유 사기를 추가했어요"), use=w.usage(110, 10, 40, 0)),
             w.stream(w.text("할 일은 우유 사기"), use=w.usage(120, 8, second_cache_read, 0)),
+            w.stream(w.text("우유 사기 하나예요"), use=w.usage(130, 6, 40, 0)),
         ]
     )
 
@@ -82,6 +83,12 @@ def test_two_requests_print_stop_reason_and_usage_and_cache_hit(check_llm):
     assert lines[2] == "    답: 우유 사기를 추가했어요"
     assert lines[3].startswith("    할 일 확인: 성공")
     assert lines[4].startswith("[2] 같은 대화 두 번째: 성공 stop_reason=end_turn input_tokens=120")
+    assert lines[6] == (
+        "[3] 스트림 전송: 성공 stop_reason=end_turn input_tokens=130 output_tokens=6 "
+        "cache_read=40 cache_write=0 llm_calls=1"
+    )
+    assert lines[7] == "    이벤트: status:thinking status:answering text×1 done"
+    assert lines[8] == "    답: 우유 사기 하나예요"
     assert "캐시: 캐시 적중 (둘째 요청 cache_read=40)" in lines
     assert lines[-1] == "결과: 모두 성공"
     assert w.TEST_MODEL not in text and w.TEST_KEY not in text
@@ -91,11 +98,12 @@ def test_quiet_hides_answers_and_cache_miss_is_not_a_failure(check_llm):
     code, text = run(check_llm, happy_wire(second_cache_read=0), quiet=True)
     assert code == 0
     assert "답:" not in text and "우유 사기를 추가했어요" not in text
+    assert "우유 사기 하나예요" not in text and "[3] 스트림 전송: 성공" in text
     assert "캐시: 캐시 안 맞음 (SQ-3 참고)" in text
 
 
 def test_failed_request_prints_code_and_exits_1(check_llm):
-    wire = w.Wire([w.error(400), w.stream(w.text("두 번째 답"))])
+    wire = w.Wire([w.error(400), w.stream(w.text("두 번째 답")), w.stream(w.text("셋째"))])
     code, text = run(check_llm, wire)
     assert code == 1
     assert "[1] 할 일 추가: 실패 503 LLM_UNAVAILABLE" in text
@@ -105,10 +113,39 @@ def test_failed_request_prints_code_and_exits_1(check_llm):
 
 
 def test_missing_todo_is_a_failure(check_llm):
-    wire = w.Wire([w.stream(w.text("무엇을 추가할까요?")), w.stream(w.text("없어요"))])
+    wire = w.Wire(
+        [w.stream(w.text("무엇을 추가할까요?")), w.stream(w.text("없어요")), w.stream(w.text("셋"))]
+    )
     code, text = run(check_llm, wire)
     assert code == 1
     assert "할 일 확인: 실패" in text
+
+
+def test_stream_error_event_is_a_failure_with_its_code(check_llm):
+    # 스트림 도중 LLM 실패: 200으로 열리고 마지막 이벤트가 error
+    wire = w.Wire([*happy_wire(40).script[:3], w.error(400)])
+    code, text = run(check_llm, wire)
+    assert code == 1
+    assert "[3] 스트림 전송: 실패 error LLM_UNAVAILABLE" in text
+    assert "    이벤트: status:thinking error" in text
+    assert text.splitlines()[-1] == "결과: 실패 있음"
+
+
+def test_order_problem_names_the_broken_rule(check_llm):
+    thinking = ("status", {"seq": 1, "phase": "thinking"})
+    done = ("done", {"seq": 2})
+    assert check_llm.order_problem([thinking, done]) is None
+    assert check_llm.order_problem([done]) == "첫 이벤트가 status thinking이 아님"
+    assert check_llm.order_problem([thinking, ("done", {"seq": 3})]) == (
+        "seq가 1부터 빈틈없이 늘지 않음"
+    )
+    text = ("text", {"seq": 2, "delta": "a"})
+    assert check_llm.order_problem([thinking, text, ("done", {"seq": 3})]) == "answering 없이 text"
+    early = [thinking, ("done", {"seq": 2}), ("status", {"seq": 3, "phase": "thinking"})]
+    assert check_llm.order_problem(early) == "끝 이벤트가 마지막 하나가 아님"
+    assert check_llm.read_events(["event: done", 'data: {"seq":1}', "", ": keepalive", ""]) == [
+        ("done", {"seq": 1})
+    ]
 
 
 def test_practice_mode_is_a_failure(check_llm):
@@ -203,4 +240,5 @@ def test_marker_live_still_selects_live_tests(tmp_path):
     assert [line.rsplit("::", 1)[1] for line in selected] == [
         "test_live_round_trip",
         "test_live_tool_round_trip",
+        "test_live_stream_events",
     ]

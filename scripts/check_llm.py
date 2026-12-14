@@ -4,14 +4,16 @@
     uv run python scripts/check_llm.py --quiet    # 답 글자는 찍지 않는다
 
 로컬 `.env`(또는 환경 변수)의 `ANTHROPIC_API_KEY`, `ASSISTANT_LLM_MODEL`로 메모리 SQLite 앱을 만들고
-(1) 할 일 추가 요청 (2) 같은 대화로 두 번째 요청을 보낸다. 단계마다 결과(성공/코드), `stop_reason`,
-사용량 네 칸을 찍는다. 둘째 요청의 `cache_read`가 0보다 크면 캐시 적중이다(AC18-8, SQ-3).
+(1) 할 일 추가 요청 (2) 같은 대화로 두 번째 요청 (3) 같은 대화로 스트림 전송(KAN-50)을 한다.
+단계마다 결과(성공/코드), `stop_reason`, 사용량 네 칸을 찍고, 스트림은 이벤트 이름 순서도 찍는다.
+둘째 요청의 `cache_read`가 0보다 크면 캐시 적중이다(AC18-8, SQ-3).
 키와 모델 이름은 찍지 않는다. 하나라도 실패하면 종료 코드 1. 실제 호출이라 비용이 든다.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import re
 import sys
@@ -37,6 +39,8 @@ STEPS = (
     ("할 일 추가", "우유 사기 할 일 추가해줘"),
     ("같은 대화 두 번째", "지금 할 일 목록을 알려줘"),
 )
+STREAM_STEP = ("스트림 전송", "오늘 할 일을 짧게 정리해줘")
+PHASES = ("thinking", "reading", "writing", "approval", "answering")  # KAN-46 spec 5.3
 USAGE_KEYS = ("input_tokens", "output_tokens", "cache_read", "cache_write")
 _FIELD = re.compile(r"(\w+)=(\S+)")
 
@@ -67,8 +71,93 @@ def _usage_text(calls: list[dict[str, str]]) -> tuple[str, int]:
     return f"stop_reason={stops} {numbers} llm_calls={len(calls)}", totals["cache_read"]
 
 
+def read_events(lines: list[str]) -> list[tuple[str, dict]]:
+    """SSE 줄(KAN-46 spec 6.3)을 (이벤트 이름, data) 목록으로. 주석 줄(keepalive)은 건너뛴다."""
+    events: list[tuple[str, dict]] = []
+    name, data = None, ""
+    for line in lines:
+        if line.startswith("event:"):
+            name = line[len("event:") :].strip()
+        elif line.startswith("data:"):
+            data = line[len("data:") :].strip()
+        elif not line and name is not None:
+            events.append((name, json.loads(data)))
+            name, data = None, ""
+    return events
+
+
+def order_problem(events: list[tuple[str, dict]]) -> str | None:
+    """6.5 순서 규칙을 어긴 첫 곳. 지키면 None."""
+    if not events or events[0] != ("status", {"seq": 1, "phase": "thinking"}):
+        return "첫 이벤트가 status thinking이 아님"
+    if [d.get("seq") for _, d in events] != list(range(1, len(events) + 1)):
+        return "seq가 1부터 빈틈없이 늘지 않음"
+    if [n for n, _ in events if n in ("done", "error")] != [events[-1][0]]:
+        return "끝 이벤트가 마지막 하나가 아님"
+    answering = False
+    for name, data in events:
+        if name == "status":
+            if data.get("phase") not in PHASES:
+                return f"모르는 단계 {data.get('phase')}"
+            answering = data["phase"] == "answering"
+        elif name == "text" and not answering:
+            return "answering 없이 text"
+    return None
+
+
+def event_names(events: list[tuple[str, dict]]) -> str:
+    """이벤트 이름 순서. status는 단계를 붙이고, 이어지는 text는 개수로 줄인다."""
+    parts: list[str] = []
+    texts = 0
+    for name, data in events:
+        if name == "text":
+            texts += 1
+            continue
+        if texts:
+            parts.append(f"text×{texts}")
+            texts = 0
+        parts.append(f"status:{data['phase']}" if name == "status" else name)
+    if texts:
+        parts.append(f"text×{texts}")
+    return " ".join(parts)
+
+
+def _stream_step(
+    client: TestClient, conversation_id: str, headers: dict, log: _CallLog, out: TextIO, quiet: bool
+) -> bool:
+    """(3) 스트림 전송. 200, 끝 이벤트 done, 6.5 순서를 지키면 성공."""
+    number, (name, content) = len(STEPS) + 1, STREAM_STEP
+    start = len(log.calls)
+    with client.stream(
+        "POST",
+        f"/v1/conversations/{conversation_id}/messages/stream",
+        headers=headers,
+        json={"content": content},
+    ) as response:
+        if response.status_code != 200:
+            code = json.loads(response.read()).get("error", {}).get("code", "-")
+            usage, _ = _usage_text(log.calls[start:])
+            print(f"[{number}] {name}: 실패 {response.status_code} {code} {usage}", file=out)
+            return False
+        events = read_events(list(response.iter_lines()))
+    usage, _ = _usage_text(log.calls[start:])
+    problem = order_problem(events)
+    last_name, last = events[-1] if events else ("-", {})
+    if problem is None and last_name == "done":
+        print(f"[{number}] {name}: 성공 {usage}", file=out)
+    else:
+        code = last.get("error", {}).get("code", "-") if last_name == "error" else "-"
+        print(f"[{number}] {name}: 실패 {last_name} {code} {usage}", file=out)
+    print(f"    이벤트: {event_names(events)}", file=out)
+    if problem is not None:
+        print(f"    순서: 실패 ({problem})", file=out)
+    if last_name == "done" and not quiet:
+        print(f"    답: {last['assistant_message']['content']}", file=out)
+    return problem is None and last_name == "done"
+
+
 def run_checks(app: FastAPI, out: TextIO, quiet: bool = False) -> int:
-    """두 요청을 보내고 결과를 찍는다. 모두 성공이면 0, 하나라도 실패면 1."""
+    """두 요청과 스트림 전송을 하고 결과를 찍는다. 모두 성공이면 0, 하나라도 실패면 1."""
     log = _CallLog()
     llm_logger = logging.getLogger("app.llm")
     old_level = llm_logger.level
@@ -118,6 +207,8 @@ def run_checks(app: FastAPI, out: TextIO, quiet: bool = False) -> int:
                         failed = True
                 if number == 2:
                     second_cache_read = cache_read
+            if not _stream_step(client, conversation_id, headers, log, out, quiet):
+                failed = True
     finally:
         llm_logger.removeHandler(log)
         llm_logger.setLevel(old_level)
