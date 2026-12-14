@@ -15,6 +15,7 @@ from app.application.ports import LlmMessage, SystemPrompt
 from app.config import Settings
 from app.container import build_llm
 from app.main import create_app
+from tests import sse
 from tests.unit.tool_helpers import tool_specs
 
 
@@ -74,5 +75,22 @@ def test_live_tool_round_trip():
             assert response.json()["assistant_message"]["content"]
             titles = [t["title"] for t in client.get("/v1/todos", headers=headers).json()["items"]]
             assert any("우유" in t for t in titles), titles
+    finally:
+        app.state.container.engine.dispose()
+
+
+def test_live_stream_events():
+    # KAN-50 spec 11.4: 실제 모델로 스트림 전송. 이벤트 순서가 6.5를 지키고 done으로 끝난다
+    app = create_app(settings=LIVE_SETTINGS)
+    try:
+        with TestClient(app) as client:
+            created = client.post("/v1/conversations", headers={"X-User-Id": "live-alice"}, json={})
+            events = sse.stream_events(
+                client, created.json()["id"], "안녕이라고만 답해", "live-alice"
+            )
+            assert sse.order_problems(events) == [], sse.names(events)
+            assert events[-1].name == "done", events[-1]
+            assert events[-1].data["assistant_message"]["content"]
+            assert sse.statuses(events)[-1] == "answering"
     finally:
         app.state.container.engine.dispose()

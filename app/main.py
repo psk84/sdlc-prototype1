@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from app.adapters.inbound.http.errors import install_error_handlers
 from app.adapters.inbound.http.logging import request_log_middleware
 from app.adapters.inbound.http.routers import health_router, v1
+from app.adapters.inbound.http.streaming import StreamRunner
 from app.adapters.inbound.web.mount import register_web
 from app.application.ports import Clock, LlmPort
 from app.config import Settings, get_settings
@@ -34,6 +35,7 @@ def create_app(
 
     app = FastAPI(title="AI 비서 API", version="0.1.0", root_path=settings.root_path.rstrip("/"))
     app.state.container = build_container(settings, llm=llm, clock=clock, monotonic=monotonic)
+    app.state.stream_runner = StreamRunner()  # 스트림 작업자 (KAN-46 spec 7장)
     install_error_handlers(app)
     app.middleware("http")(request_log_middleware)
     app.include_router(health_router)

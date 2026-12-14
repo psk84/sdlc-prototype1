@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response, status
+from fastapi.responses import StreamingResponse
 
 from app.adapters.inbound.http.deps import ContainerDep, UserId
 from app.adapters.inbound.http.schemas import (
@@ -28,6 +29,7 @@ from app.adapters.inbound.http.schemas import (
     UpcomingOut,
     UpdateTodoIn,
 )
+from app.adapters.inbound.http.streaming import open_stream
 from app.application.todo_service import UNSET, parse_status
 from app.domain.errors import InvalidRequestError
 
@@ -92,6 +94,25 @@ def send_message(
         user_message=MessageOut.of(result.user_message),
         assistant_message=MessageOut.of(result.assistant_message),
     )
+
+
+@v1.post(
+    "/conversations/{conversation_id}/messages/stream",
+    response_class=StreamingResponse,
+    responses={404: {"model": ErrorOut}, 409: {"model": ErrorOut}, 429: {"model": ErrorOut}},
+)
+async def send_message_stream(
+    request: Request,
+    user_id: UserId,
+    c: ContainerDep,
+    conversation_id: str,
+    body: SendMessageIn,
+) -> StreamingResponse:
+    """스트리밍 전송 (KAN-50, KAN-46 spec 6장). 준비 단계 오류는 JSON 에러, 성공은 200 SSE."""
+    request.state.content_length = len(body.content)
+    runner = request.app.state.stream_runner
+    limit_s = c.settings.send_lease_seconds  # 안전 상한 (W-13)
+    return await open_stream(runner, c.chat, user_id, conversation_id, body.content, limit_s)
 
 
 @v1.get("/todos", response_model=TodoListOut)
