@@ -546,7 +546,7 @@ SVG 구조(예시, 클래스 이름은 정한 값):
 - 사용자 ID가 정해진 뒤 시작하고, 사용자를 바꾸면 멈췄다가 새 사용자로 다시 시작한다.
 - 브라우저 탭이 숨으면(`document.visibilityState === "hidden"`) 멈추고, 다시 보이면 바로 한 번 읽고 이어 간다(W-15).
 - 첫 읽기는 `since` 없이 보내고, 이때 온 `fired`는 "새 알림"으로 치지 않는다(처음 연 화면에 지난 알림이 모두 새것으로 뜨지 않게). 다가오는 알림과 최근 알림은 그린다.
-- 다음부터 `since` = 앞서 받아들인 응답의 `now`. 순번 `reminderSeq`로 늦게 온 응답을 버린다(경합 가). 버린 응답의 `now`는 쓰지 않는다.
+- 다음부터 `since` = 앞서 받아들인 응답의 `now`에서 60초를 뺀 값(G2 검토: 확인 작업이 `fired_at`을 정한 뒤 커밋하기 전에 폴링이 끼어도 놓치지 않게). 이미 본 알림은 `todo_id`와 `fired_at`으로 걸러 "새 알림"으로 두 번 세지 않는다. 순번 `reminderSeq`로 늦게 온 응답을 버린다(경합 가). 버린 응답의 `now`는 쓰지 않는다.
 - 응답의 `fired[]` 중 화면이 아직 모르는 것(`todo_id`와 `fired_at`으로 구분)이 **새 알림**이다. 새 알림이 하나라도 있으면:
   1. 최근 알림 목록 위에 붙이고 `.is-new`를 단다.
   2. 지금 보기가 "알림과 기록"이 아니면 `#records-badge` 수를 늘린다.
@@ -719,7 +719,7 @@ SVG 구조(예시, 클래스 이름은 정한 값):
 | `AC21-8` | 같음 | 할 일 줄 "끄기" | 줄의 알림 표시 사라짐, 다가오는 알림에서 빠짐 | `::test_ac21_8_clear_from_todo_row` |
 | `AC21-8` | 같음 | 다가오는 알림 "끄기" | 그 줄 빠짐, 할 일 줄 표시 사라짐, 초점이 다음 줄이나 제목 | `::test_ac21_8_clear_from_upcoming` |
 | `AC21-8` | `SENT`·`MISSED` 할 일 | 할 일 보기 | 상태 글자 있고 "끄기" 없음 | `::test_ac21_8_sent_missed_rows` |
-| `AC21-8` | 화면 열어 둠, 알림 시각을 가까이 정하고 서버 시계(`live_server.clock`)를 그 뒤로 옮김(옮기는 방법은 KAN-47 테스트 도우미를 따름) | 기다림(실제 시간) | 30초 안에 열린 대화에 "알림: {제목}", 최근 알림에 `.is-new`, 다른 보기에 있으면 배지 1 | `::test_ac21_8_new_reminder_within_30s` |
+| `AC21-8` | 화면 열어 둠, 알림 시각을 가까이 정하고 서버 시계(`live_server.clock`)를 그 뒤로 옮기고 `container.reminders.run_due()`를 테스트가 직접 부름(pytest에서는 확인 작업이 꺼져 있음, `REMINDER_CHECK_INTERVAL_SECONDS=0`) | 기다림(실제 시간) | 30초 안에 열린 대화에 "알림: {제목}", 최근 알림에 `.is-new`, 다른 보기에 있으면 배지 1 | `::test_ac21_8_new_reminder_within_30s` |
 | `AC21-8` | 늦은 알림(`late=true`)을 `route.fulfill` | 알림과 기록 보기 | "늦은 알림" | `::test_ac21_8_late_label` |
 | `AC21-8` | 새 알림 둘 | 보기에 들어갔다 나옴 | 들어가면 배지 0, 나오면 `.is-new` 없음 | `::test_ac21_8_badge_and_highlight_lifecycle` |
 | `AC22-4` | 가짜 SSE: `status`, `text` "반쯤", `error` `LLM_UNAVAILABLE` | 보내기 | 초안 사라짐, `#notice` 문구, 입력창 문장 그대로, `.message` 개수 그대로 | `test_ac22_stream_screen.py::test_ac22_4_error_clears_draft_keeps_input` |
@@ -889,3 +889,4 @@ SVG 구조(예시, 클래스 이름은 정한 값):
 | 날짜 | 내용 |
 | --- | --- |
 | 2026-12-14 | 최초 작성 (KAN-48 디자인 개편과 스프린트 5 화면 장 전부: KAN-50·KAN-47·KAN-49·KAN-46 화면 부분) |
+| 2026-12-14 | G2 독립 검토 반영(사람이 G2를 위임): 작은 수정, 계획서 "G2 묶음 검토" 결과 표 참고 |

@@ -239,7 +239,7 @@ tests/allure_support.py               # JIRA_KEYS에 AC19 → KAN-47, AC21 → K
 
 | 칸 | 규칙 |
 | --- | --- |
-| `now` | 서버 시각(UTC `Z`). 화면은 다음 요청의 `since`로 이 값을 넘긴다 |
+| `now` | 서버 시각(UTC `Z`). 화면은 다음 요청의 `since`로 이 값에서 60초를 뺀 값을 넘긴다(KAN-48 7.4, 커밋 전 경합 대비) |
 | `upcoming` | `reminder_state == SCHEDULED`인 내 할 일 전부(상한 50이라 페이지 없음). `remind_at` 오름차순, 같으면 할 일 `created_at`, 같으면 `id` |
 | `fired` | `SENT`·`MISSED`이고 `reminder_fired_at > max(since, now − 24시간)`인 내 할 일(`since`가 없으면 `now − 24시간`). `reminder_fired_at` 내림차순, 같으면 `id` 내림차순, 최대 20개 (W-13) |
 
@@ -436,6 +436,8 @@ tests/allure_support.py               # JIRA_KEYS에 AC19 → KAN-47, AC21 → K
 
 ### 8.3 경합 꼴과 기대 동작 (I-30)
 
+화면 쪽 처리는 KAN-48 spec 10장이 기준이다. 아래와 다르면 KAN-48을 따른다(G2 검토).
+
 | 꼴 | 해당 | 기대 동작 |
 | --- | --- | --- |
 | (가) 같은 목록 요청 둘의 응답 역순 | 다가오는 알림, 해볼 만한 일 | 요청 순번을 두고 마지막에 보낸 요청의 응답만 그린다(KAN-42의 `todoSeq`와 같은 방식) |
@@ -568,7 +570,7 @@ QA 참고: 하네스 평가 세트(`tests/harness_eval`)에 "알림 정하기는
 | 3 | PR 4 `agent/dev-KAN-47` | 7장, 5.4 | S19: `AC19-1`, `AC19-2`, `AC19-4` | PR 3a(`reminder_state` 사용). 3b와는 독립 | 중간 PR, D-4 |
 | 이후 | PR 5·6 (KAN-48) | 화면 | `AC19-3`, `AC21-8` | PR 3b, PR 4 | PR 6이 마지막(D-6) |
 
-- 각 PR은 앞 PR이 merge된 main에서 시작한다(I-5). KAN-50 PR 2와는 `container.py`·`config.py`만 겹친다. 먼저 merge된 쪽 위로 다시 올린다.
+- 각 PR은 앞 PR이 merge된 main에서 시작한다(I-5). 순서는 계획서 "G2 묶음 검토"의 표(PR 1 → 2 → 3a → 3b → 4)가 기준이다. KAN-50 PR 2와는 `container.py`·`config.py`, 3b는 `ports.py`도 겹친다.
 - 커밋 단위: (3a) 모델·reminder_rules → 저장소·0007 → TodoService → staging → 도구·프롬프트 → API·스키마 / (3b) 포트·저장소 → ReminderService·문장 → 확인 작업·lifespan → GET /v1/reminders / (4) ideas → API.
 - 3a 뒤에 3b가 merge되기 전까지는 알림이 정해지기만 하고 보내지지 않는다. 중간 PR이라 사용자에게 열리는 화면이 없어 문제없다.
 
@@ -599,7 +601,7 @@ QA 참고: 하네스 평가 세트(`tests/harness_eval`)에 "알림 정하기는
 
 | ID | 질문 | 기본값 |
 | --- | --- | --- |
-| SQ-1 | 운영 PostgreSQL(R7)에서 API 수정과 확인 작업이 겹칠 때 읽은 뒤 덮어쓰기 문제(알림 칸이 "바뀌지 않음"으로 보여 UPDATE에서 빠짐)와 상한 51개 경합 | 지금은 SQLite `BEGIN IMMEDIATE`로 쓰기가 직렬화되어 생기지 않는다. PostgreSQL로 바꿀 때 할 일 쓰기 경로에 `SELECT … FOR UPDATE`를 더한다(후속 티켓) |
+| SQ-1 | 운영 PostgreSQL(R7)에서 API 수정과 확인 작업이 겹칠 때 읽은 뒤 덮어쓰기 문제(알림 칸이 "바뀌지 않음"으로 보여 UPDATE에서 빠짐)와 상한 51개 경합 | 운영 DB는 이미 PostgreSQL이다(`docs/deploy.md`, G2 검토에서 바로잡음). 그래서 PR 3a에서 `TodoService.update`·`complete` 저장도 모아 둔 변경(4.5)과 같은 규칙으로 알림 칸 4개를 한 덩어리로 늘 함께 쓴다("SENT + 새 시각"이 남지 않게). 상한 51개 경합과 `SELECT … FOR UPDATE`는 후속 티켓 |
 | SQ-2 | 알림 메시지를 승인 알림과 다르게 보이게 할 칸(예 `notice_kind`)을 `MessageOut`에 두나? | 아니오. POL-51이 같은 종류로 정했다. 화면이 따로 보여야 하면 KAN-48 spec에서 정책 변경으로 올린다 |
 | SQ-3 | 확인 작업을 파드마다 돌리나, 한 곳만 돌리나? | 파드마다. 조건부 갱신으로 한 번만 간다 |
 | SQ-4 | 지금 시각(분)을 LLM에 알리나(마지막 사용자 메시지에 덧붙이기 등)? | 아니오. 지시문·대화 내용을 매 요청 바꾸지 않는다(KAN-46 캐시, `AC2-3`처럼 LLM이 받는 메시지를 보는 기존 테스트 4개가 바뀜). 대신 W-1과 3.3 순서 5의 메시지 |
@@ -625,3 +627,4 @@ QA 참고: 하네스 평가 세트(`tests/harness_eval`)에 "알림 정하기는
 | 날짜 | 내용 |
 | --- | --- |
 | 2026-12-14 | 최초 작성 (Spec Agent, 스프린트 5 기능 트랙 KAN-47·KAN-49). G1 결정 Q-22·Q-29·Q-30·Q-31 반영, 마이그레이션 0007, PR 3을 3a·3b로 나눔 |
+| 2026-12-14 | G2 독립 검토 반영(사람이 G2를 위임): 작은 수정, 계획서 "G2 묶음 검토" 결과 표 참고 |

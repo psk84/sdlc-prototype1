@@ -234,7 +234,7 @@ SDK 2.20.0에서 확인한 이름: `Messages.stream(...)`(인자 `output_config`
 - 다시 하는 오류: `RateLimitError`(429), `OverloadedError`(529), `InternalServerError`와 하위(5xx), `APIConnectionError`(하위 `APITimeoutError` 포함). 스트림 중간의 `error` 이벤트는 SDK가 HTTP 200 상태로 일반 `APIStatusError`를 내므로, `exc.body["error"]["type"]`이 `overloaded_error`·`rate_limit_error`·`api_error`이면 다시 하는 오류로 본다.
 - 다시 하지 않는 오류(400, 401, 403, 404, 413 등, 응답 해석 실패): 바로 `LlmUnavailableError`.
 - 기다림: 첫 다시 시도 전 0.5초, 둘째 전 1.0초. 응답에 `retry-after` 헤더(초)가 있으면 그 값과 위 값 중 큰 것. 기다린 뒤 남은 시간이 0 이하가 될 것이면 기다리지 않고 `LlmUnavailableError`(SQ-6).
-- 매 시도의 SDK `timeout`은 그 시점의 남은 시간이다. 스트리밍에서 SDK `timeout`은 조각 사이 읽기 시간이라, 전체 마감은 4.3의 이벤트마다 검사로 지킨다.
+- 매 시도의 SDK `timeout`은 그 시점의 남은 시간과 20초 중 작은 값이다(G2 검토). 스트리밍에서 SDK `timeout`은 조각 사이 읽기 시간이라, 이벤트 없이 멈춘 스트림이 전체 마감을 크게 넘지 않게 한다. 전체 마감은 4.3의 이벤트마다 검사로 지킨다.
 - 시도 중 글자를 이미 흘려 보냈다면 다시 하기 전에 `on_delta(LlmDelta("restart"))`를 부른다. 하네스는 이것을 `status: thinking`으로 바꿔 보내고 화면은 흘려 받은 글자를 지운다(6.4, W-8).
 - `sleep`과 `monotonic`은 주입한다. 테스트는 실제로 기다리지 않는다.
 
@@ -450,11 +450,11 @@ done     {"seq":9,"user_message":{…},"assistant_message":{…},"todos_changed"
 | `AC18-1` | 로컬 `.env`에 키·모델, `LLM_PROVIDER=anthropic` | `live` 테스트: 앱을 실제 어댑터로 만들고 "우유 사기 할 일 추가해줘" 전송. 확인 스크립트도 같은 흐름 | 201, 비서 답 있음, 할 일 "우유 사기"가 생김(모델 답이라 제목 포함 여부로만 봄) | `tests/unit/test_anthropic_live.py`, `scripts/check_llm.py` | **사람 로컬만** (CI는 건너뜀) |
 | `AC18-1` (요청 모양) | MockTransport, 각본 tool_use → text | 메시지 전송 | 도구가 실행되고 답 저장. 요청이 4.1 표의 모양 | `tests/acceptance/test_ac18_real_model.py` | 로컬, CI |
 | `AC18-2` | `Settings(_env_file=None, llm_provider="anthropic", anthropic_api_key="sk-test-secret")` (모델 없음), 반대로 키 없음, 둘 다 없음 | `create_app(settings)` | `LlmConfigError`, 문장에 빠진 이름만, `sk-test-secret` 없음 | 같은 파일 | 로컬, CI |
-| `AC18-2` (서버 시작) | 빈 임시 폴더를 cwd로, 환경 변수 `LLM_PROVIDER=anthropic`, `ANTHROPIC_API_KEY=sk-test-secret` | 하위 프로세스로 `python -c "from app.main import app"` | 0이 아닌 종료 코드, stderr에 `ASSISTANT_LLM_MODEL`, `sk-test-secret`은 없음 | `tests/unit/test_startup_config.py` | 로컬, CI |
+| `AC18-2` (서버 시작) | 빈 임시 폴더를 cwd로, 환경 변수 `LLM_PROVIDER=anthropic`, `ANTHROPIC_API_KEY=sk-test-secret` | 하위 프로세스로 `python -c "from app.main import app"`(환경 변수 `PYTHONPATH`=repo 경로. 패키지로 설치되지 않으므로) | 0이 아닌 종료 코드, stderr에 `ASSISTANT_LLM_MODEL`, `sk-test-secret`은 없음 | `tests/unit/test_startup_config.py` | 로컬, CI |
 | `AC18-2` (설정 오류) | `Settings(…, llm_timeout_seconds=30, send_lease_seconds=10, anthropic_api_key="sk-test-secret")`, `LLM_EFFORT="huge"` | 만들기 | `ValidationError`, 문장에 키 값 없음, 칸 이름 있음 | `tests/unit/test_settings_llm.py` | 로컬, CI |
 | `AC18-3` (API) | 가짜 LLM 앱 / 모델 `"test-model"`인 MockTransport 실제 어댑터 앱 | `GET /health`, 메시지 전송, 메시지 목록, `GET /` | 앞은 `llm_mode: practice`, 뒤는 `real`. 어느 응답 본문에도 `"test-model"` 없음 | `tests/acceptance/test_ac18_real_model.py` | 로컬, CI |
 | `AC18-3` (화면) | | | "연습 모드" 표시 | KAN-48 spec 화면 장 | CI만 (마지막 화면 PR) |
-| `AC18-4` | MockTransport 각본 529 → 200, 429 → 500 → 200, 529 세 번, 가상 시계로 첫 시도에 58초 쓰고 529 | 전송 | 201 / 201 / 503 `LLM_UNAVAILABLE` / 503(기다림 없이). 503이면 메시지·할 일 없음, 다음 전송 201. HTTP 호출 수 2, 3, 3, 1 (SDK가 스스로 다시 하지 않음) | 같은 파일 | 로컬, CI |
+| `AC18-4` | MockTransport 각본 529 → 200, 429 → 500 → 200, 529 세 번, 가상 시계로 첫 시도에 59.8초 쓰고 529(남은 0.2초가 0.5초 간격보다 짧음) | 전송 | 201 / 201 / 503 `LLM_UNAVAILABLE` / 503(기다림 없이). 503이면 메시지·할 일 없음, 다음 전송 201. HTTP 호출 수 2, 3, 3, 1 (SDK가 스스로 다시 하지 않음) | 같은 파일 | 로컬, CI |
 | `AC18-4` (스트림 중간 오류) | 첫 응답이 `text_delta` 뒤 `event: error`(overloaded), 둘째 정상 | 전송 | 201, 답은 둘째 응답 글자 | `tests/unit/test_anthropic_stream.py` | 로컬, CI |
 | `AC18-5` | 각본 1: add_todo tool_use, 각본 2: `stop_reason: refusal`(빈 내용). 대체 꺼짐 | 전송 | 201, 비서 답 = POL-47 문장, 할 일 없음, 활동 기록 `CANCELLED`, 승인 요청 없음, 하루 한도 1 줄어듦(사용자 메시지 저장), 사용량 저장 | 같은 파일 | 로컬, CI |
 | `AC18-5` (대체 켬) | `LLM_REFUSAL_FALLBACK=default` | 전송 | 요청에 `anthropic-beta: server-side-fallback-2026-07-01`, 본문 `"fallbacks": "default"`, 나머지 칸은 꺼짐과 같음. 꺼짐이면 둘 다 없음 | `tests/unit/test_anthropic_stream.py` | 로컬, CI |
@@ -476,7 +476,7 @@ done     {"seq":9,"user_message":{…},"assistant_message":{…},"todos_changed"
 | 단위: 어댑터 | 4.1부터 4.7까지 표마다 한 줄씩(stop_reason 표, 다시 하는 오류 표, 기다림 계산, 마감 검사, 사용량 합, `iterations`) | | | `tests/unit/test_anthropic_stream.py`, `tests/unit/test_anthropic_llm.py` 갱신 | 로컬, CI |
 | 단위: 하네스·실행기 | 진행 상태 순서, `restart` → `thinking`, DENY·모르는 도구는 상태 없음, 거절이면 도구 실행 안 함 | | | `tests/unit/test_harness_progress.py` | 로컬, CI |
 | 단위: SSE | 이벤트 형식, keepalive(가상 시간), 안전 상한, 끊긴 뒤 sink가 예외를 내지 않음 | | | `tests/api/test_stream_messages.py` | 로컬, CI |
-| 마이그레이션 | 빈 DB → head, 0005 DB → 0006 | | 칼럼 4개, 기존 행 NULL | `tests/unit/test_migrations.py`에 더함 | 로컬, CI |
+| 마이그레이션 | 빈 DB → head, 0005 DB → 0006 | | 칼럼 4개, 기존 행 NULL. 기존 head 기대값 0005 → 0006(기대 바뀜, I-28) | `tests/unit/test_migrations.py`에 더함 | 로컬, CI |
 
 ### 11.3 기존 테스트 영향 (I-28)
 
@@ -569,7 +569,7 @@ app/ 밖 변경: `.env.example`(8장), `pyproject.toml`의 `anthropic` 하한(SQ
 | SQ-8 | 연습 모드의 사용량을 0으로 저장하나 NULL로 두나? | 0 (POL-48 "연습 모드의 사용량은 0") |
 | SQ-9 | SDK 버전 | `uv.lock`의 2.20.0에 4장의 기능(스트림 도우미, `output_config.effort`의 다섯 값, beta `fallbacks: "default"`와 `server-side-fallback-2026-07-01`, `refusal`, `stop_details`, `usage.iterations`)이 모두 있어 올리지 않는다. `pyproject.toml`의 하한 `anthropic>=0.40`은 이 기능이 없는 버전도 허용하므로 PR 1에서 `>=2.20`으로 올린다 |
 
-**기획 메모 (G2에서 사람이 고름, 기획서·정책서는 고치지 않았다)**
+**기획 메모 (G2에서 고름. Q-26 문장은 spec PR #35에서 기획서에 반영했다)**
 
 - Q-26 "그 기능을 지원하지 않는 모델을 쓰면 비운다": SDK 설명상 `"default"`는 지원하지 않는 모델에서 400 없이 요청한 모델로만 돈다. 비우지 않아도 되므로 문장을 "지원하지 않는 모델에서는 효과가 없다"로 바꾸는 것을 제안한다. 동작에는 영향이 없다.
 - POL-46과 SDK 기본 자격 증명의 차이는 SQ-1.
@@ -579,3 +579,4 @@ app/ 밖 변경: `.env.example`(8장), `pyproject.toml`의 `anthropic` 하한(SQ
 | 날짜 | 내용 |
 | --- | --- |
 | 2026-12-14 | 최초 작성 (KAN-46·KAN-50, 스프린트 5 모델 트랙). G2 묶음 검토 대기 |
+| 2026-12-14 | G2 독립 검토 반영(사람이 G2를 위임): 작은 수정, 계획서 "G2 묶음 검토" 결과 표 참고 |
