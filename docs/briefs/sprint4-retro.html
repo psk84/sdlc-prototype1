@@ -97,7 +97,7 @@ footer{color:var(--mute);font-size:14px}
 <div class="kpi good"><b>4번</b><span>사람 개입 (목표 5 안팎, 스프린트 3은 8 + 1)</span></div>
 <div class="kpi good"><b>0건</b><span>QA 코드 결함 · 리뷰 주요 2건 모두 수정</span></div>
 </div>
-<div class="callout red"><b>결정해 주실 것 3가지</b>(D-9~D-11)가 <a href="#decide">결정</a> 칸에 있어요. 고르면 그대로 보낼 답장 문장이 만들어져요. Jira 스프린트 4 종료는 결과를 확인하신 뒤 직접 하시면 돼요.</div>
+<div class="callout"><b>결정 3가지 모두 채택</b>(D-9, D-10, D-11): 2026-12-14 15:57 "세 개 모두 추천대로". <a href="#decide">결정</a> 칸에 결과가 있어요. 다음 스프린트 시작 때 개선 I-28부터 I-37까지와 함께 파이프라인 0.8.2로 넣어요. 남은 일은 repo 변수 <code>GITOPS_REPO</code> 비우기(D-11)와 Jira 스프린트 4 종료예요. 둘 다 직접 하시면 돼요.</div>
 </div></header>
 
 <section class="band alt" id="timeline"><div class="in">
@@ -160,7 +160,7 @@ footer{color:var(--mute);font-size:14px}
 
 <section class="band alt" id="problems"><div class="in">
 <h2>문제와 개선: 문제를 누르면 이어지는 조치가 표시된다</h2>
-<p class="sub">I는 사람 결정 없이 넣을 개선(아직 반영 전, 다음 스프린트 시작 때 0.8.2), D는 사람 결정이에요.</p>
+<p class="sub">I는 사람 결정 없이 넣을 개선(아직 반영 전, 다음 스프린트 시작 때 0.8.2), D는 사람 결정이에요(15:57 모두 채택, 같은 때 0.8.2로).</p>
 <div class="two">
 <div class="plist" id="plist"></div>
 <div id="fixes"></div>
@@ -168,10 +168,10 @@ footer{color:var(--mute);font-size:14px}
 </div></section>
 
 <section class="band" id="decide"><div class="in">
-<h2>결정: 세 가지를 고르면 답장 문장이 만들어진다</h2>
-<p class="sub">이 페이지에서 고른 것은 어디에도 저장되거나 보내지지 않아요. 만들어진 문장을 복사해 채팅에 보내 주시면 반영할게요.</p>
+<h2>결정: 세 가지 모두 추천대로 채택했다</h2>
+<p class="sub">2026-12-14 15:57 답: "세 개 모두 추천대로". D-9·D-10 예, D-11 끄기(<code>GITOPS_REPO</code> 비우기, repo 설정에서 직접). skill·gates.md 반영은 다음 스프린트 시작 때 0.8.2로 해요.</p>
 <div id="decs"></div>
-<div class="out"><output id="reply" aria-live="polite">아직 고르지 않았어요</output><button type="button" id="copy">문장 복사</button></div>
+<div class="out"><output id="reply">스프린트 4 회고 결정(15:57): D-9 예, D-10 예, D-11 끄기</output></div>
 </div></section>
 
 <section class="band alt" id="next"><div class="in">
@@ -182,7 +182,7 @@ footer{color:var(--mute);font-size:14px}
 <tr><td><span class="tag t-f">기능</span></td><td>심화 벤치마킹 B 묶음(A-5 리마인더 알림, A-6) 또는 C 묶음(로그인 R2, A-4 사용량 원장). 직접 고르시면 돼요</td><td>G1</td></tr>
 <tr><td><span class="tag t-h">하네스</span></td><td>분석 리포트 높음 2건(SQLite 잠금, 동시 전송 한도·seq 경쟁), KAN-36 R-11(PostgreSQL 만료·결정 경쟁), 평가 세트 R-20</td><td>G2</td></tr>
 <tr><td><span class="tag t-q">품질</span></td><td>맥북에서 실제 LLM으로 승인 흐름 확인(직접), 시간 형식 <code>+00:00</code>·<code>Z</code> 통일 검토</td><td>G2 (작은 spec)</td></tr>
-<tr><td><span class="tag t-s">운영</span></td><td>D-11 결과에 따라 배포 워크플로 정리</td><td>사람 결정</td></tr>
+<tr><td><span class="tag t-s">운영</span></td><td>D-11 결정(끄기)대로 repo 변수 <code>GITOPS_REPO</code> 비우기(직접). 실제 배포를 확인하는 스프린트에서 <code>GITOPS_TOKEN</code>을 넣고 다시 켜요</td><td>사람(repo 설정)</td></tr>
 </tbody></table></div>
 <p style="margin-top:14px">측정 목표는 개입 4번(시작, G1, G2, G5 하나)이에요. D-6을 켜면 3번이에요.</p>
 </div></section>
@@ -296,9 +296,9 @@ var F={
  'I-35':'스프린트 도구가 없으면 계획 보고에 "스프린트 만들고 시작" 한 줄을 시작 확인과 함께 (gates.md, planner)',
  'I-36':'테스트만 바꾸는 PR은 QA가 앱 코드 변이 검사, 잡은 수와 못 잡은 이유를 보고서에 (qa)',
  'I-37':'설계서·spec이 번호를 새로 적을 때 실제 폴더·문서의 마지막 번호 확인 (planner, spec-writer)',
- 'D-9':'[사람 결정] PR 크기 기준을 테스트 뺀 app/ 400줄로 분명히, 넘으면 spec에서 미리 나눔',
- 'D-10':'[사람 결정] 트랙들이 같은 화면 파일을 건드리면 화면은 마지막 PR 하나로(D-5 예외)',
- 'D-11':'[사람 결정] 배포 워크플로 gitops-pr를 지금 끄기 또는 토큰 넣어 켜기'
+ 'D-9':'[채택] PR 크기 기준을 테스트 뺀 app/ 400줄로 분명히, 넘으면 spec에서 미리 나눔',
+ 'D-10':'[채택] 트랙들이 같은 화면 파일을 건드리면 화면은 마지막 PR 하나로(D-5 예외)',
+ 'D-11':'[채택: 끄기] 배포 워크플로 gitops-pr를 GITOPS_REPO 비워 끄기(직접), 실제 배포 확인 때 토큰 넣어 켜기'
 };
 var pl=document.getElementById('plist'),fx=document.getElementById('fixes');
 Object.keys(F).forEach(function(k){
@@ -323,26 +323,13 @@ var D=[
  ['D-11','배포 워크플로 끄기 또는 켜기','main push마다 실패하는 gitops-pr를 지금 끄거나(repo 변수 GITOPS_REPO 비움) 켜요(secret GITOPS_TOKEN 넣기). 둘 다 repo 설정이라 직접 하셔야 해요.','끄기',' 실제 배포를 확인하는 스프린트에서 토큰을 넣고 켜요. 매번 빨간 실패가 쌓이면 진짜 실패를 가려요.']
 ];
 var OPTS={'D-9':['예','아니오','보류'],'D-10':['예','아니오','보류'],'D-11':['끄기','켜기','보류']};
-var pick={};
+var pick={'D-9':'예','D-10':'예','D-11':'끄기'};
 var decs=document.getElementById('decs');
 D.forEach(function(d){
   var box=document.createElement('div');box.className='dec';
-  box.innerHTML='<h3>'+d[0]+' · '+d[1]+'</h3><p>'+d[2]+'</p><small>추천: '+d[3]+'.'+d[4]+'</small><div class="opts" role="group" aria-label="'+d[0]+' 고르기">'+
-   OPTS[d[0]].map(function(o){return '<button type="button" aria-pressed="false" data-d="'+d[0]+'" data-o="'+o+'">'+o+'</button>'}).join('')+'</div>';
+  box.innerHTML='<h3>'+d[0]+' · '+d[1]+' (채택: '+pick[d[0]]+')</h3><p>'+d[2]+'</p><small>추천: '+d[3]+'.'+d[4]+' 결정: '+pick[d[0]]+'(15:57 "세 개 모두 추천대로").</small><div class="opts" role="group" aria-label="'+d[0]+' 결정">'+
+   OPTS[d[0]].map(function(o){return '<button type="button" disabled aria-pressed="'+(o===pick[d[0]])+'">'+o+'</button>'}).join('')+'</div>';
   decs.appendChild(box);
-});
-decs.addEventListener('click',function(e){
-  var b=e.target.closest('button[data-d]');if(!b)return;
-  pick[b.dataset.d]=b.dataset.o;
-  decs.querySelectorAll('button[data-d="'+b.dataset.d+'"]').forEach(function(x){x.setAttribute('aria-pressed',x===b)});
-  var keys=D.map(function(d){return d[0]}).filter(function(k){return pick[k]});
-  document.getElementById('reply').textContent=keys.length?'스프린트 4 회고 결정: '+keys.map(function(k){return k+' '+pick[k]}).join(', '):'아직 고르지 않았어요';
-});
-document.getElementById('copy').addEventListener('click',function(){
-  var t=document.getElementById('reply').textContent,btn=this;
-  function done(){btn.textContent='복사했어요';setTimeout(function(){btn.textContent='문장 복사'},1500)}
-  function sel(){var r=document.createRange();r.selectNodeContents(document.getElementById('reply'));var w=getSelection();w.removeAllRanges();w.addRange(r);btn.textContent='선택했어요. 복사해 주세요'}
-  try{navigator.clipboard.writeText(t).then(done,sel)}catch(e){sel()}
 });
 
 /* 확인 목록 */
@@ -353,8 +340,8 @@ var C=[
  '회고 원본: sdlc-ax-pipeline docs/retros/2026-12-prototype1-cycle4.md',
  'SDLC-25 메모 39·40 (파이프라인 교훈과 회고 요약)',
  'wiki 사본 docs/wiki/ → 로컬 세션에서 wiki로 옮기기',
- '결정 D-9·D-10·D-11 답하기',
- '배포 워크플로: D-11에 따라 GITOPS_REPO 비우기 또는 GITOPS_TOKEN 넣기 (직접)',
+ '결정 D-9·D-10·D-11 답하기 (15:57 "세 개 모두 추천대로"로 완료)',
+ '배포 워크플로: D-11 결정(끄기)대로 repo 변수 GITOPS_REPO 비우기 (직접)',
  '맥북에서 실제 LLM으로 승인 흐름 확인 (직접)',
  'Jira 스프린트 4 종료 (직접)'
 ];

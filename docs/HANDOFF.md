@@ -11,12 +11,12 @@
 | 무엇 | 값 |
 | --- | --- |
 | prototype1 main | 이 문서를 고친 커밋(바로 앞 코드 기준 `10560ec`, 스프린트 4 마지막 PR #33). 열린 PR 없음, 기본 브랜치 `main` |
-| sdlc-ax-pipeline main | skill 0.8.1 = `47f4194` (2026-12-14). planner 0.4.1, spec-writer 0.2.2, developer 0.2.2, qa 0.2.1, reviewer 0.5.1 |
+| sdlc-ax-pipeline main | skill 0.8.1 = `47f4194` (2026-12-14). planner 0.4.1, spec-writer 0.2.2, developer 0.2.2, qa 0.2.1, reviewer 0.5.1. 그 뒤 회고 기록만 `6837c7d`(회고), `6e1a254`(회고 결정), skill 변경 없음 |
 | prototype1 skill 복사본 | `.claude/skills/` 0.8.1 (`SOURCE.md`) |
 | 테스트 (2026-12-14 `10560ec`) | 단위·API·인수·하네스 평가 795개(평가 23개, 시나리오 22개, `-m eval`. 1개는 실제 API 키가 있을 때만 돌고 건너뜀), 성능 1개(`-m perf`), 화면 148개(`-m ui`, Playwright, CI). CI 커버리지 기준 85% |
 | CI | PR #33: test, ui, allure-report, build 성공. main `9d311f8` CI 성공(merge 전 재확인). **deploy 워크플로 `gitops-pr` 실패**(0-4 참고) |
 | Jira | 스프린트 3(id 3) **종료**(2026-12-14, 사람 지시로 agent). 스프린트 4(id 4) 진행 중: KAN-34부터 KAN-39까지, KAN-42·43·44 완료, 회고 KAN-40 완료. 스프린트 종료는 사람. KAN-21 하네스 에픽은 계속 열림 |
-| 파이프라인 메모 | Jira SDLC-25, 마지막 메모 40(2026-12-14 스프린트 4 회고), 다음 41 |
+| 파이프라인 메모 | Jira SDLC-25, 마지막 메모 41(2026-12-14 15:57 스프린트 4 회고 결정 D-9·D-10·D-11), 다음 42 |
 
 ### 0-2. 한 일
 
@@ -31,11 +31,12 @@
 | 2026-12-14 로컬 | wiki 옮기기, 회고 보완(P11 배포 실패를 못 봄, I-27), Jira 스프린트 3 종료, 파이프라인 0.8.1(I-19부터 I-27까지) 원본 반영·복사, Confluence·Notion 사본 갱신 | sdlc-ax-pipeline `ea39150`, `47f4194`, SDLC-25 메모 37 |
 | 2026-12-14 10:32부터 15:08 | **스프린트 4**(클라우드 스레드, 목표 A, D-6 꺼짐): 시작(개입 1), G1 묶음 "제안대로"(개입 2, #25·#26), G2 묶음 "기본값대로 승인"(개입 3, #27). 개발 PR 6개: KAN-38 #28, KAN-39 #29, KAN-36 PR 1 #30, 활동 기록 조회 API #31, KAN-37 평가 세트 #32는 D-4 자동 merge, 화면 #33은 리뷰 merge 가능까지. QA 결함 0 | `docs/sprints/sprint4-plan.md`, Confluence 1474561 |
 | 2026-12-14 15:31 | **개입 4: G5 승인**(사람 "merge해줘"). CI 4개 통과·mergeable clean·main CI 성공 재확인 뒤 PR #33 squash merge → main `10560ec`. KAN-36·42·43·44 완료, 회고 KAN-40 진행 중 | `docs/sprints/sprint4-plan.md` 기록 장 |
+| 2026-12-14 15:57 | 회고 결정: 사람 "세 개 모두 추천대로". D-9(PR 크기 기준은 테스트를 뺀 `app/` 400줄, 넘으면 spec에서 미리 나누고 못 나누면 G2에서 예외)·D-10(트랙들이 같은 화면 파일을 건드리면 화면은 마지막 PR 하나, 400줄을 넘으면 둘로 나눠 앞은 중간 PR) 채택, D-11 배포 워크플로 끄기(`GITOPS_REPO` 비우기는 사람이 repo 설정에서). 반영은 다음 스프린트 시작 때 0.8.2 | sdlc-ax-pipeline `6e1a254`, SDLC-25 메모 41, KAN-40 댓글 |
 
 ### 0-3. 할 일 (다음 세션이 이어서)
 
 1. ~~wiki 옮기기 (D-8)~~ **완료 2026-12-14**: 로컬 세션이 `docs/wiki/` 4페이지(작업 메모리, 작업 지침, 사이드바, 스프린트 3 회고)를 GitHub wiki에 push(wiki `981e09e`)하고 `docs/wiki/`를 지웠다.
-2. **스프린트 4 작업·회고 완료** (2026-12-14 10:32 시작, 클라우드 스레드, 계획서 `docs/sprints/sprint4-plan.md`). 목표 A: A-1·A-2·A-3·A-7·R-14·R-5·R-6. D-6 꺼짐. G1 승인·merge 완료(#25, #26), 에픽 KAN-42·스토리 KAN-43·44. G2 승인(spec `docs/specs/KAN-36/`, `docs/specs/KAN-42/`, PR #27). 개발 PR 6개 모두 merge: KAN-38 #28(`53b17b8`), KAN-39 #29(`b4f734e`), KAN-36 PR 1 승인 대기열 백엔드 #30(`85661fc`), 활동 기록 조회 API `GET /v1/activities` #31(`f1bad2b`), KAN-37 하네스 평가 세트 #32(`9d311f8`), 마지막 화면 PR #33(AI 고지·이용 안내, 활동 기록 보기, 승인 영역·알림 표시)은 15:31 사람 G5("merge해줘")로 `10560ec`. QA 결함 0, 사람 개입 지금까지 4번. **회고 KAN-40 완료**(회고 원본 sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle4.md`(`6837c7d`), Confluence 1802241, Notion 사본, HTML `docs/briefs/sprint4-retro.html`). **지금: 사람이 결정 후보 D-9·D-10·D-11에 답하고 Jira 스프린트 4(id 4)를 종료한다.** 채택 결정과 I-28부터 I-37까지는 다음 스프린트 시작 때 파이프라인 0.8.2로. 그다음 스프린트 5를 함께 계획한다(후보 B: A-5 리마인더 알림, A-6. C(로그인 R2, A-4 사용량 원장)는 그 뒤). 스프린트 5 계획 보고 때 D-6 사전 허락을 새로 묻는다. Jira 스프린트 id 4는 사람이 만들었다. 아래는 계획 전 메모(기록용):
+2. **스프린트 4 작업·회고 완료** (2026-12-14 10:32 시작, 클라우드 스레드, 계획서 `docs/sprints/sprint4-plan.md`). 목표 A: A-1·A-2·A-3·A-7·R-14·R-5·R-6. D-6 꺼짐. G1 승인·merge 완료(#25, #26), 에픽 KAN-42·스토리 KAN-43·44. G2 승인(spec `docs/specs/KAN-36/`, `docs/specs/KAN-42/`, PR #27). 개발 PR 6개 모두 merge: KAN-38 #28(`53b17b8`), KAN-39 #29(`b4f734e`), KAN-36 PR 1 승인 대기열 백엔드 #30(`85661fc`), 활동 기록 조회 API `GET /v1/activities` #31(`f1bad2b`), KAN-37 하네스 평가 세트 #32(`9d311f8`), 마지막 화면 PR #33(AI 고지·이용 안내, 활동 기록 보기, 승인 영역·알림 표시)은 15:31 사람 G5("merge해줘")로 `10560ec`. QA 결함 0, 사람 개입 지금까지 4번. **회고 KAN-40 완료**(회고 원본 sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle4.md`(`6837c7d`), Confluence 1802241, Notion 사본, HTML `docs/briefs/sprint4-retro.html`). 회고 결정은 15:57 사람 "세 개 모두 추천대로"로 D-9·D-10·D-11 모두 채택(D-11은 끄기). **지금: 사람이 repo 변수 `GITOPS_REPO`를 비우고(D-11) Jira 스프린트 4(id 4)를 종료한다.** 다음 스프린트 시작 때 먼저 D-9·D-10·D-11과 I-28부터 I-37까지를 파이프라인 0.8.2로 skill·gates.md에 넣고 prototype1에 복사한다. 그다음 스프린트 5를 함께 계획한다(후보 B: A-5 리마인더 알림, A-6. C(로그인 R2, A-4 사용량 원장)는 그 뒤). 스프린트 5 계획 보고 때 D-6 사전 허락을 새로 묻는다. Jira 스프린트 id 4는 사람이 만들었다. 아래는 계획 전 메모(기록용):
    - ~~시작 전에 파이프라인 0.8.1~~ **완료 2026-12-14** (I-19부터 I-27까지, 복사·카탈로그 갱신).
    - 계획 보고에서 **D-6 사전 허락**(마지막 PR도 조건 충족 시 agent merge)을 이번 스프린트에 켤지 묻는다.
    - 후보: 심화 벤치마킹 적용 후보 상위 A-1 AI 고지, A-2 활동 기록 보기, A-3 승인 대기열(+사용자 없는 턴 정책), A-4 사용량 원장, A-5 리마인더 알림 / KAN-28 리뷰 R-14(목록 요청 순번) / 하네스 다음 증분 KAN-21(H-2 승인 "묻기", 활동 기록 조회 API, KAN-23 리뷰 R-5 실패 경로 트랜잭션, R-6 적용 단계 전송 표시 소유 확인) / 분석 리포트 높음 2건 중 남은 것 확인.
@@ -47,7 +48,9 @@
 
 | 할 일 | 왜 |
 | --- | --- |
-| deploy `gitops-pr` 실패 해결 | 2026-12-13 11:11Z부터 main push마다 "Input required and not supplied: token". repo 변수 `GITOPS_REPO`는 있고 secret `GITOPS_TOKEN`이 없다. gitops repo(psk84/gitops) 쓰기 권한이 있는 fine-grained PAT를 `GITOPS_TOKEN`에 넣거나, 배포를 안 쓰면 `GITOPS_REPO`를 비운다(`docs/deploy.md`). agent는 repo 설정을 바꾸지 않는다 |
+| **`GITOPS_REPO` 비우기(D-11)** | 회고 결정 D-11(2026-12-14 15:57 "세 개 모두 추천대로")로 배포 워크플로 `gitops-pr`를 끈다. 2026-12-13 11:11Z부터 main push마다 "Input required and not supplied: token"으로 실패했다(secret `GITOPS_TOKEN` 없음). repo 설정 › Variables에서 `GITOPS_REPO`를 비우면 `gitops-pr`가 건너뛴다(`docs/deploy.md`). 비운 뒤 다음 main push에서 deploy 워크플로가 실패하지 않는지 본다. agent는 repo 설정을 바꾸지 않는다 |
+| Jira 스프린트 4(id 4) 종료 | 작업과 회고 KAN-40이 모두 끝났다. 스프린트 종료는 사람 |
+| (나중에) `GITOPS_TOKEN` 넣고 다시 켜기 | 실제 배포를 확인하는 스프린트에서 gitops repo(psk84/gitops) 쓰기 권한이 있는 fine-grained PAT를 secret `GITOPS_TOKEN`에 넣고 `GITOPS_REPO`를 다시 채운다(D-11). 그 전에는 하지 않아도 된다 |
 | GitHub Copilot 질문에 답 | Copilot Pro/Pro+ 구독이 있는지. 있으면 1단계 코드 리뷰 보조, 2단계 coding agent 시험을 제안했다 |
 | 채팅에 붙여 넣었던 API 키 교체 | 보안. 새 키는 로컬 `.env`에만 |
 | Confluence 폐기 페이지 851992, 852019, 786434 삭제 | 지난 쿠폰 문서. agent는 페이지를 지우지 않는다 |
@@ -64,6 +67,8 @@
 | 스프린트 4 G2 묶음 | **정함** 2026-12-14 "기본값대로 승인" (W-n·SQ-n 기본값, `AC7-3` 변경) |
 | 결과 보고서(HTML)를 스프린트마다 표준 산출물로 | 스프린트 3은 회고를 HTML 브리핑으로 냈다. 표준으로 할지 다음 회고 때 묻는다(SDLC-25 메모 32) |
 | Copilot 활용 | 사람 답(0-4)에 따라 |
+| 스프린트 4 회고 결정 D-9·D-10·D-11 | **정함** 2026-12-14 15:57 "세 개 모두 추천대로": D-9·D-10 채택, D-11 끄기(`GITOPS_REPO` 비우기는 사람). 다음 스프린트 시작 때 0.8.2로 |
+| D-6 사전 허락 (스프린트 5) | 스프린트 5 계획 보고 때 새로 묻는다 |
 | 분석 리포트 높음 2건 이슈화 | KAN-23 H-11(루프 구조)로 일부 해소. 남은 것이 있는지 스프린트 4 계획 때 확인 |
 
 ### 0-6. 작업 방식 (스프린트 3에서 쓰던 그대로)
@@ -125,7 +130,7 @@
 | 원본 문서 | 이 repo `docs/` (planning, specs, design, qa, review, sprints, briefs, perf) |
 | 서비스 사본 | Confluence prototype1 폴더 852015 + Notion prototype1 (같은 내용 전체, 맨 위에 원본 링크) |
 | 진행 | 각 Jira 이슈 댓글 (Gate 결정, 자동 통과, PR) |
-| 파이프라인 교훈 | Jira SDLC-25 메모, **다음 번호 38** |
+| 파이프라인 교훈 | Jira SDLC-25 메모, **다음 번호 42** |
 | 작업 메모리 | GitHub wiki [작업 메모리] |
 | 회고 | sdlc-ax-pipeline `docs/retros/` + Confluence SDLC 자동화 폴더(65869) + Notion SDLC AX |
 

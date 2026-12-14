@@ -115,3 +115,4 @@ KAN-36·37·38의 상위는 하네스 에픽 KAN-21. A-1·A-2의 기능 에픽�
 | 15:31 | **개입 4: G5 승인** | 사람 "merge해줘". PR #33 → `10560ec` squash merge (CI 4개 통과·mergeable clean·main CI 성공 재확인, deploy 실패는 알려진 문제). KAN-36·42·43·44 완료 |
 | 15:31 뒤 | 회고 | 개발 PR 6개 모두 merge, 스프린트 전체 QA 결함 0, 사람 개입 지금까지 4번(목표 5번 안팎). 회고 KAN-40 진행 중으로 옮기고 시작. Jira 스프린트 4 종료는 사람이 한다 |
 | 15:46 | 회고 완료 | KAN-40 완료. 경과 5시간, PR 9개, 사람 개입 4번(목표 5번 안팎), QA 결함 0, 세션 교체 0. 문제 P1부터 P12까지, 개선 I-28부터 I-37까지(다음 스프린트 시작 때 0.8.2), 사람 결정 후보 D-9(PR 크기 기준), D-10(화면 파일이 겹치면 화면 PR 하나로), D-11(배포 워크플로 끄기·켜기). 회고 원본 sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle4.md`(`6837c7d`), Confluence 1802241, Notion 사본, HTML `docs/briefs/sprint4-retro.html`. SDLC-25 메모 39·40. GitHub wiki push는 403이라 `docs/wiki/스프린트-4-회고.md` 사본(D-8). Jira 스프린트 4 종료는 사람 |
+| 15:57 | **회고 결정** | 사람 "세 개 모두 추천대로": D-9·D-10 채택, D-11 배포 끄기(GITOPS_REPO 비우기는 사람). 다음 스프린트 시작 때 0.8.2 |
