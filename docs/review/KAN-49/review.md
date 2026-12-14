@@ -106,7 +106,7 @@ POL-17(새 로그 없음, 제목·시각을 남기지 않음), POL-18(저장 UTC
 
 ### 1. 결론
 
-**merge 가능.** spec 6장(확인 한 번, 늦은 알림·놓침, 대화 고르기, 문장, 확인 작업, 경합), 9.2(`ReminderRepository`·`DueReminder`·`SendLeaseRepository.active`), 11장(`REMINDER_CHECK_INTERVAL_SECONDS`), 12장 로그대로다. 리드의 G2 위임 결정(계획서 07:52 행, spec 6.6 마지막 행, 17.1 SQ-1)은 코드와 테스트에 맞게 들어갔고, 리뷰가 실제 PostgreSQL 16(READ COMMITTED)에서 두 세션으로 다시 확인했다(아래 "운영 PostgreSQL 경합"). 주요 1건(R-1: 로컬 확인 스크립트의 메모리 SQLite 앱에서 확인 작업 스레드가 요청과 연결 하나를 같이 써 요청이 500이 될 수 있음)과 경미 1건(R-2: spec 15장 분할 표에 3c가 없음)은 이 PR에서 고쳤다. 차단 0, 사람 결정 항목 없음. 크기 348줄(400 안, 5.3을 3c로 나눈 뒤). D-4 중간 PR 조건을 채운다(merge는 리드).
+**merge 가능.** spec 6장(확인 한 번, 늦은 알림·놓침, 대화 고르기, 문장, 확인 작업, 경합), 9.2(`ReminderRepository`·`DueReminder`·`SendLeaseRepository.active`), 11장(`REMINDER_CHECK_INTERVAL_SECONDS`), 12장 로그대로다. 리드의 G2 위임 결정(계획서 07:52 행, spec 6.6 마지막 행, 17.1 SQ-1)은 코드와 테스트에 맞게 들어갔고, 리뷰가 실제 PostgreSQL 16(READ COMMITTED)에서 두 세션으로 다시 확인했다(아래 "운영 PostgreSQL 경합"). 주요 1건(R-1: 로컬 확인 스크립트의 메모리 SQLite 앱에서 확인 작업 스레드가 요청과 연결 하나를 같이 써 요청이 500이 될 수 있음)과 경미 2건(R-2: spec 15장 분할 표에 3c가 없음, R-4: 리뷰 커밋 CI에서 흔들린 기존 화면 테스트)은 이 PR에서 고쳤다. 차단 0, 사람 결정 항목 없음. 크기 348줄(400 안, 5.3을 3c로 나눈 뒤). D-4 중간 PR 조건을 채운다(merge는 리드).
 
 **Dev 해석으로 spec을 고친 수: 0.** 이 PR의 spec 변경은 리드의 G2 위임 결정 1건(6.6 행, 17.1 SQ-1, 변경 이력)과 리뷰 정리 1건(R-2, 15장 분할 표에 3c)이다. Dev가 혼자 spec을 고친 것은 없다. `RunResult.sent`가 늦은 알림을 포함하는 것은 6.1 결과 칸 이름과 14장 "합계 `sent == 1`"에 맞춘 읽기라 spec을 고치지 않았다.
 
@@ -117,6 +117,7 @@ POL-17(새 로그 없음, 제목·시각을 남기지 않음), POL-18(저장 UTC
 | R-1 | 주요 | `scripts/check_llm.py` `build_app`, `app/main.py` `_lifespan` | spec 6.5(간격 > 0이면 lifespan이 시작), 11장 기본 15, `docs/HANDOFF.md` 4-1(사람이 로컬에서 돌리는 확인 스크립트) | 확인 스크립트는 `.env`를 읽어 메모리 SQLite(`StaticPool`, 연결 하나)로 앱을 만들고 `with TestClient(app)`로 연다. 이제 lifespan이 확인 작업 스레드를 시작하므로(`.env.example`을 복사한 `.env`는 15초) 작업 스레드의 `BEGIN`·롤백이 요청 스레드와 같은 연결에서 섞인다. 리뷰 재현(메모리 SQLite, 간격 0.001초, `POST /v1/conversations` 300번): 요청 4번이 500 `INTERNAL_ERROR`(`OperationalError`), 작업 오류 55번. 15초 간격이면 드물지만 시작 직후 첫 확인과 첫 요청이 겹치고, 사람이 실제 모델 비용을 들여 돌리는 확인이 까닭 없이 실패할 수 있다. Dev도 같은 오류를 테스트에서 만나 파일 SQLite로 옮겼다(PR 본문) | 고침 `12a24e1`: 스크립트의 기본 설정에 `reminder_check_interval_seconds=0`(스크립트는 알림을 쓰지 않음). 테스트 `tests/unit/test_check_llm.py::test_default_app_turns_reminder_job_off`(환경 변수가 15여도 0, `TestClient`를 열어도 `reminder-job` 스레드 없음). 고치기 전 실패 확인. spec 6.5는 그대로(서버는 간격 > 0이면 시작) |
 | R-2 | 경미 | `docs/specs/KAN-47/spec.md` 15장 | D-9, I-29, 15장 커밋 단위 | 3b가 5.3을 크기로 나눴는데 15장 표는 3b에 5.3과 `AC21-1`(다가오는 알림)을 두고 있었고, 화면 6b의 선행 PR도 "3b"였다(KAN-48 spec 18.1 6b 행 "PR 3b(`/v1/reminders`)"). 다음 PR과 6b merge 순서를 잘못 읽을 수 있다 | 고침(리뷰 문서 커밋): 15장 표에 "2-1 PR 3c" 행(5.3, `AC21-1`·`AC21-4`·`AC21-5`의 `GET /v1/reminders` 확인), 3b 행에서 5.3을 빼고 "3c로 나눔", "이후" 행에 3c와 KAN-48 18.1 읽는 법, 커밋 단위 줄, 변경 이력 "Review 정리(R-2)". KAN-48 spec은 PR 6a가 같은 파일을 고치는 중이라 건드리지 않았다(G5 보고에 적음) |
 | R-3 | 제안 | `app/application/reminder_service.py` `_conversation` | spec 6.3-3, SQ-3(파드마다 확인 작업) | 운영 PostgreSQL에서 파드 둘이 **같은 사용자의 다른 알림** 둘을 동시에 보내고 그 사용자에게 대화가 없으면, 두 트랜잭션이 각각 "새 대화"를 만들 수 있다(같은 알림은 `claim`이 막는다). 메시지 seq 충돌은 같은 대화일 때만 생기고 `SeqConflictError` 다시 하기가 받는다. 알림은 한 번씩만 가므로 POL-51은 지킨다. spec이 정하지 않은 드문 경우라 고치지 않음 | 기록만 |
+| R-4 | 경미 | `tests/ui/test_ac20_design.py::test_ac20_5_narrow_everything_works` | 체크리스트 7번(push마다 CI 확인, 실패하면 고침) | 보고서 커밋 `5c99c25`(문서만)의 CI `ui`에서 이 기존 화면 테스트(KAN-48 5c)가 `once.bounding_box()`가 `None`이라 실패했다(206 passed, 1 failed). 바로 앞 커밋 `ac7dfbe`에서는 통과. 승인 버튼이 그려지기 전에 크기를 재는 시각 경합이고, 이 PR은 화면을 바꾸지 않으며 화면 테스트에서 확인 작업은 꺼져 있다 | 고침: 재기 전에 `expect(once).to_be_visible()`(기다림만 더함, 단언은 그대로). 같은 파일을 고치는 PR 6a의 변경 구간(뒤쪽 추가)과 겹치지 않는다 |
 
 ### 3. 문서 대조표
 
@@ -187,7 +188,7 @@ POL-16(알림 메시지는 `role = notice`라 하루 한도에 세지 않음, QA
 
 ### 6. G5 보고
 
-- 결론: merge 가능. 고친 지적 2(R-1 주요, R-2 경미), 남은 지적 0(R-3 제안 기록만), 사람 결정 없음.
+- 결론: merge 가능. 고친 지적 3(R-1 주요, R-2·R-4 경미), 남은 지적 0(R-3 제안 기록만), 사람 결정 없음.
 - merge: 중간 PR(D-4), 리드가 squash merge. 제목 `KAN-49: Reminder sending and check job (PR 3b) (#46)`.
 - merge 뒤: PR 3c(5.3 `GET /v1/reminders`, Dev가 로컬 패치로 둔 `overview`·`since` 해석·`ReminderOut`·라우터)를 main에서 시작. Jira KAN-49는 3c까지 열어 둔다. 상한 51개 경합 후속 티켓 여부(리드).
 
@@ -197,7 +198,9 @@ POL-16(알림 메시지는 `role = notice`라 하루 한도에 세지 않음, QA
 | --- | --- |
 | PR | https://github.com/psk84/sdlc-prototype1/pull/46 |
 | 리뷰 전 CI (QA 커밋 `5fe63e8`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49419779575 (`test`, `ui`, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49419779501 (`build` success) |
-| 리뷰 커밋 CI (`ac7dfbe`, R-1·R-2·보고서) | https://github.com/psk84/sdlc-prototype1/actions/runs/49422358723 (`test` 1495 passed·3 skipped, 커버리지 99%(`reminder_service.py` 98%, `reminder_job.py` 100%), perf 1 passed, `ui` 207 passed, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49422358713 (`build` success). 이 줄을 더한 커밋의 CI도 다시 확인 |
+| 리뷰 커밋 CI (`ac7dfbe`, R-1·R-2·보고서) | https://github.com/psk84/sdlc-prototype1/actions/runs/49422358723 (`test` 1495 passed·3 skipped, 커버리지 99%(`reminder_service.py` 98%, `reminder_job.py` 100%), perf 1 passed, `ui` 207 passed, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49422358713 (`build` success). |
+| 보고서 커밋 CI (`5c99c25`, 문서만) | https://github.com/psk84/sdlc-prototype1/actions/runs/49423082930: `test` 1495 passed·3 skipped, `allure-report` success, `ui` **1 failed**·206 passed(R-4, 기존 테스트의 시각 경합). 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49423082941 (`build` success). 리뷰 권한으로 다시 돌릴 수 없어 R-4를 고쳐 push |
+| 마지막 커밋 CI | G5 보고(리드에게 보내는 마지막 메시지)에 적는다 |
 | 테스트 리포트 | 위 실행의 artifact `allure-report`(14일), PR 요약 댓글. `AC21` → KAN-49 |
 
 로컬 실행(리뷰 수정 커밋 `12a24e1` 위): `uv run pytest -q -m "not ui and not perf"` → **1495 passed, 3 skipped**, 208 deselected(QA 시점 1494 + 리뷰 1). PR head `5fe63e8`에서 리뷰 전 같은 명령은 1494 passed, 3 skipped. `ruff check`·`ruff format --check` 통과.
