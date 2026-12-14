@@ -153,5 +153,5 @@ uv run ruff check . && uv run ruff format --check .                       # 통�
 | 무엇 | 위치 |
 | --- | --- |
 | PR | https://github.com/psk84/sdlc-prototype1/pull/39 |
-| CI (QA 커밋) | (push 뒤 기록) |
+| CI (QA 커밋 `133c169`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49343081108 (`test`, `ui`, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49343081353 (`build` success). 이 줄을 더한 보고서 커밋에서도 CI를 다시 확인 |
 | Allure | 위 실행의 artifact `allure-report`, `AC18` → KAN-46 링크(`tests/allure_support.py`) |
