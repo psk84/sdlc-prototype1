@@ -79,8 +79,16 @@ class TodoRow(Base):
     completed_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
     # 반복 규칙 (KAN-28 spec 7장, 0004_todo_repeat_rule): NULL, "DAILY", "WEEKLY:MON,THU"
     repeat_rule: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # 알림 칸 (KAN-47 spec 9.1, 0007_todo_reminder). 대화 FK 없음(KAN-23 W-7)
+    remind_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    reminder_state: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    reminder_conversation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    reminder_fired_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
 
-    __table_args__ = (Index("ix_todos_user_status_created", "user_id", "status", "created_at"),)
+    __table_args__ = (
+        Index("ix_todos_user_status_created", "user_id", "status", "created_at"),
+        Index("ix_todos_reminder_due", "reminder_state", "remind_at"),
+    )
 
 
 class SendLeaseRow(Base):

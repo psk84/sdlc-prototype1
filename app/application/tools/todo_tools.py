@@ -16,6 +16,7 @@ from app.application.harness.registry import (
     ToolDefinition,
     ToolResult,
 )
+from app.application.time_utils import KST
 from app.application.todo_service import UNSET, TodoService, parse_status
 from app.domain.models import Repeat, Todo
 
@@ -34,6 +35,18 @@ _REPEAT_SCHEMA: dict[str, Any] = {
     },
     "required": ["kind"],
 }
+
+# 알림 인자 (KAN-47 spec 4.1). 검사는 reminder_rules가 한다(레지스트리는 스키마를 검사하지 않는다).
+_REMIND_AT_TEXT = "한국 시간이면 2026-12-15T09:00:00+09:00처럼 +09:00을 붙인다"
+_REMIND_IN_SCHEMA: dict[str, Any] = {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 525600,
+    "description": (
+        "지금부터 몇 분 뒤에 알릴지. '30분 뒤'처럼 말하면 이것을 쓴다. remind_at과 함께 쓰지 않는다"
+    ),
+}
+_REMINDER_TEXT = " 알림 시각을 정하거나 끌 수 있다."
 
 _TODO_ID_INPUT: dict[str, Any] = {
     "type": "object",
@@ -58,6 +71,9 @@ def todo_to_dict(todo: Todo) -> dict[str, Any]:
         "created_at": todo.created_at.isoformat(),
         "completed_at": todo.completed_at.isoformat() if todo.completed_at else None,
         "repeat": repeat_to_dict(todo.repeat),
+        # 알림 (KAN-47 spec 4.2): 한국 시간 ISO. 대화 id·보낸 시각은 넣지 않는다
+        "remind_at": todo.remind_at.astimezone(KST).isoformat() if todo.remind_at else None,
+        "reminder_state": todo.reminder_state.value if todo.reminder_state else None,
     }
 
 
@@ -98,7 +114,14 @@ def definitions(
 
     def add_todo(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
         todo = todos.add(
-            ctx.uow, ctx.user_id, args.get("title"), args.get("due_date"), args.get("repeat")
+            ctx.uow,
+            ctx.user_id,
+            args.get("title"),
+            args.get("due_date"),
+            args.get("repeat"),
+            remind_at=args.get("remind_at"),
+            remind_in_minutes=args.get("remind_in_minutes"),
+            reminder_conversation_id=ctx.conversation_id,
         )
         return {"todo": todo_to_dict(todo)}
 
@@ -116,7 +139,8 @@ def definitions(
 
     def update_todo(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
         # 키가 있으면 값이 null이어도 넘긴다
-        # (due_date: null = 기한 지우기, repeat: null = 반복 끄기).
+        # (due_date: null = 기한 지우기, repeat: null = 반복 끄기, remind_at: null = 알림 끄기).
+        # remind_in_minutes: null은 보내지 않은 것으로 본다(서비스가 거른다).
         todo = todos.update(
             ctx.uow,
             ctx.user_id,
@@ -124,6 +148,9 @@ def definitions(
             title=args.get("title", UNSET),
             due_date=args.get("due_date", UNSET),
             repeat=args.get("repeat", UNSET),
+            remind_at=args.get("remind_at", UNSET),
+            remind_in_minutes=args.get("remind_in_minutes", UNSET),
+            reminder_conversation_id=ctx.conversation_id,
         )
         return {"todo": todo_to_dict(todo)}
 
@@ -152,6 +179,7 @@ def definitions(
             description=(
                 "사용자의 할 일을 하나 추가한다. 되풀이되는 일이면 repeat를 넣는다. "
                 "반복 할 일은 마감일이 없으면 규칙에 맞는 가장 가까운 날로 정해진다."
+                + _REMINDER_TEXT
             ),
             input_schema={
                 "type": "object",
@@ -165,6 +193,11 @@ def definitions(
                         **_REPEAT_SCHEMA,
                         "description": "반복 규칙. 매일은 DAILY, 매주 요일은 WEEKLY와 weekdays",
                     },
+                    "remind_at": {
+                        "type": "string",
+                        "description": f"알림 시각. {_REMIND_AT_TEXT}. 없으면 생략",
+                    },
+                    "remind_in_minutes": _REMIND_IN_SCHEMA,
                 },
                 "required": ["title"],
             },
@@ -206,6 +239,7 @@ def definitions(
                 "할 일의 제목, 마감일, 반복을 바꾼다. 바꿀 것만 넣는다. "
                 "마감일을 없애려면 due_date에 null을 넣는다. "
                 "반복을 그만하려면 repeat에 null을 넣는다. 완료 처리는 complete_todo로 한다."
+                + _REMINDER_TEXT
             ),
             input_schema={
                 "type": "object",
@@ -220,6 +254,11 @@ def definitions(
                         "anyOf": [_REPEAT_SCHEMA, {"type": "null"}],
                         "description": "새 반복 규칙. 반복을 그만하려면 null",
                     },
+                    "remind_at": {
+                        "type": ["string", "null"],
+                        "description": "새 알림 시각(형식은 위와 같음). 알림을 끄려면 null",
+                    },
+                    "remind_in_minutes": _REMIND_IN_SCHEMA,
                 },
                 "required": ["todo_id"],
             },

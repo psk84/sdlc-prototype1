@@ -29,6 +29,9 @@ def test_patch_title_and_clear_due(client, container):
         "created_at",
         "completed_at",
         "repeat",
+        # 기대 바뀜: 알림 칸 2개 (KAN-47 spec 5.1·14.1)
+        "remind_at",
+        "reminder_state",
     }
     r = client.patch(f"/v1/todos/{todo.id}", headers=headers(), json={"due_date": None})
     assert r.status_code == 200

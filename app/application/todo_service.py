@@ -1,17 +1,24 @@
-"""할 일 추가, 조회, 완료 (KAN-7, KAN-8), 수정·삭제 (KAN-13), 반복 (KAN-28 spec 3.3)."""
+"""할 일 추가, 조회, 완료 (KAN-7, KAN-8), 수정·삭제 (KAN-13), 반복 (KAN-28 spec 3.3),
+알림 시각 (KAN-47 spec 3장, POL-50·52)."""
 
 from __future__ import annotations
 
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
 from app.application.ids import new_id
 from app.application.ports import Clock, UnitOfWork
+from app.application.reminder_rules import (
+    ReminderRuleError,
+    both_given,
+    carried_remind_at,
+    parse_remind_at,
+)
 from app.application.time_utils import kst_today
 from app.domain.errors import InvalidRequestError, TodoNotFoundError
-from app.domain.models import TODO_TITLE_MAX, Repeat, Todo, TodoStatus
+from app.domain.models import TODO_TITLE_MAX, ReminderState, Repeat, Todo, TodoStatus
 from app.domain.repeat import RepeatError, first_on_or_after, matches, next_due, parse_repeat
 
 # date.fromisoformat은 20261213, 2026-W50-1 같은 형식도 받으므로
@@ -46,6 +53,22 @@ def _repeat_needs_due() -> TodoValidationError:
 
 def _repeat_on_done() -> TodoValidationError:
     return TodoValidationError("REPEAT_ON_DONE", "완료한 할 일의 반복은 바꿀 수 없어요.")
+
+
+def _reminder_on_done() -> TodoValidationError:
+    return TodoValidationError("REMINDER_ON_DONE", "완료한 할 일에는 알림을 정할 수 없어요.")
+
+
+def _rule_error(exc: ReminderRuleError) -> TodoValidationError:
+    return TodoValidationError(exc.tool_code, exc.message)
+
+
+def _set_reminder(todo: Todo, at: datetime | None, conversation_id: str | None) -> None:
+    """알림 칸 4개를 한 덩어리로 바꾼다 (spec 3.2). at이 None이면 끄기(W-10)."""
+    todo.remind_at = at
+    todo.reminder_state = ReminderState.SCHEDULED if at is not None else None
+    todo.reminder_conversation_id = conversation_id if at is not None else None
+    todo.reminder_fired_at = None
 
 
 @dataclass(frozen=True)
@@ -99,8 +122,9 @@ def _parse_repeat(value: object) -> Repeat | None:
 class TodoService:
     """UnitOfWork 안에서 동작한다. 메시지 전송과 같은 트랜잭션을 쓰기 위해서다."""
 
-    def __init__(self, clock: Clock) -> None:
+    def __init__(self, clock: Clock, reminder_pending_max: int = 50) -> None:
         self._clock = clock
+        self._pending_max = reminder_pending_max  # REMINDER_PENDING_MAX (spec 3.4)
 
     @property
     def clock(self) -> Clock:
@@ -109,6 +133,32 @@ class TodoService:
     def _today(self) -> date:
         return kst_today(self._clock.now())
 
+    def _remind_at(self, remind_at: object, remind_in_minutes: object) -> datetime:
+        try:
+            return parse_remind_at(self._clock.now(), remind_at, remind_in_minutes)
+        except ReminderRuleError as exc:
+            raise _rule_error(exc) from exc
+
+    def _pending_full(self, uow: UnitOfWork, user_id: str, todo_id: str) -> bool:
+        """이 할 일을 뺀 보내기 전(SCHEDULED) 알림이 상한 이상인가 (spec 3.4).
+
+        StagedTodos 위에서도 같은 코드다(새 SQL 없음).
+        """
+        pending = sum(
+            1
+            for t in uow.todos.list(user_id, TodoStatus.OPEN)
+            if t.reminder_state is ReminderState.SCHEDULED and t.id != todo_id
+        )
+        return pending >= self._pending_max
+
+    def _check_pending(self, uow: UnitOfWork, user_id: str, todo_id: str) -> None:
+        if self._pending_full(uow, user_id, todo_id):
+            raise TodoValidationError(
+                "REMINDER_LIMIT",
+                f"보내기 전 알림이 {self._pending_max}개라 더 정할 수 없어요. "
+                "먼저 다른 알림을 꺼 주세요.",
+            )
+
     def add(
         self,
         uow: UnitOfWork,
@@ -116,8 +166,13 @@ class TodoService:
         title: object,
         due_date: object,
         repeat: object = None,
+        *,
+        remind_at: object = None,
+        remind_in_minutes: object = None,
+        reminder_conversation_id: str | None = None,
     ) -> Todo:
-        """검증 순서: 제목 → 기한 형식 → 반복 규칙 → 기한·규칙 맞춤 (spec 3.3, POL-33)."""
+        """검증 순서: 제목 → 기한 형식 → 반복 규칙 → 기한·규칙 맞춤 → 알림 시각 → 알림 상한
+        (KAN-28 spec 3.3, POL-33, KAN-47 spec 3.6)."""
         clean_title = _parse_title(title)
         due = _parse_due(due_date)
         rule = _parse_repeat(repeat)
@@ -126,6 +181,9 @@ class TodoService:
                 due = first_on_or_after(rule, self._today())
             elif not matches(rule, due):
                 raise _due_not_in_repeat()
+        at = None
+        if remind_at is not None or remind_in_minutes is not None:
+            at = self._remind_at(remind_at, remind_in_minutes)
         todo = Todo(
             id=new_id(),
             user_id=user_id,
@@ -135,6 +193,9 @@ class TodoService:
             created_at=self._clock.now(),
             repeat=rule,
         )
+        if at is not None:
+            self._check_pending(uow, user_id, todo.id)
+            _set_reminder(todo, at, reminder_conversation_id)
         uow.todos.add(todo)
         return todo
 
@@ -150,6 +211,8 @@ class TodoService:
         now = self._clock.now()
         todo.status = TodoStatus.DONE
         todo.completed_at = now
+        if todo.reminder_state is ReminderState.SCHEDULED:
+            todo.reminder_state = ReminderState.CANCELLED  # remind_at은 그대로 (POL-52)
         uow.todos.save(todo)
         if todo.repeat is None:
             return CompleteResult(todo)
@@ -168,8 +231,21 @@ class TodoService:
             created_at=now,
             repeat=todo.repeat,
         )
+        self._carry_reminder(uow, todo, upcoming)
         uow.todos.add(upcoming)
         return CompleteResult(todo, upcoming)
+
+    def _carry_reminder(self, uow: UnitOfWork, done: Todo, upcoming: Todo) -> None:
+        """완료한 회차의 알림 간격을 다음 회차로 잇는다 (spec 3.5, AC21-6).
+
+        완료한 회차가 SENT·MISSED여도 잇는다. 새 시각이 지났거나 상한이 차면 알림 없음(W-5).
+        """
+        if done.remind_at is None or done.due_date is None or upcoming.due_date is None:
+            return
+        at = carried_remind_at(done.remind_at, done.due_date, upcoming.due_date)
+        if at <= self._clock.now() or self._pending_full(uow, upcoming.user_id, upcoming.id):
+            return
+        _set_reminder(upcoming, at, done.reminder_conversation_id)
 
     def update(
         self,
@@ -179,19 +255,39 @@ class TodoService:
         title: object = UNSET,
         due_date: object = UNSET,
         repeat: object = UNSET,
+        remind_at: object = UNSET,
+        remind_in_minutes: object = UNSET,
+        reminder_conversation_id: str | None = None,
     ) -> Todo:
-        """제목·기한·반복을 바꾼다 (POL-25, POL-35, KAN-28 spec 3.3).
+        """제목·기한·반복·알림을 바꾼다 (POL-25, POL-35, POL-50, KAN-28 spec 3.3, KAN-47 3.6).
 
         형식 검증이 찾기보다 먼저고(KAN-13 spec 4.2), 할 일 상태가 필요한 검사만 찾기 뒤에 둔다.
+        `remind_at=None`은 알림 끄기, `remind_in_minutes=None`은 보내지 않은 것과 같다.
         """
-        if title is UNSET and due_date is UNSET and repeat is UNSET:
+        if remind_in_minutes is None:
+            remind_in_minutes = UNSET
+        reminder_sent = remind_at is not UNSET or remind_in_minutes is not UNSET
+        if title is UNSET and due_date is UNSET and repeat is UNSET and not reminder_sent:
             raise TodoValidationError("NO_CHANGES", "바꿀 내용이 없어요.")
         new_title = _parse_title(title) if title is not UNSET else None
         new_due = _parse_due(due_date) if due_date is not UNSET else None
         new_rule = _parse_repeat(repeat) if repeat is not UNSET else None
+        if remind_at is not UNSET and remind_in_minutes is not UNSET:
+            raise _rule_error(both_given())  # remind_at null(끄기)과 몇 분 뒤를 함께 줘도
+        setting = reminder_sent and remind_at is not None
+        new_at: datetime | None = None
+        if setting:
+            new_at = self._remind_at(
+                None if remind_at is UNSET else remind_at,
+                None if remind_in_minutes is UNSET else remind_in_minutes,
+            )
         todo = self._find(uow, user_id, todo_id)
         if repeat is not UNSET and todo.status is TodoStatus.DONE:
             raise _repeat_on_done()  # SQ-1
+        if setting:
+            if todo.status is TodoStatus.DONE:
+                raise _reminder_on_done()  # W-4. 끄기는 된다
+            self._check_pending(uow, user_id, todo.id)
         rule = new_rule if repeat is not UNSET else todo.repeat
         due = new_due if due_date is not UNSET else todo.due_date
         if rule is not None:
@@ -207,6 +303,8 @@ class TodoService:
             todo.title = new_title
         todo.due_date = due
         todo.repeat = rule
+        if reminder_sent:  # 알림은 마지막. 넷을 한 덩어리로 (spec 3.2, SQ-1)
+            _set_reminder(todo, new_at, reminder_conversation_id)
         uow.todos.save(todo)
         return todo
 

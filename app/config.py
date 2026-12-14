@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     # 승인 요청 만료 시간과 사용자별 대기 상한 (KAN-36 spec 9장, POL-43)
     approval_ttl_hours: int = Field(default=24, ge=1)
     approval_pending_max: int = Field(default=20, ge=1)
+    # 사용자별 보내기 전 알림 상한 (KAN-47 spec 11장, POL-50)
+    reminder_pending_max: int = Field(default=50, ge=1)
 
     @field_validator("llm_effort", "llm_refusal_fallback", mode="before")
     @classmethod
