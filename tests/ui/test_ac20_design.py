@@ -27,6 +27,7 @@ from tests.ui.kan42_helpers import (
     seed_activities,
     seed_todo,
     send_via_api,
+    wait_until,
 )
 
 pytestmark = pytest.mark.ui
@@ -163,6 +164,49 @@ def test_user_change_returns_to_chat_view(page: Page, live_server):
     page.get_by_role("button", name="시작하기", exact=True).click()
     expect(page.locator("#user-id-label")).to_have_text("bob")
     _expect_selected(page, "tab-chat")
+
+
+def test_records_view_after_user_change_never_shows_previous_users_rows(page: Page, live_server):
+    """리뷰 R-3 (W-4, 4.3 "첫 응답 전", I-30 (라)).
+
+    이전 사용자의 기록 행은 숨은 보기에 남아도, 새 사용자가 "알림과 기록"에 들어가는 순간
+    (같은 작업 안, 그리기 전) 비워지고 응답 전에도 보이지 않는다.
+    """
+    seed_activities(live_server, 2, target_title="앨리스 기록")
+    open_with_stored_id(page, live_server.url)
+    show_view(page, "알림과 기록")
+    rows = page.locator("#activity-section li.activity-row")
+    expect(rows).to_have_count(2)
+
+    held = []
+    page.route(ACTIVITIES_URL, lambda route: held.append(route))
+    page.get_by_role("button", name="ID 바꾸기", exact=True).click()
+    page.get_by_label("사용자 ID", exact=True).fill("bob")
+    page.get_by_role("button", name="시작하기", exact=True).click()
+    expect(page.locator("#user-id-label")).to_have_text("bob")
+    _expect_selected(page, "tab-chat")
+
+    # 탭 클릭의 처리기는 모두 한 작업 안에서 돈다. 클릭이 끝난 바로 그때(브라우저가 그리기 전)
+    # 보기는 보이고 행은 0개, 빈 글자는 숨김(첫 응답 전)이어야 한다.
+    entered = page.evaluate(
+        """() => {
+            document.getElementById("tab-records").click();
+            return {
+                hidden: document.getElementById("view-records").hidden,
+                rows: document.querySelectorAll("#activity-list li.activity-row").length,
+                emptyHidden: document.getElementById("activity-empty").hidden,
+            };
+        }"""
+    )
+    assert entered == {"hidden": False, "rows": 0, "emptyHidden": True}
+    wait_until(lambda: len(held) == 1, page, what="bob 활동 기록 요청")
+    assert held[0].request.headers.get("x-user-id") == "bob"
+    expect(rows).to_have_count(0)
+    expect(page.get_by_text("앨리스 기록")).to_have_count(0)
+
+    held[0].continue_()
+    expect(page.locator("[data-testid=activity-empty]")).to_be_visible()
+    expect(rows).to_have_count(0)
 
 
 # ---- AC20-6: 고지는 보기 바깥 상단 바에 있어 모든 보기에서 보인다 (5c 몫: 보기 셋) ----
