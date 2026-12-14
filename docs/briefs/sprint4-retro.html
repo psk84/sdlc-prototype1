@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스프린트 4 회고</title>
+<meta name="claude:search" content="AI 비서 프로토타입의 스프린트 4 회고 브리핑. 트랙별로 거를 수 있는 진행 시간표, 지표를 바꿔 보는 막대 비교, PR 크기 예상과 실제 비교, 문제를 누르면 이어지는 개선이 표시되는 목록, 결정을 고르면 답장 문장이 만들어지는 칸, 체크할 수 있는 확인 목록이 있다. 스프린트 회고, 레트로스펙티브 보고서.">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mute:light-dark(#555c66,#a3abb6);
+--line:light-dark(#d9dde3,#2a303a);--soft:light-dark(#f4f6f9,#161b22);
+--red:#e6261f;--blue:light-dark(#0a5cff,#4d8bff);--amber:#d99a00;--green:light-dark(#00a05a,#2cc47e);--purple:light-dark(#7a3cff,#a37bff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.alt{background:var(--soft)}
+.in{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,48px);line-height:1.1;margin:0 0 12px;font-weight:800;letter-spacing:-.01em}
+h2{font-size:clamp(22px,2.6vw,30px);line-height:1.2;margin:0 0 8px;font-weight:800}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:72ch}
+.lede{font-size:18px;color:var(--mute)}
+.sub{color:var(--mute);margin-bottom:20px}
+nav{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;align-items:center}
+nav a{color:var(--ink);text-decoration:none;padding:7px 12px;border-radius:999px;font-size:14px;font-weight:600}
+nav a:hover,nav a:focus-visible{background:var(--soft);outline:2px solid var(--blue)}
+html{scroll-padding-top:60px}
+code{font-size:.92em;background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+button{font:inherit;cursor:pointer;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600}
+button:hover,button:focus-visible{outline:2px solid var(--blue)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0}
+@media(max-width:800px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg)}
+.kpi b{display:block;font-size:clamp(28px,3.4vw,40px);line-height:1.05;font-weight:800}
+.kpi span{font-size:14px;color:var(--mute)}
+.kpi.good b{color:var(--green)}.kpi.warn b{color:var(--amber)}
+.callout{border-left:6px solid var(--blue);padding:12px 16px;background:var(--soft);border-radius:0 8px 8px 0;margin:14px 0}
+.callout.red{border-color:var(--red)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+.scroll{overflow-x:auto}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap;font-weight:600}
+.t-f{color:var(--red)}.t-h{color:var(--blue)}.t-q{color:var(--amber)}.t-p{color:var(--purple)}.t-s{color:var(--mute)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.tl{list-style:none;margin:0;padding:0;border-left:3px solid var(--line);margin-left:8px}
+.tl li{position:relative;padding:0 0 4px 22px}
+.tl li::before{content:"";position:absolute;left:-8px;top:14px;width:13px;height:13px;border-radius:50%;background:var(--bg);border:3px solid currentColor}
+.tl li.person::before{background:currentColor}
+.tl details{padding:8px 10px;border-radius:8px}
+.tl details[open]{background:var(--soft)}
+.tl summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.tl summary::-webkit-details-marker{display:none}
+.tl time{font-variant-numeric:tabular-nums;font-weight:700;min-width:7.5em;color:var(--ink)}
+.tl .what{color:var(--ink)}
+.tl .body{color:var(--mute);font-size:15px;margin:6px 0 0}
+.tl li[hidden]{display:none}
+.bars{display:grid;gap:10px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr);gap:10px;align-items:center;font-size:14px}
+.bar .fill{height:32px;border-radius:6px;display:flex;align-items:center;padding:0 10px;color:#fff;font-weight:700;white-space:nowrap;transition:width .4s ease;min-width:3.5em}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,3vw,36px)}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+.plist{display:grid;gap:8px}
+.pitem{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);text-align:left;width:100%;border-radius:10px;font-weight:400}
+.pitem b{font-weight:700}
+.pitem.on{outline:2px solid var(--blue)}
+.fix{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--bg);transition:background .2s}
+.fix.hl{background:color-mix(in srgb,var(--blue) 14%,var(--bg));border-color:var(--blue)}
+.dec{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px;background:var(--bg)}
+.dec .opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.dec small{color:var(--mute);display:block;margin-top:6px}
+.out{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.out output{font-weight:700;background:var(--soft);padding:8px 12px;border-radius:8px;border:1px dashed var(--line)}
+.check{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.check label{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+.check input{margin-top:5px;width:18px;height:18px;flex:none}
+.check input:checked+span{text-decoration:line-through;color:var(--mute)}
+.prog{height:10px;border-radius:999px;background:var(--line);overflow:hidden;margin:10px 0}
+.prog div{height:100%;background:var(--green);width:0;transition:width .3s}
+footer{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<nav aria-label="목차">
+<a href="#top">요약</a><a href="#timeline">시간표</a><a href="#compare">비교</a><a href="#size">PR 크기</a><a href="#good">잘 된 것</a><a href="#problems">문제와 개선</a><a href="#decide">결정</a><a href="#next">다음 스프린트</a><a href="#check">확인 목록</a>
+</nav>
+
+<header class="band" id="top"><div class="in">
+<p class="sub">AI 비서 프로토타입(prototype1) · 2026-12-14 10:32–15:32 KST · 파이프라인 0.8.1 · Jira KAN-40</p>
+<h1>스프린트 4 회고: 신뢰 장치를 5시간에 끝냈고, 개입은 4번이었다</h1>
+<p class="lede">AI 사용 고지, 활동 기록 보기, 승인 대기열과 사용자 없는 턴 정책, 하네스 평가 세트, 리뷰 후속 R-5·R-6·R-14를 한 스프린트에 넣었다. PR 9개가 모두 merge됐고 QA 코드 결함은 0건이다.</p>
+<div class="kpis">
+<div class="kpi"><b>5시간</b><span>경과 (스프린트 3은 약 4시간)</span></div>
+<div class="kpi"><b>9개</b><span>merge한 PR, 그중 5개는 agent가 merge</span></div>
+<div class="kpi good"><b>4번</b><span>사람 개입 (목표 5 안팎, 스프린트 3은 8 + 1)</span></div>
+<div class="kpi good"><b>0건</b><span>QA 코드 결함 · 리뷰 주요 2건 모두 수정</span></div>
+</div>
+<div class="callout red"><b>결정해 주실 것 3가지</b>(D-9~D-11)가 <a href="#decide">결정</a> 칸에 있어요. 고르면 그대로 보낼 답장 문장이 만들어져요. Jira 스프린트 4 종료는 결과를 확인하신 뒤 직접 하시면 돼요.</div>
+</div></header>
+
+<section class="band alt" id="timeline"><div class="in">
+<h2>시간표: Gate 대기는 모두 합쳐 약 22분이었다</h2>
+<p class="sub">줄을 누르면 자세한 내용이 열려요. 색이 채워진 점은 사람 개입이에요. 두 트랙이 같은 화면 파일을 건드려서 Dev는 한 줄로 차례로 돌았어요.</p>
+<div class="filters" role="group" aria-label="트랙 거르기">
+<button type="button" data-f="all" aria-pressed="true">전체</button>
+<button type="button" data-f="f" aria-pressed="false">기능 KAN-42</button>
+<button type="button" data-f="h" aria-pressed="false">하네스 KAN-21</button>
+<button type="button" data-f="p" aria-pressed="false">사람 개입만</button>
+</div>
+<ol class="tl" id="tl"></ol>
+</div></section>
+
+<section class="band" id="compare"><div class="in">
+<h2>비교: 개입이 처음으로 목표 안에 들어왔다</h2>
+<div class="filters" role="group" aria-label="지표 고르기">
+<button type="button" data-m="ivt" aria-pressed="true">사람 개입</button>
+<button type="button" data-m="wait" aria-pressed="false">Gate 대기</button>
+<button type="button" data-m="time" aria-pressed="false">경과 시간</button>
+<button type="button" data-m="pr" aria-pressed="false">merge한 PR</button>
+</div>
+<div class="bars" id="bars" aria-live="polite"></div>
+<p class="sub" id="barnote" style="margin-top:12px"></p>
+<div class="scroll"><table>
+<thead><tr><th>지표</th><th>스프린트 4</th><th>스프린트 3</th><th>스프린트 2</th><th>첫 사이클</th></tr></thead>
+<tbody>
+<tr><td>경과 시간</td><td>5시간</td><td>약 4시간</td><td>2시간 22분</td><td>약 15시간</td></tr>
+<tr><td>merge한 PR</td><td>9개 (#25~#33)</td><td>14개</td><td>7개</td><td>2개</td></tr>
+<tr><td>사람 개입</td><td>4번 (+ 스프린트 생성 1번 별도)</td><td>8번 + 세션 교체 1번</td><td>6번</td><td>9번</td></tr>
+<tr><td>Gate 대기 합</td><td>약 22분</td><td>약 40분</td><td>약 1시간 10분</td><td>대부분</td></tr>
+<tr><td>agent merge</td><td>5번 (D-4)</td><td>4번</td><td>—</td><td>—</td></tr>
+<tr><td>테스트 (화면 밖 / 화면)</td><td>795 / 148, 평가 시나리오 22</td><td>624 / 84</td><td>236 / 45</td><td>125</td></tr>
+<tr><td>QA 결함 / 리뷰 주요</td><td>0 / 2 (수정)</td><td>0 / 2 (수정)</td><td>0 / 1 (수정)</td><td>0 / —</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band alt" id="size"><div class="in">
+<h2>PR 크기: 예상의 1.6~2.8배였고, 큰 PR은 55분 걸렸다</h2>
+<p class="sub">테스트를 뺀 <code>app/</code> 변경 줄이에요. 회색은 spec 예상, 색 막대는 실제예요. 기준선은 400줄(D-9).</p>
+<div class="bars" id="sizebars"></div>
+</div></section>
+
+<section class="band" id="good"><div class="in">
+<h2>잘 된 것</h2>
+<div class="two">
+<div>
+<h3>개입이 목표 안으로 들어왔다</h3><p>시작, G1, G2, G5 네 번뿐이에요. 스프린트 중 범위 추가가 없었고, 두 트랙의 마지막 PR을 화면 PR 하나로 합쳐 G5가 한 번이었어요.</p>
+<h3>Gate 묶음과 분명한 답</h3><p>보고 끝에 승인으로 볼 답을 적어(I-24) "제안대로", "기본값대로 승인", "merge해줘"를 되묻지 않았어요. G1·G2 대기는 3~4분.</p>
+<h3>중간 PR 자동 merge 다섯 번</h3><p>#28~#32는 D-4 조건을 채워 agent가 merge했어요.</p>
+<h3>Dev 해석이 사람 없이 정리됐다</h3><p>Dev가 PR 본문에 적은 해석 14개를 리뷰가 spec 범위 안인지 보고 받아들였어요. 범위 밖은 없었어요.</p>
+</div>
+<div>
+<h3>QA가 평가 세트를 변이 검사로 확인</h3><p>앱 코드를 16군데 일부러 바꿔 봤더니 처음엔 10개만 잡혔어요. 시나리오 E-19~E-22를 더해 15개. 남은 1개는 동등 변이(M9)예요.</p>
+<h3>리뷰가 실패 먼저 테스트로 결함을 잡았다</h3><p>화면 R-7(늦은 목록 응답이 승인 알림을 덮음), API R-2(범위 밖 커서 500), 평가 세트 R-15(30번 중 13번 실패 재현).</p>
+<h3>0.8.1 개선이 실제로 쓰였다</h3><p>main 워크플로 확인(I-27), CI ui 판정(I-20), 보고서 링크 칸(I-26), 매핑 표(I-25).</p>
+</div>
+</div>
+</div></section>
+
+<section class="band alt" id="problems"><div class="in">
+<h2>문제와 개선: 문제를 누르면 이어지는 조치가 표시된다</h2>
+<p class="sub">I는 사람 결정 없이 넣을 개선(아직 반영 전, 다음 스프린트 시작 때 0.8.2), D는 사람 결정이에요.</p>
+<div class="two">
+<div class="plist" id="plist"></div>
+<div id="fixes"></div>
+</div>
+</div></section>
+
+<section class="band" id="decide"><div class="in">
+<h2>결정: 세 가지를 고르면 답장 문장이 만들어진다</h2>
+<p class="sub">이 페이지에서 고른 것은 어디에도 저장되거나 보내지지 않아요. 만들어진 문장을 복사해 채팅에 보내 주시면 반영할게요.</p>
+<div id="decs"></div>
+<div class="out"><output id="reply" aria-live="polite">아직 고르지 않았어요</output><button type="button" id="copy">문장 복사</button></div>
+</div></section>
+
+<section class="band alt" id="next"><div class="in">
+<h2>다음 스프린트 제안</h2>
+<div class="scroll"><table>
+<thead><tr><th>트랙</th><th>작업</th><th>첫 Gate</th></tr></thead>
+<tbody>
+<tr><td><span class="tag t-f">기능</span></td><td>심화 벤치마킹 B 묶음(A-5 리마인더 알림, A-6) 또는 C 묶음(로그인 R2, A-4 사용량 원장). 직접 고르시면 돼요</td><td>G1</td></tr>
+<tr><td><span class="tag t-h">하네스</span></td><td>분석 리포트 높음 2건(SQLite 잠금, 동시 전송 한도·seq 경쟁), KAN-36 R-11(PostgreSQL 만료·결정 경쟁), 평가 세트 R-20</td><td>G2</td></tr>
+<tr><td><span class="tag t-q">품질</span></td><td>맥북에서 실제 LLM으로 승인 흐름 확인(직접), 시간 형식 <code>+00:00</code>·<code>Z</code> 통일 검토</td><td>G2 (작은 spec)</td></tr>
+<tr><td><span class="tag t-s">운영</span></td><td>D-11 결과에 따라 배포 워크플로 정리</td><td>사람 결정</td></tr>
+</tbody></table></div>
+<p style="margin-top:14px">측정 목표는 개입 4번(시작, G1, G2, G5 하나)이에요. D-6을 켜면 3번이에요.</p>
+</div></section>
+
+<section class="band" id="check"><div class="in">
+<h2>확인 목록</h2>
+<p class="sub">확인한 것에 체크하면 진행 막대가 차요(이 브라우저에만 남아요).</p>
+<div class="prog" aria-hidden="true"><div id="progbar"></div></div>
+<p id="progtxt" class="sub"></p>
+<ul class="check" id="checks"></ul>
+<div class="callout"><b>하지 않은 것</b>: 실제 LLM 확인(API 키는 로컬 <code>.env</code>에만), 화면 테스트 로컬 실행(CI <code>ui</code>로 확인), GitHub wiki 갱신(클라우드 세션 push 403, 사본은 repo <code>docs/wiki/</code>), AI 기본법 고지 지침 확인(공개 전 직접).</div>
+</div></section>
+
+<footer class="band alt"><div class="in">
+<p>원본: psk84/sdlc-ax-pipeline <code>docs/retros/2026-12-prototype1-cycle4.md</code> · 이 브리핑: 같은 repo <code>docs/retros/2026-12-prototype1-cycle4.html</code> · 사본: Confluence SDLC 자동화 "스프린트 4 회고 (사이클 4)", Notion SDLC AX "스프린트 4 회고 (사이클 4)". 시각은 PR·커밋·Jira 기록 기준의 대략값(KST)이에요.</p>
+</div></footer>
+<script>
+(function(){
+
+/* 시간표 */
+var TL=[
+ ['10:32','s',1,'① 시작 "시작, D-6 끄기"','목표 A(신뢰 장치 마무리). 마지막 PR은 직접 G5.'],
+ ['10:32–10:51','s',0,'Jira 준비','작업 KAN-34~40 생성. 스프린트 생성 도구가 없어 10:41 "내가 만들고 알려줄께", 10:51 스프린트 id 4. 개입으로 세지 않음.'],
+ ['10:38–10:50','f',0,'기획 KAN-34 · 하네스 설계 KAN-35','정책 POL-40~45, 기획 F11~F13·S14~S17·Q-15~Q-21, 하네스 설계서 10장(DH-9~DH-13). 같은 Gate로 묶음.'],
+ ['10:53','p',1,'② G1 묶음 "제안대로"','약 3분 대기. PR #25, #26 merge. 에픽 KAN-42, 스토리 KAN-43·44.'],
+ ['11:05–11:27','h',0,'Spec 2개','하네스 spec(KAN-36·37·38), 기능 spec(KAN-43·44·39). PR 순서 6단계, 화면은 마지막 PR 하나.'],
+ ['11:31','p',1,'③ G2 묶음 "기본값대로 승인"','약 4분 대기. W·SQ 기본값, AC7-3 변경(대화에서의 삭제는 승인 필요). PR #27.'],
+ ['11:35–11:57','h',0,'KAN-38 R-5·R-6','실패 처리 두 트랜잭션, 적용 전 표시 소유 확인. QA 결함 0, D-4 merge(#28).'],
+ ['11:57–12:19','f',0,'KAN-39 R-14','목록 요청 순번. QA 결함 0, D-4 merge(#29).'],
+ ['12:19–13:14','h',0,'KAN-36 PR 1 승인 대기열 백엔드','정책 v2, /v1/approvals, 마이그레이션 0005, 알림 메시지. 첫 CI에서 화면 테스트 AC9-5 실패 → 승인 흐름에 맞춤. 코드 1,083줄. D-4 merge(#30).'],
+ ['13:14–13:46','f',0,'KAN-44 활동 기록 조회 API','커서·outcome. 리뷰 주요 R-2(범위 밖 커서 500 → 400). D-4 merge(#31).'],
+ ['13:46–14:17','h',0,'KAN-37 하네스 평가 세트','시나리오 22개. QA 변이 검사 10/16 → 15/16. 리뷰 R-15(같은 턴 순번 uuid). D-4 merge(#32).'],
+ ['14:17–15:12','f',0,'화면 PR (두 spec)','AI 고지, 이용 안내, 활동 기록 보기, 승인 영역. QA 화면 테스트 26개 결함 0, 리뷰 주요 R-7(늦은 목록 응답이 알림을 덮음) 고침.'],
+ ['15:31','p',1,'④ G5 "merge해줘"','약 15분 대기. CI 재확인 뒤 squash merge(#33, 10560ec).'],
+ ['15:32–','s',0,'마무리와 회고','Jira 완료, 기록, SDLC-25 메모 39·40, 이 회고.']
+];
+var COLOR={f:'t-f',h:'t-h',p:'t-p',s:'t-s'};
+var NAME={f:'기능',h:'하네스',p:'사람',s:'공통'};
+var tl=document.getElementById('tl');
+TL.forEach(function(r){
+  var li=document.createElement('li');
+  li.className=COLOR[r[1]]+(r[2]?' person':'');
+  li.dataset.t=r[1];li.dataset.p=r[2];
+  li.innerHTML='<details><summary><time>'+r[0]+'</time><span class="tag '+COLOR[r[1]]+'">'+NAME[r[1]]+'</span><span class="what">'+r[3]+'</span></summary><p class="body">'+r[4]+'</p></details>';
+  tl.appendChild(li);
+});
+document.querySelectorAll('[data-f]').forEach(function(b){
+  b.addEventListener('click',function(){
+    document.querySelectorAll('[data-f]').forEach(function(x){x.setAttribute('aria-pressed',x===b)});
+    var f=b.dataset.f;
+    tl.querySelectorAll('li').forEach(function(li){
+      li.hidden=!(f==='all'||(f==='p'?li.dataset.p==='1':li.dataset.t===f));
+    });
+  });
+});
+
+/* 비교 막대 */
+var M={
+ ivt:{v:[9,6,9,4],l:['9번','6번','8 + 1번','4번'],n:'처음으로 목표(5번 안팎) 안이에요. 범위 추가가 없었고 마지막 PR이 하나였어요.'},
+ wait:{v:[600,70,40,22],l:['대부분','약 70분','약 40분','약 22분'],n:'G1 3분, G2 4분, G5 15분이에요.'},
+ time:{v:[15,2.37,4,5],l:['약 15시간','2시간 22분','약 4시간','5시간'],n:'Dev가 한 줄로 차례로 돌았고 큰 PR 두 개가 각각 55분 걸렸어요.'},
+ pr:{v:[2,7,14,9],l:['2개','7개','14개','9개'],n:'PR 수는 줄었지만 #30·#33 두 개가 각각 코드 500줄이 넘었어요.'}
+};
+var NAMES=['첫 사이클','스프린트 2','스프린트 3','스프린트 4'];var COLS=['#8a929c','#7a3cff','#0a5cff','#e6261f'];
+function draw(k){
+  var m=M[k],max=Math.max.apply(null,m.v);
+  document.getElementById('bars').innerHTML=m.v.map(function(v,i){
+    return '<div class="bar"><span>'+NAMES[i]+'</span><div class="fill" style="width:'+Math.max(8,v/max*100)+'%;background:'+COLS[i]+'">'+m.l[i]+'</div></div>';
+  }).join('');
+  document.getElementById('barnote').textContent=m.n;
+}
+document.querySelectorAll('[data-m]').forEach(function(b){
+  b.addEventListener('click',function(){
+    document.querySelectorAll('[data-m]').forEach(function(x){x.setAttribute('aria-pressed',x===b)});
+    draw(b.dataset.m);
+  });
+});
+draw('ivt');
+
+/* PR 크기 */
+var S=[['#28 KAN-38',60,36,'22분'],['#29 KAN-39',20,5,'22분'],['#30 KAN-36 PR 1',380,1083,'55분'],['#31 KAN-44 API',120,251,'32분'],['#32 KAN-37',20,0,'31분'],['#33 화면',350,571,'55분']];
+var smax=1083;
+document.getElementById('sizebars').innerHTML=S.map(function(s){
+  var over=s[2]>400;
+  return '<div class="bar"><span>'+s[0]+'</span><div><div class="fill" style="height:20px;width:'+Math.max(4,s[1]/smax*100)+'%;background:#8a929c;font-size:12px">예상 약 '+s[1]+'</div>'+
+   '<div class="fill" style="margin-top:4px;width:'+Math.max(4,s[2]/smax*100)+'%;background:'+(over?'#e6261f':'#0a5cff')+'">실제 '+s[2].toLocaleString()+'줄 · '+s[3]+'</div></div></div>';
+}).join('')+'<p class="sub" style="margin-top:8px">빨간 막대는 400줄을 넘은 PR이에요. #32는 테스트만 바꿨어요.</p>';
+
+/* 문제와 개선 */
+var P=[
+ ['P1','Jira 스프린트를 사람이 만들었다','Atlassian 도구에 스프린트 기능이 없다',['I-35']],
+ ['P2','AC7-3을 바꾼 spec이 기존 화면 테스트 AC9-5를 빠뜨렸다','바뀌는 동작을 쓰는 기존 테스트 찾기 단계가 없고, Dev 세션에 브라우저가 없다',['I-28']],
+ ['P3','PR 크기가 예상의 1.6~2.8배, 두 PR이 400줄 넘음','예상에 포트·스키마·저장소·조립을 안 셌고 넘었을 때 규칙이 없다',['I-29','D-9']],
+ ['P4','늦은 목록 응답이 승인 알림을 덮음(R-7)','I-21이 한 줄이라 "먼저 붙인 항목을 전체 응답이 덮는" 꼴이 빠졌다',['I-30']],
+ ['P5','평가 실행기가 같은 턴 순번을 uuid로(R-15)','순서 규칙을 앱 코드에만 적용한다고 읽었다',['I-31']],
+ ['P6','Allure 규칙 ②가 기획서 AC14~AC17과 겹침','번호 범위를 가정한 자동 분류',['I-32']],
+ ['P7','테스트 수 796, 기록 시각 순서, 커밋 키 KAN-43','수치를 여러 문서에 손으로 옮긴다',['I-33']],
+ ['P8','Dev 해석 14개로 spec을 코드에 맞춰 고침','내부 구조는 너무 자세하고, 두 spec이 나눈 화면은 비었다',['I-34']],
+ ['P9','설계서가 이미 쓰인 마이그레이션 번호 0004를 적음','설계 때 실제 폴더를 안 봤다',['I-37']],
+ ['P10','화면 PR을 두 트랙 합쳐 하나로','같은 화면 파일과 응답 모양을 같이 쓴다',['D-10']],
+ ['P11','배포 워크플로가 스프린트 내내 실패','GITOPS_TOKEN 없음(사람 몫)',['D-11']]
+];
+var F={
+ 'I-28':'정책·AC를 바꾸는 spec은 그 동작을 쓰는 기존 테스트를 찾아 8장에 적고, 브라우저 없는 Dev는 첫 CI ui를 본 뒤 G3 (spec-writer, developer)',
+ 'I-29':'spec 예상 줄을 층별로 세고, 1.5배나 400줄을 넘으면 PR 본문에 이유·나눌 경계, 리뷰 대조표에 "크기" 행 (spec-writer, developer, reviewer)',
+ 'I-30':'화면 경합 점검 목록: 응답 역순, 먼저 붙인 항목을 늦은 전체 응답이 덮음, 편집 중 갱신, 전환 직후 동작 (spec-writer, developer, qa, reviewer)',
+ 'I-31':'같은 시각 행의 순서 규칙을 테스트 실행기·도우미에도, 리뷰는 uuid 정렬을 찾아봄 (developer, reviewer)',
+ 'I-32':'리포트 매핑은 표가 번호 규칙보다 먼저, 새 AC마다 매핑 테스트 한 줄 (체크리스트)',
+ 'I-33':'테스트 수는 실행 출력 그대로, 기준은 CLAUDE.md 3장, 기록 표는 시각 순, 커밋 키 대조, 바로잡기는 새 커밋 (gates.md, developer, reviewer)',
+ 'I-34':'두 spec이 나눈 화면은 한 spec에 모으기, 내부 구조는 "예시" 표시, 리뷰 결론에 spec 고친 수 (spec-writer, reviewer)',
+ 'I-35':'스프린트 도구가 없으면 계획 보고에 "스프린트 만들고 시작" 한 줄을 시작 확인과 함께 (gates.md, planner)',
+ 'I-36':'테스트만 바꾸는 PR은 QA가 앱 코드 변이 검사, 잡은 수와 못 잡은 이유를 보고서에 (qa)',
+ 'I-37':'설계서·spec이 번호를 새로 적을 때 실제 폴더·문서의 마지막 번호 확인 (planner, spec-writer)',
+ 'D-9':'[사람 결정] PR 크기 기준을 테스트 뺀 app/ 400줄로 분명히, 넘으면 spec에서 미리 나눔',
+ 'D-10':'[사람 결정] 트랙들이 같은 화면 파일을 건드리면 화면은 마지막 PR 하나로(D-5 예외)',
+ 'D-11':'[사람 결정] 배포 워크플로 gitops-pr를 지금 끄기 또는 토큰 넣어 켜기'
+};
+var pl=document.getElementById('plist'),fx=document.getElementById('fixes');
+Object.keys(F).forEach(function(k){
+  var d=document.createElement('div');d.className='fix';d.id='fix-'+k;
+  d.innerHTML='<b>'+k+'</b> '+F[k];fx.appendChild(d);
+});
+P.forEach(function(p){
+  var b=document.createElement('button');b.type='button';b.className='pitem';
+  b.innerHTML='<b>'+p[0]+'</b> '+p[1]+'<br><span style="color:var(--mute);font-size:14px">원인: '+p[2]+' → '+p[3].join(', ')+'</span>';
+  b.addEventListener('click',function(){
+    pl.querySelectorAll('.pitem').forEach(function(x){x.classList.toggle('on',x===b)});
+    fx.querySelectorAll('.fix').forEach(function(x){x.classList.remove('hl')});
+    p[3].forEach(function(k,i){var el=document.getElementById('fix-'+k);el.classList.add('hl');if(i===0&&innerWidth<800)el.scrollIntoView({behavior:'smooth',block:'center'});});
+  });
+  pl.appendChild(b);
+});
+
+/* 결정 */
+var D=[
+ ['D-9','PR 크기 기준을 지키기','기준을 "테스트를 뺀 app/ 변경 400줄"로 분명히 하고, spec 예상이 넘으면 spec에서 미리 PR을 나눠요. 앞 PR은 중간 PR이라 agent가 merge하니 개입은 늘지 않아요. 나눌 수 없는 덩어리는 spec에 이유를 적어 G2에서 예외로 보세요.','예',' 이번 #30(1,083줄)·#33(571줄)은 각각 55분 걸렸고, 큰 PR일수록 리뷰가 놓칠 위험이 커요.'],
+ ['D-10','겹치는 화면은 마지막 PR 하나로','트랙들이 같은 화면 파일을 건드리면 화면은 마지막 PR 하나로 합쳐요(D-5 "PR은 트랙별"의 예외). D-9로 400줄을 넘으면 화면 PR을 둘로 나누고 앞은 중간 PR로 해요.','예',' 이번에 충돌 없이 G5가 한 번이었어요.'],
+ ['D-11','배포 워크플로 끄기 또는 켜기','main push마다 실패하는 gitops-pr를 지금 끄거나(repo 변수 GITOPS_REPO 비움) 켜요(secret GITOPS_TOKEN 넣기). 둘 다 repo 설정이라 직접 하셔야 해요.','끄기',' 실제 배포를 확인하는 스프린트에서 토큰을 넣고 켜요. 매번 빨간 실패가 쌓이면 진짜 실패를 가려요.']
+];
+var OPTS={'D-9':['예','아니오','보류'],'D-10':['예','아니오','보류'],'D-11':['끄기','켜기','보류']};
+var pick={};
+var decs=document.getElementById('decs');
+D.forEach(function(d){
+  var box=document.createElement('div');box.className='dec';
+  box.innerHTML='<h3>'+d[0]+' · '+d[1]+'</h3><p>'+d[2]+'</p><small>추천: '+d[3]+'.'+d[4]+'</small><div class="opts" role="group" aria-label="'+d[0]+' 고르기">'+
+   OPTS[d[0]].map(function(o){return '<button type="button" aria-pressed="false" data-d="'+d[0]+'" data-o="'+o+'">'+o+'</button>'}).join('')+'</div>';
+  decs.appendChild(box);
+});
+decs.addEventListener('click',function(e){
+  var b=e.target.closest('button[data-d]');if(!b)return;
+  pick[b.dataset.d]=b.dataset.o;
+  decs.querySelectorAll('button[data-d="'+b.dataset.d+'"]').forEach(function(x){x.setAttribute('aria-pressed',x===b)});
+  var keys=D.map(function(d){return d[0]}).filter(function(k){return pick[k]});
+  document.getElementById('reply').textContent=keys.length?'스프린트 4 회고 결정: '+keys.map(function(k){return k+' '+pick[k]}).join(', '):'아직 고르지 않았어요';
+});
+document.getElementById('copy').addEventListener('click',function(){
+  var t=document.getElementById('reply').textContent,btn=this;
+  function done(){btn.textContent='복사했어요';setTimeout(function(){btn.textContent='문장 복사'},1500)}
+  function sel(){var r=document.createRange();r.selectNodeContents(document.getElementById('reply'));var w=getSelection();w.removeAllRanges();w.addRange(r);btn.textContent='선택했어요. 복사해 주세요'}
+  try{navigator.clipboard.writeText(t).then(done,sel)}catch(e){sel()}
+});
+
+/* 확인 목록 */
+var C=[
+ 'PR #33 화면 (merge 10560ec): AI 고지, 활동 기록 보기, 승인 영역',
+ 'Jira: KAN-36·37·38·39·43·44, 에픽 KAN-42 완료 / 회고 KAN-40 완료',
+ 'Confluence SDLC 자동화 "스프린트 4 회고 (사이클 4)" + Notion SDLC AX 같은 제목',
+ '회고 원본: sdlc-ax-pipeline docs/retros/2026-12-prototype1-cycle4.md',
+ 'SDLC-25 메모 39·40 (파이프라인 교훈과 회고 요약)',
+ 'wiki 사본 docs/wiki/ → 로컬 세션에서 wiki로 옮기기',
+ '결정 D-9·D-10·D-11 답하기',
+ '배포 워크플로: D-11에 따라 GITOPS_REPO 비우기 또는 GITOPS_TOKEN 넣기 (직접)',
+ '맥북에서 실제 LLM으로 승인 흐름 확인 (직접)',
+ 'Jira 스프린트 4 종료 (직접)'
+];
+var KEY='sprint4-retro-checks';var saved={};
+try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+var ul=document.getElementById('checks');
+C.forEach(function(c,i){
+  var li=document.createElement('li');
+  li.innerHTML='<label><input type="checkbox" data-i="'+i+'"'+(saved[i]?' checked':'')+'><span>'+c+'</span></label>';
+  ul.appendChild(li);
+});
+function prog(){
+  var all=ul.querySelectorAll('input'),n=0;all.forEach(function(x){if(x.checked)n++});
+  document.getElementById('progbar').style.width=(n/all.length*100)+'%';
+  document.getElementById('progtxt').textContent=all.length+'개 중 '+n+'개 확인';
+}
+ul.addEventListener('change',function(e){
+  saved[e.target.dataset.i]=e.target.checked;
+  try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(err){}
+  prog();
+});
+prog();
+})();
+</script>
+</body>
+</html>
