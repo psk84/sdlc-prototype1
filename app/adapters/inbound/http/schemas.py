@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, field_serializer
 from app.application.activity_query import ActivityItem
 from app.application.approval_service import DecisionResult
 from app.application.briefing_service import Briefing, BriefingGroup, Upcoming
+from app.application.ideas import Idea
 from app.domain.models import Approval, Conversation, Message, Repeat, Role, Todo
 
 
@@ -285,6 +286,22 @@ class UpcomingOut(BaseModel):
     @classmethod
     def of(cls, u: Upcoming) -> UpcomingOut:
         return cls(today=u.today, until=u.until, items=[TodoOut.of(t) for t in u.items])
+
+
+class IdeaOut(BaseModel):
+    """해볼 만한 일 하나 (KAN-47 spec 5.4). 7.4 표의 고정 문장."""
+
+    id: str
+    title: str
+    prompt: str
+
+    @classmethod
+    def of(cls, i: Idea) -> IdeaOut:
+        return cls(id=i.id, title=i.title, prompt=i.prompt)
+
+
+class IdeaListOut(BaseModel):
+    items: list[IdeaOut]  # 언제나 정확히 3개, 7장의 순서
 
 
 class ErrorBody(BaseModel):
