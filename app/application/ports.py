@@ -135,6 +135,37 @@ class ActivityRepository(Protocol):
         ...
 
 
+@dataclass(frozen=True)
+class ActivityView:
+    """활동 기록 한 줄과 연결된 승인 요청 상태 (KAN-42 spec 3.2·4장, 조회 전용)."""
+
+    id: str
+    conversation_id: str
+    tool_name: str
+    risk: str | None
+    decision: str
+    target_title: str | None
+    result_code: str
+    state: str
+    attempted_at: datetime
+    approval_status: str | None = None
+    approval_expires_at: datetime | None = None
+
+
+class ActivityReadRepository(Protocol):
+    """활동 기록 조회 (KAN-42 spec 4장, POL-41). 쓰지 않는다."""
+
+    def page(
+        self,
+        user_id: str,
+        since: datetime,
+        before: tuple[datetime, str] | None,
+        limit: int,
+    ) -> Sequence[ActivityView]:
+        """`attempted_at >= since`이고 `(attempted_at, id) < before`인 기록을 새것부터 limit개."""
+        ...
+
+
 class ApprovalRepository(Protocol):
     """승인 요청 (KAN-36 spec 3.2, POL-42·43)."""
 
@@ -170,6 +201,7 @@ class UnitOfWork(Protocol):
     send_leases: SendLeaseRepository
     activities: ActivityRepository
     approvals: ApprovalRepository
+    activity_reads: ActivityReadRepository
 
     def __enter__(self) -> UnitOfWork: ...
 

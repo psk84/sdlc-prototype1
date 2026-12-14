@@ -103,3 +103,5 @@ KAN-36·37·38의 상위는 하네스 에픽 KAN-21. A-1·A-2의 기능 에픽�
 | 11:52 | Dev 1 | KAN-38(R-5·R-6) PR #28: G3·G4 자동 통과, QA 결함 0, 리뷰 merge 가능 → D-4 squash merge `53b17b8` |
 | 12:25 | Dev 2 | KAN-39(R-14) PR #29: QA 결함 0, 리뷰 merge 가능 → D-4 squash merge `b4f734e` |
 | 12:40 | Dev 3 | KAN-36 PR 1(승인 대기열 백엔드: 정책 v2, `/v1/approvals`, 마이그레이션 0005, 서비스 알림 메시지) 작성. 테스트 676개 통과 |
+| 13:14 | Dev 3 | KAN-36 PR 1 PR #30: CI 화면 테스트 AC9-5(지우기)를 승인 흐름에 맞춤, G3 자동. QA AC16·AC17 12개 통과·결함 0, G4 자동. 리뷰 merge 가능(경미 6건 고침) → D-4 squash merge `85661fc`. 정책서·spec 사본 갱신 |
+| 13:30 | Dev 4 | 활동 기록 조회 API(`GET /v1/activities`, 커서, `outcome` 계산, KAN-42 spec 3·4장) 작성. 테스트 751개 통과 |
