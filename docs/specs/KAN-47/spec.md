@@ -98,7 +98,7 @@ tests/allure_support.py               # JIRA_KEYS에 AC19 → KAN-47, AC21 → K
 
 | 순서 | 조건 | 도구 코드 | 메시지 (고정) |
 | --- | --- | --- | --- |
-| 1 | `remind_at`과 `remind_in_minutes`를 둘 다 줌 (도구만) | `REMIND_BOTH_GIVEN` | 알림 시각과 몇 분 뒤 중 하나만 정해 주세요. |
+| 1 | `remind_at`과 `remind_in_minutes`를 둘 다 줌 (도구만). `remind_at: null`(끄기)과 함께 줘도 이 코드이고, `remind_in_minutes: null`만 주면 주지 않은 것으로 본다 | `REMIND_BOTH_GIVEN` | 알림 시각과 몇 분 뒤 중 하나만 정해 주세요. |
 | 2 | `remind_at`이 문자열이 아니거나, 40자를 넘거나, 형식 `YYYY-MM-DDTHH:MM[:SS[.ffffff]](Z\|±HH:MM)`에 맞지 않거나(시간대 없음 포함), 날짜·시각이 없는 값 | `INVALID_REMIND_AT` | 알림 시각은 2026-12-15T09:00:00+09:00처럼 시간대를 붙여 주세요. |
 | 3 | 초나 소수 초가 0이 아님 (W-3) | `INVALID_REMIND_AT` | 알림 시각은 분 단위로 정해 주세요. |
 | 4 | `remind_in_minutes`가 정수가 아니거나(`bool` 포함), 1보다 작거나 525,600(365일)보다 큼 (도구만, W-1) | `INVALID_REMIND_IN` | 몇 분 뒤는 1분부터 365일까지 정할 수 있어요. |
@@ -178,7 +178,7 @@ tests/allure_support.py               # JIRA_KEYS에 AC19 → KAN-47, AC21 → K
 루프 동안 확인 작업이 같은 할 일의 알림을 보낼 수 있다. 두 규칙을 더한다.
 
 1. **알림 칸은 한 덩어리.** `UPDATABLE_FIELDS`에 알림 칸 4개를 더하고, `StagedTodos.save`는 넷 중 하나라도 바뀌면 넷 모두를 `UpdateOp.fields`에 넣는다. 그래야 적용할 때 "확인 작업이 `SENT`로 바꾼 행에 새 `remind_at`만 쓰여 `SENT` + 새 시각"이 되지 않는다.
-2. **취소는 아직 예정일 때만.** `apply_groups`에서 `fields["reminder_state"] == CANCELLED`인 변경은, 적용 트랜잭션에서 읽은 지금 값이 `SCHEDULED`이고 `remind_at`이 변경의 `remind_at`과 같을 때만 알림 칸 4개를 쓴다. 아니면(이미 보냄·놓침, 또는 API로 다른 시각을 정함) 알림 칸 4개만 빼고 나머지(상태 `DONE`, 완료 시각)는 쓴다. 묶음은 건너뛰지 않는다.
+2. **취소는 아직 예정일 때만.** `apply_groups`에서 `fields["reminder_state"] == CANCELLED`인 변경은, 적용 트랜잭션에서 읽은 지금 값이 `SCHEDULED`이면 상태만 `CANCELLED`로 쓰고 `remind_at`·대화는 지금 값을 둔다(API로 다른 시각을 정했어도 같음, 3.1 `SCHEDULED`는 언제나 `OPEN`). 지금 값이 `SENT`·`MISSED`이거나 알림이 없으면 알림 칸 4개만 빼고 나머지(상태 `DONE`, 완료 시각)는 쓴다. 묶음은 건너뛰지 않는다.
 
 `StagedUnitOfWork`에 `reminders` 속성을 더하고 다른 저장소처럼 `RuntimeError`(도구는 쓰지 않는다).
 
@@ -628,3 +628,4 @@ QA 참고: 하네스 평가 세트(`tests/harness_eval`)에 "알림 정하기는
 | --- | --- |
 | 2026-12-14 | 최초 작성 (Spec Agent, 스프린트 5 기능 트랙 KAN-47·KAN-49). G1 결정 Q-22·Q-29·Q-30·Q-31 반영, 마이그레이션 0007, PR 3을 3a·3b로 나눔 |
 | 2026-12-14 | G2 독립 검토 반영(사람이 G2를 위임): 작은 수정, 계획서 "G2 묶음 검토" 결과 표 참고 |
+| 2026-12-15 | Dev 질문 정리(PR 3a #43, 리드가 G2 위임으로 결정): 4.5 규칙 2는 지금 값이 `SCHEDULED`면 시각이 달라도 `CANCELLED`(3.1 지킴), 3.3 1행에 `null`과 함께 줄 때 설명 |

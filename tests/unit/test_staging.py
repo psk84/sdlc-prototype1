@@ -476,7 +476,8 @@ def test_cancel_is_dropped_when_already_sent(env):
     assert (todo.reminder_state, todo.reminder_fired_at) == (ReminderState.SENT, AT)
 
 
-def test_cancel_is_dropped_when_time_changed_by_api(env):
+def test_cancel_keeps_api_time_when_time_changed_by_api(env):
+    """규칙 2: API로 다른 시각을 정했어도 완료되면 CANCELLED, 시각·대화는 지금 값 (3.1)."""
     from app.domain.models import ReminderState
 
     uow_factory, svc, _ = env
@@ -488,8 +489,25 @@ def test_cancel_is_dropped_when_time_changed_by_api(env):
     _db_set(uow_factory, remind_at=LATER, reminder_conversation_id=None)
     _, todo = _apply(uow_factory, staged)
     assert todo.status is TodoStatus.DONE
-    assert (todo.remind_at, todo.reminder_state) == (LATER, ReminderState.SCHEDULED)
+    assert (todo.remind_at, todo.reminder_state) == (LATER, ReminderState.CANCELLED)
     assert todo.reminder_conversation_id is None
+    assert todo.reminder_fired_at is None
+
+
+def test_set_then_complete_in_one_loop_leaves_no_scheduled_on_done(env):
+    """규칙 2: 한 루프에서 시각을 바꾸고 완료해도 DONE + SCHEDULED가 남지 않는다 (3.1)."""
+    from app.domain.models import ReminderState
+
+    uow_factory, svc, _ = env
+    _seed_reminder(uow_factory)
+    staged = StagedUnitOfWork(uow_factory)
+    staged.begin_group("c1")
+    svc.update(staged, "alice", "r", remind_at="2026-12-14T09:00:00+09:00")
+    svc.complete(staged, "alice", "r")
+    staged.end_group()
+    _, todo = _apply(uow_factory, staged)
+    assert todo.status is TodoStatus.DONE
+    assert todo.reminder_state is ReminderState.CANCELLED
 
 
 def test_limit_counts_staged_reminders(env):
