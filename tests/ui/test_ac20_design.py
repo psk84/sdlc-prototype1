@@ -143,6 +143,7 @@ def test_records_view_rereads_activity_on_every_entry_only(page: Page, live_serv
     expect(page.locator("#activity-section")).to_be_visible()
     assert len(requests) == 1
 
+    live_server.clock.advance(seconds=5)  # 새 기록이 더 늦게 (시계가 고정이라)
     seed_activities(live_server, 1, target_title="새 기록")
     show_view(page, "할 일")
     show_view(page, "알림과 기록")
