@@ -13,7 +13,14 @@ from datetime import date
 from enum import StrEnum
 from typing import TYPE_CHECKING, Protocol
 
-from app.application.ports import LlmMessage, LlmPort, ToolCall, ToolSpec, UnitOfWork
+from app.application.ports import (
+    LlmMessage,
+    LlmPort,
+    SystemPrompt,
+    ToolCall,
+    ToolSpec,
+    UnitOfWork,
+)
 from app.domain.errors import LlmUnavailableError
 
 if TYPE_CHECKING:
@@ -76,7 +83,7 @@ class HarnessLoop:
         self._max_rounds = max_rounds
         self._monotonic = monotonic
 
-    def run(self, system: str, messages: list[LlmMessage], ctx: ToolContext) -> LoopResult:
+    def run(self, system: SystemPrompt, messages: list[LlmMessage], ctx: ToolContext) -> LoopResult:
         specs = self._executor.specs()
         deadline = self._monotonic() + self._timeout_s
         rounds = 0

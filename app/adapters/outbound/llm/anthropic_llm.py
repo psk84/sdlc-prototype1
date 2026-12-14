@@ -9,7 +9,7 @@ import json
 import logging
 from typing import Any
 
-from app.application.ports import LlmMessage, LlmResponse, ToolCall, ToolSpec
+from app.application.ports import LlmMessage, LlmResponse, SystemPrompt, ToolCall, ToolSpec
 from app.domain.errors import LlmUnavailableError
 
 logger = logging.getLogger("app.llm")
@@ -96,7 +96,7 @@ class AnthropicLlm:
 
     def complete(
         self,
-        system: str,
+        system: SystemPrompt | str,
         messages: list[LlmMessage],
         tools: list[ToolSpec],
         timeout_s: float,
@@ -105,7 +105,7 @@ class AnthropicLlm:
             response = self._client.messages.create(
                 model=self._model,
                 max_tokens=self._max_tokens,
-                system=system,
+                system=system.text() if isinstance(system, SystemPrompt) else system,
                 messages=to_anthropic_messages(messages),
                 tools=to_anthropic_tools(tools),
                 timeout=timeout_s,

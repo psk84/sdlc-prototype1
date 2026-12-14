@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from app.adapters.outbound.clock import VirtualMonotonic
-from app.application.ports import LlmMessage, LlmResponse, ToolSpec
+from app.application.ports import LlmMessage, LlmResponse, SystemPrompt, ToolSpec
 from app.domain.errors import LlmUnavailableError
 
 DEFAULT_REPLY = "알겠어요."
@@ -62,12 +62,13 @@ class FakeLlm:
 
     def complete(
         self,
-        system: str,
+        system: SystemPrompt | str,
         messages: list[LlmMessage],
         tools: list[ToolSpec],
         timeout_s: float,
     ) -> LlmResponse:
-        self.calls.append(FakeCall(system, copy.deepcopy(messages), list(tools), timeout_s))
+        text = system.text() if isinstance(system, SystemPrompt) else system
+        self.calls.append(FakeCall(text, copy.deepcopy(messages), list(tools), timeout_s))
         if not self.script:
             return LlmResponse(text=DEFAULT_REPLY)
         step = self.script.popleft()
