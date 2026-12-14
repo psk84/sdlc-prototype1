@@ -425,8 +425,17 @@ def test_ac20_5_keyboard_only(page: Page, live_server):
     expect(page.locator("#message-input")).to_be_focused()
     live_server.fake_llm.queue("키보드 답")
     page.keyboard.type("키보드로 보내기")
-    page.keyboard.press("Enter")
+    # 보내기는 다시 읽기(대화 목록·할 일·승인) 셋이 끝난 뒤 초점을 입력창으로 돌린다. 그 전에 초점을
+    # 옮기면 끌려오므로(리뷰 R-4, CI 경합) 세 응답을 받고 처리될 틈을 준 뒤 다음으로 간다.
+    with (
+        page.expect_response(lambda r: "/v1/conversations?" in r.url),
+        page.expect_response(lambda r: "/v1/todos" in r.url),
+        page.expect_response(lambda r: "/v1/approvals" in r.url),
+    ):
+        page.keyboard.press("Enter")
     expect(page.locator("#message-list li.message").last).to_contain_text("키보드 답")
+    page.wait_for_timeout(300)
+    expect(page.locator("#message-input")).to_be_focused()
 
     # 상단 바 버튼 다음이 보기 탭(고른 탭 하나만 정지점), 화살표로 보기 바꾸기
     page.locator("#open-guide").focus()

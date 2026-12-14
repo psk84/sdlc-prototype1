@@ -200,6 +200,10 @@ def test_ac20_5_keyboard_only_send_switch_views_and_approve(page: Page, live_ser
     press_until(page, "Tab", lambda i: i["id"] == "send-button", limit=5, stops=stops)
     page.keyboard.press("Enter")
     expect(messages(page)).to_have_count(4)
+    # 보내기는 다시 읽기(afterSend)가 끝난 뒤 초점을 입력창으로 돌린다. 그 전에 Shift+Tab을
+    # 시작하면 탭에 간 초점이 입력창으로 끌려와 화살표가 먹지 않는다(리뷰 R-4, CI 경합).
+    # 끝난 것을 보고 시작한다.
+    expect(page.locator("#message-input")).to_be_focused()
 
     # 보기 탭: 고른 탭 하나만 Tab 정지점, 화살표·Home·End로 바로 바뀜
     info = press_until(page, "Shift+Tab", lambda i: i["role"] == "tab", stops=stops)
