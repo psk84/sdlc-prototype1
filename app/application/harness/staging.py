@@ -221,6 +221,10 @@ class StagedUnitOfWork:
     def approvals(self) -> Any:
         raise RuntimeError("tools must not use approvals")
 
+    @property
+    def activity_reads(self) -> Any:
+        raise RuntimeError("tools must not use activity_reads")
+
     def __enter__(self) -> StagedUnitOfWork:
         return self
 

@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 
 from pydantic import BaseModel, ConfigDict, field_serializer
 
+from app.application.activity_query import ActivityItem
 from app.application.approval_service import DecisionResult
 from app.application.briefing_service import Briefing, BriefingGroup, Upcoming
 from app.domain.models import Approval, Conversation, Message, Repeat, Role, Todo
@@ -111,6 +112,44 @@ class ApprovalOut(BaseModel):
             created_at=a.created_at,
             expires_at=a.expires_at,
         )
+
+
+class ActivityOut(BaseModel):
+    """활동 기록 한 줄 (KAN-42 spec 3.2). 내부 칸(state, request_id, seq, 대상 id)은 넣지 않는다."""
+
+    id: str
+    conversation_id: str
+    tool_name: str
+    risk: str | None
+    decision: str
+    target_title: str | None
+    result_code: str
+    outcome: str
+    attempted_at: datetime
+
+    @field_serializer("attempted_at")
+    def _ser(self, v: datetime) -> str:
+        return _iso_utc(v)
+
+    @classmethod
+    def of(cls, item: ActivityItem) -> ActivityOut:
+        v = item.view
+        return cls(
+            id=v.id,
+            conversation_id=v.conversation_id,
+            tool_name=v.tool_name,
+            risk=v.risk,
+            decision=v.decision,
+            target_title=v.target_title,
+            result_code=v.result_code,
+            outcome=item.outcome,
+            attempted_at=v.attempted_at,
+        )
+
+
+class ActivityPageOut(BaseModel):
+    items: list[ActivityOut]
+    next_cursor: str | None
 
 
 class ApprovalListOut(BaseModel):

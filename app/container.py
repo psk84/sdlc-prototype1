@@ -14,6 +14,7 @@ from app.adapters.outbound.llm.anthropic_llm import AnthropicLlm
 from app.adapters.outbound.llm.fake import FakeLlm
 from app.adapters.outbound.persistence.migrate import run_migrations
 from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
+from app.application.activity_query import ActivityQueryService
 from app.application.approval_service import ApprovalService
 from app.application.briefing_service import BriefingService
 from app.application.chat_service import ChatService
@@ -39,6 +40,7 @@ class Container:
     todo_service: TodoService
     briefing_service: BriefingService
     approvals: ApprovalService
+    activities: ActivityQueryService
 
 
 def build_llm(settings: Settings) -> LlmPort:
@@ -96,4 +98,5 @@ def build_container(
         todo_service=todo_service,
         briefing_service=briefing_service,
         approvals=ApprovalService(uow_factory, executor, clock, settings.send_lease_seconds),
+        activities=ActivityQueryService(uow_factory, clock, settings.activity_retention_days),
     )

@@ -8,6 +8,8 @@ from fastapi import APIRouter, Query, Request, Response, status
 
 from app.adapters.inbound.http.deps import ContainerDep, UserId
 from app.adapters.inbound.http.schemas import (
+    ActivityOut,
+    ActivityPageOut,
     ApprovalListOut,
     ApprovalOut,
     BriefingOut,
@@ -148,6 +150,20 @@ def delete_todo(user_id: UserId, c: ContainerDep, todo_id: str) -> Response:
         c.todo_service.delete(uow, user_id, todo_id)
         uow.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@v1.get("/activities", response_model=ActivityPageOut)
+def list_activities(
+    user_id: UserId,
+    c: ContainerDep,
+    limit: Annotated[int, Query()] = 20,
+    cursor: Annotated[str | None, Query()] = None,
+) -> ActivityPageOut:
+    """활동 기록 조회 (KAN-42 spec 4장, POL-41). 읽기만 하고 하루 메시지 한도와 무관 (AC15-5)."""
+    page = c.activities.list(user_id, limit, cursor)
+    return ActivityPageOut(
+        items=[ActivityOut.of(x) for x in page.items], next_cursor=page.next_cursor
+    )
 
 
 @v1.get("/approvals", response_model=ApprovalListOut)

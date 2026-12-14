@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import Engine, create_engine, delete, event, func, select, update
+from sqlalchemy import Engine, and_, create_engine, delete, event, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -21,7 +21,7 @@ from app.adapters.outbound.persistence.orm import (
     TodoRow,
 )
 from app.application.harness.activity import ActivityRecord
-from app.application.ports import SeqConflictError
+from app.application.ports import ActivityView, SeqConflictError
 from app.domain.models import (
     Approval,
     ApprovalScope,
@@ -475,6 +475,47 @@ class SqlApprovalRepository:
         return frozenset(names)
 
 
+class SqlActivityReadRepository:
+    """활동 기록 조회 (KAN-42 spec 4장). 승인 요청을 `activity_id`로 왼쪽 조인한다."""
+
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def page(
+        self,
+        user_id: str,
+        since: datetime,
+        before: tuple[datetime, str] | None,
+        limit: int,
+    ) -> Sequence[ActivityView]:
+        a, ap = ActivityRecordRow, ApprovalRequestRow
+        stmt = (
+            select(a, ap.status, ap.expires_at)
+            .outerjoin(ap, and_(ap.activity_id == a.id, ap.user_id == a.user_id))
+            .where(a.user_id == user_id, a.attempted_at >= since)
+        )
+        if before is not None:
+            at, rid = before
+            stmt = stmt.where(or_(a.attempted_at < at, and_(a.attempted_at == at, a.id < rid)))
+        stmt = stmt.order_by(a.attempted_at.desc(), a.id.desc()).limit(limit)
+        return [
+            ActivityView(
+                id=row.id,
+                conversation_id=row.conversation_id,
+                tool_name=row.tool_name,
+                risk=row.risk,
+                decision=row.decision,
+                target_title=row.target_title,
+                result_code=row.result_code,
+                state=row.state,
+                attempted_at=row.attempted_at,
+                approval_status=status,
+                approval_expires_at=expires_at,
+            )
+            for row, status, expires_at in self._s.execute(stmt).all()
+        ]
+
+
 class SqlUnitOfWork:
     def __init__(self, session_factory: sessionmaker[Session], write: bool = False) -> None:
         self._factory = session_factory
@@ -491,6 +532,7 @@ class SqlUnitOfWork:
         self.send_leases = SqlSendLeaseRepository(self.session)
         self.activities = SqlActivityRepository(self.session)
         self.approvals = SqlApprovalRepository(self.session)
+        self.activity_reads = SqlActivityReadRepository(self.session)
         return self
 
     def __exit__(self, *exc: object) -> None:
