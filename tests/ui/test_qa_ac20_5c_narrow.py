@@ -80,7 +80,9 @@ def test_ac20_5_narrow_390_send_views_approval_and_todo_edit_without_side_scroll
     expect(rail(page)).to_be_hidden()
     expect(messages(page)).to_have_count(2)
 
-    # 보내기: 입력 영역이 아래 고정 탭에 가리지 않는다(3.4 본문 아래 여백)
+    # 보내기: 끝까지 내리면 입력 영역이 아래 고정 탭에 가리지 않는다(3.4 본문 아래 여백).
+    # elementFromPoint는 화면 안 점만 보므로 먼저 문서 끝까지 내린다.
+    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
     assert is_uncovered(page, "#send-button")
     assert is_uncovered(page, "#message-input")
     live_server.fake_llm.queue("좁은 화면에서 받은 답")
