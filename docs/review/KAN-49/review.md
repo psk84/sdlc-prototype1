@@ -99,3 +99,105 @@ POL-17(새 로그 없음, 제목·시각을 남기지 않음), POL-18(저장 UTC
 | 테스트 리포트 | 위 실행의 artifact `allure-report`(14일), PR 요약 댓글. `AC21` → KAN-49 |
 
 로컬 실행(리뷰 커밋 `5263707`): `uv run pytest -q -m "not ui and not perf"` → **1376 passed, 3 skipped**, 208 deselected(QA 시점 1372 + 리뷰 4). `ruff check`·`ruff format --check` 통과.
+
+## PR 3b KAN-49 알림 보내기·확인 작업 (PR #46, `agent/dev-KAN-49-2`, 중간 PR)
+
+대상: Dev 커밋 5개(`5524159`부터 `659c4d0`까지, G2 위임 결정 구현 `838b14f` 포함), QA 커밋 2개(`6cd9e34`, `5fe63e8`), 리뷰 커밋. base main `0e05d73`, 쌓지 않음. 범위 밖(지적하지 않음): `GET /v1/reminders`(5.3)는 크기(D-9)로 PR 3c, 해볼 만한 일은 PR 4, 화면은 KAN-48.
+
+### 1. 결론
+
+**merge 가능.** spec 6장(확인 한 번, 늦은 알림·놓침, 대화 고르기, 문장, 확인 작업, 경합), 9.2(`ReminderRepository`·`DueReminder`·`SendLeaseRepository.active`), 11장(`REMINDER_CHECK_INTERVAL_SECONDS`), 12장 로그대로다. 리드의 G2 위임 결정(계획서 07:52 행, spec 6.6 마지막 행, 17.1 SQ-1)은 코드와 테스트에 맞게 들어갔고, 리뷰가 실제 PostgreSQL 16(READ COMMITTED)에서 두 세션으로 다시 확인했다(아래 "운영 PostgreSQL 경합"). 주요 1건(R-1: 로컬 확인 스크립트의 메모리 SQLite 앱에서 확인 작업 스레드가 요청과 연결 하나를 같이 써 요청이 500이 될 수 있음)과 경미 1건(R-2: spec 15장 분할 표에 3c가 없음)은 이 PR에서 고쳤다. 차단 0, 사람 결정 항목 없음. 크기 348줄(400 안, 5.3을 3c로 나눈 뒤). D-4 중간 PR 조건을 채운다(merge는 리드).
+
+**Dev 해석으로 spec을 고친 수: 0.** 이 PR의 spec 변경은 리드의 G2 위임 결정 1건(6.6 행, 17.1 SQ-1, 변경 이력)과 리뷰 정리 1건(R-2, 15장 분할 표에 3c)이다. Dev가 혼자 spec을 고친 것은 없다. `RunResult.sent`가 늦은 알림을 포함하는 것은 6.1 결과 칸 이름과 14장 "합계 `sent == 1`"에 맞춘 읽기라 spec을 고치지 않았다.
+
+### 2. 지적 목록
+
+| ID | 심각도 | 파일:줄 | 근거 | 내용 | 처리 |
+| --- | --- | --- | --- | --- | --- |
+| R-1 | 주요 | `scripts/check_llm.py` `build_app`, `app/main.py` `_lifespan` | spec 6.5(간격 > 0이면 lifespan이 시작), 11장 기본 15, `docs/HANDOFF.md` 4-1(사람이 로컬에서 돌리는 확인 스크립트) | 확인 스크립트는 `.env`를 읽어 메모리 SQLite(`StaticPool`, 연결 하나)로 앱을 만들고 `with TestClient(app)`로 연다. 이제 lifespan이 확인 작업 스레드를 시작하므로(`.env.example`을 복사한 `.env`는 15초) 작업 스레드의 `BEGIN`·롤백이 요청 스레드와 같은 연결에서 섞인다. 리뷰 재현(메모리 SQLite, 간격 0.001초, `POST /v1/conversations` 300번): 요청 4번이 500 `INTERNAL_ERROR`(`OperationalError`), 작업 오류 55번. 15초 간격이면 드물지만 시작 직후 첫 확인과 첫 요청이 겹치고, 사람이 실제 모델 비용을 들여 돌리는 확인이 까닭 없이 실패할 수 있다. Dev도 같은 오류를 테스트에서 만나 파일 SQLite로 옮겼다(PR 본문) | 고침 `12a24e1`: 스크립트의 기본 설정에 `reminder_check_interval_seconds=0`(스크립트는 알림을 쓰지 않음). 테스트 `tests/unit/test_check_llm.py::test_default_app_turns_reminder_job_off`(환경 변수가 15여도 0, `TestClient`를 열어도 `reminder-job` 스레드 없음). 고치기 전 실패 확인. spec 6.5는 그대로(서버는 간격 > 0이면 시작) |
+| R-2 | 경미 | `docs/specs/KAN-47/spec.md` 15장 | D-9, I-29, 15장 커밋 단위 | 3b가 5.3을 크기로 나눴는데 15장 표는 3b에 5.3과 `AC21-1`(다가오는 알림)을 두고 있었고, 화면 6b의 선행 PR도 "3b"였다(KAN-48 spec 18.1 6b 행 "PR 3b(`/v1/reminders`)"). 다음 PR과 6b merge 순서를 잘못 읽을 수 있다 | 고침(리뷰 문서 커밋): 15장 표에 "2-1 PR 3c" 행(5.3, `AC21-1`·`AC21-4`·`AC21-5`의 `GET /v1/reminders` 확인), 3b 행에서 5.3을 빼고 "3c로 나눔", "이후" 행에 3c와 KAN-48 18.1 읽는 법, 커밋 단위 줄, 변경 이력 "Review 정리(R-2)". KAN-48 spec은 PR 6a가 같은 파일을 고치는 중이라 건드리지 않았다(G5 보고에 적음) |
+| R-3 | 제안 | `app/application/reminder_service.py` `_conversation` | spec 6.3-3, SQ-3(파드마다 확인 작업) | 운영 PostgreSQL에서 파드 둘이 **같은 사용자의 다른 알림** 둘을 동시에 보내고 그 사용자에게 대화가 없으면, 두 트랜잭션이 각각 "새 대화"를 만들 수 있다(같은 알림은 `claim`이 막는다). 메시지 seq 충돌은 같은 대화일 때만 생기고 `SeqConflictError` 다시 하기가 받는다. 알림은 한 번씩만 가므로 POL-51은 지킨다. spec이 정하지 않은 드문 경우라 고치지 않음 | 기록만 |
+
+### 3. 문서 대조표
+
+| spec | 결과 | 확인 |
+| --- | --- | --- |
+| 1장 결정 요약 | 맞음 / 해당 없음 | 간격 작업이 알림마다 쓰기 트랜잭션 하나에서 조건부로 잡고 같은 트랜잭션에 메시지 저장. `role = notice`, 늦은 알림 5분·24시간. `GET /v1/reminders`는 3c, `/v1/ideas`는 PR 4 |
+| 2장 바뀌는 파일·의존 방향 | 맞음 | 바뀐 앱 파일은 표의 3b 몫(`ports.py`, `reminder_service.py`, `notices.py`, `repositories.py`, `jobs/reminder_job.py`, `config.py`, `container.py`, `main.py`) + `jobs/__init__.py`. `routers.py`·`schemas.py`의 5.3 몫은 3c. `reminder_service`는 `app.application`·`app.domain`만 import, 작업 스레드는 inbound 어댑터. `test_architecture.py` 통과 |
+| 3.2 상태 바뀜 (3b 몫) | 맞음 | `SCHEDULED` → `SENT` + 메시지 1개(24시간 이하), → `MISSED`(24시간 초과, 메시지 없음), `fired_at` = 판단 시각 둘 다. 보낼 때의 제목(`claim` 뒤 같은 트랜잭션에서 `todos.get`). 할 일 상태·제목·기한은 바꾸지 않음 |
+| 6.1 확인 한 번 | 맞음 | ① 읽기 UnitOfWork에서 `due(now, 100)`(`SCHEDULED`·`OPEN`·`remind_at <= now`, `remind_at`·`id` 오름차순). ② 알림마다 `uow_factory(write=True)`: `t = clock.now()` → 24시간 초과면 `claim(MISSED)`·커밋 → `send_leases.active`면 롤백·미룸 → `claim(SENT)` 0행이면 건너뜀 → 지금 제목 → 대화 → `role=NOTICE` 메시지(`seq = next_seq`, `created_at = t`) → `touch`·`set_conversation` → 커밋. 순서가 spec ②-1부터 ②-9까지와 같다(놓침이 미룸보다 먼저). `claim`은 조건 넷(`id`, `SCHEDULED`, 같은 `remind_at`, `OPEN`)의 UPDATE 하나, `rowcount == 1`. `SeqConflictError`(메시지 `add`의 `IntegrityError`)면 그 트랜잭션을 롤백하고 한 번만 다시, 또 실패하거나 다른 예외면 로그·`failed`·다음 알림. 결과 `RunResult(sent, late, missed, deferred, skipped, failed)` |
+| 6.2 늦은 알림·놓침 | 맞음 | `late = t − remind_at`, `late > 24시간` → `MISSED`, `late >= 5분` → 늦은 문장, 경계 정확히 5분은 늦은 알림, 정확히 24시간은 보냄(W-7). Dev 6경우·QA 4m59s·5m·1h·23h59m·24h·24h1s·24h1m·3d |
+| 6.3 대화 | 맞음 | 정해 둔 대화가 그 사용자의 것으로 있으면 그 대화(`conversations.get(id, user_id)`), 아니면 `conversations.list(user_id, 1, 0)`(마지막 메시지 시각 내림차순), 없으면 같은 트랜잭션에서 "새 대화"(`created_at = last_message_at = t`). 남의 대화에는 남기지 않음(QA). 보낼 때 정함(W-9) |
+| 6.4 문장 | 맞음 | `알림: {제목}`, `늦은 알림: {제목} ({M}월 {D}일 {HH}:{MM} 알림)`(KST, 월·일 앞 0 없음, 시·분 두 자리). `role = notice`라 `MessageOut.ai_generated`는 `role is ASSISTANT`로 false, `CONTEXT_ROLES = (USER, ASSISTANT)`라 LLM 맥락 밖, `count_user_messages`는 `role = user`만(한도 밖). LLM·도구·하네스 루프·활동 기록을 지나지 않음(POL-52) |
+| 6.5 확인 작업 | 맞음 (R-1 뒤) | `ReminderJob`: 데몬 스레드 `reminder-job`, 시작하면 바로 한 번, 그 뒤 `Event.wait(interval)`, `run_due` 예외는 `reminder job error reason=<클래스>`만 남기고 계속, `stop()`은 이벤트 + `join(5)`. `create_app`의 `lifespan`이 간격 > 0일 때만 시작하고 `finally`에서 정지. 테스트: `pytest_configure`가 `REMINDER_CHECK_INTERVAL_SECONDS=0`(setdefault, `Settings(...)` 직접 만들기도 환경 변수를 읽어 꺼짐, `.env`보다 환경 변수가 먼저), 작업 스레드는 가짜 서비스 단위 테스트와 lifespan 시작 테스트(파일 SQLite)에서만 돈다. 메모리 SQLite 확인 스크립트는 R-1 |
+| 6.6 경합 | 맞음 | 표의 행마다: 확인 둘(조건부 `claim`, 파일 SQLite `Barrier` Dev 1·QA 4), 확인과 API 수정(①·② 사이 새 시각·끄기·완료·지우기 → `skipped`, Dev `_HookedFactory`·QA `BeforeFirstWrite`), 대화 턴과의 경합(전송 표시 → 미룸, QA는 실제 턴을 LLM에서 막아 둔 채 확인), 확인 중 지우기, 마지막 행(G2 결정)은 아래 "운영 PostgreSQL 경합" |
+| 9.2 저장소 | 맞음 | `SqlReminderRepository.due`·`claim`·`set_conversation`(Core UPDATE, `synchronize_session=False`), `SqlSendLeaseRepository.active`(사용자의 표시가 있고 `expires_at > now`, `holds`와 같은 꼴, 만료 시각과 같으면 보냄). `DueReminder(todo_id, user_id, remind_at, conversation_id)`. `TodoRepository.save`는 "같은 세션에서 읽은 행"과 비교(아래) |
+| 10장 시계 | 맞음 | 판단 시각은 주입 시계, 문장 KST는 `time_utils.KST` |
+| 11장 환경 변수 | 맞음 | `reminder_check_interval_seconds: float = Field(default=15, ge=0)`(정수 기본, 소수도 받음: 단위 테스트가 0.01초), `.env.example`에 주석과 함께. 비밀값·모델 이름 없음 |
+| 12장 로그 | 맞음 | `reminder sent todo=<id> late=<true\|false>`, `reminder missed todo=<id>`, `reminder deferred todo=<id> reason=send_in_progress`(INFO), `reminder send failed todo=<id> reason=<클래스>`(WARNING), `reminder run sent= missed= deferred= skipped= failed=`(하나라도 0이 아닐 때만, `sent`는 늦은 알림 포함), `reminder job error reason=<클래스>`(WARNING). 제목·문장·예외 메시지 없음(Dev `test_logs_ids_and_counts_only`, QA 로그 2개, 작업 테스트 `"boom" not in caplog.text`) |
+| 13장 비기능 | 맞음 | 15초마다 인덱스(`ix_todos_reminder_due`) 질의 하나 + 보낼 알림마다 쓰기 트랜잭션 하나. 성능 테스트 변경 없음(I-17·I-22) |
+| 14장 매핑 (3b 몫) | 맞음 | `AC21-2`(그 대화에 1개, `SENT`, `ai_generated == false`, LLM 호출 수·`count_user_messages` 그대로, 동시 `Barrier`), `AC21-4`(완료·지운 할 일 메시지 없음), `AC21-5`(23h59m·24h 늦은 알림, 24h1m `MISSED`, 시작 확인 2초 안), `AC21-9`(가장 최근 대화, 없으면 "새 대화", `reminder_conversation_id` 채움): QA 인수 65개(`tests/acceptance/test_ac21_reminders.py` 52, `test_ac21_concurrency.py` 13)가 Then을 그대로 본다. 14장 파일 이름 그대로. 건너뛰기·xfail 없음. `AC21-1` `upcoming`, `AC21-4`·`AC21-5`의 `GET /v1/reminders` 확인은 3c(R-2). "Dev 필수 단위 테스트"의 3b 몫(`notices` 6.4 문장, `run_due` 6.2 경계, `SeqConflictError` 다시 하기)은 모두 있음 |
+| 14.1 기존 테스트 영향 | 맞음 | `Settings(...)` 직접 만드는 테스트는 코드 수정 없이 `pytest_configure`로 꺼짐. 기존 테스트 기대 바뀜 없음 |
+| 15장 PR 분할 | 맞음 (R-2 뒤) | 15장 3b 커밋 순서의 앞 셋(포트·저장소 → ReminderService·문장 → 확인 작업·lifespan) + G2 결정 커밋 + 문서 커밋. 넷째 경계(5.3)에서 나눔. 3b가 5.3에 기대는 것은 없다: 5.3은 읽기 경로이고 3b 코드는 `overview`·`ReminderOut`·라우터를 쓰지 않는다. 3c가 3b에 기대는 것(`reminder_fired_at`·`reminder_conversation_id`를 채우는 `run_due`, `SENT`·`MISSED`)은 이 PR에 있다 |
+| **크기** | **맞음 (400 안)** | 테스트를 뺀 `app/` 변경 **348줄**(추가 342, 삭제 6, `git diff --numstat origin/main...HEAD -- app/`, 리뷰 수정은 `scripts/`라 0줄). spec 15장 3b 예상 약 329줄은 5.3(라우터·스키마 45줄 + 서비스 `overview`)을 담은 값이고, 5.3을 빼면 예상보다 크다. 초과분은 G2 결정(`repositories.py` `_cancel_if_scheduled`·읽은 행 붙잡기 약 45줄, spec 예상 밖)과 `reminder_service.py` 137(예상 120: 다시 하기·로그). PR 본문에 5.3까지 담으면 약 458줄(G2 결정 없이도 약 413)이라 나눈 이유와 커밋 경계가 있다. D-9 기준 맞음 |
+| 16장 W-6·W-7·W-8·W-9·W-12·W-16 | 맞음 | W-6(꺼졌던 경우 말고도 5분 이상이면 늦은 문장), W-7(24시간 정각 보냄), W-8(전송 표시가 살아 있으면 미룸, 만료 시각 = now면 보냄, 24시간 초과는 표시와 상관없이 `MISSED`), W-9(보낼 때의 가장 최근 대화, "새 대화"), W-12(LLM 맥락 밖, QA 다음 턴 LLM 메시지 확인), W-16(`touch`로 대화 목록 맨 위) |
+| 17.1 SQ-1 (G2 결정), SQ-3 | 맞음 | 아래. SQ-3 파드마다 확인: 조건부 `claim`으로 한 번(R-3은 대화 만들기만) |
+
+#### 운영 PostgreSQL 경합 (G2 위임 결정, 지시 초점)
+
+코드 확인:
+
+- **잡기**: `claim`은 `UPDATE todos SET reminder_state=:to, reminder_fired_at=:t WHERE id=:id AND reminder_state='SCHEDULED' AND remind_at=:read AND status='OPEN'` 하나이고 `rowcount == 1`일 때만 진행한다. `:read`는 ①에서 읽은 `remind_at`(`UtcDateTime`으로 양쪽 같은 UTC 저장 형식). READ COMMITTED에서 다른 트랜잭션이 행을 잠그고 있으면 기다린 뒤 커밋된 새 행으로 WHERE를 다시 평가하므로, 완료·끄기·새 시각이 먼저 커밋됐으면 0행이다.
+- **취소**: `SqlTodoRepository.save`는 도메인 값이 `CANCELLED`이고 읽은 행이 `CANCELLED`가 아닐 때 다른 칼럼(상태·완료 시각·제목·기한·반복)을 먼저 flush하고, `UPDATE todos SET reminder_state='CANCELLED' WHERE id=:id AND reminder_state='SCHEDULED'` 하나만 낸다(시각·대화·`fired_at`은 쓰지 않음). 1행이면 `set_committed_value`로 세션 값을 맞추고, 0행이면 알림 칸 넷만 `refresh`해 돌려줄 할 일에 넣는다(응답 = DB). `CANCELLED`를 만드는 길은 `TodoService.complete`(API, 도구, 승인 실행)와 모아 둔 변경 적용(`_fields_to_write`, 시각·대화는 지금 값)뿐이고 둘 다 같은 행을 같은 UnitOfWork에서 `get`한 뒤 `save`한다(`grep` 확인). 그래서 취소와 함께 시각을 바꾸는 저장은 없다.
+- **제목·기한만 바꾸는 저장**: 알림 칸 넷을 "같은 세션에서 읽은 행"과 비교해 같으면 UPDATE에 넣지 않는다. 고치기 전에는 세션 식별 맵이 행을 약하게 들고 있어 `get`이 돌려준 뒤 행이 사라지고, `save`의 `session.get`이 새로 읽어(READ COMMITTED에서 그사이 커밋된 `SENT`) 읽은 때의 `SCHEDULED`와 "다름"으로 보고 넷을 되돌려 썼다. 이제 `SqlTodoRepository._read`가 `get`·`list`로 읽은 행을 붙잡아 `session.get`이 식별 맵의 읽은 행을 돌려준다.
+- **새는 곳 없음**: `_read`는 `SqlTodoRepository` 객체의 칸이고, 저장소는 `SqlUnitOfWork.__enter__`마다 새로 만든다. UnitOfWork는 팩토리 호출마다 새 객체이고 `with` 안에서만 쓰인다(앱 코드에서 UnitOfWork를 칸에 담아 두는 곳 없음). 그래서 붙잡은 행은 그 UnitOfWork(세션 하나, 트랜잭션 하나, 스레드 하나)가 끝나면 함께 버려지고, 다른 UnitOfWork·스레드(확인 작업, 스트림 작업자)와 나누지 않는다. 한 UnitOfWork 안에서 커밋하고 할 일을 다시 쓰는 곳도 없다(모두 마지막에 커밋 한 번). 같은 UnitOfWork 안의 두 번째 `get`·`list`는 이제 처음 읽은 값을 돌려주는데(전에는 새로 읽음), SQLite는 쓰기 트랜잭션이 직렬화돼 차이가 없고 PostgreSQL에서는 이것이 spec 9.2가 말하는 "읽은 행" 비교다. 상한 셈이 살짝 옛 값일 수 있는 것은 이미 받아들인 51개 경합(SQ-1 후속) 안이다.
+
+실제 PostgreSQL 확인(리뷰, 저장소에 넣지 않음): 로컬 PostgreSQL 16(`transaction_isolation = read committed`)에 마이그레이션을 올리고 앱의 `SqlUnitOfWorkFactory`·`TodoService`·`ReminderService`로 두 세션을 돌렸다.
+
+| 경우 | 결과 |
+| --- | --- |
+| 쓰는 쪽이 `get` → 확인 작업이 `SENT` 커밋 → 제목만 바꿔 `save` | 이 PR: `SENT`, 메시지 1개, 다음 확인에도 1개. 고치기 전 동작(읽은 행을 붙잡지 않는 `get`으로 바꿔 봄): `SCHEDULED`로 되돌아가 다음 확인에서 메시지 2개(같은 알림이 두 번). G2 결정의 "읽은 행 붙잡기"가 필요함을 확인 |
+| 쓰는 쪽이 `get` → 확인 작업이 `SENT` 커밋 → `complete` | `DONE` + `SENT`, 돌려준 할 일도 `SENT`, 메시지 1개 |
+| `complete`가 행을 잠근 채(커밋 전) 확인 작업 시작 | 확인 작업의 `claim`이 기다림 → 완료 커밋 뒤 0행 → `RunResult(skipped=1)`, `DONE` + `CANCELLED`, 메시지 0개 |
+| 확인 작업의 `claim`이 행을 잠근 채(커밋 전) `complete` 시작 | 완료의 flush가 기다림 → `claim` 커밋 뒤 취소 UPDATE 0행 → `DONE` + `SENT`, 돌려준 할 일 `SENT` |
+
+CI에는 PostgreSQL이 없어 이 확인은 테스트로 넣지 않았다. 저장소의 Dev 단위 테스트(`tests/unit/test_todo_repository.py` 새 절 7개, 그중 6개가 같은 세션의 Core UPDATE로 "그사이 커밋"을 만든다)가 같은 경우를 SQLite로 고정한다.
+
+#### 정책서 확인
+
+POL-16(알림 메시지는 `role = notice`라 하루 한도에 세지 않음, QA 99개 뒤 알림 → 100번째 201·101번째 429), POL-17(로그는 id와 수만), POL-18(저장 UTC, 늦은 알림 문장 KST), POL-44·46(서비스 알림과 같은 `notice`, `ai_generated` false), POL-45·52(사용자 없는 LLM 턴 아님: LLM·도구·루프·활동 기록 없음), POL-51(정한 대화, API로 정하면 가장 최근 대화, 없으면 새 대화, 할 일을 바꾸지 않음, 한 번만, 시작 때 24시간 안이면 늦은 알림·넘으면 보내지 않음), POL-52(상태 넷, 완료·지우면 메시지 없음, 확인 작업과 완료가 서로 덮지 않음) 맞음. 남의 데이터: `due`는 모든 사용자의 알림을 보지만 메시지는 그 할 일의 사용자 대화(정해 둔 대화도 `get(id, user_id)`로 그 사용자 것인지 확인)에만 남는다. 비밀값·AI 모델 이름 없음(diff 검색 결과 없음).
+
+체크리스트 6장: 화면 변경 없음(I-16·I-21 해당 없음, CI `ui` 통과로 기존 화면 기대 그대로). uuid `id`로 순서를 정하는 정렬: `due`의 `remind_at`, `id` 오름차순은 spec 6.1이 정한 같은 시각 사이의 결정적 순서이고 순서에 뜻을 두는 동작이 없다(각 알림을 따로 처리, 100개 테스트는 알림 시각을 다르게 둠, I-31·I-15). 측정 테스트 변경 없음(I-22). 쌓인 PR 아님. main 워크플로 최근 결과(I-27): `0e05d73`의 CI·deploy 모두 성공, 실패 없음.
+
+### 4. QA spec 질문·하네스 요청 처리
+
+- QA spec 질문: 0건. Dev 질문: 0건(PR 본문). 크기 분할은 D-9 처리이고 R-2로 15장에 적었다.
+- QA 하네스 메모(제안): ①·② 사이 변경을 만드는 "첫 쓰기 전" 팩토리 감싸개가 CLAUDE.md에 없었다. 코드로 확인했다(`run_due`는 `uow_factory()`로 한 번 읽고 알림마다 `uow_factory(write=True)`를 키워드로 부른다, Dev `_HookedFactory`·QA `BeforeFirstWrite` 둘 다 이 모양에 기대 통과). `CLAUDE.md` "가짜 어댑터 사용법"의 "알림 보내기 (KAN-49 3b)" 줄에 한 문장을 더했다(변경 함수 안에서는 감싸지 않은 `container.uow_factory`를 쓴다는 점 포함).
+- QA 메모 `reminder_conversation_id`·`reminder_fired_at`이 API에 없음: 5.1대로이고 3c의 `ReminderOut.conversation_id`·`fired_at`이 보여 준다. 고칠 것 없음.
+- 3a 리뷰가 남긴 할 일("알림 있는 할 일 직접 넣기" 줄을 `run_due()`로): Dev가 이미 고쳤다.
+
+### 5. 남은 위험, merge 전에 사람이 볼 것
+
+1. G2 결정은 리뷰가 로컬 PostgreSQL에서 확인했지만 CI에는 PostgreSQL 테스트가 없다. 운영 배포 뒤 첫 알림들의 로그(`reminder sent`·`skipped`, 같은 할 일 id가 두 번 `sent`로 나오지 않는지)를 한 번 볼 것.
+2. 상한 51개 경합(같은 사용자의 API와 대화가 동시에 정함)은 spec 17.1 SQ-1대로 후속이고 아직 Jira 키가 없다.
+3. R-3(파드 둘이 대화 없는 같은 사용자의 다른 알림을 동시에 보내면 "새 대화" 둘). 알림은 한 번씩 간다.
+4. 메모리 SQLite(`DATABASE_URL=sqlite://`)로 서버를 띄우고 간격 > 0이면 R-1과 같은 연결 공유가 생긴다. 메모리 DB는 테스트·확인 스크립트용이고(둘 다 이제 0), 기존에도 요청 스레드끼리 연결을 같이 썼다.
+5. `GET /v1/reminders`가 3c로 나뉘어 화면 6b(KAN-48 마지막 PR)는 3c 뒤에 merge해야 한다. KAN-48 spec 18.1 6b 행의 "PR 3b(`/v1/reminders`)"는 3c로 읽는다(PR 6a가 KAN-48 spec을 고치는 중이라 이 PR에서는 KAN-47 spec 15장에만 적음).
+6. Confluence·Notion의 spec 사본은 이번 변경 이력(리드 결정, R-2)을 아직 반영하지 않았다. merge 뒤 리드가 사본을 맞춘다.
+
+### 6. G5 보고
+
+- 결론: merge 가능. 고친 지적 2(R-1 주요, R-2 경미), 남은 지적 0(R-3 제안 기록만), 사람 결정 없음.
+- merge: 중간 PR(D-4), 리드가 squash merge. 제목 `KAN-49: Reminder sending and check job (PR 3b) (#46)`.
+- merge 뒤: PR 3c(5.3 `GET /v1/reminders`, Dev가 로컬 패치로 둔 `overview`·`since` 해석·`ReminderOut`·라우터)를 main에서 시작. Jira KAN-49는 3c까지 열어 둔다. 상한 51개 경합 후속 티켓 여부(리드).
+
+### 7. CI 실행·리포트 링크
+
+| 무엇 | 위치 |
+| --- | --- |
+| PR | https://github.com/psk84/sdlc-prototype1/pull/46 |
+| 리뷰 전 CI (QA 커밋 `5fe63e8`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49419779575 (`test`, `ui`, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49419779501 (`build` success) |
+| 리뷰 커밋 CI | push 뒤 채움 |
+| 테스트 리포트 | 위 실행의 artifact `allure-report`(14일), PR 요약 댓글. `AC21` → KAN-49 |
+
+로컬 실행(리뷰 수정 커밋 `12a24e1` 위): `uv run pytest -q -m "not ui and not perf"` → **1495 passed, 3 skipped**, 208 deselected(QA 시점 1494 + 리뷰 1). PR head `5fe63e8`에서 리뷰 전 같은 명령은 1494 passed, 3 skipped. `ruff check`·`ruff format --check` 통과.
