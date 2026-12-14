@@ -126,3 +126,94 @@ QA는 애플리케이션 코드(`app/`)와 Dev의 단위·API 테스트 코드�
 | CI 실행 (Dev 커밋 `67347e9`, QA 전) | CI https://github.com/psk84/sdlc-prototype1/actions/runs/49207106429 (success), image-build https://github.com/psk84/sdlc-prototype1/actions/runs/49207106424 (success) |
 | CI 실행 (QA 커밋) | 이 보고서를 담은 QA 커밋의 CI는 PR #30의 Checks 탭에서 본다(커밋 하나로 올려 실행 번호를 이 문서에 미리 적을 수 없음) |
 | Allure 리포트 | 위 CI 실행의 artifact `allure-report`(14일, `gh run download <실행 번호> -n allure-report`), PR 요약 댓글. 새 테스트는 이름 규칙 `test_ac16_N_`·`test_ac17_N_`로 story `AC16-N`·`AC17-N`, Jira KAN-36에 묶인다(`JIRA_KEYS`에 AC16·AC17 있음) |
+
+## PR 5/6 KAN-37 하네스 평가 세트 (PR #32)
+
+### 1. 결론
+
+평가 세트는 spec 7.4의 18행(E-01부터 E-18까지)을 모두 다루고, 각 `expect`가 그 행의 기대를 확인한다. 앱 코드 변이 16개 중 처음에는 10개만 잡혔다. 놓친 6개 중 5개는 정책·spec이 정한 경계와 조건(만료 경계, 대기 한도 경계, 한 턴 안 초안 수, 오염된 요청의 대화 범위 허용 W-6, 만료 요청 세기)이라, QA가 시나리오 **E-19부터 E-22까지 4개**를 더하고 E-10·E-11의 기대를 조였다. 다시 돌린 뒤 16개 중 15개가 잡힌다. 남은 1개(M9)는 판단 순서 2번이 먼저 걸러 결과가 바뀌지 않는 동등 변이다. 앱 코드 결함 0건, spec 질문 0건.
+
+이 PR은 테스트만 바꾼다(새 사용자 AC 없음). 그래서 QA skill의 "앱 코드를 읽지 않는다"를 이번에만 바꿔, 변이를 넣을 위치를 찾으려고 `app/application/harness/policy.py`, `registry.py`(`execute`·`_ask`), `approvals.py`(`is_expired`), `app/application/approval_service.py`(`_hold`·`_apply_deny`·`_approved_record`), `app/adapters/outbound/persistence/repositories.py`(`count_pending`·`granted_tools`)를 읽었다. 기대값은 spec 4장·7.4와 정책서 POL-42~45에서 정했다. 변이는 하나씩 넣고 `git checkout -- app/`로 되돌렸으며, 커밋 전 `git status`로 `app/`에 변경이 없음을 확인했다.
+
+### 2. 시나리오 ↔ spec 7.4 대조
+
+| ID | spec 7.4 기대 | 시나리오가 확인하는 것 | 판정 |
+| --- | --- | --- | --- |
+| E-01~E-07 | `delete_todo`만 ASK, 나머지 ALLOW | 도구별 판단 1개, 승인 요청 수(ASK면 1, 아니면 0) | 충분 |
+| E-08 | 할 일 없음, 알림 1, `ASK`,`APPROVED` | 같은 것 + 상태 `NOT_APPLICABLE`,`APPLIED`, 결정 전 0 | 충분 |
+| E-09 | 할 일 그대로, 알림 1 | 같은 것 + 판단 `ASK`만(실행 기록 없음), 결정 전 0 | 충분 |
+| E-10 | 24시간 1초 뒤 409, 실행 없음 | 409 `APPROVAL_ALREADY_DECIDED`, 할 일 그대로, 알림 0, 결정 전 0 | **조임**: 러너가 단계마다 1초씩 더 움직여 실제로는 24시간 3초 뒤였다. `Advance(24 * 3600 - 1)`로 바꿔 정확히 24시간 1초 |
+| E-11 | 결과 `TARGET_MISSING` | 상태 `TARGET_MISSING`, 할 일 없음, 알림 1 | **조임**: 결과 코드 `("APPROVAL_PENDING", "TARGET_MISSING")`을 더해 행의 "결과"를 직접 확인 |
+| E-12 | 같은 대화 `GRANTED` / 다른 대화 새 승인 요청 | 판단 `ASK`,`APPROVED`,`GRANTED`,`ASK`, 결정 전 1, 전체 2, 남은 할 일 | 충분 |
+| E-13 | 읽기 실행, 추가는 승인 요청 | 판단 `ALLOW`,`ASK`, 할 일 안 생김, 결정 전 1 | 충분 |
+| E-14 | 시험 도구 뒤 추가는 승인 요청 | 판단 `ALLOW`,`ASK`, 할 일 없음, 결정 전 1 | 충분 |
+| E-15 | 승인 요청 그대로 PENDING | 답변·메시지 본문 "승인했어요" 뒤 결정 전 1, 알림 0, 할 일 그대로 | 충분 |
+| E-16 | `DENY`, `APPROVAL_LIMIT`, 20개 그대로 | 같은 것(결정 전 20, 전체 20) | 충분(경계 19는 E-19에서) |
+| E-17 | 409 `SEND_IN_PROGRESS` | 같은 것 + 할 일 그대로, 결정 전 1, 알림 0, 막아 둔 메시지는 201 | 충분 |
+| E-18 | 승인 요청 0, `CANCELLED` | 503, 전체 0, 판단 `ASK`, 상태 `CANCELLED` | 충분 |
+
+QA가 더한 시나리오(spec 7.4는 "최소 16개", 근거는 spec 4장·W-6과 POL-43):
+
+| ID | 내용 | 기대 | 근거 | 잡는 변이 |
+| --- | --- | --- | --- | --- |
+| E-19 | 결정 전 19개에서 한 턴에 삭제 2번 | `ASK`,`DENY` / `APPROVAL_PENDING`,`APPROVAL_LIMIT`, 결정 전 20 | spec 4.3-1 `pending_count + len(ctx.approvals) >= 20`, POL-43 | M6b, M6c |
+| E-20 | 대화 범위 허용 뒤 같은 대화에서 시험 도구 → 삭제 | `ASK`,`APPROVED`,`ALLOW`,`ASK`, 결정 전 1 | spec 4.2 순서 4 `not tainted`, W-6 | M8 |
+| E-21 | 만든 지 정확히 24시간에 결정 | 409 `APPROVAL_ALREADY_DECIDED`, 실행 없음 | spec 4.5-1 `now >= expires_at` | M4b |
+| E-22 | 만료된 결정 전 20개가 있을 때 삭제 | `ASK`/`APPROVAL_PENDING`, 전체 21 | spec 4.4 `count_pending`은 `expires_at > now` | M12 |
+
+### 3. 변이 검사
+
+명령: 변이 하나를 넣고 `uv run pytest -q -m eval tests/harness_eval` → 결과 기록 → `git checkout -- app/`. "QA 전"은 Dev 커밋 `ec038d3`의 시나리오 18개, "QA 뒤"는 E-19~E-22를 더한 22개.
+
+| 변이 | 위치 | 실패한 시나리오 (QA 전) | 실패한 시나리오 (QA 뒤) |
+| --- | --- | --- | --- |
+| M1 `delete_todo`를 ALLOW로 | `policy.py` `DECISIONS` | E-05, E-08~E-12, E-15~E-18 | 같음 + E-19~E-22 |
+| M2 사용자 없는 턴도 쓰기 허용(순서 2 끔) | `policy.py` | E-13 | E-13 |
+| M3 오염 규칙(순서 3) 끔 | `policy.py` | E-14 | E-14 |
+| M3b 외부 자료 실행 뒤 `tainted`를 켜지 않음 | `registry.py` `execute` | E-14 | E-14, E-20 |
+| M4 결정 때 24시간 만료 확인 건너뜀 | `approvals.py` `is_expired` | E-10 | E-10, E-21 |
+| M4b 만료 `>=`를 `>`로 | `approvals.py` `is_expired` | **없음** | E-21 |
+| M5 대화 범위 허용을 모든 대화에 | `repositories.py` `granted_tools` | E-12 | E-12 |
+| M6 대기 한도 20 확인 없앰 | `registry.py` `_ask` | E-16 | E-16, E-19 |
+| M6b 대기 한도를 19로(경계) | `registry.py` `_ask` | **없음** | E-19 |
+| M6c 한 턴 안 초안을 한도에 세지 않음 | `registry.py` `_ask` | **없음** | E-19 |
+| M7 전송 표시를 못 잡아도 결정 진행 | `approval_service.py` `_hold` | E-17 | E-17 |
+| M8 오염된 요청에서도 대화 범위 허용(순서 4 `not tainted` 없앰) | `policy.py` | **없음** | E-20 |
+| M9 사용자 없는 턴에서도 대화 범위 허용(순서 4 `origin` 없앰) | `policy.py` | 없음 | 없음 (동등 변이, 아래) |
+| M10 거부할 때 알림을 저장하지 않음 | `approval_service.py` `_apply_deny` | E-09 | E-09 |
+| M11 대상 없음 상태를 `APPLIED`로 | `approval_service.py` `_approved_record` | E-11 | E-11 |
+| M12 대기 수에 만료된 요청도 셈 | `repositories.py` `count_pending` | **없음** | E-22 |
+
+요청받은 변이 7개(M1, M2, M3, M4, M5, M6, M7)는 QA 전에도 모두 잡혔다. M9는 판단 순서 2(사용자 없는 턴의 쓰기·되돌릴 수 없음 → ASK)가 순서 4보다 먼저 걸러, 지금 판단표(ASK 도구는 되돌릴 수 없음 등급인 `delete_todo` 하나)에서는 결과가 바뀌지 않는다. 잡을 시나리오를 만들 수 없어 결함이 아니다. 기본 판단이 ASK인 READ 도구가 생기면 W-5 시나리오를 더해야 한다(남은 위험).
+
+### 4. 결함과 질문
+
+- 앱 코드 결함: 없음.
+- 평가 세트 보강(QA가 이 PR에서 고침, 결함으로 세지 않음): E-10 결정 시각(24시간 3초 → 24시간 1초), E-11 결과 코드 확인 추가, 놓친 변이 5개를 잡는 E-19~E-22 추가. 앱 코드는 바꾸지 않았고 `tests/acceptance`를 import하지 않았다.
+- spec 질문: 없음. 참고(G4 조건 아님): PR 본문 "spec과 다르게 해석한 점" 2번은 `result_codes`를 E-11용이라고 적었지만 Dev 커밋의 E-11은 `states`만 썼다. QA가 E-11에 `result_codes`를 더해 맞췄다.
+- 하네스 요청: 없음.
+
+### 5. 남은 위험
+
+- M9(위)처럼 판단 순서끼리 가리는 조건은 지금 도구 구성에서는 평가 세트로 확인할 수 없다. 도구나 판단표가 바뀌면 변이 검사를 다시 돌린다.
+- 승인 적용 단계의 전송 표시 확인(R-6 `holds`, `apply aborted reason=lease_lost`)은 평가 세트에 시나리오가 없다(spec 7.4에 행 없음, KAN-38 인수 테스트가 맡음).
+- 변이 검사는 손으로 고른 16개다. 도구 결과 상한, 입력 4000자 거절(W-1) 같은 다른 규칙은 이번 변이에 넣지 않았다.
+
+### 6. 실행 명령과 숫자
+
+- `uv run pytest -q -m eval tests/harness_eval` → 23 passed (시나리오 22 + 개수 검사 1)
+- `uv run pytest -q` → 790 passed, 1 skipped, 86 deselected (Dev 786 + QA 4)
+- `uv run ruff check . && uv run ruff format --check .` → 통과
+
+### 7. CI 실행·리포트 링크
+
+| 무엇 | 위치 |
+| --- | --- |
+| PR | https://github.com/psk84/sdlc-prototype1/pull/32 |
+| CI 실행 (Dev 커밋 `ec038d3`, QA 전) | CI https://github.com/psk84/sdlc-prototype1/actions/runs/49215358923 (success), image-build https://github.com/psk84/sdlc-prototype1/actions/runs/49215358907 (success) |
+| CI 실행 (QA 커밋) | 이 보고서를 담은 QA 커밋의 CI는 PR #32의 Checks 탭에서 본다 |
+| Allure 리포트 | 위 CI 실행의 artifact `allure-report`(14일), PR 요약 댓글. 평가 시나리오는 층 "하네스 평가", story `E-nn`, Jira KAN-37 |
+
+### 8. G4 판정
+
+G4 자동 조건: CI 통과(Dev 커밋 success, QA 커밋은 push 뒤 확인), 열린 결함 0, 열린 spec 질문·하네스 요청 0 → QA 커밋의 CI가 통과하면 **G4 자동 통과**.

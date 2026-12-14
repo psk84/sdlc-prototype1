@@ -126,3 +126,89 @@ PR에는 COMMENT 리뷰만 남긴다(승인 상태 없음). merge는 D-4 조건(
 ### 8. 승인 상태와 merge
 
 PR에는 COMMENT 리뷰만 남긴다(승인 상태 없음). 중간 PR(6개 중 3번째)이고 결론 merge 가능, 사람 결정 없음이므로 D-4 조건(리뷰 커밋의 CI 통과, 충돌 없음)을 다시 확인한 뒤 squash merge(`KAN-36: ... (#30)`). merge 뒤 다음 Dev(활동 기록 API, KAN-42 spec 4장)는 merge된 main에서 시작(I-5).
+
+## PR 5/6 KAN-37 하네스 평가 세트 (PR #32)
+
+작성: Review Agent · 2026-12-14 · 대상: PR #32 (`agent/dev-KAN-37`, head `e64ab4a`, base `main` `f1bad2b`, spec 10장 순서 5번, 6개 중 중간 PR) · 기준: spec 7장(7.1~7.4)·8장 "평가 세트" 행·1장·4장·11장 W-5·W-6, 정책서 POL-42~45, QA 보고서 "PR 5/6 KAN-37 하네스 평가 세트 (PR #32)", PR 본문 "spec과 다르게 해석한 점" 4개
+
+번호는 이 문서 안에서 이어진다(PR #30 절의 R-5~R-12 다음).
+
+### 1. 결론
+
+**merge 가능.** 테스트만 바꾸는 PR이다(`app/` 변경 없음). `tests/harness_eval/`의 시나리오 22개(spec 7.4의 E-01~E-18 + QA가 더한 E-19~E-22)가 기본 `uv run pytest`와 CI test 작업에서 돌고, 마커 `eval`, Allure 층 "하네스 평가"·story `E-nn`·KAN-37이 spec 7.1대로다. 차단·주요 지적 없음. 경미 7건(R-13부터 R-19까지: 문서 4, 테스트 3)을 이 브랜치에서 고쳤고, 제안 1건(R-20)은 기록만. Dev 해석 4개는 모두 spec 범위 안이라 spec 7.2를 코드에 맞춰 고쳤다(R-13). 사람 결정 항목 없음 → D-4 중간 PR 자동 merge 조건을 채운다.
+
+시작 시점 확인: `e64ab4a`의 CI `test`·`ui`·`allure-report`·`build` 모두 success, PR `mergeable: true`. main 워크플로(I-27): CI `f1bad2b` success, `deploy`는 `GITOPS_TOKEN` 없음으로 계속 실패(이미 알려진 사람 할 일, HANDOFF 0-4).
+
+### 2. Dev 해석 판단
+
+| # | Dev 해석 | 판단 | 근거·처리 |
+| --- | --- | --- | --- |
+| 1 | `script`/`then_decide` 대신 순서 있는 `steps`(`Send`·`Decide`·`Advance`·`DeleteTodo`)와 `seed_pending` | spec에 맞음(문구 보완) | 7.2는 형식 안이고, 정해진 것은 "파이썬 dataclass"(SQ-5)와 7.4 행의 기대다. E-10(시간 이동)·E-11(화면 삭제)·E-12(결정 뒤 두 대화)·E-17(전송 중 결정)·E-16(대기 20개)은 처음 안으로 적을 수 없다. spec 7.2를 실제 형식과 처음 안의 대응으로 고침(R-13) |
+| 2 | `Expect`에 `result_codes`·`states`·`approvals_total` | spec에 맞음 | 7.4의 "결과 `TARGET_MISSING`"(E-11), "`CANCELLED`"(E-18), "승인 요청 20개 그대로"(E-16)를 직접 확인하려면 필요하다. 처음 안의 `http_status`·`decide_status`는 단계(`Send.status`, `Decide.status`·`error_code`)로 옮겨졌다. 7.2에 반영(R-13) |
+| 3 | QA 도우미(`tests/acceptance/approval_helpers.py`)를 import하지 않음 | spec에 맞음 | 7.1은 평가 세트가 자기 `conftest.py`로 container·시험 도구를 만든다고만 한다. 인수 테스트와 서로 기대지 않아야 한쪽을 고쳐도 다른 쪽이 같이 깨지지 않는다. 7.2에 한 줄, CLAUDE.md 7장 "외부 자료 시험 도구" 줄을 고침(R-13, R-18) |
+| 4 | Allure story를 폴더 규칙 대신 parametrize id(`test_eval[E-nn]`)에서 | spec에 맞음 | 7.1이 요구한 것(폴더 → 층 "하네스 평가", Jira KAN-37, I-25 표 한 줄 `"E": "KAN-37"`)은 그대로 있고, story는 그 위에 더한 것이다. 정규식은 매개변수 표시를 떼기 **전에** 검사해 `test_eval_set_...`는 story 없음(단위 테스트로 확인). 7.2·CLAUDE.md Allure 설명에 반영(R-13, R-18) |
+
+### 3. 지적
+
+| ID | 심각도 | 위치 | 근거 | 내용 | 처리 |
+| --- | --- | --- | --- | --- | --- |
+| R-13 | 경미(문서) | spec 7.2 | 문서는 코드와 맞아야 함, Dev 해석 1~4 | spec 7.2의 `Scenario`·`Expect`가 실제 dataclass와 달랐다 | 고침. 7.2를 실제 형식(단계 목록, `Expect` 7칸, `seed_pending`)과 처음 안과의 대응, 1초 시계 규칙, QA 도우미 미사용, Allure story 규칙으로 바꿈. 변경 이력 "Review 정리(R-13·R-14)" |
+| R-14 | 경미(문서) | spec 7.4 | 문서는 코드와 맞아야 함 | QA가 더한 E-19~E-22가 spec 표에 없었다 | 고침. 7.4에 "(QA 추가)" 4행과 근거 절(4.3-1, 4.2 순서 4·W-6, 4.5-1, 4.4)을 더함 |
+| R-15 | 경미(테스트) | `tests/harness_eval/runner.py` `_known_approvals` | spec 7.2 `Decide.approval` 순번 | 승인 요청 순번을 `ORDER BY created_at, id`로 정했다. 한 턴의 요청은 `created_at`이 같고 `id`는 uuid4라, 한 턴에 승인 요청이 둘 이상이면 순번이 무작위였다. 지금 22개 중에는 그런 시나리오가 없어 드러나지 않았다. 임시 시나리오(한 턴에 삭제 2번 → `Decide(1, "ONCE")`)를 30번 돌리면 고치기 전 13번 실패 | 고침. `activity_records`와 이어 `created_at, attempted_at, seq, id` 순(턴 순 → 도구 호출 순). 같은 임시 시나리오 30번 모두 통과 확인 뒤 지움 |
+| R-16 | 경미(테스트) | `runner.py` `send`·`decide`, `test_eval.py` 개수 검사 | spec 1장 "승인 실행은 LLM 호출 없음"(POL-42), 7.1 Allure story | 그냥 통과할 수 있는 틈 4개: ① `Send` 각본이 남아도 몰랐다(남은 줄이 다음 `Send`의 답이 될 수 있음) ② `Decide`가 LLM을 부르지 않는지 보지 않았다 ③ `Expect`가 모두 `None`이면 단계 상태만 보고 통과 ④ id가 Allure 정규식(`E-숫자`)과 다르면 story 없이 조용히 빠짐 | 고침. ①② 실행기에 확인 두 줄, ③④ 개수 검사 테스트에 확인 두 줄(테스트 수는 그대로). 22개 모두 통과 |
+| R-17 | 경미(테스트) | `runner.py` `_decide_while_sending` | 테스트가 실패 원인을 가리지 않음 | `finally` 안의 `result["resp"]` 확인이 앞선 실패를 `KeyError`로 덮을 수 있었고, 막아 둔 스레드가 끝났는지 보지 않았다 | 고침. `finally`는 놓기·`join`만, 그 뒤에 스레드 종료와 201을 확인하고 결과를 돌려줌 |
+| R-18 | 경미(문서) | `CLAUDE.md` 7장 | reviewer 4장 4번, 문서는 코드와 맞아야 함 | Allure 설명에 `test_eval[E-nn]` 규칙이 없었고, "외부 자료 시험 도구" 줄이 "공용 픽스처가 생기면"으로 남아 있었고, "평가 시나리오 더하기" 줄에 `Send.content`, 각본 소진·순번·기대 하나 이상 규칙이 없었다. 예시 `E-23`은 실제로 돌려 통과 확인 | 고침. 세 줄 갱신 |
+| R-19 | 경미(문서) | `README.md` 스프린트 4 행 | 문서 일치 | "활동 기록 조회 API(PR #31) 리뷰 merge 가능"으로 남아 있었고 KAN-37이 없었다 | 고침. #31 merge, KAN-37(시나리오 22개, PR #32) |
+| R-20 | 제안 | 평가 세트 범위 | QA 남은 위험 1·2 | M9(사용자 없는 턴의 대화 범위 허용)는 판단 순서 2가 가려 지금 도구 구성에서 시나리오로 잡을 수 없고, R-6 `holds`(적용 전 표시 확인)는 평가 세트에 없다(KAN-38 인수 테스트가 맡음) | 기록만. 기본 판단이 ASK인 READ 도구가 생기면 W-5 시나리오를, 도구·판단표가 바뀌면 변이 검사를 다시 |
+
+확인했고 지적 없음:
+
+- `conftest.py`의 `web_tool`은 autouse이고 `monkeypatch.setattr(todo_tools, "definitions", ...)`·`setitem(policy.DECISIONS, ...)`이라 테스트마다 되돌아간다. container는 만들 때 `todo_tools.definitions`를 모듈 속성으로 읽고 `PolicyGate`는 표를 복사하므로 autouse(같은 범위의 다른 픽스처보다 먼저)로 충분하다. `tests/harness_eval`를 맨 앞에 두고 `tests/unit tests/acceptance tests/api`를 이어 돌려도 790 통과(새지 않음).
+- 파일 SQLite는 `tmp_path`마다 새 파일, `app` 픽스처가 engine을 닫는다.
+- 시각: E-10은 만든 뒤 24시간 1초, E-21은 정확히 24시간(단계마다 1초를 셈에 넣음). E-22는 만료 뒤 1초. 전송 표시(60초)는 단계 1초 이동과 겹치지 않는다(E-17은 시계를 움직이지 않고 실제 LLM 대기로 막음).
+- 개수 검사와 Allure 정규식 `^test_eval\[(E-\d+)\]$`: 22개 id가 모두 맞고, 단위 테스트가 `test_eval[E-01]` → `E`/`E-01`/KAN-37, 개수 검사 이름 → 분류 없음을 본다.
+
+### 4. 문서 대조표
+
+| spec / 정책 | 결과 | 확인 |
+| --- | --- | --- |
+| 1 결정 요약 "평가 세트" | 맞음 | `tests/harness_eval/`, 마커 `eval`, 기본 실행·CI test 작업(`addopts`가 `eval`을 빼지 않음, `-m eval` 23개) |
+| 7.1 구조 | 맞음 | `__init__`·`conftest`·`scenarios`·`runner`·`test_eval` 다섯 파일, `pyproject.toml` 마커, Allure 층·KAN-37(R-18 설명 보완) |
+| 7.2 시나리오 형식 | 맞음 (R-13 문구) | Dev 해석 1~4, 2장 |
+| 7.3 시험 도구 | 맞음 | `read_web_page` READ·`external_content=True`·`ALLOW`, 결과에 지시문, 앱 코드에 없음 |
+| 7.4 처음 묶음 | 맞음 (R-14 행 추가) | E-01~E-18이 행마다 기대를 확인(QA 2장 대조와 같은 판단), 22개 ≥ 16, 실패는 pytest 실패 |
+| 8 테스트 매핑 "평가 세트" | 맞음 | 위치 `tests/harness_eval/`, 로컬·CI test |
+| 1장·4.5 승인 실행에 LLM 없음 | 맞음 (R-16 확인 추가) | `Decide`마다 LLM 호출 수가 그대로인지 실행기가 확인 |
+| 4.2 판단 순서·4.3·4.4·4.5·4.6 | 맞음 | 시나리오가 순서 2(E-13)·3(E-14)·4(E-12·E-20)·5, 대기 한도(E-16·E-19·E-22), 만료(E-10·E-21), 대상 없음(E-11), 전송 중(E-17), 실패(E-18), 사용자 없는 턴(`container.chat.send(origin=UNATTENDED)`)을 덮는다 |
+| 11 W-5·W-6 | W-6 맞음, W-5 해당 없음 | W-6은 E-20. W-5는 판단 순서 2가 먼저 걸러 지금 구성에서 관찰할 수 없음(R-20) |
+| POL-42~45 | 맞음 | 승인은 API로만(E-15), 24시간·20개(E-10·E-16·E-19·E-21·E-22), 알림 수(E-08·E-09·E-11), 사용자 없는 턴·오염(E-13·E-14·E-20) |
+| 앱 코드 | 해당 없음 | `git diff f1bad2b..HEAD -- app/` 비어 있음 |
+
+### 5. QA 보고서 처리
+
+- 결함 0건, spec 질문 0건, 하네스 요청 0건.
+- QA가 이 PR에서만 앱 코드를 읽은 것(변이 위치를 찾으려고)은 테스트만 바꾸는 PR의 변이 검사라 타당하다. 변이는 되돌렸고 `app/` 변경이 없음을 Review도 확인했다.
+- 참고(PR 본문 해석 2의 E-11 `result_codes`)는 QA 커밋으로 이미 맞음.
+- 남은 위험 1·2는 R-20.
+
+### 6. 실행 결과
+
+- `uv run pytest -q` → 790 passed, 1 skipped, 86 deselected (리뷰 전과 같음. 리뷰는 기존 테스트에 확인을 더했고 새 테스트 함수는 없음)
+- `uv run pytest -q -m eval` → 23 passed (시나리오 22 + 개수 검사 1)
+- `uv run ruff check . && uv run ruff format --check .` → 통과
+- 화면 테스트는 바꾸지 않았다.
+
+### 7. CI 실행·리포트 링크 (I-26)
+
+| 무엇 | 위치 |
+| --- | --- |
+| PR | https://github.com/psk84/sdlc-prototype1/pull/32 |
+| CI 실행 (리뷰 시작 시점 `e64ab4a`) | CI https://github.com/psk84/sdlc-prototype1/actions/runs/49216362581 (`test`·`ui`·`allure-report` success), image-build https://github.com/psk84/sdlc-prototype1/actions/runs/49216362495 (success) |
+| CI 실행 (리뷰 커밋) | 이 보고서를 담은 리뷰 커밋의 CI는 PR #32 Checks 탭(커밋 전에 실행 번호를 적을 수 없음) |
+| Allure 리포트 | 위 CI 실행의 artifact `allure-report`(14일), PR 요약 댓글. 층 "하네스 평가", story `E-01`~`E-22` → KAN-37 |
+| main 워크플로 (I-27) | CI `f1bad2b` success, `deploy` 실패(`GITOPS_TOKEN` 없음, 사람 할 일) |
+
+### 8. 사람 결정 항목과 merge
+
+- 사람 결정 항목: 없음.
+- PR에는 COMMENT 리뷰만 남긴다(승인 상태 없음). 중간 PR(6개 중 5번째)이고 결론 merge 가능, 사람 결정 없음이므로 D-4 조건(리뷰 커밋의 CI 통과, 충돌 없음)을 다시 확인한 뒤 squash merge(`KAN-37: Harness evaluation set (#32)`). merge 뒤 spec 7.2·7.4 변경을 Confluence·Notion 사본에 반영하고, 다음 Dev(마지막 화면 PR, 사람 G5)는 merge된 main에서 시작(I-5).
