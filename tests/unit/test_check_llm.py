@@ -1,0 +1,158 @@
+"""확인 스크립트와 live 건너뛰기 조건 (KAN-46 spec 11.4). 키 없이 MockTransport로 돈다.
+
+`scripts/check_llm.py`는 패키지가 아니라 경로로 불러온다.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import io
+from pathlib import Path
+
+import pytest
+
+from app.config import Settings
+from tests import llm_wire as w
+from tests.unit.test_anthropic_live import live_settings
+
+SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "check_llm.py"
+SECRET = "sk-test-secret"
+
+
+@pytest.fixture(scope="module")
+def check_llm():
+    spec = importlib.util.spec_from_file_location("check_llm", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def no_env(monkeypatch, tmp_path):
+    """`.env`가 없는 빈 폴더, LLM 환경 변수 없음 (클라우드와 같은 조건)."""
+    monkeypatch.chdir(tmp_path)
+    for name in ("ANTHROPIC_API_KEY", "ASSISTANT_LLM_MODEL", "LLM_PROVIDER", "DATABASE_URL"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def settings() -> Settings:
+    return Settings(
+        _env_file=None,
+        llm_provider="anthropic",
+        database_url="sqlite://",
+        assistant_llm_model=w.TEST_MODEL,
+        anthropic_api_key=w.TEST_KEY,
+    )
+
+
+def run(check_llm, wire: w.Wire, quiet: bool = False) -> tuple[int, str]:
+    app = check_llm.build_app(settings(), llm=wire.llm())
+    out = io.StringIO()
+    try:
+        code = check_llm.run_checks(app, out, quiet=quiet)
+    finally:
+        app.state.container.engine.dispose()
+    return code, out.getvalue()
+
+
+def happy_wire(second_cache_read: int) -> w.Wire:
+    add = w.tool("tu1", "add_todo", {"title": "우유 사기"})
+    return w.Wire(
+        [
+            w.stream(add, use=w.usage(100, 20, 0, 40)),
+            w.stream(w.text("우유 사기를 추가했어요"), use=w.usage(110, 10, 40, 0)),
+            w.stream(w.text("할 일은 우유 사기"), use=w.usage(120, 8, second_cache_read, 0)),
+        ]
+    )
+
+
+def test_two_requests_print_stop_reason_and_usage_and_cache_hit(check_llm):
+    code, text = run(check_llm, happy_wire(second_cache_read=40))
+    assert code == 0
+    lines = text.splitlines()
+    assert lines[0] == "[0] 모드: real"
+    assert lines[1] == (
+        "[1] 할 일 추가: 성공 stop_reason=tool_use,end_turn input_tokens=210 output_tokens=30 "
+        "cache_read=40 cache_write=40 llm_calls=2"
+    )
+    assert lines[2] == "    답: 우유 사기를 추가했어요"
+    assert lines[3].startswith("    할 일 확인: 성공")
+    assert lines[4].startswith("[2] 같은 대화 두 번째: 성공 stop_reason=end_turn input_tokens=120")
+    assert "캐시: 캐시 적중 (둘째 요청 cache_read=40)" in lines
+    assert lines[-1] == "결과: 모두 성공"
+    assert w.TEST_MODEL not in text and w.TEST_KEY not in text
+
+
+def test_quiet_hides_answers_and_cache_miss_is_not_a_failure(check_llm):
+    code, text = run(check_llm, happy_wire(second_cache_read=0), quiet=True)
+    assert code == 0
+    assert "답:" not in text and "우유 사기를 추가했어요" not in text
+    assert "캐시: 캐시 안 맞음 (SQ-3 참고)" in text
+
+
+def test_failed_request_prints_code_and_exits_1(check_llm):
+    wire = w.Wire([w.error(400), w.stream(w.text("두 번째 답"))])
+    code, text = run(check_llm, wire)
+    assert code == 1
+    assert "[1] 할 일 추가: 실패 503 LLM_UNAVAILABLE" in text
+    assert "[2] 같은 대화 두 번째: 성공" in text
+    assert "test body text" not in text
+    assert text.splitlines()[-1] == "결과: 실패 있음"
+
+
+def test_missing_todo_is_a_failure(check_llm):
+    wire = w.Wire([w.stream(w.text("무엇을 추가할까요?")), w.stream(w.text("없어요"))])
+    code, text = run(check_llm, wire)
+    assert code == 1
+    assert "할 일 확인: 실패" in text
+
+
+def test_practice_mode_is_a_failure(check_llm):
+    app = check_llm.build_app(Settings(_env_file=None, database_url="sqlite://"))
+    out = io.StringIO()
+    try:
+        assert check_llm.run_checks(app, out) == 1
+    finally:
+        app.state.container.engine.dispose()
+    assert "[0] 모드: practice" in out.getvalue()
+
+
+def test_main_without_key_names_missing_variables_only(check_llm, no_env, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET)
+    out = io.StringIO()
+    assert check_llm.main([], out=out) == 1
+    text = out.getvalue()
+    assert text.startswith("설정 오류: ")
+    assert "ASSISTANT_LLM_MODEL" in text and SECRET not in text
+
+
+def test_live_tests_skip_with_reason_when_key_and_model_absent(no_env):
+    settings, reason = live_settings()
+    assert settings is None
+    assert reason.endswith("ANTHROPIC_API_KEY, ASSISTANT_LLM_MODEL")
+
+
+def test_live_tests_skip_when_only_blank_values(no_env, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET)
+    monkeypatch.setenv("ASSISTANT_LLM_MODEL", "   ")
+    settings, reason = live_settings()
+    assert settings is None
+    assert reason.endswith(": ASSISTANT_LLM_MODEL") and SECRET not in reason
+
+
+def test_live_settings_read_dotenv_file(no_env, tmp_path):
+    # spec 11.3: 건너뛰기 조건은 os.getenv가 아니라 Settings()(.env를 읽음)로 본다
+    (tmp_path / ".env").write_text(
+        f"ANTHROPIC_API_KEY={SECRET}\nASSISTANT_LLM_MODEL={w.TEST_MODEL}\nLLM_PROVIDER=fake\n"
+    )
+    settings, reason = live_settings()
+    assert reason == ""
+    assert settings.llm_provider == "anthropic" and settings.database_url == "sqlite://"
+    assert settings.assistant_llm_model == w.TEST_MODEL
+
+
+def test_live_settings_invalid_dotenv_skips_without_values(no_env, tmp_path):
+    (tmp_path / ".env").write_text(f"ANTHROPIC_API_KEY={SECRET}\nLLM_EFFORT=huge\n")
+    settings, reason = live_settings()
+    assert settings is None
+    assert "1개 칸 오류" in reason and SECRET not in reason

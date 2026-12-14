@@ -131,6 +131,17 @@
 - 실제 LLM은 사람이 `.env`를 채운다(`LLM_PROVIDER=anthropic`, `ASSISTANT_LLM_MODEL`, `ANTHROPIC_API_KEY`). agent는 API 키를 다루지 않고 repo에 넣지 않는다.
 - 로컬 MCP 설정(Jira·Confluence·Notion): sdlc-ax-pipeline `docs/local-claude-code.md`.
 
+### 4-1. 실제 모델 로컬 확인 순서 (KAN-46 spec 11.4)
+
+클라우드에는 키가 없다. 실제 모델 동작(`AC18-1`)과 캐시 적중(`AC18-8`)은 사람이 이 맥북에서 직접 돌려야 확인된다. CI가 통과해도 이 둘은 확인된 것이 아니다.
+
+1. `.env`가 없으면 `cp .env.example .env`. `LLM_PROVIDER=anthropic`, `ASSISTANT_LLM_MODEL=<자기 모델 id>`, `ANTHROPIC_API_KEY=<새로 발급한 키>`를 채운다. `LLM_EFFORT`(예시 `low`)와 `LLM_REFUSAL_FALLBACK`(예시 `default`, 비우면 서버 쪽 대체 꺼짐)은 필요하면 바꾼다. 키는 대화창에 붙이지 않는다(0-4).
+2. `uv run uvicorn app.main:app` → `curl http://127.0.0.1:8000/health`가 `"llm_mode": "real"`이면 실제 모델이다. 키나 모델이 비었으면 앱이 뜨지 않고 빠진 변수 이름만 찍힌다(값은 안 찍힘).
+3. `uv run pytest -m live -rs`: `tests/unit/test_anthropic_live.py` 2개(`test_live_round_trip` 짧은 답, `test_live_tool_round_trip` 할 일 "우유 사기" 추가). 키·모델이 없으면 빠진 이름을 이유로 적고 건너뛴다. 실제 호출이라 비용이 든다.
+4. `uv run python scripts/check_llm.py` (답 글자를 빼려면 `--quiet`): 메모리 SQLite 앱으로 (1) 할 일 추가 (2) 같은 대화로 두 번째 요청을 보낸다. 줄마다 단계, 결과(성공/에러 코드), `stop_reason`, 사용량 네 칸(`input_tokens`, `output_tokens`, `cache_read`, `cache_write`)을 찍고, 둘째 요청의 `cache_read`가 0보다 크면 "캐시 적중", 0이면 "캐시 안 맞음(SQ-3 참고)". 하나라도 실패하면 종료 코드 1. 키·모델 이름은 찍지 않으므로 `--quiet` 결과 줄은 agent에게 그대로 보여 줘도 된다.
+5. `.env`에 키가 있으면 그냥 `uv run pytest`도 live 2개를 돌린다(비용). 빼려면 `uv run pytest -m "not ui and not perf and not live"`.
+6. 스트림 전송 확인(확인 스크립트의 스트림 단계, `test_live_stream_events`)은 KAN-50(PR 2)에서 더한다.
+
 ## 5. 기록 위치 요약
 
 | 무엇 | 어디 |

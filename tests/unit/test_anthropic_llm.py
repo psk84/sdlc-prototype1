@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import logging
-import os
 from contextlib import contextmanager
 from datetime import date
 from types import SimpleNamespace
@@ -251,20 +250,3 @@ def test_build_llm_passes_effort_and_fallback():
     llm = build_llm(settings)
     assert isinstance(llm, AnthropicLlm)
     assert (llm._effort, llm._fallback, llm._max_tokens) == ("high", "default", 4096)
-
-
-@pytest.mark.live
-@pytest.mark.skipif(
-    not (os.getenv("ANTHROPIC_API_KEY") and os.getenv("ASSISTANT_LLM_MODEL")),
-    reason="실제 API 키와 모델이 있을 때만 돈다",
-)
-def test_live_round_trip():
-    settings = Settings(llm_provider="anthropic")
-    llm = build_llm(settings)
-    out = llm.complete(
-        SystemPrompt("짧게 답해.", "오늘은 2026-12-12 (토요일), 한국 시간 기준이야."),
-        [LlmMessage(role="user", content="안녕이라고만 답해")],
-        tool_specs(),
-        30,
-    )
-    assert out.text or out.tool_calls
