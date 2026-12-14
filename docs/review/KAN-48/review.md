@@ -222,3 +222,135 @@ QA 질문 0, 하네스 요청 0. 문서 정리 제안 1과 Dev spec 질문 1(같
 | CI (QA head `e62fc42`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49337926297 (`test` 994 passed 1 skipped, `ui` 152 passed, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49337925704 |
 | CI (리뷰 head) | push 뒤 결과는 PR 리뷰 코멘트와 G5 보고에 적음 (리뷰 테스트 커밋 `98f30fd` 포함) |
 | 테스트 리포트 | CI `allure-report` 작업 산출물 |
+
+## PR 5c 배치와 보기 (PR #41)
+
+기준 브랜치 `agent/dev-KAN-48-5c`(분기점 main `bfed56f`, 5b merge 뒤). 리뷰 시작 head `1775250`(QA 커밋). 그 사이 main에 KAN-50 PR 2a(#40, `62f24f5`)가 더해져 PR이 `CLAUDE.md`·`README.md` 상태표에서 충돌했다. `git merge origin/main`으로 합치고(rebase·강제 push 없음, 머지 커밋 `f4784ef`) 두 쪽 내용을 모두 남겼다(갱신 행은 5c QA·Dev 기록 뒤에 main의 KAN-50 2a 기록을 "이전:"으로 이음, README 스프린트 5 행은 main 글에 5a·5b merge·5c PR 문장을 더함). 화면 파일은 겹치지 않았다.
+
+### 1. 결론
+
+**merge 가능.** 5c가 맡은 spec 3.4부터 3.6까지, 3.8, 3.10, 4장, 8장이 문서와 맞다. 보기 탭(움직이는 tabindex, 화살표로 바로 바뀜), 활동 기록을 "알림과 기록" 보기로 옮김(들어갈 때만 다시 읽음, 떠나면 `activitySeq`로 늦은 응답 버림), 좁은 화면(720px, 아래 고정 탭, 대화 목록 서랍), 건너뛰기 링크, 이용 안내 위치 계산, 연습 모드 표시(`/health` 한 번, ID 전, `/v1` 아님), 5b R-3 상단 바 버튼 테두리 대비가 모두 코드와 테스트에 있다. 차단·주요 0. 리드가 G2 위임으로 정한 QA 질문 둘을 반영했다(R-1 코드, R-2 spec 문구).
+
+- Dev 해석으로 spec을 고친 수: **1** (14.1 5c "준비만 바뀜" 행에 `test_spec_behaviour.py`를 더함, R-2. SQ-5c-2는 spec이 아니라 코드를 spec 11장에 맞춤, R-1)
+- 고친 지적 4(R-1 경미·코드, R-2 경미·문서, R-3 경미·테스트 추가, R-4 경미·테스트 경합), 기록만 한 제안 2(R-5, R-6). 사람 결정 없음.
+- 이 PR은 분할 계획의 마지막 PR이 아니다(18.1 순서 3, D-4). 이번 지시에 따라 merge는 리드가 한다.
+
+### 2. 지적
+
+| ID | 심각도 | 파일:줄 | 근거 | 내용 | 처리 |
+| --- | --- | --- | --- | --- | --- |
+| R-1 | 경미 | `static/index.html` 보기 탭 3개, `messages.js`, `view-nav.js`, `app.js` | spec 11장 `VIEW_LABELS` 행, QA SQ-5c-2·Dev 질문 (b), 리드 결정(G2 위임) | 탭 글자(대화 / 할 일 / 알림과 기록)가 `index.html` 고정 글자였다. spec 11장은 `messages.js`의 `VIEW_LABELS`로 두고 "그 밖 화면 글자(HTML에 그대로)" 행에는 탭 이름이 없다 | 고침 `a6b8465`(Dev 역할). `messages.js`에 `VIEW_LABELS`(`data-view` 값 → 글자, `Object.freeze`), `view-nav.js` `renderViewTabs()`가 각 탭 앞에 텍스트 노드로 넣음(배지 `#records-badge`보다 앞이라 탭 이름이 "알림과 기록"으로 시작, 3.6), `app.js`가 `renderGuide()` 옆에서 한 번 부름. 선택자·`aria-*`·화면 글자 그대로. 로컬 `test_web_static.py::test_view_tab_labels_come_from_messages_js`(HTML 탭에 글자 없음, 상수 값, 가져오기·넣기). 변이(HTML에 "대화"를 되돌림) 실패, 되돌려 통과. 기존·QA 화면 테스트(접근성 이름 "대화" 등) CI 통과 |
+| R-2 | 경미(문서) | spec 14.1 5c "준비만 바뀜" 행 | QA SQ-5c-1·Dev 질문 (a), 리드 결정(G2 위임) | `test_spec_behaviour.py`가 5c에서 할 일 확인 전 `show_view(page, "할 일")` 2곳만 더했는데(기대 바뀜 0) 14.1의 5c 행 목록에 없었다(이 파일은 6a 행에만) | spec 14.1 행에 파일을 더하고 변경 이력 "Review 정리(R-2)". 6a 행은 그대로. 동작 변경 없음. Confluence·Notion 사본은 merge 뒤 |
+| R-3 | 경미(테스트 추가) | `tests/ui/test_ac20_design.py::test_records_view_after_user_change_never_shows_previous_users_rows` | spec 4.3 "첫 응답 전(빈 글자 숨김)", W-4, I-30 (라), QA 남은 위험, Dev (f) | 사용자를 바꾼 뒤 이전 사용자의 기록 행이 숨은 보기 DOM에 남는데, 새 사용자가 들어갈 때 응답 전에 잠깐 보일 수 있는지 테스트가 없었다. 코드상으로는 `showView`가 보기를 보인 뒤 같은 작업 안에서 `hooks.viewChanged` → `openActivity()`가 목록을 비우고 그린다(그리기 사이에 브라우저가 화면을 그릴 틈이 없음) | 테스트 추가 `3dd2e8d`. 앨리스 기록 2개를 본 뒤 "알림과 기록"에서 bob으로 바꾸고, bob의 요청을 붙잡은 채 `page.evaluate` 안에서 탭을 눌러 클릭 직후(같은 작업, 그리기 전) 보기 보임·행 0·빈 글자 숨김을 확인, 요청이 bob 헤더인지, 응답 뒤 빈 글자. `openActivity`의 목록 비우기를 빼면 행 2로 실패한다. CI `ui` 통과. 깜빡임 없음 → 결함 아님 |
+| R-4 | 경미(테스트 경합) | `tests/ui/test_qa_ac20_5c_narrow.py::test_ac20_5_keyboard_only_send_switch_views_and_approve`, `tests/ui/test_ac20_design.py::test_ac20_5_keyboard_only` | I-30 (라)의 테스트 쪽, CI 실패 | 머지 커밋 `f4784ef`와 `3dd2e8d`의 CI `ui`에서 QA 테스트 `[narrow-390]`이 연달아 실패(`#tab-todos` 초점 아님). 보내기는 다시 읽기 셋(`afterSend`)이 끝난 뒤 `finally`에서 입력창에 초점을 준다(5c 전부터의 동작). 좁은 화면은 입력창에서 탭까지 Shift+Tab 정지점이 적어 그 전에 탭에 닿고, 늦게 온 `focus()`가 초점을 입력창으로 끌어가 화살표가 먹지 않았다. QA head `e65ad82`에서는 통과했고 앱 코드 바뀜은 없다 | 고침 `bad407c`. QA 테스트는 보낸 뒤 `expect(#message-input).to_be_focused()`로 `finally`를 기다린 뒤 Shift+Tab(보내기 버튼이 잠겨 초점이 빠졌다가 돌아오는 지점이라 정확한 동기점). Dev 테스트는 입력창에서 Enter로 보내 초점이 처음부터 입력창이라 같은 방법을 못 써, 다시 읽기 응답 셋을 `expect_response`로 받은 뒤 300ms 두고 진행. 기대는 그대로(약하게 하지 않음). CI `ui` 207 passed |
+| R-5 | 제안 | `static/view-chat.js` `sendMessage` `finally` | 문서 근거 없음(3.8은 보기 탭을 바꾸면 초점이 탭에 남는다고만) | R-4의 원인: 사용자가 답을 받은 뒤 다시 읽기가 끝나기 전에 초점을 옮기면 입력창으로 끌려온다(키보드 사용자). 5c 전부터의 동작이고 6a가 보내기를 다시 쓴다(spec 5장) | 기록만. 6a에서 "초점이 아직 입력창·보내기 버튼·`body`일 때만 입력창으로"를 고려 |
+| R-6 | 제안 | `app.js` `chooseConversation`, `styles.css` `.conversations:not(.open)` | 문서 근거 없음(3.8은 서랍을 Escape로 닫을 때만 초점을 정함) | 좁은 화면에서 서랍의 대화 줄을 Enter로 고르면 서랍이 닫히며 초점이 있던 줄이 사라져 초점이 `body`로 간다. 다음 Tab은 문서 처음부터 | 기록만. 6a·6b에서 고른 뒤 초점을 `#toggle-conversations`나 입력창으로 보낼지 spec에서 정함 |
+
+### 3. Dev가 spec과 다르게 한 점 (PR 본문 c부터 f까지) 판단
+
+| 점 | spec | 판단 |
+| --- | --- | --- |
+| (c) 상단 바 버튼 테두리 `--color-text-muted`(`.topbar button`) | 3.3 표에 `text-muted` / 머리 띠 세 색 5.81부터 6.08까지 행이 있음. 5b R-3은 "버튼 자리나 3.3 표를 고친다(5c spec 판단)" | **맞음.** 표 안의 토큰만 쓰고 토큰 값은 그대로. Dev 단위 테스트가 머리 띠 101점 최저 5.81, 흰 바탕 6.98을 계산하고, 이전 값(2.96)이 실패함도 보임. QA가 그려진 색으로 따로 확인. 3.3 표 고침 불필요(글자 짝으로 이미 있음) |
+| (d) 이용 안내 `style.top`과 CSSOM 사용자 속성 `--dialog-top`을 함께 넣음 | 3.5 "`getBoundingClientRect().bottom + 8`을 `dialog.style.top`에(CSSOM, 2.2-4)", 좁은 화면 `max-height`는 CSS | **맞음.** `--dialog-top`은 CSS `max-height: calc(100vh - var(--dialog-top) - …)`가 쓴다(좁은 화면은 `--tap-min`도 뺌). **CSP**: `style-src 'self'`(`'unsafe-inline'` 없음)는 HTML의 `style` 속성과 `<style>` 요소, `setAttribute("style", …)`를 막지만 `element.style.top = …`·`style.setProperty(…)` 같은 CSSOM 대입은 막지 않는다(CSP 3). `mount.py` 바뀜 0, `index.html`에 `style` 속성 없음(`test_index_links_only_local_assets`). 실제로 CSP가 걸린 `live_server`에서 Dev·QA 화면 테스트가 계산된 `top` = 상단 바 아래 끝 + 8(±1.5px)을 확인하고 통과하므로 CSP 아래에서 적용됨이 보였다 |
+| (e) 대화 목록 서랍을 `hidden` 속성이 아니라 클래스 `open`과 720px 질의로 숨김 | 3.4 끝 문장 "보기와 서랍을 `hidden` 속성으로 숨기는데"(전역 `[hidden]` 규칙의 이유), 9장 "좁은 화면 대화 목록: 720px 이하이고 서랍을 엶 / 닫힘", 4.1 "넓은 화면에서는 목록을 늘 보인다" | **받아들임(spec 고침 없음).** 정한 값은 9장 표시 규칙과 선택자(`#conversation-rail`, `#toggle-conversations` `aria-expanded`)이고 둘 다 맞다. `hidden` 속성으로 하면 폭이 바뀔 때마다 JS가 넓은 화면에서 다시 보여야 하는데, 질의로 하면 넓은 화면이 늘 보인다. `display: none`이라 닫힌 서랍의 줄은 초점·접근성 트리에서도 빠진다(QA 키보드 테스트가 건너뜀을 확인). 3.4 문장은 `display` 클래스가 `hidden`을 이기지 않게 하는 전역 규칙의 이유로 읽음 |
+| (f) `#records-badge`는 숨긴 빈 자리, 사용자를 바꾼 뒤 이전 사용자의 기록 행이 숨은 보기 DOM에 남음 | 12.3 "`#records-badge` 5c(자리), 6b(숫자)", 4.3 "들어갈 때마다 처음부터 읽는다", W-4 | **맞음.** 배지는 12.3대로. 숨은 행은 `hidden` 보기 안이라 보이지도, 접근성 트리에도 없고, 들어가는 순간 같은 작업 안에서 비워진다(R-3 테스트). 이전 사용자의 늦은 응답은 `generation`과 `activitySeq`로 버린다(QA `test_ac15_4_late_response_of_previous_user_is_not_shown`) |
+| (a)·(b) | 6장 | 리드 결정으로 R-2·R-1 |
+
+### 4. 경합과 실패 경로 (I-16, I-21, I-30)
+
+| 꼴 | 5c 해당 | 코드 | 테스트 |
+| --- | --- | --- | --- |
+| (가) 같은 목록 요청 둘의 응답 역순 | 활동 기록(떠났다 다시 들어감) | `loadActivities`의 `seq === state.activitySeq`, 떠나면 `closeActivity()`가 `activitySeq += 1` | QA `test_spec_4_3_late_activity_response_after_leaving_view_is_dropped` |
+| (나) 먼저 붙인 항목을 늦은 전체 목록이 덮음 | 5c에 해당 요청 없음(6a·6b) | | |
+| (다) 편집 중 갱신 | 5c는 보기를 바꿔도 다시 읽지 않아(W-3) 새로 생긴 갱신 없음 | 할 일 고치기 중 보기를 떠났다 와도 `#todo-list`를 다시 그리지 않음 | 기존 KAN-28 테스트(준비만 바뀜) |
+| (라) 보기·사용자 전환 직후 | 활동 기록 응답이 보기를 떠난 뒤 도착, 사용자를 바꾼 뒤 이전 사용자 응답, 새 사용자가 들어갈 때 남은 행 | `current()`가 `generation`·`activitySeq`·`state.view === "records"`를 그릴 때 봄, `clearScreen`이 `showView("chat")` → `closeActivity()`, `openActivity`가 먼저 비움 | QA 위 테스트·`test_ac15_4_late_response_of_previous_user_is_not_shown`, 리뷰 R-3 |
+| 실패 경로 | `/health` 실패·500·JSON 아님·`real`·모르는 값, 활동 기록 조회 실패 | `loadPracticeMode`는 `response.ok`이고 `llm_mode === "practice"`일 때만 보임, 예외는 삼킴 | Dev `test_ac18_3_badge_hidden_on_failure`, QA 7가지(500인데 몸통 `practice` 포함), `test_ac15_4_load_failure_shows_error_text_in_dialog` |
+| 요청 중 다른 동작 | 보내는 중 보기 바꾸기, 보낸 뒤 바로 초점 옮기기 | 보내기는 보기와 무관, 끝나면 입력창 초점(R-5) | R-4로 테스트 경합 고침 |
+
+uuid `id` 정렬(I-31): 앱 코드·새 테스트·도우미에 정렬 없음(diff에서 `sort`·`order_by` 0).
+
+### 5. 자산·CSP 확인 (spec 2.2-4, 3.1, 13장, `AC20-4`)
+
+| 확인 | 결과 |
+| --- | --- |
+| 새 파일 | `view-nav.js` 하나(2.1 표 "5c"). 하위 폴더 없음, 그림 파일·`<img`·`@font-face`·외부 URL 없음(`test_static_assets_are_listed_own_files`, QA `test_ac20_4_*` 로컬·화면) |
+| 새 글자 | 탭 이름(R-1로 `messages.js`), "입력창으로 건너뛰기", "대화 목록", "활동 기록"(11장 "HTML에 그대로" 행), "연습 모드"·`title`(`PRACTICE_LABEL`·`PRACTICE_TITLE`, 11장). 다른 서비스 이름·로고 없음, 모델 이름 없음(POL-20, Dev·QA가 실제 어댑터 서버로 확인) |
+| CSP·`mount.py` | 바뀜 0. HTML에 `style` 속성 없음. 이용 안내 위치는 CSSOM(3장 (d)) |
+| 새 외부 의존성·저장소·환경 변수 | 없음(`localStorage`는 기존 `aibo.userId`만) |
+
+### 6. spec 대조표
+
+| spec 절 | 결과 | 근거 |
+| --- | --- | --- |
+| 2.1 파일(5c 몫 `view-nav.js`) | 맞음 | `static/` 바로 아래 |
+| 2.2 제약(하위 폴더, CSP, `textContent`, 기존 선택자) | 맞음 | 5장. 글자는 `textContent`·텍스트 노드로만(`prepend(문자열)`도 텍스트 노드) |
+| 2.3 모듈 사이 규칙 | 맞음 | `view-nav.js`는 `dom`·`messages`·`state`만 가져옴, 보기끼리 가져오지 않음(`test_web_module_wiring.py`), `hooks.viewChanged`는 `state.js` 표와 `app.js` `Object.assign`에 함께 있음 |
+| 3.3 대비 | 맞음 | 새 짝 `accent-strong`/`accent-soft`(선택된 탭 8.55), 흰색/`accent-strong`(배지 10.31), `info-text`/`info-bg`(연습 모드 7.73) 모두 표 안. 상단 바 버튼 테두리 3장 (c) |
+| 3.4 배치 | 맞음 | 넓은 화면 탭 알약 묶음, 대화 보기 `260px | 1fr`, 할 일·기록 최대 760px 가운데, 720px 질의(`899px` 없앰), 아래 고정 탭과 본문 아래 여백, 서랍(3장 (e)) |
+| 3.5 상단 바 | 맞음 | 순서 아바타 → `h1` → 상태 → 고지·연습 모드 → 사용자·버튼, `#open-activity` 없앰, 이용 안내 위치 계산(W-24) |
+| 3.6 보기 탭 | 맞음 | `nav#view-nav` `role=tablist` `aria-label=보기`, 탭 id·`data-view`·`aria-controls` 표 그대로, 클래스 `.tabs` 아님, 움직이는 tabindex, 화살표·Home·End로 바로 바뀜(W-21), 보기 `role=tabpanel` `hidden`, 들어갈 때만 활동 기록(W-3), 사용자 바꾸면 대화 보기(W-4). 탭 글자 위치는 R-1 |
+| 3.7 아바타 | 해당 없음(6a) | |
+| 3.8 키보드와 초점 | 맞음(제안 R-5·R-6) | 건너뛰기 첫째(`hidden` 아님, 화면 밖, 초점 때 보임), 순서 상단 바 → 탭 → 승인 → 대화 보기, 닫힌 서랍 줄 건너뜀, 탭을 바꿔도 초점은 탭, Escape로 서랍 닫고 초점 `#toggle-conversations` |
+| 3.9 AI 고지 | 맞음 | 보기 밖 상단 바, 모든 보기·390px(Dev·QA `AC20-6`) |
+| 3.10 옮겨 가는 곳 | 맞음 | 표 그대로 |
+| 4.1 대화 보기 | 맞음 | `#conversation-rail` `aria-label=대화 목록`, 서랍 버튼은 제목 줄 왼쪽, 고르면 닫힘, `role=dialog` 아님 |
+| 4.2 할 일 보기 | 맞음 | 오른쪽 칸 내용을 그대로 옮김 |
+| 4.3 알림과 기록 보기 | 맞음 | `#activity-section`(5c는 2만), 들어갈 때 처음부터, 떠나면 `activitySeq` 올림, 첫 응답 전 빈 글자 숨김(R-3) |
+| 4.4 승인 영역, 대화 상자 | 맞음 | 보기 밖, 좁은 화면 버튼 `--tap-min` |
+| 5장·6장·7장 | 해당 없음(6a·6b) | |
+| 8장 연습 모드 | 맞음 | `fetch("health")` 한 번(ID와 무관, `/v1` 아님, 사용자 헤더 없음), 200이고 `practice`일 때만, 글자·`title`, 사용자를 바꿔도 다시 읽지 않음(QA) |
+| 9장 표시 규칙 | 맞음 | `#practice-badge`, `#records-badge`(빈 자리), 좁은 화면 대화 목록, `#toggle-conversations`, `#skip-to-input`, 승인 영역 |
+| 10장 경합 | 5c 몫 맞음 | 4장 |
+| 11장 화면 문구 | 맞음(R-1 뒤) | `VIEW_LABELS`, `PRACTICE_LABEL`·`PRACTICE_TITLE`, "HTML에 그대로" 행의 글자 |
+| 12장 선택자 | 맞음 | 12.1 그대로(목록·버튼·빈 상태), 12.2 없어진 셋, 12.3 5c 몫 모두 있음(`test_index_has_view_tabs_and_panels` 등) |
+| 13장 | 맞음 | 5장 |
+| 14장 AC 매핑(5c 몫 `AC20-1`, `AC20-4` 화면, `AC20-5` 5c 몫, `AC20-6`, `AC18-3`) | 맞음 | Dev 화면 22, QA 화면 32, 리뷰 화면 1(R-3), 로컬 Dev 5·리뷰 1(R-1). 14장 표의 5c 몫 테스트 이름 11개(`test_ac20_1_chat_view_first`부터 `test_health_before_id_is_not_v1`까지)가 모두 Dev 테스트에 그대로 있음 |
+| 14.1 기존 테스트 영향 | 맞음(R-2 뒤) | 바뀐 기존 화면 테스트 16개 파일(도우미 3 포함)을 줄 단위로 봄: 할 일 테스트 5개 파일의 바뀜은 `show_view(page, "할 일")` 48줄·`"대화"` 1줄·import만, 지운 줄은 import 줄 바꿈뿐. 활동 기록 셋은 여닫기 도우미만, `test_ac14_ai_notice.py`는 14.1이 지우라 한 "한 번에 하나만" 한 줄만 지움, `test_smoke.py`는 14.1 "기대 바뀜" 그대로(이름 그대로). 함수 삭제·이름 바꿈·건너뛰기·xfail 0. `test_spec_behaviour.py`는 R-2로 근거 생김 |
+| 15장 로그 | 맞음 | `console.log` 없음 |
+| 16장 비기능 | 5c 몫 맞음 | 키보드만(Dev·QA, R-4), 390px 가로 스크롤 없음·44px(QA), 대비 |
+| 17장 실행 명령 | 맞음 | |
+| 18.1 순서 3, 앞선 것 5b·KAN-46 PR 1 | 맞음 | base `main`(5b·1a·1b merge 뒤) |
+| **크기** (D-9, I-29, 18.2) | **맞음(400 아래)** | `git diff --numstat origin/main...HEAD -- app/`: Dev 316줄 + 리뷰 R-1로 늘어난 11줄(`messages.js` +3, `view-nav.js` +7, `app.js` +1. R-1 커밋 자체는 19줄이지만 `index.html` 탭 3줄과 `app.js` import 줄은 Dev가 더한 줄을 고친 것이라 합계가 늘지 않음) = **327줄**(`styles.css` 92, `app.js` 88, `index.html` 44, `view-nav.js` 40, `view-activity.js` 14, `view-guide.js` 15, `dom.js` 13, `state.js` 8, `messages.js` 7, `view-chat.js` 6). spec 어림 약 375(0.87배), 400 기준 아래라 나누지 않음. 커밋은 18.2의 나눔 자리(5c-1 보기 탭·활동 기록 `3ff4767`, 5c-2 서랍·건너뛰기·위치 `d207004`, 연습 모드 `04936bc`)대로 |
+| 19장 W-n | 맞음 | W-1·2·3·4·18·19·20·21·24 넣음(5c 몫) |
+| 20장 SQ | 맞음 | SQ-5(720px), SQ-6("알림과 기록"), SQ-9(`show_view`) |
+
+정책서 POL-n: POL-40(고지·AI 답변 표시는 모든 보기에서, 끌 수 없음) 상단 바 보기 밖으로 지킴. POL-54(키보드만, 대비, 직접 만든 자산, 시스템 글꼴) 지킴(30초 알림은 6b). POL-22(글자 그대로, 외부 자원 없음)·POL-20(모델 이름 없음) 지킴. POL-41(활동 기록은 자기 것만, 조회 실패 문구) 옮긴 뒤에도 기존 테스트 통과. 서버 동작을 바꾸지 않아 그 밖의 POL은 해당 없음.
+
+체크리스트 메모: 측정 테스트(I-22) 해당 없음. 쌓인 PR 아님. 커밋 메시지 Jira 키는 모두 `KAN-48`(브랜치·spec과 같음). main의 최근 워크플로(CI·deploy `62f24f5`, `bfed56f`, `9012f9a`)는 모두 성공. QA 하네스 요청 0.
+
+### 7. QA spec 질문 처리
+
+| ID | 질문 | 결정 | 반영 |
+| --- | --- | --- | --- |
+| SQ-5c-1 | `test_spec_behaviour.py`가 5c에서 준비만 바뀌었는데 14.1 5c 행에 없음(Dev (a)) | 리드가 2026-12-14 사람이 맡긴 G2 위임으로 결정: spec 문구를 고친다(문서 맞추기, 제품 변경 아님) | spec 14.1 5c "준비만 바뀜" 행에 파일 추가, 변경 이력 "Review 정리(R-2)", 계획서 기록 표 |
+| SQ-5c-2 | 탭 글자를 11장대로 `messages.js`에 두나, `index.html`에 두나(Dev (b)) | 리드가 같은 G2 위임으로 결정: 코드를 spec에 맞춘다(문서·코드 맞추기, 제품 변경 아님) | Dev 역할로 `VIEW_LABELS`를 `messages.js`로 옮기고 JS가 넣음(R-1, `a6b8465`), 계획서 기록 표 |
+
+둘 다 "사람 결정" 아님. 하네스 요청 0.
+
+### 8. 남은 위험, merge 전에 사람이 볼 것
+
+- 보낸 뒤 초점이 입력창으로 끌려오는 동작(R-5): 키보드 사용자가 답을 받고 바로 보기 탭으로 가면 다시 읽기가 끝날 때 입력창으로 돌아갈 수 있다. 5c 전부터의 동작이고 6a가 보내기를 다시 쓴다.
+- 좁은 화면 서랍에서 대화를 고르면 초점이 `body`로(R-6).
+- 정적 파일 캐시(5a R-3·5b R-5): 5c는 `index.html`과 여러 모듈을 함께 바꾼다. 다시 온 사용자가 새 `index.html`과 휴리스틱 캐시된 옛 `app.js`·`dom.js`를 받으면 `#open-activity` 등 없는 요소를 찾다 멈출 수 있다(재검증되면 사라짐). `/static` `Cache-Control: no-cache`를 화면 트랙에서 정할 때가 가까워졌다.
+- `AC20-3`(아바타 상태), `AC20-4` 스트리밍 경로, `AC20-5` 알림 끄기는 6a·6b 몫.
+- spec 14.1 고침(R-2)의 Confluence·Notion 사본 반영은 merge 뒤.
+
+### 9. 실행 결과
+
+| 무엇 | 명령 | 결과 |
+| --- | --- | --- |
+| 화면 제외(로컬, 머지 커밋 `f4784ef`) | `uv run pytest -m "not ui and not perf" --cov --cov-fail-under=85` | 1100 passed, 2 skipped, 207 deselected, 커버리지 99.45% |
+| 화면 제외(로컬, 리뷰 커밋 뒤) | 같음 | 1101 passed, 2 skipped, 208 deselected, 커버리지 99.45% (+ R-1 1) |
+| 린트 | `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
+| 화면(`ui`) | CI만(로컬 브라우저 없음) | `f4784ef`: 205 passed 1 failed(R-4), `3dd2e8d`: 206 passed 1 failed(R-4, 리뷰 R-3 테스트는 통과), `bad407c`: **207 passed** |
+| 성능 | CI `-m perf` | 1 passed |
+
+### 10. CI 실행·리포트 링크
+
+| 무엇 | 위치 |
+| --- | --- |
+| PR | https://github.com/psk84/sdlc-prototype1/pull/41 |
+| CI (머지 커밋 `f4784ef`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49371872295 (`test` success, `ui` 205 passed 1 failed: R-4) |
+| CI (R-4 고친 뒤 `bad407c`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49373445453 (`test` 1101 passed 2 skipped, perf 1 passed, `ui` 207 passed, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49373445361 |
+| CI (이 보고서 커밋) | 문서만 바뀜. 결과는 PR 리뷰 코멘트와 G5 보고에 적음 |
+| 테스트 리포트 | CI `allure-report` 작업 산출물 |

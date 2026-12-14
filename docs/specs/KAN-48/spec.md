@@ -742,7 +742,7 @@ SVG 구조(예시, 클래스 이름은 정한 값):
 | 5a | 전체 | 없음 | 동작이 같아야 한다. 전체 통과가 5a의 완료 조건 |
 | 5b | 전체 | 없음 | 모양만 바뀜. 선택자와 배치 구조는 그대로 |
 | 5c | `tests/ui/ac6_helpers.py` | 도우미 추가 | `show_view(page, name)`: 탭 이름으로 보기를 고름(SQ-9) |
-| 5c | `test_ac6_3_todo_refresh.py`, `test_ac9_todo_edit_delete.py`, `test_ac13_screen.py`, `test_kan25_polish.py`, `test_kan28_screen.py`, `test_kan39_todo_race.py`, `test_todo_edit_delete_behaviour.py` | 준비만 바뀜 | 할 일을 누르거나 보이는지 보기 전에 `show_view(page, "할 일")`. 개수만 세는 기대(`to_have_count`, `to_have_text`)는 숨은 보기에서도 그대로 통과하므로 바꾸지 않는다 |
+| 5c | `test_ac6_3_todo_refresh.py`, `test_ac9_todo_edit_delete.py`, `test_ac13_screen.py`, `test_kan25_polish.py`, `test_kan28_screen.py`, `test_kan39_todo_race.py`, `test_todo_edit_delete_behaviour.py`, `test_spec_behaviour.py` | 준비만 바뀜 | 할 일을 누르거나 보이는지 보기 전에 `show_view(page, "할 일")`. 개수만 세는 기대(`to_have_count`, `to_have_text`)는 숨은 보기에서도 그대로 통과하므로 바꾸지 않는다 |
 | 5c | `test_ac15_activity_view.py`, `test_qa_ac15_activity.py`, `kan42_helpers.py`, `qa_kan42_helpers.py` | 준비만 바뀜 | 여는 도우미는 `#tab-records` 누르기, 닫는 도우미는 `#tab-chat` 누르기. `activity_dialog()`·`activity_rows()`는 `#activity-section` 기준 |
 | 5c | `test_ac14_ai_notice.py::test_ac14_2_*`, `test_qa_ac14_notice.py::test_ac14_2_notice_stays_in_every_view` | 준비만 바뀜 | "모든 보기"를 보기 탭 셋으로 돎 |
 | 5c | `test_ac14_ai_notice.py`의 "이용 안내를 열면 활동 기록 대화 상자는 숨음(한 번에 하나만)" 기대(`to_be_hidden`) | 기대 바뀜 | 활동 기록 대화 상자가 없으므로 그 줄을 지운다. 이용 안내가 열린 동안 상단 바 고지가 가려지지 않는 기대는 남는다 |
@@ -891,3 +891,4 @@ SVG 구조(예시, 클래스 이름은 정한 값):
 | 2026-12-14 | 최초 작성 (KAN-48 디자인 개편과 스프린트 5 화면 장 전부: KAN-50·KAN-47·KAN-49·KAN-46 화면 부분) |
 | 2026-12-14 | G2 독립 검토 반영(사람이 G2를 위임): 작은 수정, 계획서 "G2 묶음 검토" 결과 표 참고 |
 | 2026-12-14 | Review 정리(R-4, PR #38 5b): 14장 `AC20-4` 로컬 행의 "파일 목록이 2.1 표와 같음"을 "2.1 표 안이고 그 PR까지 들어올 파일은 모두 있음(6b 뒤에는 같음)"으로 고침(5c·6a·6b 파일이 2.1 표에 있어 6b 전에는 같을 수 없음, Dev spec 질문 1·QA 제안, Dev 해석 1). 동작 변경 없음 |
+| 2026-12-15 | Review 정리(R-2, PR #41 5c): 14.1의 5c "준비만 바뀜" 행에 `test_spec_behaviour.py`를 더함(5c에서 할 일 확인 전 `show_view(page, "할 일")` 준비 2곳만 더했고 기대는 그대로, 6a 행은 그대로. Dev 질문 (a)·QA SQ-5c-1, 리드가 G2 위임으로 결정, Dev 해석 1). 동작 변경 없음 |
