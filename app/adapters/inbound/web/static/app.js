@@ -15,6 +15,7 @@ import {
   renderMessages,
   selectConversation,
   sendMessage,
+  setRailOpen,
 } from "./view-chat.js";
 import { closeGuide, openGuide, renderGuide } from "./view-guide.js";
 import { bindViewNav, showView } from "./view-nav.js";
@@ -75,6 +76,7 @@ function clearScreen() {
   // 사용자를 바꾸면 대화 보기로 돌아가고(KAN-48 W-4) 이용 안내를 닫는다(KAN-42 W-5).
   // 늦은 활동 기록 응답은 activitySeq로 버린다.
   showView("chat");
+  setRailOpen(false);
   closeActivity();
   closeGuide();
   render();
@@ -213,17 +215,44 @@ el.newConversation.addEventListener("click", () => {
 
 el.moreConversations.addEventListener("click", () => loadConversations({ reset: false }));
 
+// 대화를 고르면 좁은 화면 서랍은 닫힌다 (KAN-48 spec 4.1).
+function chooseConversation(item) {
+  setRailOpen(false);
+  if (item.dataset.id !== state.selectedId) selectConversation(item.dataset.id);
+}
+
 el.conversationList.addEventListener("click", (event) => {
   const item = event.target.closest(".conversation");
-  if (item && item.dataset.id !== state.selectedId) selectConversation(item.dataset.id);
+  if (item) chooseConversation(item);
 });
 
 el.conversationList.addEventListener("keydown", (event) => {
   const item = event.target.closest(".conversation");
   if (item && (event.key === "Enter" || event.key === " ")) {
     event.preventDefault();
-    if (item.dataset.id !== state.selectedId) selectConversation(item.dataset.id);
+    chooseConversation(item);
   }
+});
+
+el.toggleConversations.addEventListener("click", () => {
+  setRailOpen(el.toggleConversations.getAttribute("aria-expanded") !== "true");
+});
+
+// Escape는 서랍을 닫고 초점을 서랍 버튼으로 (KAN-48 spec 3.8).
+for (const node of [el.conversationRail, el.toggleConversations]) {
+  node.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !el.conversationRail.classList.contains("open")) return;
+    event.preventDefault();
+    setRailOpen(false);
+    el.toggleConversations.focus();
+  });
+}
+
+// 입력창으로 건너뛰기 (KAN-48 spec 3.8, W-20). 다른 보기에 있으면 대화 보기로 바꾼 뒤 입력창으로.
+el.skipToInput.addEventListener("click", (event) => {
+  event.preventDefault();
+  showView("chat");
+  el.messageInput.focus();
 });
 
 renderGuide();

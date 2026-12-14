@@ -19,10 +19,19 @@ export function renderGuide() {
 // showModal()을 쓴다. 모달 뒤의 요소는 누를 수 없기 때문이다.
 export function openGuide() {
   if (!el.guideDialog.open) {
+    placeBelowTopbar();
     if (el.userDialog.open) el.guideDialog.showModal();
     else el.guideDialog.show();
   }
   el.closeGuide.focus();
+}
+
+// 상단 바 아래 끝 + 8px에 연다 (KAN-48 spec 3.5, W-24). 상단 바 높이는 폭마다 달라 열 때마다 잰다.
+// CSP가 style 속성을 막으므로 CSSOM으로 넣는다(2.2-4). --dialog-top은 CSS의 max-height가 쓴다.
+function placeBelowTopbar() {
+  const top = `${Math.max(0, Math.round(el.topbar.getBoundingClientRect().bottom)) + 8}px`;
+  el.guideDialog.style.top = top;
+  el.guideDialog.style.setProperty("--dialog-top", top);
 }
 
 export function closeGuide() {

@@ -174,3 +174,123 @@ def test_ac20_6_notices_in_every_view(page: Page, live_server):
     for _, name, _ in VIEWS:
         show_view(page, name)
         expect(page.locator("header.topbar [data-testid=ai-notice]")).to_be_visible()
+
+
+# ---- 좁은 화면 (spec 3.4, 4.1, 3.5, 3.8, 16장) ----
+
+NARROW = {"width": 390, "height": 844}
+
+
+def _no_horizontal_scroll(page: Page) -> bool:
+    return page.evaluate(
+        "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"
+    )
+
+
+def test_ac20_1_rail_collapses_on_narrow(page: Page, live_server):
+    api_create_conversation(live_server.url, "먼저 만든 대화")
+    live_server.clock.advance(seconds=1)
+    api_create_conversation(live_server.url, "나중 대화")
+    page.set_viewport_size(NARROW)
+    open_with_stored_id(page, live_server.url)
+
+    rail = page.get_by_role("complementary", name="대화 목록")
+    toggle = page.locator("#toggle-conversations")
+    expect(toggle).to_be_visible()
+    expect(toggle).to_have_attribute("aria-controls", "conversation-rail")
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    expect(rail).to_be_hidden()
+
+    toggle.click()
+    expect(rail).to_be_visible()
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    expect(toggle).to_be_visible()  # 서랍이 버튼을 가리지 않는다
+    page.locator("#conversation-list li.conversation").filter(has_text="먼저 만든 대화").click()
+    expect(rail).to_be_hidden()  # 대화를 고르면 닫힌다
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    expect(page.locator("#chat-title")).to_have_text("먼저 만든 대화")
+
+    # Escape로 닫고 초점은 서랍 버튼으로 (spec 3.8)
+    toggle.click()
+    expect(rail).to_be_visible()
+    page.locator("#new-conversation").focus()
+    page.keyboard.press("Escape")
+    expect(rail).to_be_hidden()
+    expect(toggle).to_be_focused()
+
+    # 버튼을 다시 눌러도 닫힌다
+    toggle.click()
+    toggle.click()
+    expect(rail).to_be_hidden()
+    assert _no_horizontal_scroll(page)
+
+
+def test_wide_screen_shows_rail_without_toggle(page: Page, live_server):
+    open_with_stored_id(page, live_server.url)
+    expect(page.locator("#toggle-conversations")).to_be_hidden()
+    expect(page.get_by_role("complementary", name="대화 목록")).to_be_visible()
+
+
+def test_narrow_layout_three_topbar_rows_and_bottom_tabs(page: Page, live_server):
+    page.set_viewport_size(NARROW)
+    open_with_stored_id(page, live_server.url)
+    title = page.locator("header.topbar h1").bounding_box()
+    notice = page.locator("[data-testid=ai-notice]").bounding_box()
+    change = page.locator("#change-user").bounding_box()
+    assert title and notice and change
+    assert title["y"] + title["height"] <= notice["y"] + 1  # 둘째 줄: 고지
+    assert notice["y"] + notice["height"] <= change["y"] + 1  # 셋째 줄: 사용자, 버튼
+    assert change["x"] < NARROW["width"] / 2  # 셋째 줄 왼쪽 (테두리 대비는 단위 테스트)
+
+    nav = page.locator("#view-nav").bounding_box()
+    assert nav and abs(nav["y"] + nav["height"] - NARROW["height"]) <= 1  # 아래 고정
+    for tab_id, _, _ in VIEWS:
+        box = page.locator(f"#{tab_id}").bounding_box()
+        assert box and box["height"] >= 44, (tab_id, box)  # --tap-min
+    for name in ("할 일", "알림과 기록", "대화"):
+        show_view(page, name)
+        assert _no_horizontal_scroll(page), name
+
+
+@pytest.mark.parametrize("viewport", [None, NARROW], ids=["wide", "narrow-390"])
+def test_guide_dialog_opens_just_below_topbar(page: Page, live_server, viewport):
+    """5b Review 이어받음: 이용 안내는 상단 바 아래 끝 + 8 (spec 3.5, W-24), 고지를 안 가림."""
+    if viewport:
+        page.set_viewport_size(viewport)
+    open_with_stored_id(page, live_server.url)
+    page.locator("#open-guide").click()
+    dialog = page.locator("#guide-dialog")
+    expect(dialog).to_be_visible()
+    header = page.locator("header.topbar").bounding_box()
+    box = dialog.bounding_box()
+    assert header and box
+    assert abs(box["y"] - (header["y"] + header["height"] + 8)) <= 1, (header, box)
+    hit = page.evaluate(
+        """() => { const n = document.querySelector('[data-testid=ai-notice]');
+                   const r = n.getBoundingClientRect();
+                   const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+                   return n === hit || n.contains(hit); }"""
+    )
+    assert hit, "이용 안내가 상단 바 고지를 가렸다"
+    if viewport:
+        nav = page.locator("#view-nav").bounding_box()
+        assert nav and box["y"] + box["height"] <= nav["y"] + 1, (box, nav)  # 아래 탭을 가리지 않음
+
+
+def test_skip_link_moves_focus_to_input(page: Page, live_server):
+    open_with_stored_id(page, live_server.url)
+    skip = page.locator("#skip-to-input")
+    expect(skip).to_have_text("입력창으로 건너뛰기")
+    page.keyboard.press("Tab")
+    expect(skip).to_be_focused()  # 초점 순서 첫째 (spec 3.8)
+    box = skip.bounding_box()
+    assert box and box["y"] >= 0  # 초점을 받으면 화면 안에 보인다 (W-20)
+    page.keyboard.press("Enter")
+    expect(page.locator("#message-input")).to_be_focused()
+
+    # 다른 보기에 있어도 대화 보기로 돌아가 입력창으로
+    show_view(page, "할 일")
+    skip.focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#view-chat")).to_be_visible()
+    expect(page.locator("#message-input")).to_be_focused()

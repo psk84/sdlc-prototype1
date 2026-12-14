@@ -9,6 +9,7 @@
   <script type="module" src="static/app.js"></script>
 </head>
 <body>
+  <a id="skip-to-input" class="skip-link" href="#message-input">입력창으로 건너뛰기</a>
   <header class="topbar">
     <svg id="avatar" class="avatar" viewBox="0 0 64 64" data-state="idle" aria-hidden="true" focusable="false">
       <defs>
@@ -66,7 +67,10 @@
     </aside>
 
     <section class="panel chat" aria-label="대화">
-      <h2 id="chat-title">대화를 고르거나 새로 시작하세요</h2>
+      <div class="chat-head">
+        <button type="button" id="toggle-conversations" class="rail-toggle" aria-expanded="false" aria-controls="conversation-rail">대화 목록</button>
+        <h2 id="chat-title">대화를 고르거나 새로 시작하세요</h2>
+      </div>
       <ol id="message-list" class="messages" aria-live="polite"></ol>
       <p id="notice" class="notice" role="alert" hidden></p>
       <p id="typing" class="typing" hidden>답하는 중…</p>

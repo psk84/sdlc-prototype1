@@ -2,8 +2,12 @@
 
 const $ = (id) => document.getElementById(id);
 export const el = {
+  topbar: document.querySelector("header.topbar"),
+  skipToInput: $("skip-to-input"),
   userLabel: $("user-id-label"),
   changeUser: $("change-user"),
+  conversationRail: $("conversation-rail"),
+  toggleConversations: $("toggle-conversations"),
   newConversation: $("new-conversation"),
   conversationList: $("conversation-list"),
   moreConversations: $("more-conversations"),
