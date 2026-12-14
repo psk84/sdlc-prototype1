@@ -43,10 +43,10 @@ export function createSseParser(onEvent) {
     get ended() {
       return ended;
     },
-    push(text) {
+    push(text, end = false) {
       buffer += text;
-      // 조각 끝의 \r은 다음 조각의 \n과 한 줄 끝일 수 있어 남겨 둔다.
-      const held = buffer.endsWith("\r") ? "\r" : "";
+      // 조각 끝의 \r은 다음 조각의 \n과 한 줄 끝일 수 있어 남겨 둔다. 몸통 끝(end)이면 그대로 줄 끝이다.
+      const held = !end && buffer.endsWith("\r") ? "\r" : "";
       let rest = (held ? buffer.slice(0, -1) : buffer).replace(/\r\n?/g, "\n");
       let index;
       while (!ended && (index = rest.indexOf("\n\n")) >= 0) {
@@ -89,7 +89,7 @@ export async function readEvents(response, { onStatus, onText }, limitMs = IDLE_
       if (chunk === null || chunk.done) break;
       parser.push(decoder.decode(chunk.value, { stream: true }));
     }
-    if (!parser.ended) parser.push(decoder.decode());
+    if (!parser.ended) parser.push(decoder.decode(), true);
   } catch {
     // 읽기 실패(네트워크, 끊음)는 끊김이다 (5.3-8).
   }

@@ -208,6 +208,32 @@ def test_read_events_ignores_unknown_events_and_keepalive():
     assert result == {"calls": [], "outcome": {"type": "done", "data": {"seq": 2}}}
 
 
+def test_read_events_cr_at_the_very_end_of_the_body_still_ends_the_event():
+    # 5.3-3: \r도 줄 끝이다. 조각 끝 \r은 다음 조각을 기다리지만, 몸통이 끝나면 더 올 것이 없으니
+    # 그대로 줄 끝으로 읽는다(Review R-1). 빈 줄로 끝나지 않은 묶음은 여전히 버린다.
+    result = run_js(
+        READ + "out([await read(response(["
+        "'event: done\\rdata: {\"seq\":1}\\r\\r'"
+        "])), await read(response(["
+        "'event: done\\rdata: {\"seq\":1}\\r'"
+        "]))]);"
+    )
+    assert result[0] == {"calls": [], "outcome": {"type": "done", "data": {"seq": 1}}}
+    assert result[1] == {"calls": [], "outcome": {"type": "disconnect"}}
+
+
+def test_parser_end_flag_reads_a_trailing_cr_as_a_line_end():
+    seen = run_js(
+        "const seen = [];\n"
+        "const p = S.createSseParser((name, data) => seen.push([name, data]));\n"
+        'p.push(\'event: text\\rdata: {"seq":1,"delta":"a"}\\r\\r\');\n'
+        "const before = seen.length;\n"
+        "p.push('', true);\n"
+        "out([before, seen]);"
+    )
+    assert seen == [0, [["text", {"seq": 1, "delta": "a"}]]]
+
+
 def test_idle_limit_is_45_seconds():
     assert run_js("out(S.IDLE_LIMIT_MS);") == 45000
 
