@@ -53,9 +53,6 @@ export function createApi(getUserId) {
     listMessages(conversationId) {
       return request("GET", `v1/conversations/${encodeURIComponent(conversationId)}/messages`);
     },
-    sendMessage(conversationId, content) {
-      return request("POST", `v1/conversations/${encodeURIComponent(conversationId)}/messages`, { content });
-    },
     streamMessage(conversationId, content, signal) {
       const path = `v1/conversations/${encodeURIComponent(conversationId)}/messages/stream`;
       return request("POST", path, { content }, { signal });

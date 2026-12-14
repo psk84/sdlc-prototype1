@@ -313,6 +313,9 @@ def test_screen_sends_through_stream_route():
     chat_js = (STATIC_DIR / "view-chat.js").read_text(encoding="utf-8")
     assert "api.streamMessage(" in chat_js
     assert "api.sendMessage(" not in chat_js
+    # 쓰지 않는 동기 전송 함수도 두지 않는다(Dev 질문 2, Review R-2). 동기 경로는 서버에만 남는다.
+    assert "sendMessage(" not in api_js
+    assert "/messages`, { content }" not in api_js
     # 비서 초안 글자는 텍스트 노드에 이어 붙인다(5.2). textContent += 는 쓰지 않는다.
     assert ".appendData(delta)" in chat_js
     assert "textContent +=" not in chat_js
