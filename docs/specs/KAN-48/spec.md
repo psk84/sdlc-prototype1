@@ -400,7 +400,7 @@ SVG 구조(예시, 클래스 이름은 정한 값):
 4. 사용자 초안 말풍선을 붙인다(W-5). 글자는 보낸 문장 그대로.
 5. `POST v1/conversations/{id}/messages/stream`을 `fetch`로 보내고 응답 몸통을 읽는다(5.3).
 6. 이벤트마다 5.2대로 그린다.
-7. 끝: `done` 또는 `error` 또는 끊김(5.6) 또는 스트림 전 오류(5.5). 어느 쪽이든 보내는 상태를 풀고(끊김은 확인이 끝난 뒤), 아바타 `idle`, 입력창에 초점.
+7. 끝: `done` 또는 `error` 또는 끊김(5.6) 또는 스트림 전 오류(5.5). 어느 쪽이든 보내는 상태를 풀고(끊김은 확인이 끝난 뒤), 아바타 `idle`. 초점은 그때 초점이 입력창, 보내기 버튼, `body` 중 하나에 있을 때만 입력창으로 돌린다. 보내는 동안 사용자가 다른 곳(대화 줄, 보기 탭 등)으로 옮긴 초점은 그대로 둔다(5c Review R-5).
 
 ### 5.2 이벤트별 화면
 
@@ -415,7 +415,7 @@ SVG 구조(예시, 클래스 이름은 정한 값):
 
 - 초안은 `ol#stream-list`(`aria-live="off"`, 메시지 목록 바로 아래)에 둔다. 줄은 `li.draft.draft-user`, `li.draft.draft-assistant`이고 `.message` 클래스가 없다. 그래서 기존 테스트의 `.message` 개수 세기와 AI 배지 세기가 바뀌지 않는다.
 - 초안은 보낸 대화에 묶인다(W-22). 보내는 동안 다른 대화를 고르면 `#stream-list`를 숨기고, 보낸 대화로 돌아오면 다시 보인다. 끝(`done`)에서 열린 대화가 다르면 메시지를 붙이지 않고, 나중에 그 대화를 열 때 목록 읽기로 보인다.
-- 메시지 목록이 아래 끝에 있을 때만 초안이 자랄 때 아래로 따라간다. 사용자가 위로 올려 읽는 중이면 따라가지 않는다.
+- 초안 목록 `#stream-list`는 메시지 목록 아래에 따로 두고 높이를 창 높이의 40%(`max-height: 40vh`)까지로 해, 넘치면 그 안에서 스크롤한다. 초안이 자랄 때 초안 목록이 아래 끝에 있을 때만 아래로 따라간다. 사용자가 위로 올려 읽는 중이면(메시지 목록이든 초안 목록이든) 그 위치를 옮기지 않는다.
 
 ### 5.3 SSE 읽기 규칙 (`stream.js`)
 
@@ -747,7 +747,7 @@ SVG 구조(예시, 클래스 이름은 정한 값):
 | 5c | `test_ac14_ai_notice.py::test_ac14_2_*`, `test_qa_ac14_notice.py::test_ac14_2_notice_stays_in_every_view` | 준비만 바뀜 | "모든 보기"를 보기 탭 셋으로 돎 |
 | 5c | `test_ac14_ai_notice.py`의 "이용 안내를 열면 활동 기록 대화 상자는 숨음(한 번에 하나만)" 기대(`to_be_hidden`) | 기대 바뀜 | 활동 기록 대화 상자가 없으므로 그 줄을 지운다. 이용 안내가 열린 동안 상단 바 고지가 가려지지 않는 기대는 남는다 |
 | 5c | `test_smoke.py::test_narrow_screen_stacks_panels` | 기대 바뀜 | 600px에서 "대화 목록" 칸이 접혀 있어 위치 비교(`chat.y > conversations.y`)를 할 수 없다. 접혀 있음과 `#toggle-conversations`로 열림을 본다 |
-| 6a | `test_spec_behaviour.py`의 보내기 네트워크 오류(`route.abort`)와 보내기 404 | 준비만 바뀜 | 보내기를 가로채는 `page.route` 패턴 `**/v1/conversations/*/messages`를 `**/v1/conversations/*/messages/stream`으로. 대화를 고를 때의 메시지 목록 404(`{gone_id}/messages`)는 그대로 |
+| 6a | `test_spec_behaviour.py`의 보내기 네트워크 오류(`route.abort`)와 보내기 404, `test_internal_error_shows_policy_text_and_keeps_input` | 준비만 바뀜 | 보내기를 가로채는 `page.route` 패턴 `**/v1/conversations/*/messages`를 `**/v1/conversations/*/messages/stream`으로. 대화를 고를 때의 메시지 목록 404(`{gone_id}/messages`)는 그대로. `test_internal_error_…`는 실패를 넣는 `monkeypatch` 자리를 `chat.send`에서 `chat.run`으로(스트림 경로의 작업이 `run`을 부름). 기대(정책 문구, 입력창 그대로)는 같고, 화면은 HTTP 500 대신 `error` 이벤트 `INTERNAL_ERROR`를 받는다 |
 | 6a | `fake_llm`으로 답을 정하는 보내기 테스트 전부 | 없음 | 스트림 경로도 같은 가짜 LLM을 쓴다(KAN-46). 기대(두 메시지가 붙음, 입력창 비움)는 같다 |
 | 6b | `test_qa_ac15_activity.py:251`, `test_qa_ac16_approval.py:316` | 준비만 바뀜 | `expect_response`의 조건이 사용자 헤더만 보면 10초 폴링 응답이 걸릴 수 있다. 조건에 URL 경로를 더한다 |
 | 6b | `tests/unit/test_guide_numbers.py` | 없음 | 더하는 안내 줄에 숫자가 없다 |
@@ -892,3 +892,4 @@ SVG 구조(예시, 클래스 이름은 정한 값):
 | 2026-12-14 | G2 독립 검토 반영(사람이 G2를 위임): 작은 수정, 계획서 "G2 묶음 검토" 결과 표 참고 |
 | 2026-12-14 | Review 정리(R-4, PR #38 5b): 14장 `AC20-4` 로컬 행의 "파일 목록이 2.1 표와 같음"을 "2.1 표 안이고 그 PR까지 들어올 파일은 모두 있음(6b 뒤에는 같음)"으로 고침(5c·6a·6b 파일이 2.1 표에 있어 6b 전에는 같을 수 없음, Dev spec 질문 1·QA 제안, Dev 해석 1). 동작 변경 없음 |
 | 2026-12-15 | Review 정리(R-2, PR #41 5c): 14.1의 5c "준비만 바뀜" 행에 `test_spec_behaviour.py`를 더함(5c에서 할 일 확인 전 `show_view(page, "할 일")` 준비 2곳만 더했고 기대는 그대로, 6a 행은 그대로. Dev 질문 (a)·QA SQ-5c-1, 리드가 G2 위임으로 결정, Dev 해석 1). 동작 변경 없음 |
+| 2026-12-15 | Review 정리(R-3·R-4·R-5, PR #44 6a): R-3 14.1의 6a "준비만 바뀜" 행에 `test_spec_behaviour.py::test_internal_error_shows_policy_text_and_keeps_input`의 `monkeypatch` 자리 바꿈(`chat.send` → `chat.run`)을 더함(QA SQ-6a-1·Dev 질문 5). R-4 5.1-7에 끝난 뒤 초점 조건(초점이 입력창·보내기 버튼·`body`일 때만 입력창으로)을 적음(QA SQ-6a-2, 5c Review R-5 제안). 둘 다 리드가 G2 위임으로 결정. R-5 5.2의 "따라 내려감" 문장을 초안 목록 기준(따로 스크롤, `max-height: 40vh`)으로 고침(Dev 질문 3). Dev 해석 3. 동작 변경 없음(코드가 이미 그렇게 함) |
