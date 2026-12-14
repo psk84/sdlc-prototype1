@@ -117,8 +117,8 @@ def test_send_in_progress_error_shape():
     assert err.message == "앞 메시지에 답하는 중이에요. 답이 온 뒤 다시 보내 주세요."
 
 
-def test_settings_default_lease_is_60_seconds():
-    assert Settings(_env_file=None).send_lease_seconds == 60
+def test_settings_default_lease_is_90_seconds():
+    assert Settings(_env_file=None).send_lease_seconds == 90
 
 
 @pytest.mark.parametrize("lease", [30, 10])

@@ -31,20 +31,20 @@ def _history(client, cid):
 
 
 def test_total_deadline_spans_several_llm_calls(client, fake_llm):
-    # 호출마다 12초: 30초 마감 안에서 두 번은 되지만 세 번째에서 총 36초가 된다.
+    # 호출마다 24초: 60초 마감 안에서 두 번은 되지만 세 번째에서 총 72초가 된다.
     cid = _conv(client)
     fake_llm.extend(
         [
-            FakeStep(response=_add(1), delay_s=12),
-            FakeStep(response=_add(2), delay_s=12),
-            FakeStep(response=LlmResponse(text="다 했어요."), delay_s=12),
+            FakeStep(response=_add(1), delay_s=24),
+            FakeStep(response=_add(2), delay_s=24),
+            FakeStep(response=LlmResponse(text="다 했어요."), delay_s=24),
         ]
     )
     r = _send(client, cid)
     assert r.status_code == 503
     assert r.json()["error"]["code"] == "LLM_UNAVAILABLE"
-    # 각 호출에는 남은 시간이 넘어간다: 30, 18, 6
-    assert [round(c.timeout_s) for c in fake_llm.calls] == [30, 18, 6]
+    # 각 호출에는 남은 시간이 넘어간다: 60, 36, 12
+    assert [round(c.timeout_s) for c in fake_llm.calls] == [60, 36, 12]
     # 도구로 만든 할 일도, 메시지도 남지 않는다 (POL-8)
     assert _todos(client) == []
     assert _history(client, cid) == []
