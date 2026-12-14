@@ -34,6 +34,8 @@ def _story_labels(test_name: str) -> dict[str, str]:
         ("test_ac24_5", {"feature": "AC24", "story": "AC24-5", "issue": "KAN-24"}),
         ("test_ac16_2_x", {"feature": "AC16", "story": "AC16-2", "issue": "KAN-36"}),
         ("test_ac17_1", {"feature": "AC17", "story": "AC17-1", "issue": "KAN-36"}),
+        # KAN-46 spec 11.1: 표가 없으면 규칙 ②가 KAN-18로 잘못 잇는다
+        ("test_ac18_4_retry", {"feature": "AC18", "story": "AC18-4", "issue": "KAN-46"}),
         ("test_ac14_5", {"feature": "AC14", "story": "AC14-5", "issue": "KAN-43"}),
         ("test_h11", {"feature": "H", "story": "H-11", "issue": "KAN-23"}),
         ("test_r5_x", {"feature": "R", "story": "R-5", "issue": "KAN-38"}),

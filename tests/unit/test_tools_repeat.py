@@ -118,7 +118,7 @@ def test_update_rule_only_moves_due(run):
 
 
 def test_system_prompt_has_repeat_lines():
-    text = system_prompt.build(datetime(2026, 12, 12).date())
+    text = system_prompt.build(datetime(2026, 12, 12).date()).text()
     assert "add_todo의 repeat로 만들어" in text
     assert "다른 반복(매월, 격주 등)은 아직 안 된다고 알려" in text
     assert "반복 할 일을 완료했으면 다음 회차의 마감일을 알려" in text

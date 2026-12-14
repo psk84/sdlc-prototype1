@@ -20,6 +20,8 @@ TOOL_LABELS: dict[str, str] = {
 }
 
 NO_TITLE = "(제목 없음)"
+# 모델이 거절했을 때 저장하는 비서 답변 (POL-47 문장 그대로, KAN-46 spec 5.1)
+REFUSAL_REPLY = "이 요청에는 답하기 어려워요. 다른 방식으로 말씀해 주세요."
 DELETE_TOOL = "delete_todo"
 
 

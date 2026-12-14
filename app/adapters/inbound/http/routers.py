@@ -36,8 +36,9 @@ v1 = APIRouter(prefix="/v1", responses={401: {"model": ErrorOut}, 400: {"model":
 
 
 @health_router.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def health(c: ContainerDep) -> dict[str, str]:
+    # 연습 모드 표시 (KAN-46 spec 4.8, AC18-3). 모델 이름·설정은 넣지 않는다 (W-14)
+    return {"status": "ok", "llm_mode": c.llm_mode}
 
 
 @v1.post("/conversations", status_code=status.HTTP_201_CREATED, response_model=ConversationOut)

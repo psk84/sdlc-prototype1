@@ -11,6 +11,14 @@ from app.adapters.outbound.persistence.migrate import alembic_config, run_migrat
 from app.adapters.outbound.persistence.orm import Base
 from app.adapters.outbound.persistence.repositories import build_engine
 
+HEAD = "0006_message_usage"  # 기대 바뀜: 0005 → 0006 (KAN-46 spec 3.2, I-28)
+USAGE_COLUMNS = {
+    "usage_input_tokens",
+    "usage_output_tokens",
+    "usage_cache_read_tokens",
+    "usage_cache_write_tokens",
+}
+
 
 def _head_revision(engine) -> str:
     with engine.connect() as conn:
@@ -36,6 +44,9 @@ def test_db_made_by_create_all_is_stamped_then_upgraded(tmp_path):
     with engine.begin() as conn:
         # create_all을 쓰던 때(KAN-23 전)의 todos에는 0004의 칼럼이 없었다.
         conn.execute(text("ALTER TABLE todos DROP COLUMN repeat_rule"))
+        # messages에도 0006(KAN-46)의 사용량 칼럼이 없었다.
+        for name in sorted(USAGE_COLUMNS):
+            conn.execute(text(f"ALTER TABLE messages DROP COLUMN {name}"))
         conn.execute(
             text(
                 "INSERT INTO todos (id, user_id, title, status, created_at) "
@@ -95,7 +106,7 @@ def test_0004_adds_repeat_rule_to_existing_db_with_rows(tmp_path):
             )
         )
     run_migrations(engine)
-    assert _head_revision(engine) == "0005_approval_requests"
+    assert _head_revision(engine) == HEAD
     with engine.connect() as conn:
         assert conn.execute(text("SELECT repeat_rule FROM todos")).scalar_one() is None
     with SqlUnitOfWorkFactory(engine)() as uow:
@@ -128,7 +139,7 @@ def test_0005_adds_approval_requests_to_existing_db(tmp_path):
         command.upgrade(alembic_config(conn), "0004_todo_repeat_rule")
         assert "approval_requests" not in inspect(conn).get_table_names()
     run_migrations(engine)
-    assert _head_revision(engine) == "0005_approval_requests"
+    assert _head_revision(engine) == HEAD
     with engine.connect() as conn:
         indexes = {i["name"]: i["unique"] for i in inspect(conn).get_indexes("approval_requests")}
     assert indexes == {
@@ -140,4 +151,62 @@ def test_0005_adds_approval_requests_to_existing_db(tmp_path):
     with engine.begin() as conn:
         command.downgrade(alembic_config(conn), "0004_todo_repeat_rule")
         assert "approval_requests" not in inspect(conn).get_table_names()
+    engine.dispose()
+
+
+def test_0006_adds_usage_columns_and_keeps_old_rows_null(tmp_path):
+    """0005 DB에 0006이 사용량 칼럼 4개를 더하고 기존 행은 NULL (KAN-46 spec 3.2)."""
+    from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory
+
+    engine = build_engine(f"sqlite:///{tmp_path}/h.db")
+    with engine.begin() as conn:
+        command.upgrade(alembic_config(conn), "0005_approval_requests")
+        assert not USAGE_COLUMNS & {c["name"] for c in inspect(conn).get_columns("messages")}
+        conn.execute(
+            text(
+                "INSERT INTO conversations (id, user_id, title, created_at, last_message_at) "
+                "VALUES ('c1', 'alice', '대화', '2026-12-12 03:00:00', '2026-12-12 03:00:00')"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO messages (id, conversation_id, user_id, role, content, seq, "
+                "created_at) VALUES ('m1', 'c1', 'alice', 'assistant', '답', 1, "
+                "'2026-12-12 03:00:00')"
+            )
+        )
+    run_migrations(engine)
+    assert _head_revision(engine) == HEAD
+    with engine.connect() as conn:
+        columns = {c["name"]: c["nullable"] for c in inspect(conn).get_columns("messages")}
+        assert all(columns[name] for name in USAGE_COLUMNS)
+        row = conn.execute(text("SELECT usage_input_tokens, usage_output_tokens FROM messages"))
+        assert row.one() == (None, None)
+    with SqlUnitOfWorkFactory(engine)() as uow:
+        (message,) = uow.messages.list_all("c1")
+        assert message.usage is None
+    assert _diff(engine) == []
+    engine.dispose()
+
+
+def test_0006_downgrade_drops_usage_columns_and_keeps_rows(tmp_path):
+    engine = build_engine(f"sqlite:///{tmp_path}/i.db")
+    run_migrations(engine)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO conversations (id, user_id, title, created_at, last_message_at) "
+                "VALUES ('c1', 'alice', '대화', '2026-12-12 03:00:00', '2026-12-12 03:00:00')"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO messages (id, conversation_id, user_id, role, content, seq, "
+                "created_at, usage_input_tokens) VALUES ('m1', 'c1', 'alice', 'assistant', "
+                "'답', 1, '2026-12-12 03:00:00', 5)"
+            )
+        )
+        command.downgrade(alembic_config(conn), "0005_approval_requests")
+        assert not USAGE_COLUMNS & {c["name"] for c in inspect(conn).get_columns("messages")}
+        assert conn.execute(text("SELECT count(*) FROM messages")).scalar_one() == 1
     engine.dispose()

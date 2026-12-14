@@ -71,7 +71,8 @@ def test_ac33_1_artifacts_are_kept_14_days():
 def test_ac33_6_local_default_run_is_unchanged():
     cfg = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     opts = cfg["tool"]["pytest"]["ini_options"]
-    assert opts["addopts"] == "-m 'not ui and not perf'"
+    # KAN-46 리뷰 R-3: 기본 실행은 유료 live 테스트도 뺀다 (spec 12장)
+    assert opts["addopts"] == "-m 'not ui and not perf and not live'"
     assert "allure" not in opts["addopts"]
     assert not (ROOT / "package.json").exists()
     ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()

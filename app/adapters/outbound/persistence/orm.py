@@ -55,6 +55,11 @@ class MessageRow(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     seq: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+    # 비서 답변의 사용량 (KAN-46 spec 3.2, 0006). 나머지 행은 NULL
+    usage_input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    usage_output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    usage_cache_read_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    usage_cache_write_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     __table_args__ = (
         Index("ux_messages_conversation_seq", "conversation_id", "seq", unique=True),

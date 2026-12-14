@@ -1,6 +1,7 @@
 """FakeLlm (spec 6장). 각본 큐로 응답을 돌려주고 받은 입력을 기록한다.
 
-API 키 없이 로컬 실행과 테스트를 하기 위한 기본 LLM이다.
+API 키 없이 로컬 실행과 테스트를 하기 위한 기본 LLM이다. 각본의 LlmResponse에 거절(refused),
+사용량(usage), 응답 블록(provider_content)을 그대로 실을 수 있다 (KAN-46 spec 5.4).
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from app.adapters.outbound.clock import VirtualMonotonic
-from app.application.ports import LlmMessage, LlmResponse, ToolSpec
+from app.application.ports import LlmMessage, LlmResponse, SystemPrompt, ToolSpec
 from app.domain.errors import LlmUnavailableError
 
 DEFAULT_REPLY = "알겠어요."
@@ -36,10 +37,11 @@ class FakeStep:
 
 @dataclass
 class FakeCall:
-    system: str
+    system: str  # 지시문 한 덩어리 (SystemPrompt.text())
     messages: list[LlmMessage]
     tools: list[ToolSpec]
     timeout_s: float
+    system_prompt: SystemPrompt | None = None  # 두 블록 원본 (KAN-46 spec 5.4)
 
 
 @dataclass
@@ -62,12 +64,14 @@ class FakeLlm:
 
     def complete(
         self,
-        system: str,
+        system: SystemPrompt | str,
         messages: list[LlmMessage],
         tools: list[ToolSpec],
         timeout_s: float,
     ) -> LlmResponse:
-        self.calls.append(FakeCall(system, copy.deepcopy(messages), list(tools), timeout_s))
+        prompt = system if isinstance(system, SystemPrompt) else None
+        text = prompt.text() if prompt else str(system)
+        self.calls.append(FakeCall(text, copy.deepcopy(messages), list(tools), timeout_s, prompt))
         if not self.script:
             return LlmResponse(text=DEFAULT_REPLY)
         step = self.script.popleft()

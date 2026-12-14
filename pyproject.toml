@@ -9,7 +9,7 @@ dependencies = [
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
     "sqlalchemy>=2.0",
-    "anthropic>=0.40",
+    "anthropic>=2.20",
     "psycopg[binary]>=3.2",
     "alembic>=1.13",
 ]
@@ -27,12 +27,12 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
-    "live: calls the real LLM API, runs only when keys are set",
+    "live: calls the real LLM API (paid), excluded from the default run, run with `uv run pytest -m live` (KAN-46)",
     "ui: browser tests with Playwright, run with `uv run pytest -m ui`",
     "perf: p95 response time measurement, run with `uv run pytest -m perf` (KAN-24)",
     "eval: harness evaluation scenarios, part of the default run (KAN-37)",
 ]
-addopts = "-m 'not ui and not perf'"
+addopts = "-m 'not ui and not perf and not live'"
 
 [tool.coverage.run]
 source = ["app"]

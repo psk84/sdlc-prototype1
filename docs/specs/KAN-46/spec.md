@@ -31,7 +31,7 @@
 | 캐시 | 마지막 도구 정의와 지시문의 고정 블록에 `cache_control: {"type": "ephemeral"}`. 오늘 날짜는 고정 블록 뒤의 두 번째 지시문 블록으로 옮긴다 | `AC18-8`. 지금 지시문 둘째 줄의 날짜가 하루마다 캐시를 깬다(4.2) |
 | 도구 왕복 | 한 요청 안에서는 모델의 응답 블록(생각 블록 포함)을 SDK 객체 그대로 다음 호출에 넘긴다. DB에는 글자만 | `AC18-6`, POL-47 |
 | 거절 | `stop_reason == "refusal"`을 내용보다 먼저 본다. 정해진 문장 저장, 사용량 셈, 모아 둔 변경 버림 | POL-47, `AC18-5`, Q-27 |
-| 서버 쪽 대체 | `LLM_REFUSAL_FALLBACK=default`이면 beta 경로 + 헤더 `server-side-fallback-2026-07-01` + 본문 `fallbacks: "default"` | Q-26. 요청 차이는 4.5 |
+| 서버 쪽 대체 | `LLM_REFUSAL_FALLBACK=default`이면 beta 메서드 + 헤더 `server-side-fallback-2026-07-01` + 본문 `fallbacks: "default"` | Q-26. 요청 차이는 4.5 |
 | 다시 시도 | SDK `max_retries=0`. 어댑터가 과부하·한도·5xx·연결 오류만 LLM 호출 하나당 최대 2번 다시 한다(요청 마감 안) | POL-47, `AC18-4` |
 | 사용량 | 답변 메시지에 입력·출력·캐시 읽기·캐시 쓰기 토큰 4칸. 마이그레이션 `0006_message_usage` | POL-48, DS-5, Q-33(API에는 내지 않음) |
 | 시작 검사 | `LLM_PROVIDER=anthropic`인데 키나 모델이 없으면 앱 생성이 빠진 변수 이름만 담은 오류로 멈춘다. 설정 오류 메시지에 입력값을 넣지 않는다(`hide_input_in_errors`) | POL-46, `AC18-2`. 지금 설정 검사 오류는 키 값을 메시지에 그대로 찍는다(4.8) |
@@ -214,7 +214,7 @@ SDK 2.20.0에서 확인한 이름: `Messages.stream(...)`(인자 `output_config`
 
 | 다른 점 | 꺼짐 | 켜짐 |
 | --- | --- | --- |
-| SDK 메서드 | `client.messages.stream` | `client.beta.messages.stream` (SDK 2.20.0은 같은 `/v1/messages`에 `?beta=true`를 붙인다) |
+| SDK 메서드 | `client.messages.stream` | `client.beta.messages.stream` (SDK 2.20.0 실측: 같은 `/v1/messages`로 보내고 쿼리를 붙이지 않는다. 요청에서 다른 것은 아래 헤더와 본문뿐) |
 | 헤더 | 없음 | `anthropic-beta: server-side-fallback-2026-07-01` (`betas=["server-side-fallback-2026-07-01"]`로 넘김) |
 | 본문 | 없음 | `"fallbacks": "default"` |
 
@@ -223,7 +223,7 @@ SDK 2.20.0에서 확인한 이름: `Messages.stream(...)`(인자 `output_config`
 대체가 일어난 응답의 해석:
 
 - 서버가 대체 모델로 다시 돌린 응답의 `stop_reason`이 `refusal`이 아니면 보통 답으로 해석한다. 대체 모델도 거절하면 `refusal`이 오고 5.1의 거절 처리.
-- 내용에 `fallback` 블록이 있으면(답 도중 대체) **마지막 `fallback` 블록 앞**의 `thinking`·`redacted_thinking`·`tool_use` 블록은 도구 호출로 쓰지 않고 `provider_content`에서도 뺀다. `fallback` 블록 자체와 그 뒤 블록, 앞쪽 `text` 블록은 남긴다(API가 다음 호출에서 요구하는 모양). 답 글자는 앞쪽 `text`와 뒤쪽 `text`를 이어 붙인다(대체 모델이 앞 글자에 이어 쓰기 때문, W-9).
+- 내용에 `fallback` 블록이 있으면(답 도중 대체) **마지막 `fallback` 블록 앞**의 `thinking`·`redacted_thinking`·`tool_use` 블록은 도구 호출로 쓰지 않고 `provider_content`에서도 뺀다. `fallback` 블록 자체(경계가 둘 이상이면 마지막 경계 앞의 `fallback` 블록도)와 그 뒤 블록, 앞쪽 `text` 블록은 남긴다(API가 다음 호출에서 요구하는 모양). 빼는 것은 앞의 세 종류뿐이다. 답 글자는 앞쪽 `text`와 뒤쪽 `text`를 이어 붙인다(대체 모델이 앞 글자에 이어 쓰기 때문, W-9).
 - 스트림으로 이미 흘려 보낸 앞 글자는 그대로 둔다. 최종 답은 `done` 이벤트의 저장된 메시지가 기준이다(POL-49).
 - `"default"`는 대체를 지원하지 않는 모델에서도 400을 내지 않고 요청한 모델로만 돈다(SDK 형식 설명). 그래서 Q-26의 "지원하지 않는 모델이면 비운다"는 비용 차이 없이 그대로 둬도 된다(15장 기획 메모).
 
@@ -580,3 +580,4 @@ app/ 밖 변경: `.env.example`(8장), `pyproject.toml`의 `anthropic` 하한(SQ
 | --- | --- |
 | 2026-12-14 | 최초 작성 (KAN-46·KAN-50, 스프린트 5 모델 트랙). G2 묶음 검토 대기 |
 | 2026-12-14 | G2 독립 검토 반영(사람이 G2를 위임): 작은 수정, 계획서 "G2 묶음 검토" 결과 표 참고 |
+| 2026-12-15 | Review 정리(R-4·R-5, PR #39): 4.5 표의 "SDK 2.20.0은 `?beta=true`를 붙인다"를 실측(쿼리 없음, Dev·QA 확인)으로 바로잡고 1장의 "beta 경로"를 "beta 메서드"로, 4.5 경계 규칙에 "마지막 경계 앞의 `fallback` 블록도 남김, 빼는 것은 세 종류뿐"을 명시(QA 남은 위험, 문장 그대로의 해석). 동작 변경 없음 |
