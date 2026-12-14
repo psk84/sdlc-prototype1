@@ -24,15 +24,15 @@ export const el = {
   userForm: $("user-form"),
   userInput: $("user-id-input"),
   userError: $("user-id-error"),
-  // KAN-42 spec 5장: 이용 안내, 활동 기록. KAN-36: 승인 영역.
+  // KAN-48 spec 3.6: 보기 탭과 보기.
+  viewNav: $("view-nav"),
+  viewTabs: document.querySelectorAll("#view-nav [role=tab]"),
+  // KAN-42 spec 5장: 이용 안내, 활동 기록(KAN-48 5c부터 "알림과 기록" 보기 안). KAN-36: 승인 영역.
   openGuide: $("open-guide"),
   openGuideFromIntro: $("open-guide-from-intro"),
   guideDialog: $("guide-dialog"),
   guideContent: $("guide-content"),
   closeGuide: $("close-guide"),
-  openActivity: $("open-activity"),
-  activityDialog: $("activity-dialog"),
-  closeActivity: $("close-activity"),
   activityNotice: $("activity-notice"),
   activityList: $("activity-list"),
   activityEmpty: $("activity-empty"),

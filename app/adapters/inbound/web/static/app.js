@@ -17,6 +17,7 @@ import {
   sendMessage,
 } from "./view-chat.js";
 import { closeGuide, openGuide, renderGuide } from "./view-guide.js";
+import { bindViewNav, showView } from "./view-nav.js";
 import {
   cancelTodoMode,
   loadTodos,
@@ -71,7 +72,9 @@ function clearScreen() {
   clearNotice();
   clearTodoNotice();
   clearApprovalNotice();
-  // 사용자를 바꾸면 열린 활동 기록·이용 안내 대화 상자를 닫는다 (KAN-42 W-5). 늦은 응답은 activitySeq로 버린다.
+  // 사용자를 바꾸면 대화 보기로 돌아가고(KAN-48 W-4) 이용 안내를 닫는다(KAN-42 W-5).
+  // 늦은 활동 기록 응답은 activitySeq로 버린다.
+  showView("chat");
   closeActivity();
   closeGuide();
   render();
@@ -107,8 +110,11 @@ Object.assign(hooks, {
   afterSend: () => Promise.all([loadConversations({ reset: true }), refreshTodoArea(), loadApprovals()]),
   refreshTodoArea,
   appendNoticeMessage,
-  closeGuide,
-  closeActivity,
+  // view-nav.js가 보기를 바꾼 뒤 부른다. "알림과 기록"에 들어가면 활동 기록을 처음부터 읽는다 (W-3).
+  viewChanged: (previous, next) => {
+    if (previous === "records") closeActivity();
+    if (next === "records") openActivity();
+  },
 });
 
 // ---- 이벤트 ----
@@ -135,27 +141,17 @@ el.changeUser.addEventListener("click", () => resetUser());
 el.openGuide.addEventListener("click", openGuide);
 el.openGuideFromIntro.addEventListener("click", openGuide);
 el.closeGuide.addEventListener("click", closeGuide);
-el.openActivity.addEventListener("click", openActivity);
-el.closeActivity.addEventListener("click", closeActivity);
+bindViewNav();
 el.activityMore.addEventListener("click", () => {
   if (!state.activityLoading && state.activityCursor !== null) loadActivities(state.activityCursor);
 });
 // show()로 연 대화 상자는 브라우저가 Esc로 닫지 않으므로 직접 닫는다 (KAN-42 spec 5.2).
-for (const [dialog, close] of [
-  [el.guideDialog, closeGuide],
-  [el.activityDialog, closeActivity],
-]) {
-  dialog.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    event.preventDefault();
-    event.stopPropagation();
-    close();
-  });
-  // 어떤 방법으로 닫혀도 늦은 활동 기록 응답은 버린다.
-  dialog.addEventListener("close", () => {
-    if (dialog === el.activityDialog) state.activitySeq += 1;
-  });
-}
+el.guideDialog.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  event.preventDefault();
+  event.stopPropagation();
+  closeGuide();
+});
 
 el.approvalList.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-choice]");

@@ -91,6 +91,13 @@ def type_and_send(page: Page, text: str) -> None:
     send_button(page).click()
 
 
+def show_view(page: Page, name: str) -> None:
+    """보기 탭 이름("대화", "할 일", "알림과 기록")으로 보기를 고른다 (KAN-48 spec 3.6, SQ-9)."""
+    tab = page.locator("#view-nav").get_by_role("tab", name=name, exact=True)
+    tab.click()
+    expect(tab).to_have_attribute("aria-selected", "true")
+
+
 # ---- FakeLlm 각본 ----
 
 

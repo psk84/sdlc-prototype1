@@ -15,6 +15,7 @@ export const state = {
   selectedId: null,
   messages: [],
   sending: false,
+  view: "chat", // 지금 보기: "chat", "todos", "records" (KAN-48 spec 3.6)
   todoStatus: "OPEN", // "OPEN", "UPCOMING"(다가오는 일), "DONE", "" (전체)
   todos: [],
   // "오늘" 요약 (KAN-28 spec 6.1). 브리핑 응답의 개수. 아직 못 받았으면 0.
@@ -31,12 +32,12 @@ export const state = {
   approvals: [],
   approvalSeq: 0, // 승인 목록 요청 순번. 늦게 온 이전 응답은 버린다.
   approvalBusy: false, // 결정 요청이 진행 중이면 true. 그동안 승인 버튼을 막는다.
-  // 활동 기록 보기 (KAN-42 spec 5.4). 대화 상자를 열 때마다 처음부터 읽는다 (W-3).
+  // 활동 기록 (KAN-42 spec 5.4). "알림과 기록" 보기에 들어갈 때마다 처음부터 읽는다 (KAN-48 W-3).
   activityItems: [],
   activityCursor: null,
   activityLoaded: false, // 첫 쪽을 받았으면 true. 빈 목록 안내는 받은 뒤에만 보인다.
   activityLoading: false,
-  activitySeq: 0, // 활동 기록 요청 순번. 닫거나 사용자를 바꾸면 늘려 늦은 응답을 버린다 (I-21).
+  activitySeq: 0, // 활동 기록 요청 순번. 보기를 떠나거나 사용자를 바꾸면 늘려 늦은 응답을 버린다 (I-21).
 };
 
 export const api = createApi(() => state.userId);
@@ -49,8 +50,7 @@ export const hooks = {
   afterSend: null,
   refreshTodoArea: null,
   appendNoticeMessage: null,
-  closeGuide: null,
-  closeActivity: null,
+  viewChanged: null,
 };
 
 // ---- 에러 처리 ----

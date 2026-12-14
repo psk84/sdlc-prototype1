@@ -35,8 +35,14 @@ EMPTY_TEXT = "아직 비서가 도구를 쓴 기록이 없어요."
 
 
 def _open(page: Page) -> None:
-    page.locator("#open-activity").click()
+    # KAN-48 5c: 여는 것은 보기 탭 "알림과 기록", 닫는 것은 "대화" 탭 (spec 14.1)
+    page.locator("#tab-records").click()
     expect(activity_dialog(page)).to_be_visible()
+
+
+def _close(page: Page) -> None:
+    page.locator("#tab-chat").click()
+    expect(activity_dialog(page)).to_be_hidden()
 
 
 # ---- AC15-4 ----
@@ -133,8 +139,7 @@ def test_ac15_4_more_button_loads_next_page_and_reopen_starts_over(page: Page, l
     expect(more).to_be_hidden()
 
     # 다시 열면 처음부터 다시 읽는다 (W-3)
-    page.get_by_role("button", name="활동 기록 닫기").click()
-    expect(activity_dialog(page)).to_be_hidden()
+    _close(page)
     _open(page)
     expect(activity_rows(page)).to_have_count(20)
     expect(more).to_be_visible()
@@ -151,7 +156,7 @@ def test_ac15_4_query_failure_shows_notice_in_dialog(page: Page, live_server):
     expect(page.locator("#notice")).to_be_hidden()  # 대화 알림 줄에는 보이지 않는다
 
     page.unroute(ACTIVITIES_URL)
-    page.get_by_role("button", name="활동 기록 닫기").click()
+    _close(page)
     _open(page)
     expect(activity_rows(page)).to_have_count(2)
     expect(page.locator("#activity-notice")).to_be_hidden()
@@ -172,7 +177,7 @@ def test_ac15_4_more_failure_keeps_rows_and_button(page: Page, live_server):
 def test_ac15_4_unauthorized_returns_to_id_dialog(page: Page, live_server):
     open_with_stored_id(page, live_server.url)
     page.route(ACTIVITIES_URL, error_route(401, "UNAUTHORIZED"))
-    page.locator("#open-activity").click()
+    page.locator("#tab-records").click()
     expect(id_dialog(page)).to_be_visible()
     expect(activity_dialog(page)).to_be_hidden()
 
@@ -224,7 +229,7 @@ def test_ac15_4_late_response_after_reopen_does_not_overwrite(page: Page, live_s
     wait_until(lambda: len(held) == 1, page, what="첫 요청")
     first = held[0].fetch()  # 기록 1개일 때의 응답을 받아 둔다
 
-    page.get_by_role("button", name="활동 기록 닫기").click()
+    _close(page)
     seed_activities(live_server, 1, tool_name="add_todo", risk="WRITE", target_title="새 기록")
     _open(page)  # 두 번째 요청 (붙잡힘)
     wait_until(lambda: len(held) == 2, page, what="두 번째 요청")

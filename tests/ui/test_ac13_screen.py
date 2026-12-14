@@ -26,6 +26,7 @@ from tests.ui.ac6_helpers import (
     enter_user_id,
     messages,
     notice,
+    show_view,
     start_new_conversation,
     todos,
     tool_call,
@@ -193,6 +194,7 @@ def test_ac13_1_summary_shows_counts_of_ac10_1_data_with_alert(page: Page, live_
     _seed_ac10_1(live_server)
 
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
 
     # 6.1: 요약 영역과 접근성 이름, 세 칸의 이름
     expect(_summary(page)).to_be_visible()
@@ -223,6 +225,7 @@ def test_ac13_1_no_alert_when_nothing_overdue_and_done_is_not_counted(page: Page
     _seed(live_server, "지난주에 끝낸 일", "2026-12-10", done=True)
 
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
 
     _expect_summary(page, 0, 1, 0)
     expect(_group(page, "overdue")).not_to_have_class(ALERT)
@@ -237,6 +240,7 @@ def test_ac13_2_upcoming_tab_shows_same_todos_in_same_order_as_ac11_1(page: Page
     ids = _seed_ac11_1(live_server)
 
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     expect(todos(page)).to_have_count(5)  # OPEN 탭 (DONE 제외)
 
     expect(_upcoming_tab(page)).to_have_text("다가오는 일")
@@ -263,6 +267,7 @@ def test_ac13_2_same_due_date_rows_follow_server_order(page: Page, live_server):
     earlier = _seed(live_server, "더 이른 기한", "2026-12-15")
 
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     _upcoming_tab(page).click()
 
     expect(todos(page)).to_have_count(3)
@@ -275,6 +280,7 @@ def test_spec6_2_tabs_order_open_upcoming_done_all(page: Page, live_server):
     # W-9: 탭 순서 OPEN, 다가오는 일, DONE, 전체
     _set_today(live_server)
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
 
     tabs = page.locator(".tabs [role=tab]")
     expect(tabs).to_have_count(4)
@@ -288,6 +294,7 @@ def test_spec6_2_overdue_class_on_open_rows_with_past_due_in_every_tab(page: Pag
     ids = _seed_ac10_1(live_server)
 
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
 
     # OPEN 탭
     expect(todos(page)).to_have_count(5)
@@ -323,6 +330,7 @@ def test_ac13_3_weekly_repeat_row_shows_label_and_edit_form_has_no_repeat_field(
     plain_id = _seed(live_server, "보통 할 일", "2026-12-15")
 
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
 
     row = _row(page, repeat_id)
     expect(row).to_contain_text("주간 보고")
@@ -345,6 +353,7 @@ def test_ac13_3_daily_repeat_row_shows_every_day_label(page: Page, live_server):
     daily_id = _seed(live_server, "물 마시기", None, repeat=DAILY)
 
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
 
     row = _row(page, daily_id)
     expect(row).to_contain_text("2026-12-13")  # 매일: 오늘 포함 첫 맞는 날
@@ -361,6 +370,7 @@ def test_spec12_w4_done_occurrence_still_shows_repeat_label(page: Page, live_ser
     done_id = _seed(live_server, "주간 보고", "2026-12-10", repeat=WEEKLY_MON_THU, done=True)
 
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     _tab(page, "DONE").click()
 
     row = _row(page, done_id)
@@ -376,6 +386,7 @@ def test_spec6_3_clearing_due_of_repeat_todo_shows_invalid_request_without_patch
     repeat_id = _seed(live_server, "주간 보고", "2026-12-14", repeat=WEEKLY_MON_THU)
 
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     patches: list[Request] = []
     page.on("request", lambda r: patches.append(r) if _is_todo_patch(r) else None)
 
@@ -399,6 +410,7 @@ def test_spec6_3_w6_due_not_matching_rule_shows_invalid_request(page: Page, live
     repeat_id = _seed(live_server, "주간 보고", "2026-12-14", repeat=WEEKLY_MON_THU)
 
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     row = _row(page, repeat_id)
     row.locator('button[data-action="edit"]').click()
     row.locator('input[name="due_date"]').fill("2026-12-15")
@@ -420,6 +432,7 @@ def test_ac13_4_edit_refreshes_summary_and_list(page: Page, live_server):
     _seed(live_server, "오늘 회의 준비", "2026-12-13")
 
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     _expect_summary(page, 1, 1, 0)
     expect(_group(page, "overdue")).to_have_class(ALERT)
     row = _row(page, late_id)
@@ -445,6 +458,7 @@ def test_ac13_4_delete_refreshes_summary(page: Page, live_server):
     _seed(live_server, "다음 주 발표", "2026-12-20")
 
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     _expect_summary(page, 0, 1, 2)
 
     row = _row(page, today_id)
@@ -462,6 +476,7 @@ def test_ac13_4_delete_in_upcoming_tab_refreshes_summary_and_upcoming_list(page:
     _seed(live_server, "7일 밖 일정", "2026-12-20")
 
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     _expect_summary(page, 0, 0, 2)
     _upcoming_tab(page).click()
     expect(todos(page)).to_have_count(1)
@@ -520,9 +535,11 @@ def test_ac13_4_assistant_adds_todo_refreshes_summary_and_current_upcoming_view(
     _set_today(live_server)
     enter_user_id(page, live_server.url)
     start_new_conversation(page)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     _upcoming_tab(page).click()
     expect(_empty(page)).to_have_text(TEXT_EMPTY_UPCOMING)
     _expect_summary(page, 0, 0, 0)
+    show_view(page, "대화")
 
     live_server.fake_llm.queue(
         tool_call("add_todo", {"title": "치과 예약", "due_date": "2026-12-15"}),
@@ -546,6 +563,7 @@ def test_spec6_4_todo_not_found_refreshes_summary(page: Page, live_server):
     _seed(live_server, "남는 일", None)
 
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     _expect_summary(page, 0, 1, 1)
 
     _delete_via_api(live_server.url, gone_id)
@@ -568,6 +586,7 @@ def test_spec6_4_overdue_row_uses_briefing_today_at_kst_boundary(page: Page, liv
     today_id = _seed(live_server, "오늘이 된 마감", "2026-12-14")
 
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
 
     _expect_summary(page, 1, 1, 0)
     expect(_overdue_rows(page)).to_have_count(1)
@@ -588,6 +607,7 @@ def test_spec6_4_summary_load_failure_shows_code_text_in_todo_notice(page: Page,
     )
 
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
 
     expect(_todo_notice(page)).to_be_visible()
     expect(_todo_notice(page)).to_have_text(TEXT_INTERNAL_ERROR)
@@ -600,6 +620,7 @@ def test_spec6_4_summary_load_failure_shows_code_text_in_todo_notice(page: Page,
 def test_ac13_5_no_todos_summary_zero_and_upcoming_empty_text(page: Page, live_server):
     _set_today(live_server)
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
 
     # 요약은 할 일이 없어도 보이고 모두 0 (Q-14)
     expect(_summary(page)).to_be_visible()

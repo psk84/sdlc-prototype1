@@ -9,6 +9,7 @@ from tests.ui.ac6_helpers import (
     api_todos,
     enter_user_id,
     messages,
+    show_view,
     start_new_conversation,
     todos,
     tool_call,
@@ -58,6 +59,7 @@ def test_ac6_3_completed_todo_leaves_open_tab_and_shows_in_done_tab(page: Page, 
     # 기본 OPEN 탭에서 사라진다
     expect(todos(page).filter(has_text=TITLE)).to_have_count(0)
 
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     page.get_by_role("tab", name="DONE", exact=True).click()
     item = todos(page).filter(has_text=TITLE)
     expect(item).to_have_count(1)

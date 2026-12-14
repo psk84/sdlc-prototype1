@@ -24,6 +24,7 @@ from tests.ui.ac6_helpers import (
     notice,
     open_with_stored_id,
     send_button,
+    show_view,
     start_new_conversation,
     todos,
     tool_call,
@@ -217,6 +218,7 @@ def test_change_user_clears_screen_and_checks_id_format(page: Page, live_server)
     page.get_by_role("button", name="시작하기", exact=True).click()
     expect(id_dialog(page)).to_be_hidden()
     expect(page.locator("#user-id-label")).to_have_text("bob")
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (준비만 바뀜)
     expect(page.get_by_text("할 일이 없어요.")).to_be_visible()
     expect(conversations(page)).to_have_count(0)
 
@@ -242,6 +244,7 @@ def test_todo_panel_all_tab_due_date_and_row_actions(page: Page, live_server):
     type_and_send(page, "빵 사기 완료")
     expect(todos(page)).to_have_count(1)
 
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (준비만 바뀜)
     page.get_by_role("tab", name="전체", exact=True).click()
     expect(todos(page)).to_have_count(2)
     expect(page.locator('#todo-list li.todo[data-status="DONE"]')).to_have_count(1)

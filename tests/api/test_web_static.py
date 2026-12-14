@@ -60,6 +60,22 @@ def test_index_has_still_avatar_and_ready_status(client):
     assert "xmlns" not in html  # 인라인 SVG는 이름공간 주소가 필요 없다 (외부 주소 검사)
 
 
+def test_index_has_view_tabs_and_panels(client):
+    # 5c: 보기 탭 3개와 보기 3개, 활동 기록은 "알림과 기록" 보기 안 (KAN-48 spec 3.6, 3.10, 12장)
+    html = client.get("/").text
+    assert '<nav id="view-nav" class="view-nav" role="tablist" aria-label="보기">' in html
+    for view in ("chat", "todos", "records"):
+        tab, panel = f"tab-{view}", f"view-{view}"
+        assert f'role="tab" id="{tab}" data-view="{view}" aria-controls="{panel}"' in html
+        assert f'id="{panel}"' in html and f'aria-labelledby="{tab}"' in html
+    assert html.count('role="tabpanel"') == 3
+    assert 'id="records-badge"' in html
+    records = html[html.index('id="view-records"') :]
+    assert records.index('id="activity-section"') < records.index('id="activity-more"')
+    for gone in ('id="open-activity"', 'id="activity-dialog"', 'id="close-activity"'):
+        assert gone not in html, gone
+
+
 def test_static_css_served(client):
     r = client.get("/static/styles.css")
     assert r.status_code == 200
