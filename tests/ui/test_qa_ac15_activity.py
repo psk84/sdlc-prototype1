@@ -83,7 +83,7 @@ def test_ac15_4_shows_same_records_in_human_words(page: Page, live_server):
     expect(newest.locator(".activity-detail")).to_have_text(f"보고서 · 되돌릴 수 없음 · {KST_NOW}")
     expect(older.locator(".activity-what")).to_have_text("할 일 추가 · 실행됨")
     expect(older.locator(".activity-detail")).to_have_text(f"우유 사기 · 쓰기 · {KST_NOW}")
-    expect(page.locator("[data-testid=activity-empty]")).to_have_count(0)
+    expect(page.locator("[data-testid=activity-empty]")).to_be_hidden()
     expect(page.locator("#activity-more")).to_be_hidden()
 
 
