@@ -541,6 +541,7 @@ Dev 필수 단위 테스트: `reminder_rules`(3.3 표 전 행, 오프셋 `+09:00
 | `tests/api/test_todos.py` 목록 응답 칸 집합(`set(done_items[0]) == {...}`) | 기대 바뀜 | `remind_at`, `reminder_state` 추가 |
 | `tests/api/test_todo_update_delete.py::test_patch_title_and_clear_due` 칸 집합 | 기대 바뀜 | 같음 |
 | `tests/unit/test_migrations.py`의 head 값 비교(`"0005_approval_requests"`, KAN-46이 0006으로 바꿨으면 그 값) | 기대 바뀜 | head가 `0007_todo_reminder` |
+| `tests/unit/test_migrations.py::test_db_made_by_create_all_is_stamped_then_upgraded` | 준비만 바뀜 | `create_all`이 0007 칼럼 4개와 인덱스도 만들므로 0006 칼럼처럼 지운 뒤 올린다 (Review 정리 R-2) |
 | `tests/unit/test_time_and_prompt.py` 프롬프트 조각 | 그대로(조각을 더하기만) | 4.6 조각 확인을 더한다 |
 | `tests/api/test_messages.py::test_llm_receives_tools_and_timeout` 도구 이름 집합 | 그대로 | 새 도구 없음 |
 | `tests/unit/test_tool_labels.py` | 그대로 | 도구 이름 표 바뀌지 않음 |
@@ -631,3 +632,4 @@ QA 참고: 하네스 평가 세트(`tests/harness_eval`)에 "알림 정하기는
 | 2026-12-14 | G2 독립 검토 반영(사람이 G2를 위임): 작은 수정, 계획서 "G2 묶음 검토" 결과 표 참고 |
 | 2026-12-15 | Dev 질문 정리(PR 3a #43, 리드가 G2 위임으로 결정): 4.5 규칙 2는 지금 값이 `SCHEDULED`면 시각이 달라도 `CANCELLED`(3.1 지킴), 3.3 1행에 `null`과 함께 줄 때 설명 |
 | 2026-12-15 | Review 정리(R-1, PR 3a #43): 4.5 규칙 2에 "알림 칸 없이 `DONE`으로 바꾸는 변경"을 더함(루프 중 API가 새 시각을 정한 할 일을 루프가 완료해도 `DONE` + `SCHEDULED`가 남지 않게, 3.1), 6.6 표에 그 경합 행 |
+| 2026-12-15 | Review 정리(R-2, PR 3a #43): 14.1에 `test_migrations.py`의 `create_all` 준비 바뀜 행(Dev가 PR 본문에 적은 차이) |
