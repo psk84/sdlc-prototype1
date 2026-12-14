@@ -22,7 +22,7 @@ from app.adapters.outbound.persistence.orm import (
     TodoRow,
 )
 from app.application.harness.activity import ActivityRecord
-from app.application.ports import ActivityView, SeqConflictError
+from app.application.ports import ActivityView, DueReminder, SeqConflictError
 from app.domain.models import (
     REMINDER_FIELDS,
     Approval,
@@ -375,6 +375,56 @@ class SqlSendLeaseRepository:
         ).scalar_one_or_none()
         return expires_at is not None and expires_at > now
 
+    def active(self, user_id: str, now: datetime) -> bool:
+        expires_at = self._s.execute(
+            select(SendLeaseRow.expires_at).where(SendLeaseRow.user_id == user_id)
+        ).scalar_one_or_none()
+        return expires_at is not None and expires_at > now
+
+
+class SqlReminderRepository:
+    """알림 보내기 (KAN-47 spec 6.1, 9.2). 잡기는 조건부 UPDATE 하나라 한 번만 간다 (AC21-2)."""
+
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def due(self, now: datetime, limit: int) -> Sequence[DueReminder]:
+        rows = self._s.execute(
+            select(TodoRow.id, TodoRow.user_id, TodoRow.remind_at, TodoRow.reminder_conversation_id)
+            .where(
+                TodoRow.reminder_state == ReminderState.SCHEDULED.value,
+                TodoRow.remind_at <= now,
+                TodoRow.status == TodoStatus.OPEN.value,
+            )
+            .order_by(TodoRow.remind_at.asc(), TodoRow.id.asc())
+            .limit(limit)
+        ).all()
+        return [DueReminder(*row) for row in rows]
+
+    def claim(
+        self, todo_id: str, remind_at: datetime, to_state: ReminderState, fired_at: datetime
+    ) -> bool:
+        result = self._s.execute(
+            update(TodoRow)
+            .where(
+                TodoRow.id == todo_id,
+                TodoRow.reminder_state == ReminderState.SCHEDULED.value,
+                TodoRow.remind_at == remind_at,
+                TodoRow.status == TodoStatus.OPEN.value,
+            )
+            .values(reminder_state=to_state.value, reminder_fired_at=fired_at)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
+    def set_conversation(self, todo_id: str, conversation_id: str) -> None:
+        self._s.execute(
+            update(TodoRow)
+            .where(TodoRow.id == todo_id)
+            .values(reminder_conversation_id=conversation_id)
+            .execution_options(synchronize_session=False)
+        )
+
 
 class SqlActivityRepository:
     """도구 활동 기록 (KAN-23 spec 5.3, POL-38)."""
@@ -585,6 +635,7 @@ class SqlUnitOfWork:
         self.activities = SqlActivityRepository(self.session)
         self.approvals = SqlApprovalRepository(self.session)
         self.activity_reads = SqlActivityReadRepository(self.session)
+        self.reminders = SqlReminderRepository(self.session)
         return self
 
     def __exit__(self, *exc: object) -> None:

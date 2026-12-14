@@ -12,6 +12,7 @@ from app.domain.models import (
     Approval,
     Conversation,
     Message,
+    ReminderState,
     Role,
     Todo,
     TodoStatus,
@@ -188,6 +189,36 @@ class SendLeaseRepository(Protocol):
         """이 요청의 표시가 아직 있고 만료 전이면 True (KAN-36 spec 6.2, R-6)."""
         ...
 
+    def active(self, user_id: str, now: datetime) -> bool:
+        """그 사용자의 표시가 있고 만료 전이면 True (KAN-47 spec 9.2, W-8)."""
+        ...
+
+
+@dataclass(frozen=True)
+class DueReminder:
+    """보낼 때가 된 알림 하나 (KAN-47 spec 6.1 ①)."""
+
+    todo_id: str
+    user_id: str
+    remind_at: datetime
+    conversation_id: str | None
+
+
+class ReminderRepository(Protocol):
+    """알림 보내기 (KAN-47 spec 9.2). 사용자별 목록은 `todos.list`로 읽는다."""
+
+    def due(self, now: datetime, limit: int) -> Sequence[DueReminder]:
+        """`SCHEDULED`·`OPEN`이고 `remind_at <= now`인 알림을 remind_at, id 오름차순으로."""
+        ...
+
+    def claim(
+        self, todo_id: str, remind_at: datetime, to_state: ReminderState, fired_at: datetime
+    ) -> bool:
+        """아직 `SCHEDULED`·같은 시각·`OPEN`일 때만 상태와 fired_at을 바꾼다. 바꿨으면 True."""
+        ...
+
+    def set_conversation(self, todo_id: str, conversation_id: str) -> None: ...
+
 
 class ActivityRepository(Protocol):
     """도구 활동 기록 (KAN-23 spec 5.3, POL-38)."""
@@ -266,6 +297,7 @@ class UnitOfWork(Protocol):
     activities: ActivityRepository
     approvals: ApprovalRepository
     activity_reads: ActivityReadRepository
+    reminders: ReminderRepository
 
     def __enter__(self) -> UnitOfWork: ...
 
