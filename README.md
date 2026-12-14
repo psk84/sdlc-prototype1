@@ -41,9 +41,9 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 | 스프린트 2 (사이클 2) | 완료(2026-12-13 종료). KAN-11 경로 수준 오류 코드, KAN-13 할 일 수정·삭제(API·도구 #9, 화면 #10), KAN-16 벤치마킹(피클·Muse, 하네스 분석). 회고 결정으로 파이프라인 0.7.0 |
 | 스프린트 3 (사이클 3) | 작업·회고 완료(2026-12-13), Jira 스프린트 종료(2026-12-14). 기획 KAN-17(에픽 KAN-28, 스토리 KAN-29부터 KAN-32까지)과 하네스 설계 KAN-22, 개발 PR 9개 merge: KAN-23 하네스 1차(도구 레지스트리·위험 등급, 정책 판단, 활동 기록, 루프 구조), KAN-24 p95, KAN-25 화면 다듬기, KAN-28 오늘 브리핑·다가오는 일·반복 할 일, KAN-33 Allure 리포트. 회고 KAN-26(HTML 브리핑 `docs/briefs/sprint3-retro.html`), 회고 결정으로 파이프라인 0.8.0. 종료 전 심화 벤치마킹 `docs/planning/03-benchmark-deep.md` |
 | 로컬 인계 (2026-12-14) | 이후 작업은 로컬 맥북 Claude Code에서. 한 일·할 일·사람 할 일과 시작 프롬프트는 [docs/HANDOFF.md](docs/HANDOFF.md) 0장·9장. 다음은 스프린트 4 계획(파이프라인 0.8.1 먼저) |
-| 스프린트 4 (2026-12-14, 진행 중) | 목표 A 신뢰 장치 마무리(AI 고지, 활동 기록 보기, 승인 대기열·사용자 없는 턴, 하네스 평가 세트, R-5·R-6·R-14). 계획 [docs/sprints/sprint4-plan.md](docs/sprints/sprint4-plan.md), spec [KAN-36](docs/specs/KAN-36/spec.md)·[KAN-42](docs/specs/KAN-42/spec.md) (G2 승인). Dev: KAN-38 #28, KAN-39 #29 merge, KAN-36 PR 1(승인 대기열 백엔드) #30 merge, 활동 기록 조회 API #31 merge, KAN-37 하네스 평가 세트(시나리오 22개, PR #32) 리뷰 merge 가능 |
+| 스프린트 4 (2026-12-14, 진행 중) | 목표 A 신뢰 장치 마무리(AI 고지, 활동 기록 보기, 승인 대기열·사용자 없는 턴, 하네스 평가 세트, R-5·R-6·R-14). 계획 [docs/sprints/sprint4-plan.md](docs/sprints/sprint4-plan.md), spec [KAN-36](docs/specs/KAN-36/spec.md)·[KAN-42](docs/specs/KAN-42/spec.md) (G2 승인). Dev: KAN-38 #28, KAN-39 #29 merge, KAN-36 PR 1(승인 대기열 백엔드) #30 merge, 활동 기록 조회 API #31 merge, KAN-37 하네스 평가 세트(시나리오 22개) #32 merge(`9d311f8`). 6번째(마지막) 화면 PR(AI 고지·이용 안내, 활동 기록 보기, 승인 영역·알림 표시, `agent/dev-KAN-42-2`) 진행 중, 사람 G5 |
 
-테스트(2026-12-14 `agent/dev-KAN-37` 기준): 단위·API·인수·하네스 평가 790개(평가 23개는 `uv run pytest -q -m eval`로 따로도), 1개는 실제 API 키가 있을 때만(`uv run pytest -q -m "not ui and not perf"`, CI 커버리지 기준 85%), 성능 1개(`-m perf`), 화면 85개(`uv run pytest -q -m ui`, CI에서).
+테스트(2026-12-14 `agent/dev-KAN-42-2` 기준): 단위·API·인수·하네스 평가 796개(평가 23개는 `uv run pytest -q -m eval`로 따로도), 1개는 실제 API 키가 있을 때만(`uv run pytest -q -m "not ui and not perf"`, CI 커버리지 기준 85%), 성능 1개(`-m perf`), 화면 121개(`uv run pytest -q -m ui`, CI에서).
 
 ## 실행
 
@@ -98,6 +98,13 @@ uv run pytest -m ui                      # 화면 테스트
 
 처음 열면 사용자 ID를 묻고 그 브라우저에만 저장합니다. 로그인이 아니므로 개인 PC나 내부망에서만 쓰고 공개 인터넷에 열지 마세요.
 
+화면 구성(스프린트 4, KAN-42·KAN-36):
+
+- **AI 고지**: 사용자 ID 입력 화면과 상단 바에 "답변은 AI가 만들어요"가 늘 보입니다(끌 수 없음). 비서 답변에는 "AI 답변" 표시가 붙고, 서비스가 만든 알림(승인 결과)은 가운데 회색 띠로 구분됩니다.
+- **이용 안내**: 상단 바 "이용 안내"(ID 입력 화면에도 있음). AI가 하는 일·하지 않는 일, 저장하는 데이터(활동 기록 90일), 하루 한도(100개), 승인이 필요한 일(24시간 뒤 만료). 숫자는 `messages.js`의 정적 문구라 설정 기본값을 바꾸면 함께 고칩니다(`tests/unit/test_guide_numbers.py`가 대조).
+- **활동 기록**: 상단 바 "활동 기록". 비서가 쓴 도구를 최근 것부터 20개씩("기록 더 보기") "할 일 지우기 · 승인 대기"처럼 보입니다. 열 때마다 처음부터 다시 읽습니다.
+- **승인 영역**: 결정 전 승인 요청이 있으면 상단 바 아래에 보입니다. 줄마다 "한 번 허용", "이 대화 동안 허용", "거부". 결정하면 열린 대화가 그 대화일 때 알림이 메시지 끝에 붙고 할 일 영역을 다시 읽습니다.
+
 ### 화면 테스트에서 오류 재현
 
 `tests/ui/`의 서버(`live_server`)는 테스트와 같은 프로세스의 스레드에서 돕니다. 예시는 `tests/ui/test_spec_behaviour.py`에 있습니다.
@@ -107,4 +114,5 @@ uv run pytest -m ui                      # 화면 테스트
 | `LLM_UNAVAILABLE`(503) | `live_server.fake_llm.extend([FakeStep(error=TimeoutError())])`. `FakeStep`의 예외는 종류와 상관없이 503이 됩니다(일반 예외를 넣어도 500이 아님) |
 | `INTERNAL_ERROR`(500) | 서버 서비스를 바꿔치기합니다: `monkeypatch.setattr(live_server.app.state.container.chat, "send", boom)` (`boom`은 `RuntimeError`를 던지는 함수). 요청 로그 미들웨어가 500 `INTERNAL_ERROR`로 바꿉니다 |
 | 네트워크 오류 | `page.route("**/v1/conversations/*/messages", lambda route: route.abort())`. 화면은 `INTERNAL_ERROR` 문구를 보여줍니다 |
+| 승인·활동 기록 화면 준비 | `tests/ui/kan42_helpers.py`: `ask_delete`(지우기 각본으로 결정 전 승인 요청), `decide_via_api`, `seed_activities`(활동 기록 직접 넣기), `error_route`, URL 정규식 `APPROVALS_URL`·`DECISION_URL`·`ACTIVITIES_URL` |
 | 401, 404 등 서버로 만들기 어려운 응답 | `page.route(...)`에서 `route.fulfill(status=404, content_type="application/json", body='{"error": {"code": "CONVERSATION_NOT_FOUND", "message": "..."}}')` |
