@@ -6,8 +6,10 @@ import pytest
 
 from app.adapters.outbound.llm.fake import FakeStep
 from app.application.ports import LlmResponse, ProgressPhase, ToolCall
+from app.config import Settings
 from app.domain.errors import (
     ConversationNotFoundError,
+    DailyLimitExceededError,
     InvalidRequestError,
     LlmUnavailableError,
     SendInProgressError,
@@ -115,3 +117,25 @@ def test_run_failure_releases_the_lease_and_raises(client, container, fake_llm):
         container.chat.run(container.chat.prepare("alice", cid, "추가"), Sink())
     assert container.chat.prepare("alice", cid, "다시")
     assert client.get("/v1/todos", headers=headers()).json()["items"] == []
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        Settings(
+            _env_file=None, database_url="sqlite://", llm_provider="fake", daily_message_limit=1
+        )
+    ],
+)
+def test_prepare_refuses_over_daily_limit_before_holding_the_lease(client, container, fake_llm):
+    """spec 6.2: 하루 한도 넘음(429)도 prepare에서 도메인 오류로 끝난다. LLM은 부르지 않는다."""
+    cid = _conv(client)
+    container.chat.send("alice", cid, "첫 메시지")
+    calls = len(fake_llm.calls)
+    with pytest.raises(DailyLimitExceededError):
+        container.chat.prepare("alice", cid, "둘째")
+    assert len(fake_llm.calls) == calls
+    assert [
+        m["role"]
+        for m in client.get(f"/v1/conversations/{cid}/messages", headers=headers()).json()["items"]
+    ] == ["user", "assistant"]
