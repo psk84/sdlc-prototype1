@@ -4,12 +4,36 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI 비서</title>
+  <link rel="stylesheet" href="static/tokens.css">
   <link rel="stylesheet" href="static/styles.css">
   <script type="module" src="static/app.js"></script>
 </head>
 <body>
   <header class="topbar">
+    <svg id="avatar" class="avatar" viewBox="0 0 64 64" data-state="idle" aria-hidden="true" focusable="false">
+      <defs>
+        <radialGradient id="orb-fill" cx="38%" cy="34%" r="72%">
+          <stop class="orb-stop-1" offset="0%"></stop>
+          <stop class="orb-stop-2" offset="58%"></stop>
+          <stop class="orb-stop-3" offset="100%"></stop>
+        </radialGradient>
+        <radialGradient id="orb-fill-warm" cx="38%" cy="34%" r="72%">
+          <stop class="orb-stop-warm-1" offset="0%"></stop>
+          <stop class="orb-stop-warm-2" offset="100%"></stop>
+        </radialGradient>
+      </defs>
+      <circle class="orb-halo" cx="32" cy="32" r="30"></circle>
+      <circle class="orb" cx="32" cy="32" r="22" fill="url(#orb-fill)"></circle>
+      <circle class="orb-shine" cx="25" cy="24" r="6"></circle>
+      <circle class="orb-ring" cx="32" cy="32" r="27"></circle>
+      <g class="orb-dots">
+        <circle cx="24" cy="32" r="2.5"></circle>
+        <circle cx="32" cy="32" r="2.5"></circle>
+        <circle cx="40" cy="32" r="2.5"></circle>
+      </g>
+    </svg>
     <h1>AI 비서</h1>
+    <span id="avatar-status" class="avatar-status" role="status">준비됐어요</span>
     <div class="user">
       <span id="ai-notice" class="ai-notice" data-testid="ai-notice">답변은 AI가 만들어요</span>
       <span>사용자 ID: <strong id="user-id-label"></strong></span>
