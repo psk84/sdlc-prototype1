@@ -19,6 +19,9 @@ export function messageFor(code) {
   return Object.hasOwn(ERROR_MESSAGES, code) ? ERROR_MESSAGES[code] : ERROR_MESSAGES.INTERNAL_ERROR;
 }
 
+// 보기 탭 이름 (KAN-48 spec 3.6, 11장). view-nav.js가 data-view 값으로 찾아 탭 글자로 넣는다.
+export const VIEW_LABELS = Object.freeze({ chat: "대화", todos: "할 일", records: "알림과 기록" });
+
 // 연습 모드 표시 (KAN-48 spec 8장, 11장). 모델 이름은 화면 어디에도 쓰지 않는다 (POL-20).
 export const PRACTICE_LABEL = "연습 모드";
 export const PRACTICE_TITLE = "실제 모델이 아닌 정해진 답으로 돌아요";

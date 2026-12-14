@@ -18,7 +18,7 @@ import {
   setRailOpen,
 } from "./view-chat.js";
 import { closeGuide, openGuide, renderGuide } from "./view-guide.js";
-import { bindViewNav, showView } from "./view-nav.js";
+import { bindViewNav, renderViewTabs, showView } from "./view-nav.js";
 import {
   cancelTodoMode,
   loadTodos,
@@ -255,6 +255,7 @@ el.skipToInput.addEventListener("click", (event) => {
   el.messageInput.focus();
 });
 
+renderViewTabs();
 renderGuide();
 
 // 연습 모드 표시 (KAN-48 spec 8장, W-18). 사용자 ID와 상관없이 페이지를 열 때 한 번 읽는다.

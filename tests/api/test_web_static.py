@@ -76,6 +76,31 @@ def test_index_has_view_tabs_and_panels(client):
         assert gone not in html, gone
 
 
+def test_view_tab_labels_come_from_messages_js(client):
+    # 5c 리뷰 R-1: 탭 글자는 spec 11장대로 messages.js의 VIEW_LABELS에 두고 JS가 넣는다 (SQ-5c-2)
+    html = client.get("/").text
+    nav = html[html.index('<nav id="view-nav"') : html.index("</nav>")]
+    for view in ("chat", "todos"):
+        assert f'aria-controls="view-{view}" aria-selected=' in nav
+        tab = nav[nav.index(f'id="tab-{view}"') :]
+        assert tab[tab.index(">") + 1 :].startswith("</button>"), view  # HTML에 글자 없음
+    records = nav[nav.index('id="tab-records"') :]
+    assert records[records.index(">") + 1 :].startswith('<span id="records-badge"')  # 배지만
+    for label in ("대화", "할 일", "알림과 기록"):
+        assert label not in nav, label
+    messages = (STATIC_DIR / "messages.js").read_text(encoding="utf-8")
+    labels = (
+        "export const VIEW_LABELS = Object.freeze("
+        '{ chat: "대화", todos: "할 일", records: "알림과 기록" });'
+    )
+    assert labels in messages
+    nav_js = (STATIC_DIR / "view-nav.js").read_text(encoding="utf-8")
+    assert 'import { VIEW_LABELS } from "./messages.js";' in nav_js
+    assert "tab.prepend(VIEW_LABELS[tab.dataset.view])" in nav_js  # 배지 앞, 텍스트 노드
+    app_js = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    assert "\nrenderViewTabs();\n" in app_js
+
+
 def test_practice_badge_hidden_until_health_says_practice(client):
     # 5c: 상단 바 "연습 모드"는 기본 숨김, /health의 llm_mode로만 보인다 (KAN-48 spec 8장, W-18)
     html = client.get("/").text

@@ -1,6 +1,7 @@
 // 보기 탭 (KAN-48 spec 3.6). 탭 3개가 보기를 바꾼다(W-1). 고른 탭만 Tab 정지점(움직이는 tabindex)이고
 // 왼쪽·오른쪽 화살표, Home, End로 초점을 옮기면 바로 그 보기로 바뀐다(W-21). 클릭, Enter, Space도 바꾼다.
 import { el } from "./dom.js";
+import { VIEW_LABELS } from "./messages.js";
 import { hooks, state } from "./state.js";
 
 // 보기를 바꿔도 다시 읽지 않는다. 무엇을 다시 읽을지는 app.js가 넣은 hooks.viewChanged 쪽에서 정한다(W-3).
@@ -25,6 +26,12 @@ function onTabKeydown(event) {
   const tab = tabs[(target + tabs.length) % tabs.length];
   tab.focus();
   showView(tab.dataset.view);
+}
+
+// 탭 글자는 messages.js의 VIEW_LABELS에서 넣는다 (spec 11장). 배지(#records-badge)보다 앞에 둬
+// 탭 이름이 "알림과 기록"으로 시작하게 한다(3.6). 글자는 텍스트 노드로만 넣는다 (POL-22).
+export function renderViewTabs() {
+  for (const tab of el.viewTabs) tab.prepend(VIEW_LABELS[tab.dataset.view]);
 }
 
 export function bindViewNav() {
