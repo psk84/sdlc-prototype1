@@ -31,7 +31,9 @@ def test_page_loads_and_one_message_round_trip_without_errors(page: Page, live_s
     page.get_by_label("메시지", exact=True).fill("안녕")
     page.get_by_role("button", name="보내기").click()
 
-    expect(page.locator("#message-list li")).to_have_text(["안녕", "안녕하세요"])
+    # 비서 답변 위에는 "AI 답변" 표시가 붙으므로 본문(.message-text)만 비교한다 (KAN-42 spec 5.3).
+    expect(page.locator("#message-list li .message-text")).to_have_text(["안녕", "안녕하세요"])
+    expect(page.locator("#message-list li.assistant [data-testid=ai-badge]")).to_have_count(1)
     expect(page.locator("#conversation-list li")).to_have_count(1)
     expect(page.locator("#message-input")).to_have_value("")
     assert errors == []

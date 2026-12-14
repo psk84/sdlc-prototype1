@@ -18,3 +18,95 @@ export const ERROR_MESSAGES = Object.freeze({
 export function messageFor(code) {
   return Object.hasOwn(ERROR_MESSAGES, code) ? ERROR_MESSAGES[code] : ERROR_MESSAGES.INTERNAL_ERROR;
 }
+
+// 도구의 사람용 이름 (KAN-42 spec 5.4, KAN-36 SQ-3). 서버 app/application/notices.py의 TOOL_LABELS와
+// 같은 표다. tests/unit/test_tool_labels.py가 두 표를 대조한다. 표에 없는 이름은 그대로 보인다 (W-6).
+export const TOOL_LABELS = Object.freeze({
+  add_todo: "할 일 추가",
+  list_todos: "할 일 목록 보기",
+  update_todo: "할 일 고치기",
+  complete_todo: "할 일 완료",
+  delete_todo: "할 일 지우기",
+  get_briefing: "오늘 브리핑 보기",
+  list_upcoming: "다가오는 일 보기",
+});
+
+export function toolLabel(name) {
+  return Object.hasOwn(TOOL_LABELS, name) ? TOOL_LABELS[name] : name;
+}
+
+// 활동 기록 결과 말 (KAN-42 spec 3.3). 서버가 계산한 outcome 한 칸을 그대로 옮긴다.
+export const OUTCOME_LABELS = Object.freeze({
+  APPROVAL_PENDING: "승인 대기",
+  APPROVAL_EXPIRED: "승인 만료",
+  APPROVAL_ALLOWED: "승인 허용",
+  APPROVAL_DENIED: "승인 거부",
+  CANCELLED: "취소됨",
+  REFUSED: "거절됨",
+  TARGET_MISSING: "대상 없음",
+  DONE: "실행됨",
+  FAILED: "실행 안 됨",
+});
+
+// 판단이 승인으로 허용된 실행이면 결과 말 앞에 붙인다 (KAN-42 spec 3.3, 5.4, POL-43).
+export const DECISION_PREFIXES = Object.freeze({
+  APPROVED: "승인으로 허용",
+  GRANTED: "승인 범위로 허용",
+});
+
+// 위험 등급 말 (KAN-42 spec 5.4).
+export const RISK_LABELS = Object.freeze({
+  READ: "읽기",
+  WRITE: "쓰기",
+  IRREVERSIBLE: "되돌릴 수 없음",
+});
+
+// 승인 선택지 (POL-43, KAN-36 spec 5.2). 버튼의 data-choice 값과 글자.
+export const APPROVAL_CHOICES = Object.freeze([
+  ["ONCE", "한 번 허용"],
+  ["CONVERSATION", "이 대화 동안 허용"],
+  ["DENY", "거부"],
+]);
+
+// 이용 안내 (KAN-42 spec 5.2, POL-40). 정적 문구다.
+// 숫자 100(하루 메시지), 90(활동 기록 보관 일수), 24(승인 만료 시간)는 서버 설정 기본값
+// (app/config.py daily_message_limit, activity_retention_days, approval_ttl_hours)과 같다.
+// 설정 기본값을 바꾸면 이 문구도 바꿔야 한다. tests/unit/test_guide_numbers.py가 대조한다 (SQ-1).
+export const GUIDE_SECTIONS = Object.freeze([
+  {
+    title: "AI가 하는 일",
+    items: [
+      "대화로 할 일을 추가하고, 조회하고, 고치고, 완료하고, 지워요.",
+      "오늘 브리핑과 다가오는 일을 보여 줘요.",
+    ],
+  },
+  {
+    title: "AI가 하지 않는 일",
+    items: [
+      "할 일 밖의 계정, 결제, 외부 전송은 하지 않아요.",
+      "승인 없이 대화에서 할 일을 지우지 않아요.",
+    ],
+  },
+  {
+    title: "저장하는 데이터",
+    items: [
+      "대화와 메시지, 할 일, 활동 기록을 저장해요.",
+      "활동 기록은 90일이 지나면 지워요.",
+    ],
+  },
+  {
+    title: "하루 한도",
+    items: [
+      "메시지는 하루 100개까지 보낼 수 있어요. 한국 시간 자정에 새로 세요.",
+      "활동 기록 보기와 승인 결정은 세지 않아요.",
+    ],
+  },
+  {
+    title: "승인이 필요한 일",
+    items: [
+      "대화에서 할 일을 지우려면 승인이 필요해요.",
+      "화면의 승인 영역에서 한 번 허용, 이 대화 동안 허용, 거부 중에서 골라요.",
+      "승인 요청은 24시간이 지나면 만료돼요.",
+    ],
+  },
+]);

@@ -73,5 +73,18 @@ export function createApi(getUserId) {
     listUpcoming() {
       return request("GET", "v1/todos/upcoming");
     },
+    // KAN-42 spec 4장. { items, next_cursor } (최근 것부터). cursor는 앞 응답의 next_cursor.
+    listActivities(cursor, limit = 20) {
+      const query = cursor ? `&cursor=${encodeURIComponent(cursor)}` : "";
+      return request("GET", `v1/activities?limit=${limit}${query}`);
+    },
+    // KAN-36 spec 5.1. { items } (결정 전 승인 요청, 최근 것부터, 최대 20개)
+    listApprovals() {
+      return request("GET", "v1/approvals?status=PENDING");
+    },
+    // KAN-36 spec 5.2. { approval, notice_message }
+    decideApproval(approvalId, choice) {
+      return request("POST", `v1/approvals/${encodeURIComponent(approvalId)}/decision`, { choice });
+    },
   };
 }

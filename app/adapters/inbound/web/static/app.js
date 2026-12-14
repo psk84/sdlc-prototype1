@@ -1,7 +1,15 @@
 // AI 비서 웹 화면 진입점 (KAN-10 spec 3장). 상태, 이벤트, 렌더링.
 // 사용자·비서 문자열은 모두 textContent로 넣는다 (POL-22).
 import { ApiError, createApi } from "./api.js";
-import { messageFor } from "./messages.js";
+import {
+  APPROVAL_CHOICES,
+  DECISION_PREFIXES,
+  GUIDE_SECTIONS,
+  OUTCOME_LABELS,
+  RISK_LABELS,
+  messageFor,
+  toolLabel,
+} from "./messages.js";
 
 const USER_ID_KEY = "aibo.userId";
 const USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -33,6 +41,22 @@ const el = {
   userForm: $("user-form"),
   userInput: $("user-id-input"),
   userError: $("user-id-error"),
+  // KAN-42 spec 5장: 이용 안내, 활동 기록. KAN-36: 승인 영역.
+  openGuide: $("open-guide"),
+  openGuideFromIntro: $("open-guide-from-intro"),
+  guideDialog: $("guide-dialog"),
+  guideContent: $("guide-content"),
+  closeGuide: $("close-guide"),
+  openActivity: $("open-activity"),
+  activityDialog: $("activity-dialog"),
+  closeActivity: $("close-activity"),
+  activityNotice: $("activity-notice"),
+  activityList: $("activity-list"),
+  activityEmpty: $("activity-empty"),
+  activityMore: $("activity-more"),
+  approvalArea: $("approval-area"),
+  approvalNotice: $("approval-notice"),
+  approvalList: $("approval-list"),
 };
 
 const state = {
@@ -55,6 +79,16 @@ const state = {
   todoEdit: null,
   // 고치기·지우기 요청이 진행 중이면 true. 그동안 할 일 버튼과 탭을 막는다 (KAN-25 R-9).
   todoBusy: false,
+  // 결정 전 승인 요청 (KAN-36 spec 5.1). 승인 영역에 보인다.
+  approvals: [],
+  approvalSeq: 0, // 승인 목록 요청 순번. 늦게 온 이전 응답은 버린다.
+  approvalBusy: false, // 결정 요청이 진행 중이면 true. 그동안 승인 버튼을 막는다.
+  // 활동 기록 보기 (KAN-42 spec 5.4). 대화 상자를 열 때마다 처음부터 읽는다 (W-3).
+  activityItems: [],
+  activityCursor: null,
+  activityLoaded: false, // 첫 쪽을 받았으면 true. 빈 목록 안내는 받은 뒤에만 보인다.
+  activityLoading: false,
+  activitySeq: 0, // 활동 기록 요청 순번. 닫거나 사용자를 바꾸면 늘려 늦은 응답을 버린다 (I-21).
 };
 
 const api = createApi(() => state.userId);
@@ -73,6 +107,23 @@ function formatKst(iso) {
   if (!iso) return "";
   const parts = Object.fromEntries(kstFormat.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
   return `${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
+}
+
+// 활동 기록·승인 영역의 시각: 한국 시간 YYYY-MM-DD HH:mm (KAN-42 spec 5.4).
+const kstDateTimeFormat = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+function formatKstDateTime(iso) {
+  if (!iso) return "";
+  const parts = Object.fromEntries(kstDateTimeFormat.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
 }
 
 function textElement(tag, className, text) {
@@ -104,6 +155,30 @@ function clearTodoNotice() {
   el.todoNotice.hidden = true;
 }
 
+// 승인 오류는 승인 영역 안 #approval-notice에 보인다. 문구가 있으면 영역도 보인다.
+function showApprovalNotice(text) {
+  el.approvalNotice.textContent = text;
+  el.approvalNotice.hidden = false;
+  renderApprovals();
+}
+
+function clearApprovalNotice() {
+  el.approvalNotice.textContent = "";
+  el.approvalNotice.hidden = true;
+}
+
+// 활동 기록 조회 실패 문구는 대화 상자 안 #activity-notice (KAN-42 spec 5.4).
+function showActivityNotice(text) {
+  el.activityNotice.textContent = text;
+  el.activityNotice.hidden = false;
+  renderActivity();
+}
+
+function clearActivityNotice() {
+  el.activityNotice.textContent = "";
+  el.activityNotice.hidden = true;
+}
+
 // ---- 렌더링 ----
 function renderConversations() {
   const items = state.conversations.map((c) => {
@@ -122,13 +197,106 @@ function renderConversations() {
 function renderMessages() {
   const selected = state.conversations.find((c) => c.id === state.selectedId);
   el.chatTitle.textContent = selected ? selected.title : "대화를 고르거나 새로 시작하세요";
-  const items = state.messages.map((m) => {
-    const li = textElement("li", `message ${m.role === "user" ? "user" : "assistant"}`, m.content);
-    li.dataset.role = m.role;
+  el.messageList.replaceChildren(...state.messages.map(messageItem));
+  el.messageList.scrollTop = el.messageList.scrollHeight;
+}
+
+// 메시지 한 줄 (KAN-42 spec 5.3, AC14-3). 비서 답변(ai_generated)에는 "AI 답변" 표시,
+// 서비스 알림(role notice)은 다른 모양과 "알림" 글자. 본문은 textContent (POL-22).
+function messageItem(m) {
+  const kind = m.role === "user" ? "user" : m.role === "notice" ? "notice" : "assistant";
+  const li = document.createElement("li");
+  li.className = `message ${kind}`;
+  li.dataset.role = m.role;
+  if (m.ai_generated === true) {
+    const badge = textElement("span", "ai-badge", "AI 답변");
+    badge.dataset.testid = "ai-badge";
+    li.append(badge);
+  }
+  if (kind === "notice") li.append(textElement("span", "notice-label", "알림"));
+  li.append(textElement("span", "message-text", m.content));
+  return li;
+}
+
+// ---- 승인 영역 (KAN-36 AC16-10, spec 5.1·5.2) ----
+// 대화 밖에 결정 전 승인 요청을 보인다: 무엇을(도구 이름), 어떤 할 일에(제목), 언제(요청·만료 시각).
+// 요청이 없고 문구도 없으면 영역을 숨긴다.
+function renderApprovals() {
+  const rows = state.approvals.map((a) => {
+    const li = document.createElement("li");
+    li.className = "approval-row";
+    li.dataset.id = a.id;
+    li.append(
+      textElement("span", "approval-what", `${toolLabel(a.tool_name)} · ${a.target_title ?? "대상 없음"}`),
+      textElement(
+        "span",
+        "approval-time",
+        `요청 ${formatKstDateTime(a.created_at)} · ${formatKstDateTime(a.expires_at)}까지`,
+      ),
+    );
+    const actions = document.createElement("div");
+    actions.className = "approval-actions";
+    for (const [choice, label] of APPROVAL_CHOICES) {
+      const button = textElement("button", "approval-choice", label);
+      button.type = "button";
+      button.dataset.choice = choice;
+      actions.append(button);
+    }
+    li.append(actions);
     return li;
   });
-  el.messageList.replaceChildren(...items);
-  el.messageList.scrollTop = el.messageList.scrollHeight;
+  el.approvalList.replaceChildren(...rows);
+  el.approvalArea.hidden = state.userId === null || (rows.length === 0 && el.approvalNotice.hidden);
+  applyApprovalBusy();
+}
+
+function applyApprovalBusy() {
+  for (const button of el.approvalList.querySelectorAll("button[data-choice]")) button.disabled = state.approvalBusy;
+}
+
+function setApprovalBusy(busy) {
+  state.approvalBusy = busy;
+  applyApprovalBusy();
+}
+
+// ---- 활동 기록 보기 (KAN-42 spec 5.4, AC15-4) ----
+function activityResult(item) {
+  const outcome = OUTCOME_LABELS[item.outcome] ?? item.outcome;
+  const prefix = DECISION_PREFIXES[item.decision];
+  return prefix ? `${prefix} · ${outcome}` : outcome;
+}
+
+function activityRow(item) {
+  const li = document.createElement("li");
+  li.className = "activity-row";
+  li.dataset.id = item.id;
+  const details = [item.target_title ?? "대상 없음"];
+  if (item.risk) details.push(RISK_LABELS[item.risk] ?? item.risk);
+  details.push(formatKstDateTime(item.attempted_at));
+  li.append(
+    textElement("span", "activity-what", `${toolLabel(item.tool_name)} · ${activityResult(item)}`),
+    textElement("span", "activity-detail", details.join(" · ")),
+  );
+  return li;
+}
+
+function renderActivity() {
+  el.activityList.replaceChildren(...state.activityItems.map(activityRow));
+  el.activityEmpty.hidden = !(state.activityLoaded && state.activityItems.length === 0);
+  el.activityMore.hidden = state.activityCursor === null;
+  el.activityMore.disabled = state.activityLoading;
+}
+
+// 이용 안내 내용은 정적 문구라 한 번만 만든다 (KAN-42 spec 5.2).
+function renderGuide() {
+  const sections = GUIDE_SECTIONS.map((section) => {
+    const node = document.createElement("section");
+    const list = document.createElement("ul");
+    list.append(...section.items.map((text) => textElement("li", "", text)));
+    node.append(textElement("h3", "", section.title), list);
+    return node;
+  });
+  el.guideContent.replaceChildren(...sections);
 }
 
 // 반복 규칙 표시 문자열 (KAN-28 spec 3.2 label(), 6.3). "매일", "매주 월·목".
@@ -246,6 +414,7 @@ function renderComposer() {
 
 function render() {
   el.userLabel.textContent = state.userId || "";
+  renderApprovals();
   renderConversations();
   renderMessages();
   renderSummary();
@@ -353,6 +522,66 @@ async function loadSummary() {
 // 요약과 지금 보기의 목록을 함께 다시 읽는다 (spec 6.4, AC13-4).
 async function refreshTodoArea() {
   await Promise.all([loadSummary(), loadTodos()]);
+}
+
+// ---- 승인 요청 (KAN-36) ----
+// 결정 전 승인 요청 목록을 다시 읽는다. 늦게 온 이전 응답은 순번으로 버린다.
+async function loadApprovals() {
+  const seq = ++state.approvalSeq;
+  await guarded(async (current) => {
+    const data = await api.listApprovals();
+    if (!current() || seq !== state.approvalSeq) return;
+    state.approvals = data.items;
+    renderApprovals();
+  }, (text) => {
+    if (seq === state.approvalSeq) showApprovalNotice(text);
+  });
+}
+
+// 승인 결정 응답의 알림을 지금 열린 대화가 그 대화일 때만 목록 끝에 붙인다 (KAN-36 SQ-4, KAN-42 spec 5.3).
+// 대화 목록은 다시 읽지 않는다.
+function appendNoticeMessage(result) {
+  const message = result.notice_message;
+  if (!message || result.approval.conversation_id !== state.selectedId) return;
+  if (state.messages.some((m) => m.id === message.id)) return;
+  state.messages = [...state.messages, message];
+  renderMessages();
+}
+
+// 승인 결정 (KAN-36 spec 5.2). 성공하면 알림을 붙이고 승인 목록과 할 일 영역을 다시 읽는다.
+// 404·409(이미 결정)는 문구를 보이고 승인 목록을 다시 읽는다. 그 밖의 실패(답하는 중 409, 503 등)는
+// 문구만 보이고 요청을 그대로 둔다 (W-4: 서버에서도 결정 전으로 남는다).
+async function decideApproval(approvalId, choice) {
+  if (state.approvalBusy || state.userId === null) return;
+  const generation = state.generation;
+  clearApprovalNotice();
+  setApprovalBusy(true);
+  let decided = false;
+  let reload = false;
+  try {
+    const result = await api.decideApproval(approvalId, choice);
+    if (generation !== state.generation) return;
+    decided = true;
+    reload = true;
+    state.approvals = state.approvals.filter((a) => a.id !== approvalId);
+    renderApprovals();
+    appendNoticeMessage(result);
+  } catch (error) {
+    if (generation !== state.generation) return;
+    const code = error instanceof ApiError ? error.code : "INTERNAL_ERROR";
+    if (code === "UNAUTHORIZED") {
+      resetUser(messageFor("UNAUTHORIZED"));
+      return;
+    }
+    showApprovalNotice(messageFor(code));
+    reload = code === "APPROVAL_NOT_FOUND" || code === "APPROVAL_ALREADY_DECIDED";
+  } finally {
+    if (generation === state.generation) setApprovalBusy(false);
+  }
+  const work = [];
+  if (reload) work.push(loadApprovals());
+  if (decided) work.push(refreshTodoArea());
+  await Promise.all(work);
 }
 
 function setTodoMode(id, mode) {
@@ -539,8 +768,8 @@ async function sendMessage() {
     }
     el.messageInput.value = "";
     setSending(false);
-    // 대화가 목록 맨 위로 오고, 비서가 바꾼 할 일이 보이도록 다시 조회한다.
-    await Promise.all([loadConversations({ reset: true }), refreshTodoArea()]);
+    // 대화가 목록 맨 위로 오고, 비서가 바꾼 할 일과 새 승인 요청이 보이도록 다시 조회한다.
+    await Promise.all([loadConversations({ reset: true }), refreshTodoArea(), loadApprovals()]);
   } catch (error) {
     if (generation !== state.generation) return;
     // 실패한 요청은 저장되지 않으므로 이력에 붙이지 않고, 입력한 문장은 그대로 둔다 (POL-23).
@@ -578,10 +807,78 @@ function clearScreen() {
   state.today = null;
   state.summarySeq += 1;
   state.todoSeq += 1;
+  state.approvals = [];
+  state.approvalSeq += 1;
+  state.approvalBusy = false;
   el.messageInput.value = "";
   clearNotice();
   clearTodoNotice();
+  clearApprovalNotice();
+  // 사용자를 바꾸면 열린 활동 기록·이용 안내 대화 상자를 닫는다 (KAN-42 W-5). 늦은 응답은 activitySeq로 버린다.
+  closeActivity();
+  closeGuide();
   render();
+}
+
+// ---- 이용 안내·활동 기록 대화 상자 (KAN-42 spec 5.1, 5.2, 5.4) ----
+// 상단 바 고지를 가리지 않도록 show()로 연다(W-4). 사용자 ID 대화 상자(모달) 위에서 열 때만
+// showModal()을 쓴다. 모달 뒤의 요소는 누를 수 없기 때문이다. 둘은 한 번에 하나만 연다.
+function openGuide() {
+  closeActivity();
+  if (!el.guideDialog.open) {
+    if (el.userDialog.open) el.guideDialog.showModal();
+    else el.guideDialog.show();
+  }
+  el.closeGuide.focus();
+}
+
+function closeGuide() {
+  if (el.guideDialog.open) el.guideDialog.close();
+}
+
+function openActivity() {
+  if (state.userId === null) return;
+  closeGuide();
+  state.activityItems = [];
+  state.activityCursor = null;
+  state.activityLoaded = false;
+  clearActivityNotice();
+  renderActivity();
+  if (!el.activityDialog.open) el.activityDialog.show();
+  el.closeActivity.focus();
+  loadActivities(null);
+}
+
+function closeActivity() {
+  state.activitySeq += 1;
+  state.activityLoading = false;
+  if (el.activityDialog.open) el.activityDialog.close();
+}
+
+// 활동 기록 한 쪽 읽기. cursor가 null이면 처음부터 (W-3). 닫았거나 사용자를 바꿨거나
+// 더 새 요청이 있으면 응답을 버린다 (KAN-42 spec 5.4, I-21).
+async function loadActivities(cursor) {
+  const seq = ++state.activitySeq;
+  const generation = state.generation;
+  const current = () => generation === state.generation && seq === state.activitySeq && el.activityDialog.open;
+  state.activityLoading = true;
+  renderActivity();
+  try {
+    const page = await api.listActivities(cursor, PAGE_SIZE);
+    if (!current()) return;
+    clearActivityNotice();
+    state.activityItems = cursor ? [...state.activityItems, ...page.items] : page.items;
+    state.activityCursor = page.next_cursor;
+    state.activityLoaded = true;
+  } catch (error) {
+    if (!current()) return;
+    handleError(error, showActivityNotice);
+  } finally {
+    if (seq === state.activitySeq) {
+      state.activityLoading = false;
+      renderActivity();
+    }
+  }
 }
 
 function resetUser(errorText) {
@@ -593,7 +890,7 @@ function resetUser(errorText) {
 
 async function start() {
   render();
-  await Promise.all([loadConversations({ reset: true }), refreshTodoArea()]);
+  await Promise.all([loadConversations({ reset: true }), refreshTodoArea(), loadApprovals()]);
   if (state.selectedId === null && state.conversations.length > 0) {
     await selectConversation(state.conversations[0].id);
   }
@@ -626,6 +923,37 @@ el.userDialog.addEventListener("close", () => {
 });
 
 el.changeUser.addEventListener("click", () => resetUser());
+
+el.openGuide.addEventListener("click", openGuide);
+el.openGuideFromIntro.addEventListener("click", openGuide);
+el.closeGuide.addEventListener("click", closeGuide);
+el.openActivity.addEventListener("click", openActivity);
+el.closeActivity.addEventListener("click", closeActivity);
+el.activityMore.addEventListener("click", () => {
+  if (!state.activityLoading && state.activityCursor !== null) loadActivities(state.activityCursor);
+});
+// show()로 연 대화 상자는 브라우저가 Esc로 닫지 않으므로 직접 닫는다 (KAN-42 spec 5.2).
+for (const [dialog, close] of [
+  [el.guideDialog, closeGuide],
+  [el.activityDialog, closeActivity],
+]) {
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  });
+  // 어떤 방법으로 닫혀도 늦은 활동 기록 응답은 버린다.
+  dialog.addEventListener("close", () => {
+    if (dialog === el.activityDialog) state.activitySeq += 1;
+  });
+}
+
+el.approvalList.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-choice]");
+  const row = button && button.closest("li.approval-row");
+  if (row && !button.disabled && !state.approvalBusy) decideApproval(row.dataset.id, button.dataset.choice);
+});
 
 el.composer.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -698,6 +1026,8 @@ el.conversationList.addEventListener("keydown", (event) => {
     if (item.dataset.id !== state.selectedId) selectConversation(item.dataset.id);
   }
 });
+
+renderGuide();
 
 // ---- 시작: 저장된 ID가 없으면 어떤 /v1 요청도 보내지 않는다 (AC6-1) ----
 const savedUserId = localStorage.getItem(USER_ID_KEY);
