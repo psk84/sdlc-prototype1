@@ -5,7 +5,10 @@
 ③ 적용(짧은 쓰기 트랜잭션): 한도 다시 세기, 변경 적용, 메시지 저장, 전송 표시 풀기
 
 ②·③에서 실패하면 모아 둔 변경은 버리고 전송 표시만 별도 트랜잭션으로 푼다(POL-8).
-활동 기록(spec 5.3)은 ③에서 확정해 저장하고, 실패하면 "취소됨"으로 같은 짧은 트랜잭션에 저장한다.
+활동 기록(spec 5.3)은 ③에서 확정해 저장하고, 실패하면 "취소됨"으로 그다음 트랜잭션에 저장한다
+(표시 풀기가 활동 기록 저장 실패에 묶이지 않게, KAN-36 spec 6.1 R-5).
+③은 처음에 전송 표시가 아직 이 요청의 것인지 확인하고, 아니면 아무것도 저장하지 않는다
+(spec 6.2 R-6).
 """
 
 from __future__ import annotations
@@ -35,6 +38,7 @@ from app.domain.errors import (
     ConversationNotFoundError,
     DailyLimitExceededError,
     InvalidRequestError,
+    LlmUnavailableError,
     SendInProgressError,
 )
 from app.domain.models import MESSAGE_MAX, Message, Role
@@ -149,6 +153,10 @@ class ChatService:
     ) -> tuple[Message, Message]:
         with self._uow(write=True) as uow:
             saved_at = self._clock.now()
+            if not uow.send_leases.holds(prep.user_id, prep.lease_id, saved_at):
+                # 표시가 만료돼 다른 요청이 잡았다. 그 요청과 겹쳐 저장하지 않는다 (R-6)
+                logger.warning("apply aborted reason=lease_lost")
+                raise LlmUnavailableError()
             self._check_daily_limit(uow, prep.user_id, saved_at)  # 준비 뒤 다른 전송 (P-2)
             skipped = apply_groups(uow.todos, groups)
             for group in skipped:
@@ -182,16 +190,22 @@ class ChatService:
         return user_message, assistant_message
 
     def _release_after_failure(self, prep: _Prepared, records: list[ActivityRecord]) -> None:
-        """실패한 요청의 활동 기록을 "취소됨"으로 남기고 전송 표시를 푼다.
+        """실패한 요청의 전송 표시를 먼저 풀고, 활동 기록은 그다음 트랜잭션에 "취소됨"으로 남긴다.
 
-        이것마저 실패하면 표시는 60초 뒤 만료에 맡긴다(원래 예외를 그대로 올린다).
+        어느 쪽이 실패해도 원래 예외를 그대로 올린다. 표시 풀기가 실패하면 만료에 맡긴다.
+        표시가 이미 다른 요청 것이면 lease_id가 달라 아무것도 지우지 않는다.
         """
+        try:
+            with self._uow(write=True) as uow:
+                uow.send_leases.release(prep.user_id, prep.lease_id)
+                uow.commit()
+        except Exception:
+            logger.warning("send lease release failed")
         try:
             with self._uow(write=True) as uow:
                 now = self._clock.now()
                 self._recorder.cancel(records, now)
                 self._recorder.save(uow, prep.user_id, records, now)
-                uow.send_leases.release(prep.user_id, prep.lease_id)
                 uow.commit()
         except Exception:
-            logger.warning("send lease release failed")
+            logger.warning("activity save failed")

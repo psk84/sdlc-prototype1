@@ -155,3 +155,69 @@ def test_lease_release_failure_keeps_original_error(env, caplog):
         chat.send("a", cid, "안녕")
     assert "send lease release failed" in [r.getMessage() for r in caplog.records]
     assert rows(uow_factory, SendLeaseRow) == 1  # 60초 뒤 만료에 맡긴다
+
+
+def test_r5_lease_released_even_when_activity_save_fails(env, monkeypatch, caplog):
+    """실패 처리에서 활동 기록 저장이 실패해도 표시는 이미 풀려 있다 (KAN-36 spec 6.1, R-5)."""
+    from app.domain.errors import LlmUnavailableError
+
+    chat, llm, uow_factory, cid = env
+    llm.queue(
+        LlmResponse(text=None, tool_calls=[ToolCall("c1", "list_todos", {})]),
+        LlmResponse(text="  "),  # 빈 답변 → 503
+    )
+
+    def broken_save(*args, **kwargs):
+        raise RuntimeError("activity table locked")
+
+    monkeypatch.setattr(chat._recorder, "save", broken_save)
+    caplog.set_level(logging.WARNING, logger="app.chat")
+    with pytest.raises(LlmUnavailableError):
+        chat.send("a", cid, "목록 보여줘")
+    messages = [r.getMessage() for r in caplog.records]
+    assert "activity save failed" in messages
+    assert "send lease release failed" not in messages
+    assert rows(uow_factory, SendLeaseRow) == 0
+    monkeypatch.undo()
+    llm.queue("네")
+    assert chat.send("a", cid, "다시").assistant_message.content == "네"  # 409가 아니다
+
+
+def test_r6_apply_aborts_when_lease_was_taken_over(env, caplog):
+    """LLM을 기다리는 사이 표시가 만료돼 다른 요청이 잡으면 저장하지 않는다 (spec 6.2, R-6)."""
+    from datetime import timedelta
+
+    from app.adapters.outbound.persistence.orm import ActivityRecordRow
+    from app.domain.errors import LlmUnavailableError
+
+    chat, llm, uow_factory, cid = env
+    clock = chat._clock
+    real_complete = llm.complete
+
+    def complete_then_lose_lease(*args, **kwargs):
+        response = real_complete(*args, **kwargs)
+        if response.tool_calls:  # 첫 호출(도구 요청) 뒤 61초가 지나고 다른 요청이 표시를 잡음
+            clock.advance(seconds=61)
+            with uow_factory(write=True) as uow:
+                assert uow.send_leases.acquire(
+                    "a", "OTHER", clock.now(), clock.now() + timedelta(seconds=60)
+                )
+                uow.commit()
+        return response
+
+    llm.complete = complete_then_lose_lease
+    llm.queue(
+        LlmResponse(text=None, tool_calls=[ToolCall("c1", "add_todo", {"title": "우유 사기"})]),
+        "추가했어요.",
+    )
+    caplog.set_level(logging.WARNING, logger="app.chat")
+    with pytest.raises(LlmUnavailableError):
+        chat.send("a", cid, "우유 사기 추가해줘")
+    assert "apply aborted reason=lease_lost" in [r.getMessage() for r in caplog.records]
+    assert rows(uow_factory, TodoRow) == 0
+    assert rows(uow_factory, MessageRow) == 0
+    with uow_factory() as uow:
+        leases = [r.lease_id for r in uow.session.query(SendLeaseRow)]
+        assert leases == ["OTHER"]  # 남의 표시는 그대로
+        states = [r.state for r in uow.session.query(ActivityRecordRow)]
+    assert states == ["CANCELLED"]

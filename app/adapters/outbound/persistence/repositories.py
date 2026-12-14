@@ -306,6 +306,14 @@ class SqlSendLeaseRepository:
             .execution_options(synchronize_session=False)
         )
 
+    def holds(self, user_id: str, lease_id: str, now: datetime) -> bool:
+        expires_at = self._s.execute(
+            select(SendLeaseRow.expires_at).where(
+                SendLeaseRow.user_id == user_id, SendLeaseRow.lease_id == lease_id
+            )
+        ).scalar_one_or_none()
+        return expires_at is not None and expires_at > now
+
 
 class SqlActivityRepository:
     """도구 활동 기록 (KAN-23 spec 5.3, POL-38)."""
