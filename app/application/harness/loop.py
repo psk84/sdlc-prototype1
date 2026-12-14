@@ -2,6 +2,7 @@
 
 LLM ↔ 도구 왕복을 돈다. 트랜잭션을 열지 않는다. 도구는 `ctx.uow`로 실행한다.
 마감(LLM_TIMEOUT_SECONDS)·왕복 제한(5번)·빈 답변 처리는 KAN-4 spec 5장 그대로다.
+거절이면 도구를 실행하지 않고 정해진 문장으로 끝낸다. 사용량은 왕복마다 더한다 (KAN-46 spec 5.1).
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from datetime import date
 from enum import StrEnum
 from typing import TYPE_CHECKING, Protocol
 
+from app.application.notices import REFUSAL_REPLY
 from app.application.ports import (
     LlmMessage,
     LlmPort,
@@ -22,6 +24,7 @@ from app.application.ports import (
     UnitOfWork,
 )
 from app.domain.errors import LlmUnavailableError
+from app.domain.models import TokenUsage
 
 if TYPE_CHECKING:
     from app.application.harness.activity import ActivityLog
@@ -56,6 +59,8 @@ class ToolContext:
 class LoopResult:
     reply: str
     rounds: int
+    refused: bool = False  # 모델이 거절함 (POL-47)
+    usage: TokenUsage = field(default_factory=TokenUsage)  # 성공한 모든 LLM 호출의 합
 
 
 class ToolExecutor(Protocol):
@@ -87,6 +92,7 @@ class HarnessLoop:
         specs = self._executor.specs()
         deadline = self._monotonic() + self._timeout_s
         rounds = 0
+        usage = TokenUsage()
         while True:
             remaining = deadline - self._monotonic()
             if remaining <= 0:
@@ -95,15 +101,23 @@ class HarnessLoop:
             response = self._llm.complete(system, messages, specs, remaining)
             if self._monotonic() > deadline:
                 raise LlmUnavailableError()
+            usage = usage + response.usage
+            if response.refused:  # 응답에 도구 호출이 있어도 실행하지 않는다
+                return LoopResult(REFUSAL_REPLY, rounds, refused=True, usage=usage)
             if not response.tool_calls:
                 reply = (response.text or "").strip()
                 if not reply:
                     raise LlmUnavailableError()
-                return LoopResult(reply, rounds)
+                return LoopResult(reply, rounds, usage=usage)
             if rounds > self._max_rounds:
                 raise LlmUnavailableError()
             messages.append(
-                LlmMessage(role="assistant", content=response.text, tool_calls=response.tool_calls)
+                LlmMessage(
+                    role="assistant",
+                    content=response.text,
+                    tool_calls=response.tool_calls,
+                    provider_content=response.provider_content,  # 생각 블록 왕복 (AC18-6)
+                )
             )
             for call in response.tool_calls:
                 result = self._executor.execute(call, ctx)

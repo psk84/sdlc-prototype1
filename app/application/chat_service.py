@@ -12,6 +12,9 @@
 
 "묻기" 판단(KAN-36 spec 4.4)은 루프에서 승인 요청 초안만 만들고, ③에서 `PENDING`으로 저장한다.
 실패하면 초안은 저장되지 않는다.
+
+모델이 거절하면(KAN-46 spec 5.1) ③에서 모아 둔 변경과 승인 요청 초안을 버리고 활동 기록은
+"취소됨"으로, 사용자 메시지와 정해진 거절 문장을 저장한다(하루 한도에 셈, Q-27).
 """
 
 from __future__ import annotations
@@ -19,13 +22,19 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 from app.application import system_prompt
 from app.application.harness.activity import ActivityLog, ActivityRecord
 from app.application.harness.approvals import DEFAULT_TTL_HOURS, ApprovalDraft
-from app.application.harness.loop import MAX_TOOL_ROUNDS, HarnessLoop, ToolContext, TurnOrigin
+from app.application.harness.loop import (
+    MAX_TOOL_ROUNDS,
+    HarnessLoop,
+    LoopResult,
+    ToolContext,
+    TurnOrigin,
+)
 from app.application.harness.registry import RegistryExecutor
 from app.application.harness.staging import OpGroup, StagedUnitOfWork, apply_groups
 from app.application.ids import new_id
@@ -61,6 +70,8 @@ class ChatResult:
     user_message: Message
     assistant_message: Message
     llm_rounds: int
+    refused: bool = False
+    usage: TokenUsage = field(default_factory=TokenUsage)
 
 
 @dataclass
@@ -127,13 +138,17 @@ class ChatService:
                 pending_count=prep.pending_count,
             )
             outcome = self._loop.run(system_prompt.build(prep.today), prep.messages, ctx)
+            if outcome.refused:
+                logger.info("reply refused")  # 범주(stop_details)는 남기지 않는다
             user_message, assistant_message = self._apply_with_retry(
-                prep, outcome.reply, staged.groups, log.records, ctx.approvals
+                prep, outcome, staged.groups, log.records, ctx.approvals
             )
         except Exception:
             self._release_after_failure(prep, log.records)
             raise
-        return ChatResult(user_message, assistant_message, outcome.rounds)
+        return ChatResult(
+            user_message, assistant_message, outcome.rounds, outcome.refused, outcome.usage
+        )
 
     # ---- ① 준비 ----
 
@@ -174,14 +189,14 @@ class ChatService:
     def _apply_with_retry(
         self,
         prep: _Prepared,
-        reply: str,
+        outcome: LoopResult,
         groups: list[OpGroup],
         records: list[ActivityRecord],
         drafts: list[ApprovalDraft],
     ) -> tuple[Message, Message]:
         for attempt in range(1, APPLY_ATTEMPTS + 1):
             try:
-                return self._apply(prep, reply, groups, records, drafts)
+                return self._apply(prep, outcome, groups, records, drafts)
             except SeqConflictError:
                 if attempt == APPLY_ATTEMPTS:
                     raise
@@ -191,7 +206,7 @@ class ChatService:
     def _apply(
         self,
         prep: _Prepared,
-        reply: str,
+        outcome: LoopResult,
         groups: list[OpGroup],
         records: list[ActivityRecord],
         drafts: list[ApprovalDraft],
@@ -203,7 +218,8 @@ class ChatService:
                 logger.warning("apply aborted reason=lease_lost")
                 raise LlmUnavailableError()
             self._check_daily_limit(uow, prep.user_id, saved_at)  # 준비 뒤 다른 전송 (P-2)
-            skipped = apply_groups(uow.todos, groups)
+            # 거절이면 모아 둔 할 일 변경을 적용하지 않는다 (KAN-46 spec 5.1)
+            skipped = [] if outcome.refused else apply_groups(uow.todos, groups)
             for group in skipped:
                 logger.info("tool group skipped reason=target_missing tool=%s", group.tool_name)
             seq = uow.messages.next_seq(prep.conversation_id)
@@ -221,15 +237,19 @@ class ChatService:
                 conversation_id=prep.conversation_id,
                 user_id=prep.user_id,
                 role=Role.ASSISTANT,
-                content=reply,
+                content=outcome.reply,
                 seq=seq + 1,
                 created_at=saved_at,
-                usage=TokenUsage(),  # 답변별 사용량 (POL-48). 연습 모드는 0
+                usage=outcome.usage,  # 답변별 사용량 (POL-48). 연습 모드는 0
             )
             uow.messages.add(user_message)
             uow.messages.add(assistant_message)
             uow.conversations.touch(prep.conversation_id, saved_at)
-            self._recorder.finalize(records, skipped, saved_at)
+            if outcome.refused:  # 거절: 활동 기록은 취소됨, 승인 요청 초안은 버린다 (W-6)
+                self._recorder.cancel(records, saved_at)
+                drafts = []
+            else:
+                self._recorder.finalize(records, skipped, saved_at)
             self._recorder.save(uow, prep.user_id, records, saved_at)
             for draft in drafts:  # 활동 기록(activity_id) 다음에 저장한다 (KAN-36 spec 4.4)
                 uow.approvals.add(
