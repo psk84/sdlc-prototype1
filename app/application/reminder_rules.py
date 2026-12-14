@@ -53,12 +53,16 @@ def _parse_in(value: object, now: datetime) -> datetime:
     return (now + timedelta(minutes=value)).replace(second=0, microsecond=0)
 
 
+def both_given() -> ReminderRuleError:
+    return ReminderRuleError("REMIND_BOTH_GIVEN", "알림 시각과 몇 분 뒤 중 하나만 정해 주세요.")
+
+
 def parse_remind_at(
     now: datetime, remind_at: object = None, remind_in_minutes: object = None
 ) -> datetime:
     """정할 알림 시각(UTC)을 돌려준다. 둘 중 하나 이상이 None이 아니어야 한다 (spec 3.3 순서)."""
     if remind_at is not None and remind_in_minutes is not None:
-        raise ReminderRuleError("REMIND_BOTH_GIVEN", "알림 시각과 몇 분 뒤 중 하나만 정해 주세요.")
+        raise both_given()
     now = now.astimezone(UTC)
     at = _parse_at(remind_at) if remind_at is not None else _parse_in(remind_in_minutes, now)
     if at <= now:
