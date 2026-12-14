@@ -1,0 +1,54 @@
+// 글자 형식: 한국 시간, 반복 규칙, 글자 수, 한글 조합 확인 (KAN-48 spec 2.1). app.js에서 옮김.
+
+// ---- 시각 표시: API의 UTC → 한국 시간 MM-DD HH:mm ----
+const kstFormat = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+export function formatKst(iso) {
+  if (!iso) return "";
+  const parts = Object.fromEntries(kstFormat.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
+  return `${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
+}
+
+// 활동 기록·승인 영역의 시각: 한국 시간 YYYY-MM-DD HH:mm (KAN-42 spec 5.4).
+const kstDateTimeFormat = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+export function formatKstDateTime(iso) {
+  if (!iso) return "";
+  const parts = Object.fromEntries(kstDateTimeFormat.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
+}
+
+// 반복 규칙 표시 문자열 (KAN-28 spec 3.2 label(), 6.3). "매일", "매주 월·목".
+const WEEKDAY_LABELS = Object.freeze({ MON: "월", TUE: "화", WED: "수", THU: "목", FRI: "금", SAT: "토", SUN: "일" });
+const WEEKDAY_ORDER = Object.keys(WEEKDAY_LABELS);
+
+export function repeatLabel(repeat) {
+  if (repeat.kind === "DAILY") return "매일";
+  const days = [...repeat.weekdays].sort((a, b) => WEEKDAY_ORDER.indexOf(a) - WEEKDAY_ORDER.indexOf(b));
+  return `매주 ${days.map((d) => WEEKDAY_LABELS[d] ?? d).join("·")}`;
+}
+
+// 서버와 같은 기준: 앞뒤 공백을 뺀 글자 수(코드 포인트) 1~4,000자.
+export function contentLength(text) {
+  return [...text.trim()].length;
+}
+
+// 한글 조합 중 누른 키인지. 조합 중 Enter는 보내기·저장으로 쓰지 않는다.
+export function isComposing(event) {
+  return event.isComposing || event.keyCode === 229;
+}

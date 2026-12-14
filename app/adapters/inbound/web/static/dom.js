@@ -1,0 +1,72 @@
+// 화면 요소 표와 알림 줄 (KAN-48 spec 2.1). app.js에서 옮김.
+
+const $ = (id) => document.getElementById(id);
+export const el = {
+  userLabel: $("user-id-label"),
+  changeUser: $("change-user"),
+  newConversation: $("new-conversation"),
+  conversationList: $("conversation-list"),
+  moreConversations: $("more-conversations"),
+  chatTitle: $("chat-title"),
+  messageList: $("message-list"),
+  notice: $("notice"),
+  typing: $("typing"),
+  composer: $("composer"),
+  messageInput: $("message-input"),
+  charCount: $("char-count"),
+  sendButton: $("send-button"),
+  todoSummary: $("todo-summary"),
+  todoTabs: document.querySelectorAll(".tabs [role=tab]"),
+  todoList: $("todo-list"),
+  todoEmpty: $("todo-empty"),
+  todoNotice: $("todo-notice"),
+  userDialog: $("user-dialog"),
+  userForm: $("user-form"),
+  userInput: $("user-id-input"),
+  userError: $("user-id-error"),
+  // KAN-42 spec 5장: 이용 안내, 활동 기록. KAN-36: 승인 영역.
+  openGuide: $("open-guide"),
+  openGuideFromIntro: $("open-guide-from-intro"),
+  guideDialog: $("guide-dialog"),
+  guideContent: $("guide-content"),
+  closeGuide: $("close-guide"),
+  openActivity: $("open-activity"),
+  activityDialog: $("activity-dialog"),
+  closeActivity: $("close-activity"),
+  activityNotice: $("activity-notice"),
+  activityList: $("activity-list"),
+  activityEmpty: $("activity-empty"),
+  activityMore: $("activity-more"),
+  approvalArea: $("approval-area"),
+  approvalNotice: $("approval-notice"),
+  approvalList: $("approval-list"),
+};
+
+export function textElement(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.textContent = text;
+  return node;
+}
+
+// ---- 알림 줄 ----
+export function showNotice(text) {
+  el.notice.textContent = text;
+  el.notice.hidden = false;
+}
+
+export function clearNotice() {
+  el.notice.textContent = "";
+  el.notice.hidden = true;
+}
+
+// 할 일 오류는 #todo-notice에만 보인다 (KAN-13 spec 6.2).
+export function showTodoNotice(text) {
+  el.todoNotice.textContent = text;
+  el.todoNotice.hidden = false;
+}
+
+export function clearTodoNotice() {
+  el.todoNotice.textContent = "";
+  el.todoNotice.hidden = true;
+}
