@@ -16,6 +16,15 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 | spec | [docs/specs/KAN-4/spec.md](docs/specs/KAN-4/spec.md) |
 | spec (웹 화면) | [docs/specs/KAN-10/spec.md](docs/specs/KAN-10/spec.md) |
 | 분석 리포트 (2026-12-13) | [docs/analysis/2026-12-13-report.md](docs/analysis/2026-12-13-report.md) |
+| spec (할 일 수정·삭제) | [docs/specs/KAN-13/spec.md](docs/specs/KAN-13/spec.md) |
+| 하네스 설계서 | [docs/design/harness.md](docs/design/harness.md) |
+| spec (하네스 1차) | [docs/specs/KAN-23/spec.md](docs/specs/KAN-23/spec.md) |
+| spec (p95 측정) | [docs/specs/KAN-24/spec.md](docs/specs/KAN-24/spec.md) |
+| spec (화면 다듬기) | [docs/specs/KAN-25/spec.md](docs/specs/KAN-25/spec.md) |
+| spec (오늘 브리핑·다가오는 일·반복 할 일) | [docs/specs/KAN-28/spec.md](docs/specs/KAN-28/spec.md) |
+| spec (Allure 리포트) | [docs/specs/KAN-33/spec.md](docs/specs/KAN-33/spec.md) |
+| 벤치마킹 / 심화 벤치마킹 | [02-benchmark.md](docs/planning/02-benchmark.md), [03-benchmark-deep.md](docs/planning/03-benchmark-deep.md) |
+| 스프린트 3 진행 기록 / 회고 브리핑 | [sprint3-progress.md](docs/sprints/sprint3-progress.md), [sprint3-retro.html](docs/briefs/sprint3-retro.html) |
 
 ## 진행 상황
 
@@ -29,9 +38,10 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 | 파이프라인 0.7.0 | 완료. D-4 분할 PR의 중간 PR 자동 merge, D-5 한 스프린트 여러 트랙(Gate 보고 묶음) |
 | 파이프라인 0.8.0 | 완료. 스프린트 3 회고 결정 D-6 스프린트별 사전 허락 시 마지막 PR도 agent merge, D-7 작은 범위 추가는 결정+spec 한 번에, D-8 wiki push 못 하면 `docs/wiki/` 사본. skill 복사본 `.claude/skills/` (0.8.0) |
 | 스프린트 2 (사이클 2) | 완료(2026-12-13 종료). KAN-11 경로 수준 오류 코드, KAN-13 할 일 수정·삭제(API·도구 #9, 화면 #10), KAN-16 벤치마킹(피클·Muse, 하네스 분석). 회고 결정으로 파이프라인 0.7.0 |
-| 스프린트 3 (사이클 3) | 진행 중(2026-12-13 시작). G1 확정(기획 KAN-17 → 에픽 KAN-28 스토리 KAN-29~32, 하네스 설계 KAN-22). G2 승인(spec PR #14, #15 merge). Dev: KAN-24(#16)·KAN-25(#17)·KAN-23 PR 1(#18)·KAN-28 PR 1(#20)·KAN-23 PR 2(#22) merge, KAN-23 하네스 1차 완료. KAN-28 PR 2(#23, 반복 할 일)·PR 3(#24, 화면) merge, KAN-28 완료. 회고 KAN-26 완료(HTML 브리핑 `docs/briefs/sprint3-retro.html`). Jira 스프린트 종료는 사람이. KAN-33 Allure 리포트 merge(#21): PR마다 CI 아티팩트 `allure-report`. 회고 KAN-26. 종료 전 심화 벤치마킹(피클·Muse, 항목 15개, 적용 후보·수익화) `docs/planning/03-benchmark-deep.md` |
+| 스프린트 3 (사이클 3) | 작업·회고 완료(2026-12-13). Jira 스프린트 종료는 사람이. 기획 KAN-17(에픽 KAN-28, 스토리 KAN-29부터 KAN-32까지)과 하네스 설계 KAN-22, 개발 PR 9개 merge: KAN-23 하네스 1차(도구 레지스트리·위험 등급, 정책 판단, 활동 기록, 루프 구조), KAN-24 p95, KAN-25 화면 다듬기, KAN-28 오늘 브리핑·다가오는 일·반복 할 일, KAN-33 Allure 리포트. 회고 KAN-26(HTML 브리핑 `docs/briefs/sprint3-retro.html`), 회고 결정으로 파이프라인 0.8.0. 종료 전 심화 벤치마킹 `docs/planning/03-benchmark-deep.md` |
+| 로컬 인계 (2026-12-14) | 이후 작업은 로컬 맥북 Claude Code에서. 한 일·할 일·사람 할 일과 시작 프롬프트는 [docs/HANDOFF.md](docs/HANDOFF.md) 0장·9장. 다음은 스프린트 4 계획(파이프라인 0.8.1 먼저) |
 
-테스트 236개 통과·1개 건너뜀(`uv run pytest -q -m "not ui"`, 커버리지 99%), 화면 테스트 44개(`uv run pytest -q -m ui`).
+테스트(2026-12-14 main 기준): 단위·API·인수 625개, 1개는 실제 API 키가 있을 때만(`uv run pytest -q -m "not ui and not perf"`, CI 커버리지 기준 85%), 성능 1개(`-m perf`), 화면 84개(`uv run pytest -q -m ui`).
 
 ## 실행
 

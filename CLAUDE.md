@@ -32,7 +32,7 @@
 
 G3·G4는 조건(CI 통과, 열린 질문·결함 없음)을 채우면 자동으로 넘어가고 한 줄로 알린다. G1·G2·G5는 사람이 정한다. merge는 사람이 하거나, 사람이 지시하면 agent가 CI를 다시 확인하고 squash merge한다.
 
-| 단계 | **스프린트 3 진행 중** (Jira 스프린트 id 3, 2026-12-13 19:25 시작). 계획서 Confluence 819430. G1 묶음 확정(KAN-17 기획 PR #12, KAN-22 설계 PR #13 merge, 스토리 KAN-29~32). G2 승인(spec PR #14, #15 merge). Dev 진행: KAN-24(#16)·KAN-25(#17)·KAN-23 PR 1(#18)·KAN-28 PR 1(#20) merge. KAN-33 Allure 리포트 merge(#21, G5). KAN-23 PR 2 merge(#22, G5) → KAN-23 완료. KAN-28 PR 2 merge(#23, D-4, `caa6a49`, QA AC12 6/6, Review `docs/review/KAN-28/review.md` PR 2) → KAN-31 완료. KAN-28 PR 3 merge(#24, `9615ffd`, QA AC13 5/5, Review R-9 수정) → KAN-32·**KAN-28 완료**. 개발 PR 9개 모두 merge. **회고 KAN-26 완료**(sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle3.md`, Confluence 852315, HTML `docs/briefs/sprint3-retro.html`). 사람이 Jira 스프린트 3 종료 예정. 개입 8(시작, G1, G2, G5 묶음 1, Allure 결정, KAN-33 G2, KAN-33 G5, KAN-23 G5) |
+| 단계 | skill | 산출물 |
 | --- | --- | --- |
 | 기획 | `.claude/skills/planner/` | `docs/planning/01-policy.md`, `01-requirements.md`, Jira 에픽·스토리 |
 | Spec | `.claude/skills/spec-writer/` | `docs/specs/{에픽 키}/spec.md` |
@@ -46,11 +46,11 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 | 항목 | 값 |
 | --- | --- |
-| 갱신 | 2026-12-14 00:30 KST. 심화 벤치마킹 문서 추가(KAN-16 후속, 코드 변경 없음). 이전: 2026-12-13 23:40 KST. KAN-28 PR 2(#23)·PR 3(#24) merge, KAN-28 완료, 회고 KAN-26 완료 (클라우드 세션, 22:22 세션 교체). 사람 지시(22:27): 이번 스프린트는 이상 없으면 마지막 PR도 묻지 말고 merge, 기록은 Confluence·GitHub wiki·Notion, 회고는 HTML 브리핑으로 세 곳에 "스프린트 3 회고", Jira 스프린트 종료는 사람이 |
-| 단계 | **스프린트 2 종료** (2026-12-13). 작업 모두 완료, 회고 sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle2.md`. 결과 보고서(HTML) Confluence·Notion. 테스트 236개 + 화면 45개. 개입 7 |
-| 다음 할 일 | 사람이 Jira 스프린트 3 종료. 회고 결정 D-6·D-7·D-8은 채택(23:42 "셋 다 예", 파이프라인 0.8.0). 다음 스프린트 시작 때 개선 I-19~I-26을 파이프라인 0.8.1로 넣고, D-6 사전 허락을 묻는다. wiki는 `docs/wiki/` 사본을 로컬 세션이 옮긴다(클라우드 세션 push 403). 후속 후보: KAN-28 리뷰 R-14(목록 요청 순번). 하네스 다음 증분 후보: 승인(묻기), 활동 기록 조회 API, KAN-23 리뷰 R-5·R-6 |
-| 테스트 | main 240개 통과, 1개 건너뜀(실제 API 테스트는 키가 있을 때만), 커버리지 99%, 화면 테스트 45개(CI `ui`). PR #11 이후 CI에 `build`(이미지) 추가, main CI 성공 시 deploy 워크플로가 ECR push. QA·리뷰 문서 `docs/qa/{KAN-4,KAN-10,KAN-13}/`, `docs/review/{KAN-4,KAN-10,KAN-13}/` |
-| 에픽 | KAN-4, KAN-13 완료. 스프린트 3: **KAN-28 오늘 브리핑·다가오는 일·반복 할 일**(스토리 KAN-29~32, 기획 KAN-17 완료), **KAN-21 하네스 엔지니어링 레이어**(KAN-22 설계 완료, KAN-23 개발 1차), KAN-24 p95, KAN-25 화면 다듬기, KAN-26 회고, KAN-27 EKS 배포(PR #11, 완료) |
+| 갱신 | 2026-12-14 KST. 로컬 맥북 인계 준비: 네 곳(Confluence, Notion, Jira, GitHub) 기록 대조, 낡은 Confluence·Notion 사본 9쌍을 repo main에 맞춤, `docs/HANDOFF.md` 다시 씀(0장 한 일·할 일·사람 할 일·결정 대기, 9장 시작 프롬프트), `docs/wiki/` 갱신. 코드 변경 없음. 이전: 2026-12-14 00:30 심화 벤치마킹, 2026-12-13 23:40 스프린트 3 회고 완료 |
+| 단계 | **스프린트 3 작업·회고 완료** (Jira 스프린트 id 3, 2026-12-13 19:25 시작, 사람이 종료 예정). G1 묶음(KAN-17 기획 #12, KAN-22 설계 #13, 스토리 KAN-29부터 KAN-32까지), G2 묶음(spec #14, #15). 개발 PR 9개 merge: KAN-24 #16, KAN-25 #17, KAN-23 #18·#22, KAN-28 #20·#23·#24, KAN-33 #19·#21. 회고 KAN-26 완료(sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle3.md`, Confluence 852315, HTML `docs/briefs/sprint3-retro.html`). 개입 8 + 세션 교체 1, QA 결함 0. **2026-12-14부터 로컬 맥북 Claude Code에서 이어서 한다** |
+| 다음 할 일 | `docs/HANDOFF.md` 0-3. (1) `docs/wiki/` 사본을 GitHub wiki에 push(D-8, 클라우드 세션은 403). (2) 스프린트 4 계획: 먼저 개선 I-19부터 I-26까지를 파이프라인 0.8.1로 넣고 복사, 계획 보고 때 D-6 사전 허락을 묻는다. 후보: 심화 벤치마킹 A-1부터 A-5까지, KAN-28 리뷰 R-14(목록 요청 순번), 하네스 다음 증분 KAN-21(H-2 승인, 활동 기록 조회 API, KAN-23 리뷰 R-5·R-6). 사람 할 일(Jira 스프린트 3 종료, deploy `GITOPS_TOKEN` secret, Copilot 답, API 키 교체, 폐기 페이지 삭제)은 HANDOFF 0-4 |
+| 테스트 | 2026-12-14 main `6a7156b`: 단위·API·인수 625개(1개 건너뜀: 실제 API 키가 있을 때만), 성능 1개(`-m perf`), 화면 84개(`-m ui`, CI). CI 커버리지 기준 85%. CI에 `build`(이미지), main CI 성공 시 deploy 워크플로가 ECR push 후 `gitops-pr`. **`gitops-pr`는 `GITOPS_TOKEN` secret이 없어 실패 중**(사람 할 일). QA·리뷰 문서 `docs/qa/{에픽}/`, `docs/review/{에픽}/` |
+| 에픽 | KAN-4, KAN-13, KAN-28(오늘 브리핑·다가오는 일·반복 할 일, 스토리 KAN-29부터 KAN-32까지) 완료. **KAN-21 하네스 엔지니어링 레이어**는 열림(KAN-22 설계, KAN-23 1차 완료, 다음 증분 후보 있음). KAN-24, KAN-25, KAN-26 회고, KAN-27 EKS 배포, KAN-33 Allure 완료 |
 | 심화 벤치마킹 | `docs/planning/03-benchmark-deep.md` (2026-12-14, 사람 요청). 피클·Muse 항목 15개 비교, 장단점, 적용 후보 A-1~A-14·P-1~P-5(추천 상위: AI 고지, 활동 기록 보기, 승인 대기열+사용자 없는 턴 정책, 사용량 원장, 리마인더 알림), 수익화 옵션 A~E. 원자료 `docs/planning/03-benchmark-deep/`. 다음 스프린트 계획 때 후보로 쓴다(Jira 티켓 없음) |
 | 분석 리포트 | `docs/analysis/2026-12-13-report.md` (2026-12-13, main d1632e5 기준). 코드 리뷰 높음 2건(LLM 대기 중 SQLite 잠금, 동시 전송 시 한도·seq 경쟁), 맥락 문서 점검, 제안 다음 할 일. 아직 Jira 이슈로 만들지 않음 |
 | 웹 화면 KAN-10 | 완료. PR #2 merge (75f40b1). QA AC6 7개 통과·결함 0, Review 주요 1·경미 5 수정, 제안 4 기록(R-7~R-10), RQ-1 결정으로 기획서 AC6-5 넓힘. 화면은 서버 실행 후 `http://127.0.0.1:8000/`, UI 테스트는 `uv run pytest -m ui` |
@@ -63,7 +63,7 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 - **작업 하나가 끝날 때마다 `CLAUDE.md`(3. 현재 상태), `README.md`, 관련 `.claude/skills/` 파일을 갱신한다.** 로컬 Claude Code와 클라우드 agent 어느 쪽이 일해도 같다. 다음 세션이 이 파일만 읽고 이어갈 수 있어야 한다.
 - 브랜치: agent는 `agent/<단계>` 브랜치(예: `agent/spec`, `agent/dev-KAN-4`)에서 일한다. 문서 단계(기획, Spec)는 Gate 승인 후 main에 합치고, 코드는 PR로 올려 G5 승인 후 merge한다.
 - **사이클 = Jira 스프린트 하나.** 백로그에서 스프린트를 만들고 그 사이클의 티켓과 회고 작업을 넣는다. 사람이 시작하라고 하면 스프린트를 시작하고, 모든 작업과 회고가 끝나면 스프린트를 종료한다. KAN 보드(id 1)는 2026-12-13부터 스프린트 기능을 쓴다(자동 생성된 빈 스프린트는 지움). 절차는 sdlc-ax-pipeline `docs/gates.md` "사이클과 스프린트".
-- **문서 채널.** 사람이 읽는 기획·개발·파이프라인 기록은 Confluence와 Notion(같은 내용 전체)에, 개발 문서·세션 전환 지침·작업 메모리는 GitHub wiki에 둔다. 세션을 시작할 때 wiki [작업 지침](https://github.com/psk84/sdlc-prototype1/wiki/작업-지침)과 [작업 메모리](https://github.com/psk84/sdlc-prototype1/wiki/작업-메모리)를 읽고, 작업 하나가 끝나면 작업 메모리에 결정·함정을 한 줄씩 더한다.
+- **문서 채널.** 사람이 읽는 기획·개발·파이프라인 기록은 Confluence와 Notion(같은 내용 전체)에, 개발 문서·세션 전환 지침·작업 메모리는 GitHub wiki에 둔다. 세션을 시작할 때 wiki [작업 지침](https://github.com/psk84/sdlc-prototype1/wiki/작업-지침)과 [작업 메모리](https://github.com/psk84/sdlc-prototype1/wiki/작업-메모리)를 읽고, 작업 하나가 끝나면 작업 메모리에 결정·함정을 한 줄씩 더한다. wiki에 push하지 못한 사본이 `docs/wiki/`에 있으면 그쪽이 최신이다(D-8).
 - 커밋 메시지는 영어 한 줄 요약 + 필요하면 본문. Jira 키를 넣는다(예: `Add spec for AI assistant MVP (KAN-4)`).
 - 비밀값(API 키 등)은 환경 변수로만 받고 repo에 넣지 않는다. `.env`는 커밋하지 않는다.
 - 특정 AI 모델 이름을 코드 기본값이나 문서에 박지 않는다. 모델은 환경 변수로 정한다.
