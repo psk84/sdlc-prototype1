@@ -197,7 +197,7 @@ POL-16(알림 메시지는 `role = notice`라 하루 한도에 세지 않음, QA
 | --- | --- |
 | PR | https://github.com/psk84/sdlc-prototype1/pull/46 |
 | 리뷰 전 CI (QA 커밋 `5fe63e8`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49419779575 (`test`, `ui`, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49419779501 (`build` success) |
-| 리뷰 커밋 CI | push 뒤 채움 |
+| 리뷰 커밋 CI (`ac7dfbe`, R-1·R-2·보고서) | https://github.com/psk84/sdlc-prototype1/actions/runs/49422358723 (`test` 1495 passed·3 skipped, 커버리지 99%(`reminder_service.py` 98%, `reminder_job.py` 100%), perf 1 passed, `ui` 207 passed, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49422358713 (`build` success). 이 줄을 더한 커밋의 CI도 다시 확인 |
 | 테스트 리포트 | 위 실행의 artifact `allure-report`(14일), PR 요약 댓글. `AC21` → KAN-49 |
 
 로컬 실행(리뷰 수정 커밋 `12a24e1` 위): `uv run pytest -q -m "not ui and not perf"` → **1495 passed, 3 skipped**, 208 deselected(QA 시점 1494 + 리뷰 1). PR head `5fe63e8`에서 리뷰 전 같은 명령은 1494 passed, 3 skipped. `ruff check`·`ruff format --check` 통과.
