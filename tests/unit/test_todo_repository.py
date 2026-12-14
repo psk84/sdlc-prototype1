@@ -209,3 +209,136 @@ def test_title_only_change_does_not_touch_reminder_columns(engine):
     (statement,) = _updates(engine, todo, lambda t: setattr(t, "title", "새 제목"))
     assert "title=" in statement
     assert "remind" not in statement
+
+
+# ---- 완료의 취소는 아직 예정일 때만 (KAN-47 SQ-1 후속, G2 위임 결정 2026-12-15) ----
+
+FIRED = datetime(2026, 12, 14, 0, 0, 5, tzinfo=UTC)
+
+
+def _job_commits_in_between(uow, state: str) -> None:
+    """운영 PostgreSQL(READ COMMITTED)의 끼어듦을 재현한다: 완료 쪽이 행을 읽은 뒤
+    확인 작업이 SENT·MISSED를 커밋해 다음 문장부터 보인다. 세션의 읽은 값은 그대로(옛 값)."""
+    from sqlalchemy import update
+
+    from app.adapters.outbound.persistence.orm import TodoRow
+
+    uow.session.execute(
+        update(TodoRow)
+        .where(TodoRow.id == "t1")
+        .values(reminder_state=state, reminder_fired_at=FIRED)
+        .execution_options(synchronize_session=False)
+    )
+
+
+def test_cancel_writes_only_state_while_scheduled(engine):
+    from app.domain.models import ReminderState
+
+    uow_factory = SqlUnitOfWorkFactory(engine)
+    todo = _reminded(uow_factory)
+
+    def complete(t):
+        t.status = TodoStatus.DONE
+        t.completed_at = NOW
+        t.reminder_state = ReminderState.CANCELLED
+
+    statements = _updates(engine, todo, complete)
+    assert any(
+        "reminder_state=" in s and "WHERE" in s and "reminder_state =" in s for s in statements
+    )
+    assert not any("remind_at=" in s or "reminder_fired_at=" in s for s in statements)
+    with uow_factory() as uow:
+        found = uow.todos.get("t1", "alice")
+    assert (found.status, found.reminder_state) == (TodoStatus.DONE, ReminderState.CANCELLED)
+    assert found.remind_at == datetime(2026, 12, 14, 0, 0, tzinfo=UTC)
+    assert found.reminder_conversation_id == "c1"
+
+
+@pytest.mark.parametrize("state", ["SENT", "MISSED"])
+def test_cancel_does_not_overwrite_state_the_job_just_wrote(uow_factory, state):
+    from app.domain.models import ReminderState
+
+    _reminded(uow_factory)
+    with uow_factory(write=True) as uow:
+        current = uow.todos.get("t1", "alice")
+        assert current.reminder_state is ReminderState.SCHEDULED  # 완료 쪽이 읽은 값
+        _job_commits_in_between(uow, state)
+        current.status = TodoStatus.DONE
+        current.completed_at = NOW
+        current.reminder_state = ReminderState.CANCELLED
+        uow.todos.save(current)
+        uow.commit()
+    # 돌려준 할 일도 DB와 같다
+    assert (current.reminder_state, current.reminder_fired_at) == (ReminderState(state), FIRED)
+    with uow_factory() as uow:
+        found = uow.todos.get("t1", "alice")
+    assert found.status is TodoStatus.DONE
+    assert found.completed_at == NOW
+    assert (found.reminder_state, found.reminder_fired_at) == (ReminderState(state), FIRED)
+
+
+def test_service_complete_keeps_sent_written_in_between(uow_factory):
+    """TodoService.complete(API·대화 적용·승인 실행 모두 이 저장을 지난다)."""
+    from app.adapters.outbound.clock import FixedClock
+    from app.application.todo_service import TodoService
+    from app.domain.models import ReminderState
+
+    _reminded(uow_factory)
+    service = TodoService(FixedClock(NOW), 50)
+    with uow_factory(write=True) as uow:
+        uow.todos.get("t1", "alice")  # 완료 쪽이 먼저 읽음(세션에 SCHEDULED)
+        _job_commits_in_between(uow, "SENT")
+        result = service.complete(uow, "alice", "t1")
+        uow.commit()
+    assert result.todo.reminder_state is ReminderState.SENT
+    with uow_factory() as uow:
+        found = uow.todos.get("t1", "alice")
+    assert (found.status, found.reminder_state) == (TodoStatus.DONE, ReminderState.SENT)
+
+
+def test_staged_apply_keeps_sent_written_in_between(uow_factory):
+    """모아 둔 완료를 적용하는 길(KAN-47 spec 4.5 규칙 2)도 같은 저장을 지난다."""
+    from app.application.harness.staging import OpGroup, UpdateOp, apply_groups
+    from app.domain.models import ReminderState
+
+    _reminded(uow_factory)
+    op = UpdateOp(
+        "t1",
+        "alice",
+        {"status": TodoStatus.DONE, "completed_at": NOW, "reminder_state": ReminderState.CANCELLED},
+    )
+    with uow_factory(write=True) as uow:
+        uow.todos.get("t1", "alice")
+        _job_commits_in_between(uow, "SENT")
+        assert apply_groups(uow.todos, [OpGroup("c1", [op])]) == []
+        uow.commit()
+    with uow_factory() as uow:
+        found = uow.todos.get("t1", "alice")
+    assert (found.status, found.reminder_state) == (TodoStatus.DONE, ReminderState.SENT)
+    assert found.reminder_fired_at == FIRED
+
+
+@pytest.mark.parametrize("change", ["title", "due_date"])
+def test_save_compares_with_what_was_read_not_with_a_new_read(uow_factory, change):
+    """save는 이 UnitOfWork에서 읽은 행과 비교한다(spec 9.2). 알림 칸을 건드리지 않은 저장이
+    그사이 확인 작업이 쓴 SENT를 읽은 때의 SCHEDULED로 되돌리지 않는다(알림이 두 번 가지 않게)."""
+    from datetime import date
+
+    from app.domain.models import ReminderState
+
+    _reminded(uow_factory)
+    with uow_factory(write=True) as uow:
+        current = uow.todos.get("t1", "alice")
+        _job_commits_in_between(uow, "SENT")
+        if change == "title":
+            current.title = "새 제목"
+        else:
+            current.due_date = date(2026, 12, 20)
+        uow.todos.save(current)
+        uow.commit()
+    with uow_factory() as uow:
+        found = uow.todos.get("t1", "alice")
+    assert (found.reminder_state, found.reminder_fired_at) == (ReminderState.SENT, FIRED)
+    assert (found.title, found.due_date) == (
+        ("새 제목", None) if change == "title" else ("보고서", date(2026, 12, 20))
+    )
