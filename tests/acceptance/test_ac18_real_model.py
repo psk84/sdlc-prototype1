@@ -1,4 +1,4 @@
-"""S18 실제 모델로 답 받기 (KAN-46, F14) 인수 테스트 — PR 1a 범위.
+"""S18 실제 모델로 답 받기 (KAN-46, F14) 인수 테스트 — PR 1a 범위(대체 꺼짐).
 
 기대값: 기획서 docs/planning/01-requirements.md S18(`AC18-1`~`AC18-8`),
 정책서 POL-8·17·19·20·46·47·48, spec docs/specs/KAN-46/spec.md 3장(사용량),
@@ -13,8 +13,9 @@
   각본 자리에 시계를 움직이는 함수를 넣는다.
 - 저장된 사용량: `uow.messages.list_all(conv_id)`의 `Message.usage`. 활동 기록: `ActivityRecordRow`.
 
-이 PR 밖(다음 PR): `AC18-5` 대체 켬·답 도중 대체(PR 1b),
-`AC18-1` 실제 모델·`AC18-8` 캐시 적중(사람 로컬), 스트리밍 전송(PR 2, `AC22-x`),
+`AC18-5` 대체 켬·답 도중 대체, 확인 스크립트, live 테스트 건너뛰기는 PR 1b(#39)에서
+`test_ac18_fallback_and_local_check.py`가 덮는다(이 파일의 도우미 `real_app` 등을 같이 씀).
+범위 밖: `AC18-1` 실제 모델·`AC18-8` 캐시 적중(사람 로컬), 스트리밍 전송(PR 2, `AC22-x`),
 `AC18-3` 화면(KAN-48 화면 PR).
 """
 
