@@ -217,3 +217,11 @@ QA가 더한 시나리오(spec 7.4는 "최소 16개", 근거는 spec 4장·W-6�
 ### 8. G4 판정
 
 G4 자동 조건: CI 통과(Dev 커밋 success, QA 커밋은 push 뒤 확인), 열린 결함 0, 열린 spec 질문·하네스 요청 0 → QA 커밋의 CI가 통과하면 **G4 자동 통과**.
+
+## PR 6/6 화면 (PR #33): 승인 영역·알림 표시
+
+KAN-36 쪽 화면(`AC16-10`, 그리고 `AC16-2`·`AC16-3`·`AC16-4`·`AC16-5`·`AC16-9`의 "화면에서" 결정, 알림 표시)은 같은 마지막 화면 PR에서 KAN-42 화면과 함께 확인했다. 자세한 결과는 `docs/qa/KAN-42/qa-report.md`의 "PR 6/6 화면 (PR #33)" 절에 있다.
+
+- 테스트: `tests/ui/test_qa_ac16_approval.py` 11개(`AC16-10` 4, `AC16-2` 2, `AC16-3` 1, `AC16-4` 1, `AC16-5` 2, `AC16-9` 1), 활동 기록의 승인 결과 표시는 `tests/ui/test_qa_ac15_activity.py`.
+- 결과: 모두 통과(CI `ui` 147 passed, QA 커밋 `f9538ea`, https://github.com/psk84/sdlc-prototype1/actions/runs/49222516432). 결함 0, spec 질문 0, 하네스 요청 0.
+- G4 자동 통과(KAN-42 보고서 7절과 같은 판정).

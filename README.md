@@ -43,7 +43,7 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 | 로컬 인계 (2026-12-14) | 이후 작업은 로컬 맥북 Claude Code에서. 한 일·할 일·사람 할 일과 시작 프롬프트는 [docs/HANDOFF.md](docs/HANDOFF.md) 0장·9장. 다음은 스프린트 4 계획(파이프라인 0.8.1 먼저) |
 | 스프린트 4 (2026-12-14, 진행 중) | 목표 A 신뢰 장치 마무리(AI 고지, 활동 기록 보기, 승인 대기열·사용자 없는 턴, 하네스 평가 세트, R-5·R-6·R-14). 계획 [docs/sprints/sprint4-plan.md](docs/sprints/sprint4-plan.md), spec [KAN-36](docs/specs/KAN-36/spec.md)·[KAN-42](docs/specs/KAN-42/spec.md) (G2 승인). Dev: KAN-38 #28, KAN-39 #29 merge, KAN-36 PR 1(승인 대기열 백엔드) #30 merge, 활동 기록 조회 API #31 merge, KAN-37 하네스 평가 세트(시나리오 22개) #32 merge(`9d311f8`). 6번째(마지막) 화면 PR(AI 고지·이용 안내, 활동 기록 보기, 승인 영역·알림 표시, `agent/dev-KAN-42-2`) 진행 중, 사람 G5 |
 
-테스트(2026-12-14 `agent/dev-KAN-42-2` 기준): 단위·API·인수·하네스 평가 796개(평가 23개는 `uv run pytest -q -m eval`로 따로도), 1개는 실제 API 키가 있을 때만(`uv run pytest -q -m "not ui and not perf"`, CI 커버리지 기준 85%), 성능 1개(`-m perf`), 화면 121개(`uv run pytest -q -m ui`, CI에서).
+테스트(2026-12-14 `agent/dev-KAN-42-2` 기준): 단위·API·인수·하네스 평가 796개(평가 23개는 `uv run pytest -q -m eval`로 따로도), 1개는 실제 API 키가 있을 때만(`uv run pytest -q -m "not ui and not perf"`, CI 커버리지 기준 85%), 성능 1개(`-m perf`), 화면 147개(`uv run pytest -q -m ui`, CI에서. QA 인수 화면 테스트 `tests/ui/test_qa_ac14_*`·`test_qa_ac15_*`·`test_qa_ac16_*` 26개 포함).
 
 ## 실행
 
