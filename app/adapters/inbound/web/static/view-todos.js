@@ -94,7 +94,6 @@ function todoEditForm(todo) {
   return form;
 }
 
-
 // ---- 할 일 ----
 // 목록을 다시 그리면 고치기·확인 중인 줄은 보기로 돌아간다 (KAN-13 spec 6.1, AC9-5).
 // 조회 실패 문구는 #todo-notice에 보인다 (KAN-25 R-7).

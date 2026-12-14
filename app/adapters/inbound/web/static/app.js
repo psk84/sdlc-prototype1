@@ -170,7 +170,6 @@ el.composer.addEventListener("submit", (event) => {
 
 el.messageInput.addEventListener("input", renderComposer);
 
-
 // Enter 보내기, Shift+Enter 줄바꿈. 한글 조합 중 Enter는 보내지 않는다.
 el.messageInput.addEventListener("keydown", (event) => {
   if (event.key !== "Enter" || event.shiftKey || isComposing(event)) return;
