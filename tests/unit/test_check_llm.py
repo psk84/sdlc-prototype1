@@ -7,6 +7,9 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -15,7 +18,8 @@ from app.config import Settings
 from tests import llm_wire as w
 from tests.unit.test_anthropic_live import live_settings
 
-SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "check_llm.py"
+REPO = Path(__file__).resolve().parents[2]
+SCRIPT = REPO / "scripts" / "check_llm.py"
 SECRET = "sk-test-secret"
 
 
@@ -156,3 +160,47 @@ def test_live_settings_invalid_dotenv_skips_without_values(no_env, tmp_path):
     settings, reason = live_settings()
     assert settings is None
     assert "1개 칸 오류" in reason and SECRET not in reason
+
+
+def _collect_live_file(tmp_path: Path, *marker: str) -> list[str]:
+    """키·모델이 있는 환경에서 live 파일을 모으기만 한다(실행하지 않으므로 API 호출 없음)."""
+    env = {k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}
+    env.update(ANTHROPIC_API_KEY=SECRET, ASSISTANT_LLM_MODEL=w.TEST_MODEL, PYTHONPATH=str(REPO))
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-c",
+            str(REPO / "pyproject.toml"),
+            "--rootdir",
+            str(REPO),
+            "-p",
+            "no:cacheprovider",
+            "--collect-only",
+            "-q",
+            *marker,
+            str(REPO / "tests" / "unit" / "test_anthropic_live.py"),
+        ],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert proc.returncode in (0, 5), proc.stdout + proc.stderr  # 5: 모은 테스트 없음
+    return [line for line in proc.stdout.splitlines() if "::test_live_" in line]
+
+
+def test_default_run_never_selects_live_tests_even_with_key(tmp_path):
+    # 리뷰 R-3, spec 12장: 키가 있어도 그냥 `uv run pytest`는 유료 live 테스트를 고르지 않는다
+    assert _collect_live_file(tmp_path) == []
+
+
+def test_marker_live_still_selects_live_tests(tmp_path):
+    # spec 11.4: `uv run pytest -m live`로만 돈다
+    selected = _collect_live_file(tmp_path, "-m", "live")
+    assert [line.rsplit("::", 1)[1] for line in selected] == [
+        "test_live_round_trip",
+        "test_live_tool_round_trip",
+    ]

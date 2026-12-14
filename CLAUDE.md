@@ -87,11 +87,11 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 ```bash
 uv sync                                   # 의존성 설치 (Python 3.12+, uv 필요)
 uv run uvicorn app.main:app --reload      # 기본은 가짜 LLM. http://127.0.0.1:8000/docs
-uv run pytest --cov                       # 테스트 (API 키 불필요)
+uv run pytest --cov                       # 테스트 (API 키 불필요, 유료 live·ui·perf는 빠짐)
 uv run ruff check . && uv run ruff format --check .
 ```
 
-실제 LLM으로 실행: `.env.example`을 `.env`로 복사하고 `LLM_PROVIDER=anthropic`, `ASSISTANT_LLM_MODEL`, `ANTHROPIC_API_KEY`를 채운다. 둘 중 하나라도 비면 앱이 빠진 변수 이름만 담은 오류로 시작하지 않는다(KAN-46). 선택: `LLM_EFFORT`(`low`·`medium`·`high`·`xhigh`·`max`, 비우면 모델 기본값), `LLM_REFUSAL_FALLBACK`(`default`만, 비우면 꺼짐. 켜면 거절 때 서버가 대체 모델로 다시 돈다). 기본값은 마감 `LLM_TIMEOUT_SECONDS=60`, 전송 표시 `SEND_LEASE_SECONDS=90`, `LLM_MAX_TOKENS=4096`. 지금 모드는 `curl -s localhost:8000/health` → `{"status":"ok","llm_mode":"practice"}`(실제 모델이면 `real`). 실제 API 호출 테스트는 `uv run pytest -m live -rs`(`.env`나 환경 변수에 키·모델이 둘 다 있을 때만 돌고, 없으면 빠진 이름을 이유로 건너뜀), 확인 스크립트는 `uv run python scripts/check_llm.py [--quiet]`(할 일 추가와 두 번째 요청, 줄마다 결과·`stop_reason`·사용량 네 칸, 둘째 `cache_read`로 캐시 적중, 실패하면 종료 코드 1). 자세한 순서는 `docs/HANDOFF.md` 4-1. `.env`에 키가 있으면 그냥 `uv run pytest`도 live 2개를 부르므로 빼려면 `-m "not ui and not perf and not live"`.
+실제 LLM으로 실행: `.env.example`을 `.env`로 복사하고 `LLM_PROVIDER=anthropic`, `ASSISTANT_LLM_MODEL`, `ANTHROPIC_API_KEY`를 채운다. 둘 중 하나라도 비면 앱이 빠진 변수 이름만 담은 오류로 시작하지 않는다(KAN-46). 선택: `LLM_EFFORT`(`low`·`medium`·`high`·`xhigh`·`max`, 비우면 모델 기본값), `LLM_REFUSAL_FALLBACK`(`default`만, 비우면 꺼짐. 켜면 거절 때 서버가 대체 모델로 다시 돈다). 기본값은 마감 `LLM_TIMEOUT_SECONDS=60`, 전송 표시 `SEND_LEASE_SECONDS=90`, `LLM_MAX_TOKENS=4096`. 지금 모드는 `curl -s localhost:8000/health` → `{"status":"ok","llm_mode":"practice"}`(실제 모델이면 `real`). 실제 API 호출 테스트는 `uv run pytest -m live -rs`(`.env`나 환경 변수에 키·모델이 둘 다 있을 때만 돌고, 없으면 빠진 이름을 이유로 건너뜀), 확인 스크립트는 `uv run python scripts/check_llm.py [--quiet]`(할 일 추가와 두 번째 요청, 줄마다 결과·`stop_reason`·사용량 네 칸, 둘째 `cache_read`로 캐시 적중, 실패하면 종료 코드 1). 자세한 순서는 `docs/HANDOFF.md` 4-1. 기본 `uv run pytest`는 `.env`에 키가 있어도 live를 빼고 돈다(`pyproject.toml` `addopts`에 `not live`, 리뷰 R-3). CI는 `-m "not ui and not perf"`를 그대로 써서 live 2개를 모은 뒤 키가 없어 건너뛴다.
 
 ## 7. 코드 구조 (헥사고날)
 

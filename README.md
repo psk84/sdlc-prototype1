@@ -52,10 +52,10 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 ```bash
 uv sync
 uv run uvicorn app.main:app --reload     # 기본 가짜 LLM, API 문서는 /docs
-uv run pytest --cov                      # API 키 없이 전부 돈다
+uv run pytest --cov                      # API 키 없이 전부 돈다(유료 live, ui, perf는 기본 실행에서 빠짐)
 LLM_PROVIDER=anthropic ASSISTANT_LLM_MODEL=<모델> ANTHROPIC_API_KEY=<키> uv run uvicorn app.main:app
 curl -s localhost:8000/health              # {"status":"ok","llm_mode":"practice"} (실제 모델이면 "real")
-uv run pytest -m live -rs                  # .env나 환경 변수에 키·모델이 있을 때만 실제 API를 부른다(없으면 이유를 적고 건너뜀)
+uv run pytest -m live -rs                  # 실제 API 호출은 이것으로만. .env나 환경 변수에 키·모델이 있을 때만 돈다(없으면 이유를 적고 건너뜀)
 uv run python scripts/check_llm.py         # 로컬 실제 모델 확인: 할 일 추가, 두 번째 요청, 사용량, 캐시 적중 (--quiet면 답 글자 빼고)
 ```
 

@@ -139,7 +139,7 @@
 2. `uv run uvicorn app.main:app` → `curl http://127.0.0.1:8000/health`가 `"llm_mode": "real"`이면 실제 모델이다. 키나 모델이 비었으면 앱이 뜨지 않고 빠진 변수 이름만 찍힌다(값은 안 찍힘).
 3. `uv run pytest -m live -rs`: `tests/unit/test_anthropic_live.py` 2개(`test_live_round_trip` 짧은 답, `test_live_tool_round_trip` 할 일 "우유 사기" 추가). 키·모델이 없으면 빠진 이름을 이유로 적고 건너뛴다. 실제 호출이라 비용이 든다.
 4. `uv run python scripts/check_llm.py` (답 글자를 빼려면 `--quiet`): 메모리 SQLite 앱으로 (1) 할 일 추가 (2) 같은 대화로 두 번째 요청을 보낸다. 줄마다 단계, 결과(성공/에러 코드), `stop_reason`, 사용량 네 칸(`input_tokens`, `output_tokens`, `cache_read`, `cache_write`)을 찍고, 둘째 요청의 `cache_read`가 0보다 크면 "캐시 적중", 0이면 "캐시 안 맞음(SQ-3 참고)". 하나라도 실패하면 종료 코드 1. 키·모델 이름은 찍지 않으므로 `--quiet` 결과 줄은 agent에게 그대로 보여 줘도 된다.
-5. `.env`에 키가 있으면 그냥 `uv run pytest`도 live 2개를 돌린다(비용). 빼려면 `uv run pytest -m "not ui and not perf and not live"`.
+5. 그냥 `uv run pytest`는 `.env`에 키가 있어도 live를 빼고 돈다(`pyproject.toml` `addopts`가 `not ui and not perf and not live`). 실제 호출은 3번의 `-m live`로만 한다.
 6. 스트림 전송 확인(확인 스크립트의 스트림 단계, `test_live_stream_events`)은 KAN-50(PR 2)에서 더한다.
 
 ## 5. 기록 위치 요약
