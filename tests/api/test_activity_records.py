@@ -70,13 +70,15 @@ def test_h15_successful_request_records_each_tool(client, container, fake_llm: F
     assert summary(rows) == [
         (1, "add_todo", "WRITE", "ALLOW", "OK", "APPLIED"),
         (2, "list_todos", "READ", "ALLOW", "OK", "NOT_APPLICABLE"),
-        (3, "delete_todo", "IRREVERSIBLE", "ALLOW", "OK", "APPLIED"),
+        # 삭제는 묻기: 실행하지 않고 승인 요청을 만든다 (KAN-36 spec 3.3)
+        (3, "delete_todo", "IRREVERSIBLE", "ASK", "APPROVAL_PENDING", "NOT_APPLICABLE"),
         (4, "add_todo", "WRITE", "ALLOW", "INVALID_TITLE", "NOT_APPLICABLE"),
     ]
-    added = client.get("/v1/todos", headers=headers()).json()["items"][0]
+    items = client.get("/v1/todos", headers=headers()).json()["items"]
+    (added,) = [t for t in items if t["title"] == "우유 사기"]  # 지울 할 일은 승인 전이라 남음
     assert (rows[0].target_todo_id, rows[0].target_title) == (added["id"], "우유 사기")
     assert (rows[1].target_todo_id, rows[1].target_title) == (None, None)
-    assert (rows[2].target_todo_id, rows[2].target_title) == (gone, "지울 할 일")  # 지우기 전 제목
+    assert (rows[2].target_todo_id, rows[2].target_title) == (gone, "지울 할 일")  # 승인 대상
     assert (rows[3].target_todo_id, rows[3].target_title) == (None, None)
     assert len({r.request_id for r in rows}) == 1
     assert {r.conversation_id for r in rows} == {cid}

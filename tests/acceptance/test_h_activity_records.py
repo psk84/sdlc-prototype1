@@ -143,7 +143,10 @@ def app_client(settings: Settings, fake_llm, clock, monotonic) -> Iterator[tuple
 def test_h15_successful_request_records_risk_decision_target_and_state(
     client, fake_llm, container, clock
 ):
-    """한 요청에 add_todo, list_todos, delete_todo{X} → 기록 3건(도구별 등급·판단·제목·상태)."""
+    """한 요청에 add_todo, list_todos, delete_todo{X} → 기록 3건(도구별 등급·판단·제목·상태).
+
+    KAN-36부터 delete_todo는 묻기(Q-15): 실행하지 않고 승인 요청을 만든다(spec 3.3).
+    """
     x = seed_todo(client, container, clock, "지울 할 일")
     conv_id = create_conversation(client)
 
@@ -157,8 +160,8 @@ def test_h15_successful_request_records_risk_decision_target_and_state(
     )
     resp = send(client, conv_id, "추가하고 목록 보고 지워줘")
     assert resp.status_code == 201, resp.text
-    (new_todo,) = todos(client)
-    assert new_todo["title"] == "새 할 일"
+    new_todo, kept = sorted(todos(client), key=lambda t: t["title"] == "지울 할 일")
+    assert (new_todo["title"], kept["id"]) == ("새 할 일", x["id"])
 
     rows = activity_rows(container)
     assert len(rows) == 3, rows
@@ -189,11 +192,11 @@ def test_h15_successful_request_records_risk_decision_target_and_state(
         dele,
         tool_name="delete_todo",
         risk="IRREVERSIBLE",
-        decision="ALLOW",
-        result_code="OK",
-        state="APPLIED",
+        decision="ASK",
+        result_code="APPROVAL_PENDING",
+        state="NOT_APPLICABLE",
         target_todo_id=x["id"],
-        target_title="지울 할 일",  # 지우기 전 제목 (spec 5.3, DH-5)
+        target_title="지울 할 일",  # 승인 대상 할 일 (KAN-36 spec 4.3)
     )
 
 

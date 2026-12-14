@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Protocol
 
-from app.domain.models import Conversation, Message, Todo, TodoStatus
+from app.domain.models import Approval, Conversation, Message, Role, Todo, TodoStatus
 
 if TYPE_CHECKING:
     from app.application.harness.activity import ActivityRecord
@@ -88,7 +88,11 @@ class MessageRepository(Protocol):
 
     def list_all(self, conversation_id: str) -> Sequence[Message]: ...
 
-    def list_recent(self, conversation_id: str, limit: int) -> Sequence[Message]: ...
+    def list_recent(
+        self, conversation_id: str, limit: int, roles: Sequence[Role] | None = None
+    ) -> Sequence[Message]:
+        """최근 `limit`개를 seq 오름차순으로. `roles`를 주면 그 역할만 (KAN-36 spec 4.4, SQ-1)."""
+        ...
 
     def next_seq(self, conversation_id: str) -> int: ...
 
@@ -131,12 +135,41 @@ class ActivityRepository(Protocol):
         ...
 
 
+class ApprovalRepository(Protocol):
+    """승인 요청 (KAN-36 spec 3.2, POL-42·43)."""
+
+    def add(self, approval: Approval) -> None: ...
+
+    def get(self, approval_id: str, user_id: str) -> Approval | None: ...
+
+    def save(self, approval: Approval) -> None:
+        """상태·범위·결정 시각·결과 코드를 고친다."""
+        ...
+
+    def list_pending(self, user_id: str) -> Sequence[Approval]:
+        """`PENDING`을 created_at 내림차순, 같으면 id 내림차순."""
+        ...
+
+    def expire_due(self, user_id: str, now: datetime) -> int:
+        """`PENDING`이면서 `expires_at <= now`인 요청을 `EXPIRED`로 바꾸고 수를 돌려준다."""
+        ...
+
+    def count_pending(self, user_id: str, now: datetime) -> int:
+        """`expires_at > now`인 `PENDING` 수."""
+        ...
+
+    def granted_tools(self, user_id: str, conversation_id: str) -> frozenset[str]:
+        """그 대화에서 `ALLOWED` + `CONVERSATION`으로 허용된 도구 이름."""
+        ...
+
+
 class UnitOfWork(Protocol):
     conversations: ConversationRepository
     messages: MessageRepository
     todos: TodoRepository
     send_leases: SendLeaseRepository
     activities: ActivityRepository
+    approvals: ApprovalRepository
 
     def __enter__(self) -> UnitOfWork: ...
 

@@ -53,3 +53,19 @@ class SendInProgressError(DomainError):
     code = "SEND_IN_PROGRESS"
     http_status = 409
     default_message = "앞 메시지에 답하는 중이에요. 답이 온 뒤 다시 보내 주세요."
+
+
+class ApprovalNotFoundError(DomainError):
+    """승인 요청이 없거나 다른 사용자의 것 (POL-43, KAN-36 spec 5.4)."""
+
+    code = "APPROVAL_NOT_FOUND"
+    http_status = 404
+    default_message = "승인 요청을 찾을 수 없어요."
+
+
+class ApprovalAlreadyDecidedError(DomainError):
+    """이미 결정했거나 만료된 승인 요청 (POL-43, KAN-36 spec 5.4)."""
+
+    code = "APPROVAL_ALREADY_DECIDED"
+    http_status = 409
+    default_message = "이미 처리했거나 시간이 지난 승인 요청이에요."

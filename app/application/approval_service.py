@@ -1,0 +1,249 @@
+"""승인 대기열 (KAN-36 spec 4.5·5.1, POL-42·43·44).
+
+승인 상태를 바꾸는 코드는 여기뿐이다(`AC16-7`). LLM 문장, 메시지 본문, 도구 결과는 승인 상태를
+바꾸지 않는다. 허용하면 저장된 도구 이름과 입력을 레지스트리로 실행한다. LLM은 부르지 않는다.
+
+결정 흐름은 메시지 전송과 같은 세 단계다.
+1. 잡기(짧은 쓰기 트랜잭션): 요청 확인·만료 처리, 사용자 전송 표시 잡기
+2. 실행(트랜잭션 없음, 허용만): `StagedUnitOfWork`에 모아 둔다
+3. 적용(짧은 쓰기 트랜잭션): 표시 소유·요청 상태 다시 확인, 변경 적용, 기록·알림 저장, 표시 풀기
+2·3에서 실패하면 표시만 풀고 요청은 `PENDING`으로 남긴다(W-4).
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from app.application import notices
+from app.application.harness.activity import (
+    RESULT_OK,
+    RESULT_TARGET_MISSING,
+    TITLE_MAX,
+    ActivityRecord,
+    ActivityState,
+)
+from app.application.harness.approvals import is_expired
+from app.application.harness.loop import ToolContext, TurnOrigin
+from app.application.harness.registry import Decision, RegistryExecutor, ToolResult
+from app.application.harness.staging import OpGroup, StagedUnitOfWork, apply_groups
+from app.application.ids import new_id
+from app.application.ports import Clock, UnitOfWork, UnitOfWorkFactory
+from app.application.time_utils import kst_today
+from app.domain.errors import (
+    ApprovalAlreadyDecidedError,
+    ApprovalNotFoundError,
+    InvalidRequestError,
+    LlmUnavailableError,
+    SendInProgressError,
+)
+from app.domain.models import Approval, ApprovalScope, ApprovalStatus, Message, Role
+
+logger = logging.getLogger("app.approval")
+
+CHOICES = ("ONCE", "CONVERSATION", "DENY")
+_NOT_FOUND = "TODO_NOT_FOUND"
+
+
+@dataclass
+class DecisionResult:
+    approval: Approval
+    notice_message: Message
+
+
+@dataclass
+class _Held:
+    approval: Approval
+    lease_id: str
+
+
+class ApprovalService:
+    def __init__(
+        self,
+        uow_factory: UnitOfWorkFactory,
+        tools: RegistryExecutor,
+        clock: Clock,
+        lease_seconds: float = 60.0,
+    ) -> None:
+        self._uow = uow_factory
+        self._tools = tools
+        self._clock = clock
+        self._lease = timedelta(seconds=lease_seconds)
+
+    # ---- 목록 (spec 5.1) ----
+
+    def list_pending(self, user_id: str) -> Sequence[Approval]:
+        """시간이 지난 요청을 먼저 `EXPIRED`로 바꾸고(W-3) 결정 전 요청을 최근 순으로."""
+        with self._uow(write=True) as uow:
+            uow.approvals.expire_due(user_id, self._clock.now())
+            items = uow.approvals.list_pending(user_id)
+            uow.commit()
+        return items
+
+    # ---- 결정 (spec 4.5) ----
+
+    def decide(self, user_id: str, approval_id: str, choice: object) -> DecisionResult:
+        if not isinstance(choice, str) or choice not in CHOICES:
+            raise InvalidRequestError("choice는 ONCE, CONVERSATION, DENY 중 하나여야 해요.")
+        held = self._hold(user_id, approval_id)
+        try:
+            if choice == "DENY":
+                result = self._apply_deny(held)
+            else:
+                result = self._apply_allow(held, ApprovalScope(choice))
+        except Exception:
+            self._release(user_id, held.lease_id)
+            raise
+        logger.info(
+            "approval decided approval=%s choice=%s result=%s",
+            result.approval.id,
+            choice,
+            result.approval.result_code or result.approval.status.value,
+        )
+        return result
+
+    def _hold(self, user_id: str, approval_id: str) -> _Held:
+        """1단계: 요청 확인과 전송 표시 잡기. 만료면 `EXPIRED`로 바꾸고 409."""
+        expired = False
+        lease_id = ""
+        with self._uow(write=True) as uow:
+            approval = uow.approvals.get(approval_id, user_id)
+            if approval is None:
+                raise ApprovalNotFoundError()
+            if approval.status is not ApprovalStatus.PENDING:
+                raise ApprovalAlreadyDecidedError()
+            now = self._clock.now()
+            if is_expired(approval, now):
+                approval.status = ApprovalStatus.EXPIRED
+                uow.approvals.save(approval)
+                expired = True
+            else:
+                lease_id = new_id()
+                if not uow.send_leases.acquire(user_id, lease_id, now, now + self._lease):
+                    raise SendInProgressError()
+            uow.commit()
+        if expired:
+            raise ApprovalAlreadyDecidedError()
+        return _Held(approval, lease_id)
+
+    def _apply_deny(self, held: _Held) -> DecisionResult:
+        approval = held.approval
+        with self._uow(write=True) as uow:
+            now = self._check_still_held(uow, held)
+            approval.status = ApprovalStatus.DENIED
+            approval.decided_at = now
+            uow.approvals.save(approval)
+            notice = self._save_notice(
+                uow, approval, notices.denied(approval.tool_name, approval.target_title), now
+            )
+            uow.send_leases.release(approval.user_id, held.lease_id)
+            uow.commit()
+        return DecisionResult(approval, notice)
+
+    def _apply_allow(self, held: _Held, scope: ApprovalScope) -> DecisionResult:
+        approval = held.approval
+        # 2단계: 판단 없이 실행(사람이 판단했다). 변경은 모아 두기만 한다.
+        started = self._clock.now()
+        staged = StagedUnitOfWork(self._uow)
+        ctx = ToolContext(
+            approval.user_id,
+            approval.conversation_id,
+            staged,  # type: ignore[arg-type]
+            kst_today(started),
+            origin=TurnOrigin.USER,
+        )
+        result, group, _target = self._tools.execute_approved(
+            approval.tool_name, approval.tool_input, ctx
+        )
+        # 3단계
+        with self._uow(write=True) as uow:
+            now = self._check_still_held(uow, held)
+            skipped = apply_groups(uow.todos, staged.groups)
+            code = _result_code(result, group, skipped)
+            approval.status = ApprovalStatus.ALLOWED
+            approval.scope = scope
+            approval.decided_at = now
+            approval.result_code = code
+            uow.approvals.save(approval)
+            uow.activities.add_many([self._approved_record(approval, code, started, now)])
+            text = notices.allowed(approval.tool_name, approval.target_title, code)
+            notice = self._save_notice(uow, approval, text, now)
+            uow.send_leases.release(approval.user_id, held.lease_id)
+            uow.commit()
+        return DecisionResult(approval, notice)
+
+    def _check_still_held(self, uow: UnitOfWork, held: _Held) -> datetime:
+        """3단계 처음: 표시가 아직 이 결정의 것이고(R-6 규칙) 요청이 아직 PENDING인가."""
+        now = self._clock.now()
+        if not uow.send_leases.holds(held.approval.user_id, held.lease_id, now):
+            logger.warning("apply aborted reason=lease_lost")
+            raise LlmUnavailableError()
+        current = uow.approvals.get(held.approval.id, held.approval.user_id)
+        if current is None or current.status is not ApprovalStatus.PENDING:
+            raise ApprovalAlreadyDecidedError()
+        return now
+
+    def _approved_record(
+        self, approval: Approval, code: str, started: datetime, now: datetime
+    ) -> ActivityRecord:
+        definition = self._tools.registry.get(approval.tool_name)
+        if code == RESULT_OK:
+            state = ActivityState.APPLIED
+        elif code == RESULT_TARGET_MISSING:
+            state = ActivityState.TARGET_MISSING
+        else:
+            state = ActivityState.NOT_APPLICABLE
+        return ActivityRecord(
+            id=new_id(),
+            user_id=approval.user_id,
+            conversation_id=approval.conversation_id,
+            request_id=approval.id,
+            seq=1,
+            tool_name=approval.tool_name,
+            risk=definition.risk.value if definition is not None else None,
+            decision=Decision.APPROVED.value,
+            attempted_at=started,
+            result_code=code,
+            state=state,
+            target_todo_id=approval.target_todo_id,
+            target_title=approval.target_title[:TITLE_MAX] if approval.target_title else None,
+            finalized_at=now,
+        )
+
+    def _save_notice(
+        self, uow: UnitOfWork, approval: Approval, text: str, now: datetime
+    ) -> Message:
+        message = Message(
+            id=new_id(),
+            conversation_id=approval.conversation_id,
+            user_id=approval.user_id,
+            role=Role.NOTICE,
+            content=text,
+            seq=uow.messages.next_seq(approval.conversation_id),
+            created_at=now,
+        )
+        uow.messages.add(message)
+        uow.conversations.touch(approval.conversation_id, now)
+        return message
+
+    def _release(self, user_id: str, lease_id: str) -> None:
+        """실패한 결정의 표시만 푼다. 실패하면 만료에 맡긴다 (R-5와 같은 방식)."""
+        try:
+            with self._uow(write=True) as uow:
+                uow.send_leases.release(user_id, lease_id)
+                uow.commit()
+        except Exception:
+            logger.warning("send lease release failed")
+
+
+def _result_code(result: ToolResult, group: OpGroup | None, skipped: list[OpGroup]) -> str:
+    error = result.get("error")
+    if error == _NOT_FOUND:
+        return RESULT_TARGET_MISSING
+    if error:
+        return str(error)[:32]
+    if group is not None and any(g is group for g in skipped):
+        return RESULT_TARGET_MISSING
+    return RESULT_OK

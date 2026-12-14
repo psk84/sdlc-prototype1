@@ -112,3 +112,33 @@ class ActivityRecordRow(Base):
     finalized_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
 
     __table_args__ = (Index("ix_activity_user_attempted", "user_id", "attempted_at"),)
+
+
+class ApprovalRequestRow(Base):
+    """승인 요청 (KAN-36 spec 3.2, POL-42·43, 0005_approval_requests).
+
+    대화 FK는 없다(활동 기록과 같은 이유, KAN-23 W-7). `tool_input`은 JSON 문자열이다.
+    """
+
+    __tablename__ = "approval_requests"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    conversation_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    activity_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    tool_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    tool_input: Mapped[str] = mapped_column(Text, nullable=False)
+    target_todo_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    target_title: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    status: Mapped[str] = mapped_column(String(8), nullable=False)
+    scope: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+    decided_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    result_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
+
+    __table_args__ = (
+        Index("ix_approvals_user_status_created", "user_id", "status", "created_at"),
+        Index("ix_approvals_user_conv_tool", "user_id", "conversation_id", "tool_name"),
+        Index("ux_approvals_activity", "activity_id", unique=True),
+    )

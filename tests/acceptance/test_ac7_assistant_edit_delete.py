@@ -1,5 +1,8 @@
 """S7 대화로 할 일 고치고 지우기 (KAN-18): AC7-1 ~ AC7-4.
 
+AC7-3은 KAN-36 G2에서 "삭제 도구 호출 → 승인 요청이 생기고, 승인하면 사라짐(S16)"으로 바뀌었다
+(Q-15, KAN-36 spec 12장).
+
 AC7-5(시스템 프롬프트 규칙)는 spec 8장 매핑대로 unit 테스트
 `tests/unit/test_time_and_prompt.py::test_system_prompt_has_delete_rules`가 맡는다.
 
@@ -156,14 +159,14 @@ def test_ac7_2_update_todo_tool_invalid_title_and_due_date(client, fake_llm):
     assert (stored["title"], stored["due_date"]) == ("견적서 보내기", TOMORROW)
 
 
-def test_ac7_3_delete_todo_tool_removes_todo_and_returns_its_title(client, fake_llm):
+def test_ac7_3_delete_todo_tool_asks_approval_then_removes_todo(client, fake_llm):
     # Given 내 할 일 "견적서 보내기"(와 남아야 할 다른 할 일)
     conv_id = create_conversation(client)
     todo = add_todo_via_chat(client, fake_llm, conv_id, "견적서 보내기", due_date=TOMORROW)
     keep = add_todo_via_chat(client, fake_llm, conv_id, "우유 사기")
 
     # When "견적서 할 일 지워줘"에 LLM이 삭제 도구를 호출하면
-    reply = "견적서 보내기를 지웠어요."
+    reply = "견적서 보내기를 지우려면 승인 영역에서 결정해 주세요."
     resp, result = chat_with_tool(
         client,
         fake_llm,
@@ -173,19 +176,31 @@ def test_ac7_3_delete_todo_tool_removes_todo_and_returns_its_title(client, fake_
         content="견적서 할 일 지워줘",
     )
 
-    # Then 도구 결과 deleted에 지운 할 일(원래 제목)이 담긴다
-    assert "error" not in result, result
-    assert result["deleted"]["id"] == todo["id"]
-    assert result["deleted"]["title"] == "견적서 보내기"
+    # Then 지우지 않고 승인 요청이 생긴다. 도구 결과에 대상 제목이 담긴다
+    assert "error" not in result and "deleted" not in result, result
+    assert result["approval_required"] is True
+    assert result["title"] == "견적서 보내기"
+    assert {t["id"] for t in todos(client)} == {todo["id"], keep["id"]}
+    pending = client.get("/v1/approvals", headers={"X-User-Id": "alice"}).json()["items"]
+    assert [(a["id"], a["target_title"]) for a in pending] == [
+        (result["approval_id"], "견적서 보내기")
+    ]
+    assert resp.json()["assistant_message"]["content"] == reply
+    assert history(client, conv_id)[-1]["content"] == reply
 
-    # 그 할 일이 목록에서 사라진다 (모든 상태에서, POL-26)
+    # When 승인하면, Then 그 할 일이 목록에서 사라진다 (모든 상태에서, POL-26)
+    decided = client.post(
+        f"/v1/approvals/{result['approval_id']}/decision",
+        json={"choice": "ONCE"},
+        headers={"X-User-Id": "alice"},
+    )
+    assert decided.status_code == 200, decided.text
     assert [t["id"] for t in todos(client)] == [keep["id"]]
     assert todos(client, status="DONE") == []
-
-    # 비서 답변에 지운 할 일의 제목이 담기고 저장된다
-    content = resp.json()["assistant_message"]["content"]
-    assert content == reply and "견적서 보내기" in content
-    assert history(client, conv_id)[-1]["content"] == reply
+    # 대화에 지운 할 일의 제목이 담긴 알림이 남는다 (POL-44)
+    notice = decided.json()["notice_message"]
+    assert notice["role"] == "notice" and "견적서 보내기" in notice["content"]
+    assert history(client, conv_id)[-1]["content"] == notice["content"]
 
 
 def test_ac7_4_tools_on_other_users_todo_are_not_found_and_unchanged(client, fake_llm):
@@ -233,10 +248,9 @@ def test_ac7_4_tools_on_deleted_todo_are_not_found(client, fake_llm):
     conv_id = create_conversation(client)
     gone = add_todo_via_chat(client, fake_llm, conv_id, "지울 할 일")
     keep = add_todo_via_chat(client, fake_llm, conv_id, "남을 할 일")
-    _, first = chat_with_tool(
-        client, fake_llm, conv_id, tool_call("delete_todo", todo_id=gone["id"])
-    )
-    assert "deleted" in first, first
+    # 삭제 도구는 승인이 필요해서(KAN-36) 화면 삭제 API로 지운다
+    removed = client.delete(f"/v1/todos/{gone['id']}", headers={"X-User-Id": "alice"})
+    assert removed.status_code == 204
 
     # When 수정·삭제 도구를 다시 호출하면, Then TODO_NOT_FOUND
     reply = "그 할 일을 찾을 수 없어요."

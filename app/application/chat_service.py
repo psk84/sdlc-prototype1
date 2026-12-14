@@ -9,6 +9,9 @@
 (표시 풀기가 활동 기록 저장 실패에 묶이지 않게, KAN-36 spec 6.1 R-5).
 ③은 처음에 전송 표시가 아직 이 요청의 것인지 확인하고, 아니면 아무것도 저장하지 않는다
 (spec 6.2 R-6).
+
+"묻기" 판단(KAN-36 spec 4.4)은 루프에서 승인 요청 초안만 만들고, ③에서 `PENDING`으로 저장한다.
+실패하면 초안은 저장되지 않는다.
 """
 
 from __future__ import annotations
@@ -21,7 +24,8 @@ from datetime import date, datetime, timedelta
 
 from app.application import system_prompt
 from app.application.harness.activity import ActivityLog, ActivityRecord
-from app.application.harness.loop import MAX_TOOL_ROUNDS, HarnessLoop, ToolContext
+from app.application.harness.approvals import DEFAULT_TTL_HOURS, ApprovalDraft
+from app.application.harness.loop import MAX_TOOL_ROUNDS, HarnessLoop, ToolContext, TurnOrigin
 from app.application.harness.registry import RegistryExecutor
 from app.application.harness.staging import OpGroup, StagedUnitOfWork, apply_groups
 from app.application.ids import new_id
@@ -45,7 +49,9 @@ from app.domain.models import MESSAGE_MAX, Message, Role
 
 CONTEXT_HISTORY = 19  # 이전 메시지 19개 + 새 메시지 1개 = 20개 (spec 6.1)
 APPLY_ATTEMPTS = 2  # seq 충돌이면 적용을 한 번만 다시 한다 (KAN-23 spec 4.4, W-3)
-__all__ = ["MAX_TOOL_ROUNDS", "ChatResult", "ChatService"]
+# LLM 맥락에 넣는 역할. 알림(notice)은 넣지 않는다 (KAN-36 SQ-1)
+CONTEXT_ROLES = (Role.USER, Role.ASSISTANT)
+__all__ = ["MAX_TOOL_ROUNDS", "ChatResult", "ChatService", "TurnOrigin"]
 
 logger = logging.getLogger("app.chat")
 
@@ -66,6 +72,8 @@ class _Prepared:
     today: date
     lease_id: str
     messages: list[LlmMessage]
+    grants: frozenset[str] = frozenset()
+    pending_count: int = 0
 
 
 class ChatService:
@@ -79,15 +87,25 @@ class ChatService:
         timeout_s: float,
         monotonic: Callable[[], float] = time.monotonic,
         lease_seconds: float = 60.0,
+        approval_ttl: timedelta = timedelta(hours=DEFAULT_TTL_HOURS),
     ) -> None:
         self._uow = uow_factory
         self._clock = clock
         self._daily_limit = daily_limit
         self._lease = timedelta(seconds=lease_seconds)
+        self._approval_ttl = approval_ttl
         self._recorder = tools.recorder
         self._loop = HarnessLoop(llm, tools, timeout_s, MAX_TOOL_ROUNDS, monotonic)
 
-    def send(self, user_id: str, conversation_id: str, content: str) -> ChatResult:
+    def send(
+        self,
+        user_id: str,
+        conversation_id: str,
+        content: str,
+        *,
+        origin: TurnOrigin = TurnOrigin.USER,
+    ) -> ChatResult:
+        """HTTP 라우터는 origin을 넘기지 않는다. 사용자 없는 턴은 테스트·평가 세트만 (spec 4.6)."""
         text = content.strip() if isinstance(content, str) else ""
         if not text:
             raise InvalidRequestError("메시지 내용이 비어 있어요.")
@@ -98,10 +116,19 @@ class ChatService:
         log = ActivityLog(request_id=prep.lease_id)
         try:
             staged = StagedUnitOfWork(self._uow)
-            ctx = ToolContext(user_id, conversation_id, staged, prep.today, log)
+            ctx = ToolContext(
+                user_id,
+                conversation_id,
+                staged,  # type: ignore[arg-type]
+                prep.today,
+                log,
+                origin=origin,
+                grants=prep.grants,
+                pending_count=prep.pending_count,
+            )
             outcome = self._loop.run(system_prompt.build(prep.today), prep.messages, ctx)
             user_message, assistant_message = self._apply_with_retry(
-                prep, outcome.reply, staged.groups, log.records
+                prep, outcome.reply, staged.groups, log.records, ctx.approvals
             )
         except Exception:
             self._release_after_failure(prep, log.records)
@@ -119,11 +146,23 @@ class ChatService:
             lease_id = new_id()
             if not uow.send_leases.acquire(user_id, lease_id, now, now + self._lease):
                 raise SendInProgressError()
-            history = uow.messages.list_recent(conversation_id, CONTEXT_HISTORY)
+            history = uow.messages.list_recent(conversation_id, CONTEXT_HISTORY, CONTEXT_ROLES)
+            grants = uow.approvals.granted_tools(user_id, conversation_id)
+            pending_count = uow.approvals.count_pending(user_id, now)
             uow.commit()  # LLM을 부르기 전에 닫는다
         messages = [LlmMessage(role=m.role.value, content=m.content) for m in history]
         messages.append(LlmMessage(role="user", content=text))
-        return _Prepared(user_id, conversation_id, text, now, kst_today(now), lease_id, messages)
+        return _Prepared(
+            user_id,
+            conversation_id,
+            text,
+            now,
+            kst_today(now),
+            lease_id,
+            messages,
+            grants,
+            pending_count,
+        )
 
     def _check_daily_limit(self, uow: UnitOfWork, user_id: str, now: datetime) -> None:
         start, end = kst_day_bounds_utc(now)
@@ -133,11 +172,16 @@ class ChatService:
     # ---- ③ 적용 ----
 
     def _apply_with_retry(
-        self, prep: _Prepared, reply: str, groups: list[OpGroup], records: list[ActivityRecord]
+        self,
+        prep: _Prepared,
+        reply: str,
+        groups: list[OpGroup],
+        records: list[ActivityRecord],
+        drafts: list[ApprovalDraft],
     ) -> tuple[Message, Message]:
         for attempt in range(1, APPLY_ATTEMPTS + 1):
             try:
-                return self._apply(prep, reply, groups, records)
+                return self._apply(prep, reply, groups, records, drafts)
             except SeqConflictError:
                 if attempt == APPLY_ATTEMPTS:
                     raise
@@ -150,6 +194,7 @@ class ChatService:
         reply: str,
         groups: list[OpGroup],
         records: list[ActivityRecord],
+        drafts: list[ApprovalDraft],
     ) -> tuple[Message, Message]:
         with self._uow(write=True) as uow:
             saved_at = self._clock.now()
@@ -185,6 +230,12 @@ class ChatService:
             uow.conversations.touch(prep.conversation_id, saved_at)
             self._recorder.finalize(records, skipped, saved_at)
             self._recorder.save(uow, prep.user_id, records, saved_at)
+            for draft in drafts:  # 활동 기록(activity_id) 다음에 저장한다 (KAN-36 spec 4.4)
+                uow.approvals.add(
+                    draft.to_approval(
+                        prep.user_id, prep.conversation_id, saved_at, self._approval_ttl
+                    )
+                )
             uow.send_leases.release(prep.user_id, prep.lease_id)
             uow.commit()
         return user_message, assistant_message

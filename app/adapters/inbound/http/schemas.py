@@ -6,8 +6,9 @@ from datetime import UTC, date, datetime
 
 from pydantic import BaseModel, ConfigDict, field_serializer
 
+from app.application.approval_service import DecisionResult
 from app.application.briefing_service import Briefing, BriefingGroup, Upcoming
-from app.domain.models import Conversation, Message, Repeat, Todo
+from app.domain.models import Approval, Conversation, Message, Repeat, Role, Todo
 
 
 def _iso_utc(value: datetime) -> str:
@@ -55,9 +56,10 @@ class ConversationPageOut(BaseModel):
 
 class MessageOut(_Out):
     id: str
-    role: str
+    role: str  # user, assistant, notice (KAN-36 spec 5.3)
     content: str
     created_at: datetime
+    ai_generated: bool  # 비서(LLM)가 쓴 메시지만 true (POL-46, KAN-42 spec 4.1)
 
     @field_serializer("created_at")
     def _ser(self, v: datetime) -> str:
@@ -65,7 +67,13 @@ class MessageOut(_Out):
 
     @classmethod
     def of(cls, m: Message) -> MessageOut:
-        return cls(id=m.id, role=m.role.value, content=m.content, created_at=m.created_at)
+        return cls(
+            id=m.id,
+            role=m.role.value,
+            content=m.content,
+            created_at=m.created_at,
+            ai_generated=m.role is Role.ASSISTANT,
+        )
 
 
 class MessageListOut(BaseModel):
@@ -75,6 +83,74 @@ class MessageListOut(BaseModel):
 class SendMessageOut(BaseModel):
     user_message: MessageOut
     assistant_message: MessageOut
+
+
+class ApprovalOut(BaseModel):
+    """승인 요청 (KAN-36 spec 5.1). 도구 입력은 넣지 않는다 (W-7)."""
+
+    id: str
+    conversation_id: str
+    tool_name: str
+    target_title: str | None
+    status: str
+    created_at: datetime
+    expires_at: datetime
+
+    @field_serializer("created_at", "expires_at")
+    def _ser(self, v: datetime) -> str:
+        return _iso_utc(v)
+
+    @classmethod
+    def of(cls, a: Approval) -> ApprovalOut:
+        return cls(
+            id=a.id,
+            conversation_id=a.conversation_id,
+            tool_name=a.tool_name,
+            target_title=a.target_title,
+            status=a.status.value,
+            created_at=a.created_at,
+            expires_at=a.expires_at,
+        )
+
+
+class ApprovalListOut(BaseModel):
+    items: list[ApprovalOut]
+
+
+class DecidedApprovalOut(ApprovalOut):
+    scope: str | None
+    decided_at: datetime | None
+    result_code: str | None
+
+    @field_serializer("decided_at")
+    def _ser_decided(self, v: datetime | None) -> str | None:
+        return None if v is None else _iso_utc(v)
+
+    @classmethod
+    def of(cls, a: Approval) -> DecidedApprovalOut:
+        return cls(
+            **ApprovalOut.of(a).model_dump(),
+            scope=a.scope.value if a.scope else None,
+            decided_at=a.decided_at,
+            result_code=a.result_code,
+        )
+
+
+class DecisionIn(BaseModel):
+    # 값 검사는 서비스가 한다(없음·다른 값 모두 INVALID_REQUEST). 모르는 필드는 무시한다.
+    choice: str | None = None
+
+
+class DecisionOut(BaseModel):
+    approval: DecidedApprovalOut
+    notice_message: MessageOut
+
+    @classmethod
+    def of(cls, r: DecisionResult) -> DecisionOut:
+        return cls(
+            approval=DecidedApprovalOut.of(r.approval),
+            notice_message=MessageOut.of(r.notice_message),
+        )
 
 
 class RepeatOut(BaseModel):

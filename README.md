@@ -41,9 +41,9 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 | 스프린트 2 (사이클 2) | 완료(2026-12-13 종료). KAN-11 경로 수준 오류 코드, KAN-13 할 일 수정·삭제(API·도구 #9, 화면 #10), KAN-16 벤치마킹(피클·Muse, 하네스 분석). 회고 결정으로 파이프라인 0.7.0 |
 | 스프린트 3 (사이클 3) | 작업·회고 완료(2026-12-13), Jira 스프린트 종료(2026-12-14). 기획 KAN-17(에픽 KAN-28, 스토리 KAN-29부터 KAN-32까지)과 하네스 설계 KAN-22, 개발 PR 9개 merge: KAN-23 하네스 1차(도구 레지스트리·위험 등급, 정책 판단, 활동 기록, 루프 구조), KAN-24 p95, KAN-25 화면 다듬기, KAN-28 오늘 브리핑·다가오는 일·반복 할 일, KAN-33 Allure 리포트. 회고 KAN-26(HTML 브리핑 `docs/briefs/sprint3-retro.html`), 회고 결정으로 파이프라인 0.8.0. 종료 전 심화 벤치마킹 `docs/planning/03-benchmark-deep.md` |
 | 로컬 인계 (2026-12-14) | 이후 작업은 로컬 맥북 Claude Code에서. 한 일·할 일·사람 할 일과 시작 프롬프트는 [docs/HANDOFF.md](docs/HANDOFF.md) 0장·9장. 다음은 스프린트 4 계획(파이프라인 0.8.1 먼저) |
-| 스프린트 4 (2026-12-14, 진행 중) | 목표 A 신뢰 장치 마무리(AI 고지, 활동 기록 보기, 승인 대기열·사용자 없는 턴, 하네스 평가 세트, R-5·R-6·R-14). 계획 [docs/sprints/sprint4-plan.md](docs/sprints/sprint4-plan.md), spec [KAN-36](docs/specs/KAN-36/spec.md)·[KAN-42](docs/specs/KAN-42/spec.md) (G2 승인) |
+| 스프린트 4 (2026-12-14, 진행 중) | 목표 A 신뢰 장치 마무리(AI 고지, 활동 기록 보기, 승인 대기열·사용자 없는 턴, 하네스 평가 세트, R-5·R-6·R-14). 계획 [docs/sprints/sprint4-plan.md](docs/sprints/sprint4-plan.md), spec [KAN-36](docs/specs/KAN-36/spec.md)·[KAN-42](docs/specs/KAN-42/spec.md) (G2 승인). Dev: KAN-38 #28, KAN-39 #29 merge, KAN-36 PR 1(승인 대기열 백엔드) 진행 중 |
 
-테스트(2026-12-14 main 기준): 단위·API·인수 625개, 1개는 실제 API 키가 있을 때만(`uv run pytest -q -m "not ui and not perf"`, CI 커버리지 기준 85%), 성능 1개(`-m perf`), 화면 84개(`uv run pytest -q -m ui`).
+테스트(2026-12-14 `agent/dev-KAN-36-1` 기준): 단위·API·인수 676개, 1개는 실제 API 키가 있을 때만(`uv run pytest -q -m "not ui and not perf"`, CI 커버리지 기준 85%), 성능 1개(`-m perf`), 화면 85개(`uv run pytest -q -m ui`, CI에서).
 
 ## 실행
 

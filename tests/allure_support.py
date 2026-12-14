@@ -19,7 +19,8 @@ LAYERS: dict[str, tuple[str, str]] = {
     "perf": ("성능", "perf"),
 }
 
-# 2.2 id → Jira 키. AC1~AC13은 기획서 "스토리 매핑" 표(S1~S13).
+# 2.2 id → Jira 키. AC1~AC17은 기획서 "스토리 매핑" 표(S1~S17). AC14~AC17은 규칙 ②보다 먼저
+# 이 표에서 찾는다 (스프린트 4, I-25).
 # 기획서에 스토리가 더해지면 이 표에 한 줄을 더한다 (spec SQ-6).
 JIRA_KEYS: dict[str, str] = {
     "AC1": "KAN-5",
@@ -35,6 +36,10 @@ JIRA_KEYS: dict[str, str] = {
     "AC11": "KAN-30",
     "AC12": "KAN-31",
     "AC13": "KAN-32",
+    "AC14": "KAN-43",
+    "AC15": "KAN-44",
+    "AC16": "KAN-36",
+    "AC17": "KAN-36",
     "H": "KAN-23",
 }
 # story 단위 예외: 기획서 매핑 표 "KAN-5 (AC1-5: KAN-11)"

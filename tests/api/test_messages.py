@@ -22,7 +22,8 @@ def test_send_and_read_history(client, fake_llm):
 
     hist = client.get(f"/v1/conversations/{cid}/messages", headers=headers()).json()["items"]
     assert [m["role"] for m in hist] == ["user", "assistant"]
-    assert set(hist[0]) == {"id", "role", "content", "created_at"}
+    assert set(hist[0]) == {"id", "role", "content", "created_at", "ai_generated"}
+    assert [m["ai_generated"] for m in hist] == [m["role"] == "assistant" for m in hist]
 
 
 def test_history_has_no_system_prompt(client, fake_llm):

@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
+from enum import StrEnum
 from typing import TYPE_CHECKING, Protocol
 
 from app.application.ports import LlmMessage, LlmPort, ToolCall, ToolSpec, UnitOfWork
@@ -17,8 +18,16 @@ from app.domain.errors import LlmUnavailableError
 
 if TYPE_CHECKING:
     from app.application.harness.activity import ActivityLog
+    from app.application.harness.approvals import ApprovalDraft
 
 MAX_TOOL_ROUNDS = 5
+
+
+class TurnOrigin(StrEnum):
+    """누가 이 턴을 시작했나 (KAN-36 spec 4.1, POL-45). HTTP 전송은 항상 USER."""
+
+    USER = "USER"
+    UNATTENDED = "UNATTENDED"
 
 
 @dataclass
@@ -29,6 +38,11 @@ class ToolContext:
     today: date
     # 요청 하나의 활동 기록 (KAN-23 spec 5.3). 없으면 기록하지 않는다(도구 단위 테스트).
     activity: ActivityLog | None = None
+    origin: TurnOrigin = TurnOrigin.USER
+    tainted: bool = False  # 이 요청에서 외부 자료 결과를 읽었나 (POL-45)
+    grants: frozenset[str] = frozenset()  # 이 대화에서 "이 대화 동안 허용"된 도구 이름
+    pending_count: int = 0  # 준비 때 센 결정 전(만료 안 된) 승인 요청 수
+    approvals: list[ApprovalDraft] = field(default_factory=list)  # 이 요청의 승인 요청 초안
 
 
 @dataclass

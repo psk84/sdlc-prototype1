@@ -216,6 +216,10 @@ class TodoService:
         uow.todos.delete(todo.id, user_id)
         return todo
 
+    def get(self, uow: UnitOfWork, user_id: str, todo_id: object) -> Todo:
+        """할 일 하나를 읽는다. 없거나 id가 문자열이 아니면 TodoNotFoundError (KAN-36 preview)."""
+        return self._find(uow, user_id, todo_id)
+
     def _find(self, uow: UnitOfWork, user_id: str, todo_id: object) -> Todo:
         if not isinstance(todo_id, str):
             raise TodoNotFoundError()

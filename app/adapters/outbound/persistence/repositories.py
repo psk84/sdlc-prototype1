@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
@@ -13,6 +14,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.adapters.outbound.persistence.orm import (
     ActivityRecordRow,
+    ApprovalRequestRow,
     ConversationRow,
     MessageRow,
     SendLeaseRow,
@@ -20,7 +22,16 @@ from app.adapters.outbound.persistence.orm import (
 )
 from app.application.harness.activity import ActivityRecord
 from app.application.ports import SeqConflictError
-from app.domain.models import Conversation, Message, Role, Todo, TodoStatus
+from app.domain.models import (
+    Approval,
+    ApprovalScope,
+    ApprovalStatus,
+    Conversation,
+    Message,
+    Role,
+    Todo,
+    TodoStatus,
+)
 from app.domain.repeat import from_storage, to_storage
 
 WRITE_OPTION = "sqlite_write"  # 이 실행 옵션이 있으면 SQLite에서 BEGIN IMMEDIATE
@@ -176,15 +187,13 @@ class SqlMessageRepository:
         )
         return [_to_message(r) for r in rows]
 
-    def list_recent(self, conversation_id: str, limit: int) -> Sequence[Message]:
-        rows = list(
-            self._s.scalars(
-                select(MessageRow)
-                .where(MessageRow.conversation_id == conversation_id)
-                .order_by(MessageRow.seq.desc())
-                .limit(limit)
-            )
-        )
+    def list_recent(
+        self, conversation_id: str, limit: int, roles: Sequence[Role] | None = None
+    ) -> Sequence[Message]:
+        query = select(MessageRow).where(MessageRow.conversation_id == conversation_id)
+        if roles is not None:
+            query = query.where(MessageRow.role.in_([r.value for r in roles]))
+        rows = list(self._s.scalars(query.order_by(MessageRow.seq.desc()).limit(limit)))
         rows.reverse()
         return [_to_message(r) for r in rows]
 
@@ -352,6 +361,120 @@ class SqlActivityRepository:
         return int(result.rowcount or 0)
 
 
+def _to_approval(row: ApprovalRequestRow) -> Approval:
+    return Approval(
+        id=row.id,
+        user_id=row.user_id,
+        conversation_id=row.conversation_id,
+        activity_id=row.activity_id,
+        tool_name=row.tool_name,
+        tool_input=json.loads(row.tool_input),
+        target_todo_id=row.target_todo_id,
+        target_title=row.target_title,
+        status=ApprovalStatus(row.status),
+        scope=ApprovalScope(row.scope) if row.scope else None,
+        created_at=row.created_at,
+        expires_at=row.expires_at,
+        decided_at=row.decided_at,
+        result_code=row.result_code,
+    )
+
+
+class SqlApprovalRepository:
+    """승인 요청 (KAN-36 spec 3.2, POL-42·43)."""
+
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def add(self, approval: Approval) -> None:
+        self._s.add(
+            ApprovalRequestRow(
+                id=approval.id,
+                user_id=approval.user_id,
+                conversation_id=approval.conversation_id,
+                activity_id=approval.activity_id,
+                tool_name=approval.tool_name,
+                tool_input=json.dumps(approval.tool_input, ensure_ascii=False),
+                target_todo_id=approval.target_todo_id,
+                target_title=approval.target_title,
+                status=approval.status.value,
+                scope=approval.scope.value if approval.scope else None,
+                created_at=approval.created_at,
+                expires_at=approval.expires_at,
+                decided_at=approval.decided_at,
+                result_code=approval.result_code,
+            )
+        )
+        self._s.flush()
+
+    def get(self, approval_id: str, user_id: str) -> Approval | None:
+        row = self._s.get(ApprovalRequestRow, approval_id)
+        if row is None or row.user_id != user_id:
+            return None
+        return _to_approval(row)
+
+    def save(self, approval: Approval) -> None:
+        row = self._s.get(ApprovalRequestRow, approval.id)
+        if row is None:
+            return
+        row.status = approval.status.value
+        row.scope = approval.scope.value if approval.scope else None
+        row.decided_at = approval.decided_at
+        row.result_code = approval.result_code
+        self._s.flush()
+
+    def list_pending(self, user_id: str) -> Sequence[Approval]:
+        rows = self._s.scalars(
+            select(ApprovalRequestRow)
+            .where(
+                ApprovalRequestRow.user_id == user_id,
+                ApprovalRequestRow.status == ApprovalStatus.PENDING.value,
+            )
+            .order_by(ApprovalRequestRow.created_at.desc(), ApprovalRequestRow.id.desc())
+        )
+        return [_to_approval(r) for r in rows]
+
+    def expire_due(self, user_id: str, now: datetime) -> int:
+        result = self._s.execute(
+            update(ApprovalRequestRow)
+            .where(
+                ApprovalRequestRow.user_id == user_id,
+                ApprovalRequestRow.status == ApprovalStatus.PENDING.value,
+                ApprovalRequestRow.expires_at <= now,
+            )
+            .values(status=ApprovalStatus.EXPIRED.value)
+            .execution_options(synchronize_session=False)
+        )
+        return int(result.rowcount or 0)
+
+    def count_pending(self, user_id: str, now: datetime) -> int:
+        return int(
+            self._s.scalar(
+                select(func.count())
+                .select_from(ApprovalRequestRow)
+                .where(
+                    ApprovalRequestRow.user_id == user_id,
+                    ApprovalRequestRow.status == ApprovalStatus.PENDING.value,
+                    ApprovalRequestRow.expires_at > now,
+                )
+            )
+            or 0
+        )
+
+    def granted_tools(self, user_id: str, conversation_id: str) -> frozenset[str]:
+        names = self._s.scalars(
+            select(ApprovalRequestRow.tool_name)
+            .where(
+                ApprovalRequestRow.user_id == user_id,
+                ApprovalRequestRow.conversation_id == conversation_id,
+                ApprovalRequestRow.status == ApprovalStatus.ALLOWED.value,
+                ApprovalRequestRow.scope == ApprovalScope.CONVERSATION.value,
+            )
+            .distinct()
+        )
+        return frozenset(names)
+
+
 class SqlUnitOfWork:
     def __init__(self, session_factory: sessionmaker[Session], write: bool = False) -> None:
         self._factory = session_factory
@@ -367,6 +490,7 @@ class SqlUnitOfWork:
         self.todos = SqlTodoRepository(self.session)
         self.send_leases = SqlSendLeaseRepository(self.session)
         self.activities = SqlActivityRepository(self.session)
+        self.approvals = SqlApprovalRepository(self.session)
         return self
 
     def __exit__(self, *exc: object) -> None:

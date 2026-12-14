@@ -95,7 +95,7 @@ def test_0004_adds_repeat_rule_to_existing_db_with_rows(tmp_path):
             )
         )
     run_migrations(engine)
-    assert _head_revision(engine) == "0004_todo_repeat_rule"
+    assert _head_revision(engine) == "0005_approval_requests"
     with engine.connect() as conn:
         assert conn.execute(text("SELECT repeat_rule FROM todos")).scalar_one() is None
     with SqlUnitOfWorkFactory(engine)() as uow:
@@ -118,4 +118,26 @@ def test_0004_downgrade_drops_repeat_rule_and_keeps_rows(tmp_path):
         command.downgrade(alembic_config(conn), "0003_activity_records")
         assert "repeat_rule" not in {c["name"] for c in inspect(conn).get_columns("todos")}
         assert conn.execute(text("SELECT count(*) FROM todos")).scalar_one() == 1
+    engine.dispose()
+
+
+def test_0005_adds_approval_requests_to_existing_db(tmp_path):
+    """0004까지 올라간 기존 DB에 0005가 승인 요청 테이블과 인덱스를 더한다 (KAN-36 spec 3.2)."""
+    engine = build_engine(f"sqlite:///{tmp_path}/g.db")
+    with engine.begin() as conn:
+        command.upgrade(alembic_config(conn), "0004_todo_repeat_rule")
+        assert "approval_requests" not in inspect(conn).get_table_names()
+    run_migrations(engine)
+    assert _head_revision(engine) == "0005_approval_requests"
+    with engine.connect() as conn:
+        indexes = {i["name"]: i["unique"] for i in inspect(conn).get_indexes("approval_requests")}
+    assert indexes == {
+        "ix_approvals_user_status_created": False,
+        "ix_approvals_user_conv_tool": False,
+        "ux_approvals_activity": True,
+    }
+    assert _diff(engine) == []
+    with engine.begin() as conn:
+        command.downgrade(alembic_config(conn), "0004_todo_repeat_rule")
+        assert "approval_requests" not in inspect(conn).get_table_names()
     engine.dispose()
