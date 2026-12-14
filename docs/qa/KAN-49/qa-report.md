@@ -80,4 +80,5 @@ QA는 애플리케이션 코드(`app/**`)와 Dev의 단위·API 테스트(`tests
 | 커밋 | CI | 리포트 |
 | --- | --- | --- |
 | Dev `2772d4b` | `build`·`test`·`ui`·`allure-report` 통과 | Actions 산출물 `allure-report` |
-| QA (이 보고서 커밋) | push 뒤 아래 줄에 적음 | Actions 산출물 `allure-report` (`QA 인수` 층, feature `AC21-n`, Jira KAN-49) |
+| QA `de41f0d` (인수 테스트·보고서) | `build`·`test`·`ui`·`allure-report` 통과. https://github.com/psk84/sdlc-prototype1/actions/runs/49402317480 (test·ui·allure-report), https://github.com/psk84/sdlc-prototype1/actions/runs/49402317484 (build) | 그 실행의 산출물 `allure-report` (`QA 인수` 층, feature `AC21-n`, Jira KAN-49) |
+| QA 이 줄을 더한 커밋 (보고서만) | 이 커밋의 CI는 PR 화면 확인 | 같음 |
