@@ -16,6 +16,10 @@ from app.application.ports import Clock, LlmPort
 from app.config import Settings, get_settings
 from app.container import build_container
 
+# SDK 로거는 DEBUG·INFO에서 요청 옵션(지시문, 메시지 본문, 생각 블록, 모델 이름)을 찍는다.
+# 루트 수준이나 ANTHROPIC_LOG와 상관없이 WARNING으로 고정한다 (POL-17·47, KAN-46 spec 9장, 리뷰 R-1)
+SDK_LOGGER = "anthropic"
+
 
 def create_app(
     settings: Settings | None = None,
@@ -26,6 +30,7 @@ def create_app(
     settings = settings or get_settings()
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s %(message)s")
     logging.getLogger("app").setLevel(settings.log_level.upper())
+    logging.getLogger(SDK_LOGGER).setLevel(logging.WARNING)
 
     app = FastAPI(title="AI 비서 API", version="0.1.0", root_path=settings.root_path.rstrip("/"))
     app.state.container = build_container(settings, llm=llm, clock=clock, monotonic=monotonic)
