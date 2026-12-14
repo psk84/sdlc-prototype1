@@ -82,6 +82,22 @@ COMPONENT_PAIRS = [
     ("focus", "surface"),
 ]
 
+# styles.css가 실제로 쓰지만 3.3 표에 없는 짝 (POL-54 4.5:1, spec 16장 3:1, Review R-1)
+USED_TEXT_PAIRS = [
+    ("text", "surface-muted"),  # 사용자 말풍선, 오늘 요약, 읽기 전용 입력창
+    ("danger", "surface-muted"),  # 입력 영역 안 글자 수 넘침
+    ("danger-text", "surface"),  # 할 일 지우기 확인 글자
+    ("text", "danger-bg"),  # 기한 지난 할 일 제목
+]
+USED_COMPONENT_PAIRS = [
+    ("border-strong", "surface-muted"),  # 입력 영역 안 입력창 테두리
+    ("border-strong", "danger-bg"),  # 기한 지난 할 일 줄의 버튼·고치기 입력칸
+    ("focus", "bg"),
+    ("focus", "surface-muted"),
+    ("focus", "danger-bg"),
+    ("focus", "warning-bg"),
+]
+
 
 def test_tokens_have_spec_values():
     t = tokens()
@@ -111,6 +127,25 @@ def test_component_contrast_at_least_3(fg, bg):
     assert ratio >= COMPONENT_MIN, f"{fg} / {bg} = {ratio:.2f}"
 
 
+@pytest.mark.parametrize(("fg", "bg"), USED_TEXT_PAIRS, ids=lambda v: v)
+def test_used_text_pairs_outside_table_at_least_4_5(fg, bg):
+    ratio = contrast(color(fg), color(bg))
+    assert ratio >= TEXT_MIN, f"{fg} / {bg} = {ratio:.2f}"
+
+
+@pytest.mark.parametrize(("fg", "bg"), USED_COMPONENT_PAIRS, ids=lambda v: v)
+def test_used_component_pairs_outside_table_at_least_3(fg, bg):
+    ratio = contrast(color(fg), color(bg))
+    assert ratio >= COMPONENT_MIN, f"{fg} / {bg} = {ratio:.2f}"
+
+
+def test_focus_ring_on_header_at_least_3():
+    # 상단 바 버튼의 초점 고리는 머리 띠 위에 그려진다 (spec 3.8, Review R-1)
+    for bg in header_colors():
+        ratio = contrast(color("focus"), bg)
+        assert ratio >= COMPONENT_MIN, f"focus / {bg} = {ratio:.2f}"
+
+
 def test_contrast_matches_spec_examples():
     # spec 3.3 표의 숫자와 계산이 같은지 (반올림 소수 둘째 자리)
     assert round(contrast(color("text"), color("surface")), 2) == 16.78
@@ -132,3 +167,15 @@ def test_styles_use_tokens_for_every_color():
     # styles.css는 색을 var(--…)로만 쓴다 (spec 3.2 끝, 14장 AC20-5)
     assert re.findall(r"#[0-9A-Fa-f]{3,8}\b", STYLES) == []
     assert re.findall(r"\b(?:rgba?|hsla?)\(", STYLES) == []
+
+
+def test_focus_outline_never_removed():
+    # spec 3.8: `outline: none`을 쓰지 않고 :focus-visible 고리를 둔다 (Review R-2)
+    ring = ":focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }"
+    assert ring in STYLES
+    assert re.findall(r"outline\s*:\s*(?:none|0)\b", STYLES) == []
+
+
+def test_hidden_attribute_wins_over_class_display():
+    # spec 3.4: display를 정한 클래스가 hidden 속성을 이기지 않게 전역 규칙을 둔다 (Review R-2)
+    assert "[hidden] { display: none !important; }" in STYLES
