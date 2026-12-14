@@ -43,7 +43,7 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 | 로컬 인계 (2026-12-14) | 이후 작업은 로컬 맥북 Claude Code에서. 한 일·할 일·사람 할 일과 시작 프롬프트는 [docs/HANDOFF.md](docs/HANDOFF.md) 0장·9장. 다음은 스프린트 4 계획(파이프라인 0.8.1 먼저) |
 | 스프린트 4 (2026-12-14, 진행 중) | 목표 A 신뢰 장치 마무리(AI 고지, 활동 기록 보기, 승인 대기열·사용자 없는 턴, 하네스 평가 세트, R-5·R-6·R-14). 계획 [docs/sprints/sprint4-plan.md](docs/sprints/sprint4-plan.md), spec [KAN-36](docs/specs/KAN-36/spec.md)·[KAN-42](docs/specs/KAN-42/spec.md) (G2 승인). Dev: KAN-38 #28, KAN-39 #29 merge, KAN-36 PR 1(승인 대기열 백엔드) 진행 중 |
 
-테스트(2026-12-14 `agent/dev-KAN-36-1` 기준): 단위·API·인수 676개, 1개는 실제 API 키가 있을 때만(`uv run pytest -q -m "not ui and not perf"`, CI 커버리지 기준 85%), 성능 1개(`-m perf`), 화면 85개(`uv run pytest -q -m ui`, CI에서).
+테스트(2026-12-14 `agent/dev-KAN-36-1` 기준): 단위·API·인수 714개, 1개는 실제 API 키가 있을 때만(`uv run pytest -q -m "not ui and not perf"`, CI 커버리지 기준 85%), 성능 1개(`-m perf`), 화면 85개(`uv run pytest -q -m ui`, CI에서).
 
 ## 실행
 
