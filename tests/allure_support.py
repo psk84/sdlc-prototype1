@@ -42,6 +42,7 @@ JIRA_KEYS: dict[str, str] = {
     "AC16": "KAN-36",
     "AC17": "KAN-36",
     "AC18": "KAN-46",  # 실제 모델 연동 다듬기 (KAN-46 spec 11.1)
+    "AC22": "KAN-50",  # 진행 상태 실시간 표시 (KAN-46 spec 11.1). 없으면 규칙 ②가 KAN-22로 잇는다
     "H": "KAN-23",
     "E": "KAN-37",
 }

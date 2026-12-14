@@ -14,7 +14,14 @@ from typing import Any, Literal
 
 import anthropic
 
-from app.application.ports import LlmMessage, LlmResponse, SystemPrompt, ToolCall, ToolSpec
+from app.application.ports import (
+    LlmDelta,
+    LlmMessage,
+    LlmResponse,
+    SystemPrompt,
+    ToolCall,
+    ToolSpec,
+)
 from app.domain.errors import LlmUnavailableError
 from app.domain.models import TokenUsage
 
@@ -215,17 +222,41 @@ class AnthropicLlm:
         tools: list[ToolSpec],
         timeout_s: float,
     ) -> LlmResponse:
+        return self._call(system, messages, tools, timeout_s, None)
+
+    def stream(
+        self,
+        system: SystemPrompt,
+        messages: list[LlmMessage],
+        tools: list[ToolSpec],
+        timeout_s: float,
+        on_delta: Callable[[LlmDelta], None],
+    ) -> LlmResponse:
+        """complete와 같고 text_delta만 on_delta로 알린다 (KAN-50, spec 4.3 2)."""
+        return self._call(system, messages, tools, timeout_s, on_delta)
+
+    def _call(
+        self,
+        system: SystemPrompt,
+        messages: list[LlmMessage],
+        tools: list[ToolSpec],
+        timeout_s: float,
+        on_delta: Callable[[LlmDelta], None] | None,
+    ) -> LlmResponse:
         deadline = self._monotonic() + timeout_s
         request = self._request(system, messages, tools)
         for attempt in range(1, MAX_ATTEMPTS + 1):
+            streamed: list[str] = []
             try:
-                message = self._attempt(request, deadline)
+                message = self._attempt(request, deadline, on_delta, streamed)
                 response = from_anthropic_message(message)
             except Exception as exc:
                 wait = self._retry_wait(exc, attempt, deadline)
                 self._log_failure(exc, attempt, retry=wait is not None)
                 if wait is None:
                     raise LlmUnavailableError() from exc
+                if streamed and on_delta is not None:
+                    on_delta(LlmDelta("restart"))  # 흘려 보낸 글자는 무효 (spec 4.6, W-8)
                 self._sleep(wait)
                 continue
             self._log_ok(message, response, attempt)
@@ -251,15 +282,30 @@ class AnthropicLlm:
             request["fallbacks"] = self._fallback
         return request
 
-    def _attempt(self, request: dict[str, Any], deadline: float) -> Any:
+    def _attempt(
+        self,
+        request: dict[str, Any],
+        deadline: float,
+        on_delta: Callable[[LlmDelta], None] | None,
+        streamed: list[str],
+    ) -> Any:
         remaining = deadline - self._monotonic()
         if remaining <= 0:
             raise DeadlineExceededError()
         api = self._client.beta.messages if self._fallback else self._client.messages
         with api.stream(**request, timeout=min(remaining, SDK_TIMEOUT_CAP_S)) as stream:
-            for _event in stream:
+            for event in stream:
                 if self._monotonic() > deadline:
                     raise DeadlineExceededError()
+                delta = getattr(event, "delta", None)
+                if (
+                    on_delta
+                    and event.type == "content_block_delta"
+                    and delta.type == "text_delta"
+                    and delta.text  # 빈 조각은 글자가 아니다: restart도 만들지 않는다 (R-1)
+                ):
+                    streamed.append(delta.text)  # 생각·서명·도구 입력 조각은 알리지 않는다
+                    on_delta(LlmDelta("text", delta.text))
             return stream.get_final_message()
 
     def _retry_wait(self, exc: Exception, attempt: int, deadline: float) -> float | None:
