@@ -102,14 +102,14 @@ def test_sink_never_raises_when_the_event_loop_is_gone():
     assert sink.detached
 
 
-def test_close_with_gives_the_last_seq_and_stops_later_events():
+def test_close_with_gives_the_next_sent_seq_and_stops_later_events():
     got: list[Any] = []
     sink = SseSink(got.append)
     sink.status(ProgressPhase.THINKING)
-    assert sink.close_with("error", {"x": 1}) == ("error", {"seq": 2, "x": 1})
+    assert sink.close_with("error", {"x": 1}, 2) == ("error", {"seq": 2, "x": 1})
     sink.text("늦은 글자")
-    assert sink.close_with("error", {}) is None
-    assert len(got) == 1
+    assert sink.close_with("error", {}, 3) is None
+    assert len(got) == 1 and sink.seq == 2
 
 
 # ---------------------------------------------------------------- 단위: 생성기 (가상 시간)
@@ -171,6 +171,61 @@ def test_safety_limit_sends_llm_unavailable_and_closes():
     assert sink.detached  # 작업자의 늦은 이벤트는 버린다
     sink.text("늦음")
     assert sink.seq == 2
+
+
+def _drain_queue_at_limit(sink: SseSink, queue: asyncio.Queue, limit_s: float = 90.0) -> list[str]:
+    """큐에서 하나를 꺼내는 순간 상한이 지나간다(작업자 이벤트가 큐에 더 쌓여 있음)."""
+    now = [1000.0]
+
+    async def get(q, _timeout_s):
+        item = q.get_nowait()
+        now[0] += limit_s
+        return item
+
+    async def go() -> list[str]:
+        gen = event_stream(queue, sink, limit_s, clock=lambda: now[0], get=get)
+        return [chunk async for chunk in gen]
+
+    return asyncio.run(go())
+
+
+def _seqs(chunks: list[str]) -> list[int]:
+    events = [e for e in sse.parse("".join(chunks).splitlines()) if isinstance(e, sse.SseEvent)]
+    return [e.data["seq"] for e in events]
+
+
+def test_safety_limit_sends_queued_events_first_so_seq_has_no_gap():
+    # 6.4: seq는 1부터 하나씩. 상한 순간 큐에 남은 이벤트를 건너뛰고 error를 보내면 빈틈 (R-1)
+    queue: asyncio.Queue = asyncio.Queue()
+    sink = SseSink(queue.put_nowait)
+    sink.status(ProgressPhase.THINKING)
+    sink.status(ProgressPhase.ANSWERING)
+    sink.text("늦게 온 글자")
+    out = _drain_queue_at_limit(sink, queue)
+    assert _seqs(out) == [1, 2, 3, 4]
+    assert out[-1].startswith("event: error\n") and sink.detached
+
+
+def test_safety_limit_keeps_seq_gapless_when_a_numbered_event_is_still_in_flight():
+    # 번호만 매기고 큐에 못 넣은 이벤트(seq 2)는 버리고, error는 화면이 받은 seq 다음 (R-1)
+    sink = SseSink(lambda _e: None)
+    sink.status(ProgressPhase.THINKING)  # seq 1 (아래 각본으로 화면에 감)
+    sink.text("가는 중")  # seq 2: 상한 때까지 큐에 닿지 못함
+    out = _drain(Script([("status", {"seq": 1, "phase": "thinking"})]), sink, limit_s=20.0)
+    assert _seqs(out) == [1, 2] and out[-1].startswith("event: error\n")
+    sink.text("더 늦음")
+    assert sink.seq == 2  # 끝 로그의 events는 화면이 받은 수
+
+
+def test_safety_limit_sends_a_queued_done_instead_of_error():
+    # 6.4 error는 "저장 안 됨". 상한 순간 이미 큐에 온 done을 error로 바꾸지 않는다 (R-1)
+    queue: asyncio.Queue = asyncio.Queue()
+    sink = SseSink(queue.put_nowait)
+    sink.status(ProgressPhase.THINKING)
+    sink.emit("done", {"todos_changed": False})
+    out = _drain_queue_at_limit(sink, queue)
+    assert _seqs(out) == [1, 2] and out[-1].startswith("event: done\n")
+    assert not sink.detached
 
 
 def test_generator_closed_before_the_end_marks_the_sink_detached():
@@ -503,3 +558,4 @@ def test_stream_end_log_has_counts_only(client, fake_llm, caplog):
 
 def test_streaming_module_keeps_keepalive_at_15_seconds():
     assert streaming.KEEPALIVE_S == 15.0
+

@@ -62,28 +62,31 @@ class SseSink:
         self.emit("text", {"delta": delta})
 
     def emit(self, name: str, data: dict[str, Any]) -> None:
-        event = self._next(name, data, detach=False)
-        if event is not None:
-            try:
-                self._put(event)
-            except Exception:  # 이벤트 루프가 이미 닫힘 등. 작업자를 멈추지 않는다
-                self.detach()
+        with self._lock:
+            if self.detached:
+                return
+            self.seq += 1
+            event = name, {"seq": self.seq, **data}
+        try:
+            self._put(event)
+        except Exception:  # 이벤트 루프가 이미 닫힘 등. 작업자를 멈추지 않는다
+            self.detach()
 
-    def close_with(self, name: str, data: dict[str, Any]) -> Event | None:
-        """마지막 이벤트 하나에 `seq`를 매기고 그 뒤 이벤트는 모두 버린다(안전 상한)."""
-        return self._next(name, data, detach=True)
+    def close_with(self, name: str, data: dict[str, Any], seq: int) -> Event | None:
+        """안전 상한의 끝 이벤트. `seq`는 화면이 받은 마지막 번호 다음, 그 뒤 이벤트는 모두 버린다.
+
+        작업자가 번호를 매겼지만 큐에 닿지 않은 이벤트는 버려지므로 화면의 `seq`에 빈틈이 없다(R-1).
+        """
+        with self._lock:
+            if self.detached:
+                return None
+            self.detached = True
+            self.seq = seq  # 끝 로그의 events는 화면이 받은 수
+            return name, {"seq": seq, **data}
 
     def detach(self) -> None:
         with self._lock:
             self.detached = True
-
-    def _next(self, name: str, data: dict[str, Any], *, detach: bool) -> Event | None:
-        with self._lock:
-            if self.detached:
-                return None
-            self.seq += 1
-            self.detached = detach
-            return name, {"seq": self.seq, **data}
 
 
 def run_stream(chat: ChatService, prep: PreparedSend, sink: SseSink) -> None:
@@ -144,11 +147,18 @@ async def event_stream(
     """큐의 이벤트를 6.3 형식으로 보낸다. 끝 이벤트 뒤 닫고, 상한 안에 끝이 없으면 error(W-13)."""
     deadline = clock() + limit_s
     ended = False
+    sent = 0  # 화면에 보낸 마지막 seq
     try:
         while not ended:
             remaining = deadline - clock()
             if remaining <= 0:
-                event = sink.close_with("error", _error(LlmUnavailableError()))
+                for _ in range(queue.qsize()):  # 이미 큐에 온 이벤트(done 포함)를 먼저 보낸다 (R-1)
+                    item = queue.get_nowait()
+                    ended, sent = item[0] in END_EVENTS, item[1]["seq"]
+                    yield format_event(*item)
+                    if ended:
+                        return
+                event = sink.close_with("error", _error(LlmUnavailableError()), sent + 1)
                 ended = True
                 if event is not None:
                     yield format_event(*event)
@@ -158,7 +168,7 @@ async def event_stream(
                 if clock() < deadline:
                     yield KEEPALIVE  # 이벤트가 아니므로 seq가 없다
                 continue
-            ended = item[0] in END_EVENTS
+            ended, sent = item[0] in END_EVENTS, item[1]["seq"]
             yield format_event(*item)
     finally:
         if not ended:  # 끝 이벤트 전에 닫힘(화면이 끊김). 작업자는 계속 돈다
