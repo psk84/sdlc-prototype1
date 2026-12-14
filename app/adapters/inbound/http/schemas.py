@@ -33,6 +33,8 @@ class UpdateTodoIn(BaseModel):
     # 보낸 키는 model_fields_set으로 구분한다 (KAN-13 spec 5장).
     title: str | None = None
     due_date: str | None = None
+    # 알림 시각 (KAN-47 spec 5.2). null이면 끄기. remind_in_minutes는 API에 없다(무시)
+    remind_at: str | None = None
 
 
 class ConversationOut(_Out):

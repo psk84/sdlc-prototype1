@@ -122,9 +122,10 @@ def list_upcoming(user_id: UserId, c: ContainerDep) -> UpcomingOut:
 
 @v1.patch("/todos/{todo_id}", response_model=TodoOut, responses={404: {"model": ErrorOut}})
 def update_todo(user_id: UserId, c: ContainerDep, todo_id: str, body: UpdateTodoIn) -> TodoOut:
-    """제목·기한 수정 (KAN-13 spec 5장, POL-25). 하루 메시지 한도와 무관.
+    """제목·기한·알림 시각 수정 (KAN-13 spec 5장, POL-25·50, KAN-47 spec 5.2). 하루 한도와 무관.
 
     반복은 받지 않는다(KAN-28 spec 5장, Q-12). 반복 할 일의 기한은 서비스가 규칙과 맞춰 본다.
+    API로 정한 알림은 대화가 없다(보낼 때 가장 최근 대화, KAN-47 spec 6.3).
     """
     sent = body.model_fields_set
     with c.uow_factory(write=True) as uow:
@@ -134,6 +135,7 @@ def update_todo(user_id: UserId, c: ContainerDep, todo_id: str, body: UpdateTodo
             todo_id,
             title=body.title if "title" in sent else UNSET,
             due_date=body.due_date if "due_date" in sent else UNSET,
+            remind_at=body.remind_at if "remind_at" in sent else UNSET,
         )
         uow.commit()
     return TodoOut.of(todo)
