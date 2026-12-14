@@ -452,3 +452,11 @@ def test_stream_with_fallback_switch_uses_beta_and_still_sends_text():
     out, got = stream_run(wire, refusal_fallback="default")
     assert got == [LlmDelta("text", "대체 답")] and out.text == "대체 답"
     assert wire.requests[0].headers["anthropic-beta"] == FALLBACK_BETA
+
+
+def test_stream_empty_text_delta_is_not_sent_and_causes_no_restart():
+    """빈 text_delta는 글자가 아니다: 알리지 않고, 다시 시도 때 restart도 없다 (spec 4.6, R-1)."""
+    wire = w.Wire([w.stream(w.text(""), error_after=1), w.stream(w.text("답"))])
+    out, got = stream_run(wire)
+    assert got == [LlmDelta("text", "답")]
+    assert out.text == "답" and len(wire.requests) == 2

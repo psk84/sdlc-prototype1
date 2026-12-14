@@ -298,7 +298,12 @@ class AnthropicLlm:
                 if self._monotonic() > deadline:
                     raise DeadlineExceededError()
                 delta = getattr(event, "delta", None)
-                if on_delta and event.type == "content_block_delta" and delta.type == "text_delta":
+                if (
+                    on_delta
+                    and event.type == "content_block_delta"
+                    and delta.type == "text_delta"
+                    and delta.text  # 빈 조각은 글자가 아니다: restart도 만들지 않는다 (R-1)
+                ):
                     streamed.append(delta.text)  # 생각·서명·도구 입력 조각은 알리지 않는다
                     on_delta(LlmDelta("text", delta.text))
             return stream.get_final_message()
