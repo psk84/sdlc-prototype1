@@ -287,11 +287,10 @@ class ChatService:
             approvals_created=len(drafts),
         )
 
-    def _release_after_failure(self, prep: PreparedSend, records: list[ActivityRecord]) -> None:
-        """실패한 요청의 전송 표시를 먼저 풀고, 활동 기록은 그다음 트랜잭션에 "취소됨"으로 남긴다.
+    def abandon(self, prep: PreparedSend) -> None:
+        """전송 표시만 푼다. `prepare` 뒤 `run`을 부르지 못하고 끝날 때도 쓴다(작업자 시작 실패).
 
-        어느 쪽이 실패해도 원래 예외를 그대로 올린다. 표시 풀기가 실패하면 만료에 맡긴다.
-        표시가 이미 다른 요청 것이면 lease_id가 달라 아무것도 지우지 않는다.
+        실패하면 만료에 맡긴다. 표시가 이미 다른 요청 것이면 lease_id가 달라 아무것도 지우지 않는다.
         """
         try:
             with self._uow(write=True) as uow:
@@ -299,6 +298,14 @@ class ChatService:
                 uow.commit()
         except Exception:
             logger.warning("send lease release failed")
+
+    def _release_after_failure(self, prep: PreparedSend, records: list[ActivityRecord]) -> None:
+        """실패한 요청의 전송 표시를 먼저 풀고, 활동 기록은 그다음 트랜잭션에 "취소됨"으로 남긴다.
+
+        어느 쪽이 실패해도 원래 예외를 그대로 올린다. 표시 풀기가 실패하면 만료에 맡긴다.
+        표시가 이미 다른 요청 것이면 lease_id가 달라 아무것도 지우지 않는다.
+        """
+        self.abandon(prep)
         try:
             with self._uow(write=True) as uow:
                 now = self._clock.now()
