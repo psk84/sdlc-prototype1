@@ -41,6 +41,7 @@ JIRA_KEYS: dict[str, str] = {
     "AC15": "KAN-44",
     "AC16": "KAN-36",
     "AC17": "KAN-36",
+    "AC18": "KAN-46",  # 실제 모델 연동 다듬기 (KAN-46 spec 11.1)
     "H": "KAN-23",
     "E": "KAN-37",
 }
