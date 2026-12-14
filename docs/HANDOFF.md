@@ -10,12 +10,12 @@
 
 | 무엇 | 값 |
 | --- | --- |
-| prototype1 main | 이 문서를 고친 커밋(바로 앞 코드 기준 `6a7156b`). 열린 PR 없음, 기본 브랜치 `main` |
+| prototype1 main | 이 문서를 고친 커밋(바로 앞 코드 기준 `10560ec`, 스프린트 4 마지막 PR #33). 열린 PR 없음, 기본 브랜치 `main` |
 | sdlc-ax-pipeline main | skill 0.8.1 = `47f4194` (2026-12-14). planner 0.4.1, spec-writer 0.2.2, developer 0.2.2, qa 0.2.1, reviewer 0.5.1 |
 | prototype1 skill 복사본 | `.claude/skills/` 0.8.1 (`SOURCE.md`) |
-| 테스트 (2026-12-14 `6a7156b`) | 단위·API·인수 625개(1개는 실제 API 키가 있을 때만 돌고 건너뜀), 성능 1개(`-m perf`), 화면 84개(`-m ui`, Playwright). CI 커버리지 기준 85% |
-| CI (main `6a7156b`) | test, ui, allure-report, image 성공. **deploy 워크플로 `gitops-pr` 실패**(0-4 참고) |
-| Jira | 스프린트 3(id 3) **종료**(2026-12-14, 사람 지시로 agent). KAN-21 하네스 에픽만 계속 열림 |
+| 테스트 (2026-12-14 `10560ec`) | 단위·API·인수·하네스 평가 795개(평가 23개, 시나리오 22개, `-m eval`. 1개는 실제 API 키가 있을 때만 돌고 건너뜀), 성능 1개(`-m perf`), 화면 148개(`-m ui`, Playwright, CI). CI 커버리지 기준 85% |
+| CI | PR #33: test, ui, allure-report, build 성공. main `9d311f8` CI 성공(merge 전 재확인). **deploy 워크플로 `gitops-pr` 실패**(0-4 참고) |
+| Jira | 스프린트 3(id 3) **종료**(2026-12-14, 사람 지시로 agent). 스프린트 4(id 4) 진행 중: KAN-34부터 KAN-39까지, KAN-42·43·44 완료, 회고 KAN-40 진행 중. 스프린트 종료는 사람. KAN-21 하네스 에픽은 계속 열림 |
 | 파이프라인 메모 | Jira SDLC-25, 마지막 메모 37(2026-12-14 스프린트 3 종료·0.8.1), 다음 38 |
 
 ### 0-2. 한 일
@@ -29,11 +29,13 @@
 | 2026-12-14 00:25 | 피클·Meta Muse 심화 벤치마킹(항목 15개, 적용 후보 A-1부터 A-14, P-1부터 P-5, 수익화 옵션 A부터 E) | `docs/planning/03-benchmark-deep.md`, Confluence 1048615, Notion 사본, KAN-16 댓글 |
 | 2026-12-14 오전 | 로컬 인계 점검: Confluence·Notion·Jira·GitHub 대조. 낡은 사본 9쌍(정책서, 기획서, 하네스 설계서, KAN-23·24·28·33 spec, 카탈로그, 운영 규칙)을 원본에 맞추고 1048615 취소선 고침. 이 문서, `CLAUDE.md`, `README.md`, `docs/wiki/` 갱신 | SDLC-25 메모 36 |
 | 2026-12-14 로컬 | wiki 옮기기, 회고 보완(P11 배포 실패를 못 봄, I-27), Jira 스프린트 3 종료, 파이프라인 0.8.1(I-19부터 I-27까지) 원본 반영·복사, Confluence·Notion 사본 갱신 | sdlc-ax-pipeline `ea39150`, `47f4194`, SDLC-25 메모 37 |
+| 2026-12-14 10:32부터 15:08 | **스프린트 4**(클라우드 스레드, 목표 A, D-6 꺼짐): 시작(개입 1), G1 묶음 "제안대로"(개입 2, #25·#26), G2 묶음 "기본값대로 승인"(개입 3, #27). 개발 PR 6개: KAN-38 #28, KAN-39 #29, KAN-36 PR 1 #30, 활동 기록 조회 API #31, KAN-37 평가 세트 #32는 D-4 자동 merge, 화면 #33은 리뷰 merge 가능까지. QA 결함 0 | `docs/sprints/sprint4-plan.md`, Confluence 1474561 |
+| 2026-12-14 15:31 | **개입 4: G5 승인**(사람 "merge해줘"). CI 4개 통과·mergeable clean·main CI 성공 재확인 뒤 PR #33 squash merge → main `10560ec`. KAN-36·42·43·44 완료, 회고 KAN-40 진행 중 | `docs/sprints/sprint4-plan.md` 기록 장 |
 
 ### 0-3. 할 일 (다음 세션이 이어서)
 
 1. ~~wiki 옮기기 (D-8)~~ **완료 2026-12-14**: 로컬 세션이 `docs/wiki/` 4페이지(작업 메모리, 작업 지침, 사이드바, 스프린트 3 회고)를 GitHub wiki에 push(wiki `981e09e`)하고 `docs/wiki/`를 지웠다.
-2. **스프린트 4 진행 중** (2026-12-14 10:32 시작, 클라우드 스레드, 계획서 `docs/sprints/sprint4-plan.md`). 목표 A: A-1·A-2·A-3·A-7·R-14·R-5·R-6. D-6 꺼짐. G1 승인·merge 완료(#25, #26), 에픽 KAN-42·스토리 KAN-43·44. G2 승인(spec `docs/specs/KAN-36/`, `docs/specs/KAN-42/`, PR #27). Dev 진행 중(spec KAN-36 10장 순서). 1번째 KAN-38 PR #28 merge(main `53b17b8`), 2번째 KAN-39 PR #29 merge(main `b4f734e`), 3번째 KAN-36 PR 1(승인 대기열 백엔드: 정책 v2, 승인 API, 마이그레이션 0005) PR #30 merge(main `85661fc`), 4번째 활동 기록 조회 API(`GET /v1/activities`) PR #31 merge(main `f1bad2b`), 5번째 KAN-37 하네스 평가 세트(`tests/harness_eval/`) PR #32 merge(main `9d311f8`), 6번째(마지막) 화면 PR #33(AI 고지·이용 안내, 활동 기록 보기, 승인 영역·알림 표시, 브랜치 `agent/dev-KAN-42-2`): QA 결함 0, G4 자동, 리뷰 merge 가능(`docs/review/KAN-42/review.md`), **사람 G5 대기**(D-6 꺼짐). merge 뒤 스프린트 4 회고와 Jira 스프린트 종료. Jira 스프린트 id 4는 사람이 만들었다. 아래는 계획 전 메모(기록용):
+2. **스프린트 4 작업 완료, 회고 진행 중** (2026-12-14 10:32 시작, 클라우드 스레드, 계획서 `docs/sprints/sprint4-plan.md`). 목표 A: A-1·A-2·A-3·A-7·R-14·R-5·R-6. D-6 꺼짐. G1 승인·merge 완료(#25, #26), 에픽 KAN-42·스토리 KAN-43·44. G2 승인(spec `docs/specs/KAN-36/`, `docs/specs/KAN-42/`, PR #27). 개발 PR 6개 모두 merge: KAN-38 #28(`53b17b8`), KAN-39 #29(`b4f734e`), KAN-36 PR 1 승인 대기열 백엔드 #30(`85661fc`), 활동 기록 조회 API `GET /v1/activities` #31(`f1bad2b`), KAN-37 하네스 평가 세트 #32(`9d311f8`), 마지막 화면 PR #33(AI 고지·이용 안내, 활동 기록 보기, 승인 영역·알림 표시)은 15:31 사람 G5("merge해줘")로 `10560ec`. QA 결함 0, 사람 개입 지금까지 4번. **지금: 회고 KAN-40 진행 중.** 그다음 사람이 Jira 스프린트 4(id 4)를 종료하고 스프린트 5를 함께 계획한다(후보 B: A-5 리마인더 알림, A-6. C(로그인 R2, A-4 사용량 원장)는 그 뒤). 스프린트 5 계획 보고 때 D-6 사전 허락을 새로 묻는다. Jira 스프린트 id 4는 사람이 만들었다. 아래는 계획 전 메모(기록용):
    - ~~시작 전에 파이프라인 0.8.1~~ **완료 2026-12-14** (I-19부터 I-27까지, 복사·카탈로그 갱신).
    - 계획 보고에서 **D-6 사전 허락**(마지막 PR도 조건 충족 시 agent merge)을 이번 스프린트에 켤지 묻는다.
    - 후보: 심화 벤치마킹 적용 후보 상위 A-1 AI 고지, A-2 활동 기록 보기, A-3 승인 대기열(+사용자 없는 턴 정책), A-4 사용량 원장, A-5 리마인더 알림 / KAN-28 리뷰 R-14(목록 요청 순번) / 하네스 다음 증분 KAN-21(H-2 승인 "묻기", 활동 기록 조회 API, KAN-23 리뷰 R-5 실패 경로 트랜잭션, R-6 적용 단계 전송 표시 소유 확인) / 분석 리포트 높음 2건 중 남은 것 확인.
