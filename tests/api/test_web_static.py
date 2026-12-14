@@ -39,6 +39,27 @@ def test_index_links_only_local_assets(client):
     assert "style=" not in html
 
 
+def test_index_links_tokens_before_styles(client):
+    # 토큰은 styles.css 앞에 별도 <link>로 건다. @import는 금지 패턴이다 (KAN-48 spec 2.2-3).
+    html = client.get("/").text
+    assert 'href="static/tokens.css"' in html
+    assert html.index('href="static/tokens.css"') < html.index('href="static/styles.css"')
+    r = client.get("/static/tokens.css")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/css")
+
+
+def test_index_has_still_avatar_and_ready_status(client):
+    # 5b: 정지 아바타와 상태 글자 (KAN-48 spec 3.7, 12.3). 상태 바꾸기는 6a.
+    html = client.get("/").text
+    assert '<svg id="avatar" class="avatar"' in html
+    assert 'data-state="idle"' in html
+    for part in ("orb-halo", 'class="orb"', "orb-ring", "orb-dots"):
+        assert part in html, part
+    assert '<span id="avatar-status" class="avatar-status" role="status">준비됐어요</span>' in html
+    assert "xmlns" not in html  # 인라인 SVG는 이름공간 주소가 필요 없다 (외부 주소 검사)
+
+
 def test_static_css_served(client):
     r = client.get("/static/styles.css")
     assert r.status_code == 200
@@ -171,3 +192,23 @@ def test_api_wrapper_has_todo_update_delete():
     js = (STATIC_DIR / "api.js").read_text(encoding="utf-8")
     assert 'request("PATCH", `v1/todos/${encodeURIComponent(todoId)}`, changes)' in js
     assert 'request("DELETE", `v1/todos/${encodeURIComponent(todoId)}`)' in js
+
+
+# 자산은 이 저장소에서 만든 것뿐이다 (KAN-48 spec 2.1, 3.1, AC20-4). 파일 목록은 spec 2.1 표 안이다.
+SPEC_STATIC_FILES = {
+    "index.html", "tokens.css", "styles.css", "app.js", "api.js", "messages.js", "dom.js",
+    "state.js", "format.js", "view-chat.js", "view-todos.js", "view-approvals.js",
+    "view-activity.js", "view-guide.js", "view-nav.js", "stream.js", "avatar.js",
+    "view-ideas.js", "view-reminders.js",
+}  # fmt: skip
+
+
+def test_static_assets_are_listed_own_files():
+    names = {p.name for p in STATIC_DIR.iterdir()}
+    assert names <= SPEC_STATIC_FILES, names - SPEC_STATIC_FILES
+    assert not any(p.is_dir() for p in STATIC_DIR.iterdir())
+    for path in STATIC_FILES:
+        text = path.read_text(encoding="utf-8")
+        assert "@font-face" not in text, path.name
+        assert "<img" not in text, path.name
+        assert re.findall(r"url\((?!#)", text) == [], f"{path.name} uses url() other than url(#...)"
