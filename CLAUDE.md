@@ -16,7 +16,7 @@
 | Notion 페이지 | 공부 › 27년도 공부 › AI › SDLC AX › prototype1 |
 | 문서 경로 | 기획 `docs/planning/`, spec `docs/specs/{에픽 키}/`, 분석 리포트 `docs/analysis/` |
 | PR 크기 기준 | 변경 400줄 안팎, 넘으면 spec의 커밋 순서대로 나눈다 |
-| skill 원본 | sdlc-ax-pipeline 0.8.0 (`.claude/skills/SOURCE.md`) |
+| skill 원본 | sdlc-ax-pipeline 0.8.1 (`.claude/skills/SOURCE.md`) |
 | D-6 사전 허락 | **꺼짐** (스프린트 3에서만 켜졌음, 22:27 사람 지시). 다음 스프린트는 시작 때 사람에게 새로 묻는다 (gates.md "마지막 PR 사전 허락 merge") |
 
 ## 1. 새 세션이 가장 먼저 할 일
@@ -46,9 +46,9 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 | 항목 | 값 |
 | --- | --- |
-| 갱신 | 2026-12-14 KST. 로컬 맥북 인계 준비: 네 곳(Confluence, Notion, Jira, GitHub) 기록 대조, 낡은 Confluence·Notion 사본 9쌍을 repo main에 맞춤, `docs/HANDOFF.md` 다시 씀(0장 한 일·할 일·사람 할 일·결정 대기, 9장 시작 프롬프트), `docs/wiki/` 갱신. 코드 변경 없음. 이전: 2026-12-14 00:30 심화 벤치마킹, 2026-12-13 23:40 스프린트 3 회고 완료 |
-| 단계 | **스프린트 3 작업·회고 완료** (Jira 스프린트 id 3, 2026-12-13 19:25 시작, 사람이 종료 예정). G1 묶음(KAN-17 기획 #12, KAN-22 설계 #13, 스토리 KAN-29부터 KAN-32까지), G2 묶음(spec #14, #15). 개발 PR 9개 merge: KAN-24 #16, KAN-25 #17, KAN-23 #18·#22, KAN-28 #20·#23·#24, KAN-33 #19·#21. 회고 KAN-26 완료(sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle3.md`, Confluence 852315, HTML `docs/briefs/sprint3-retro.html`). 개입 8 + 세션 교체 1, QA 결함 0. **2026-12-14부터 로컬 맥북 Claude Code에서 이어서 한다** |
-| 다음 할 일 | `docs/HANDOFF.md` 0-3. (1) wiki 옮기기 완료(2026-12-14 로컬, wiki `981e09e`). (2) 스프린트 4 계획: 먼저 개선 I-19부터 I-26까지를 파이프라인 0.8.1로 넣고 복사, 계획 보고 때 D-6 사전 허락을 묻는다. 후보: 심화 벤치마킹 A-1부터 A-5까지, KAN-28 리뷰 R-14(목록 요청 순번), 하네스 다음 증분 KAN-21(H-2 승인, 활동 기록 조회 API, KAN-23 리뷰 R-5·R-6). 사람 할 일(Jira 스프린트 3 종료, deploy `GITOPS_TOKEN` secret, Copilot 답, API 키 교체, 폐기 페이지 삭제)은 HANDOFF 0-4 |
+| 갱신 | 2026-12-14 KST 로컬 세션. 인계 점검, wiki 옮기기(`981e09e`), 회고 보완(P11·I-27), **Jira 스프린트 3 종료**, 파이프라인 0.8.1 복사. 다음: 스프린트 4 계획(사람과 함께). 이전: 2026-12-14 오전 로컬 인계 준비, 00:30 심화 벤치마킹 |
+| 단계 | **스프린트 3 작업·회고 완료** (Jira 스프린트 id 3, 2026-12-13 19:25 시작, 2026-12-14 종료). G1 묶음(KAN-17 기획 #12, KAN-22 설계 #13, 스토리 KAN-29부터 KAN-32까지), G2 묶음(spec #14, #15). 개발 PR 9개 merge: KAN-24 #16, KAN-25 #17, KAN-23 #18·#22, KAN-28 #20·#23·#24, KAN-33 #19·#21. 회고 KAN-26 완료(sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle3.md`, Confluence 852315, HTML `docs/briefs/sprint3-retro.html`). 개입 8 + 세션 교체 1, QA 결함 0. **2026-12-14부터 로컬 맥북 Claude Code에서 이어서 한다** |
+| 다음 할 일 | **스프린트 4 계획을 사람과 함께 작성**(HANDOFF 0-3). 후보: 심화 벤치마킹 A-1부터 A-5까지, KAN-28 리뷰 R-14, 하네스 다음 증분 KAN-21(H-2 승인, 활동 기록 조회 API, KAN-23 R-5·R-6). 계획 보고 때 D-6 사전 허락을 묻는다. 사람 할 일(deploy `GITOPS_TOKEN`, Copilot 답, API 키 교체, 폐기 페이지 삭제)은 HANDOFF 0-4 |
 | 테스트 | 2026-12-14 main `6a7156b`: 단위·API·인수 625개(1개 건너뜀: 실제 API 키가 있을 때만), 성능 1개(`-m perf`), 화면 84개(`-m ui`, CI). CI 커버리지 기준 85%. CI에 `build`(이미지), main CI 성공 시 deploy 워크플로가 ECR push 후 `gitops-pr`. **`gitops-pr`는 `GITOPS_TOKEN` secret이 없어 실패 중**(사람 할 일). QA·리뷰 문서 `docs/qa/{에픽}/`, `docs/review/{에픽}/` |
 | 에픽 | KAN-4, KAN-13, KAN-28(오늘 브리핑·다가오는 일·반복 할 일, 스토리 KAN-29부터 KAN-32까지) 완료. **KAN-21 하네스 엔지니어링 레이어**는 열림(KAN-22 설계, KAN-23 1차 완료, 다음 증분 후보 있음). KAN-24, KAN-25, KAN-26 회고, KAN-27 EKS 배포, KAN-33 Allure 완료 |
 | 심화 벤치마킹 | `docs/planning/03-benchmark-deep.md` (2026-12-14, 사람 요청). 피클·Muse 항목 15개 비교, 장단점, 적용 후보 A-1~A-14·P-1~P-5(추천 상위: AI 고지, 활동 기록 보기, 승인 대기열+사용자 없는 턴 정책, 사용량 원장, 리마인더 알림), 수익화 옵션 A~E. 원자료 `docs/planning/03-benchmark-deep/`. 다음 스프린트 계획 때 후보로 쓴다(Jira 티켓 없음) |

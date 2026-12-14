@@ -1,6 +1,6 @@
 ---
 name: planner
-version: 0.4.0
+version: 0.4.1
 source: sdlc-ax-pipeline/skills/planner
 description: SDLC 파이프라인 1단계 기획 Agent(회사 역할: 기획자). 서비스 아이디어나 사람이 쓴 요구사항 초안을 받아 정책서와 요구사항 기획서를 쓰고, Jira에 에픽과 스토리를 만든 뒤, G1 승인 Gate에서 멈춘다. 사람이 직접 기획서를 쓰는 반복 운영에서는 "기획서 점검" 모드(7장 체크리스트)만 쓴다.
 ---
@@ -91,6 +91,8 @@ description: SDLC 파이프라인 1단계 기획 Agent(회사 역할: 기획자)
 - [ ] 미결 사항마다 기본값이 있어, 사람이 답하지 않아도 Spec이 진행 가능하다.
 - [ ] POL 번호가 중복되지 않는다.
 - [ ] (I-13) Jira 설명·댓글의 AC·POL·SQ 번호는 백틱으로 감쌌다(그냥 쓰면 다른 프로젝트 이슈 링크로 바뀐다).
+- [ ] (0.8.1, I-25) 새 스토리를 만들면 서비스의 테스트 리포트 매핑 표(예: prototype1 `tests/allure_support.py` `JIRA_KEYS`)에 넣을 줄을 Dev 지시나 spec에 적었다.
+- [ ] (0.8.1, I-24) G1 보고 끝에 어떤 답을 승인으로 볼지 적었다(`docs/gates.md`).
 - [ ] Confluence, Notion, repo 사본 내용이 같다.
 
 ## 8. G1 보고 (사람에게)

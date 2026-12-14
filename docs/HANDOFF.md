@@ -11,29 +11,30 @@
 | 무엇 | 값 |
 | --- | --- |
 | prototype1 main | 이 문서를 고친 커밋(바로 앞 코드 기준 `6a7156b`). 열린 PR 없음, 기본 브랜치 `main` |
-| sdlc-ax-pipeline main | skill 0.8.0 = `e9597c8` (그 뒤 문서 커밋만 있음). planner 0.4.0, spec-writer 0.2.1, developer 0.2.1, qa 0.2.0, reviewer 0.5.0 |
-| prototype1 skill 복사본 | `.claude/skills/` 0.8.0 (`SOURCE.md`) |
+| sdlc-ax-pipeline main | skill 0.8.1 = `47f4194` (2026-12-14). planner 0.4.1, spec-writer 0.2.2, developer 0.2.2, qa 0.2.1, reviewer 0.5.1 |
+| prototype1 skill 복사본 | `.claude/skills/` 0.8.1 (`SOURCE.md`) |
 | 테스트 (2026-12-14 `6a7156b`) | 단위·API·인수 625개(1개는 실제 API 키가 있을 때만 돌고 건너뜀), 성능 1개(`-m perf`), 화면 84개(`-m ui`, Playwright). CI 커버리지 기준 85% |
 | CI (main `6a7156b`) | test, ui, allure-report, image 성공. **deploy 워크플로 `gitops-pr` 실패**(0-4 참고) |
-| Jira | 스프린트 3(id 3) 진행 중 표시, 안의 이슈는 모두 완료(KAN-21 하네스 에픽만 계속 열림). **종료는 사람이** |
-| 파이프라인 메모 | Jira SDLC-25, 마지막 메모 36(2026-12-14 로컬 인계), 다음 37 |
+| Jira | 스프린트 3(id 3) **종료**(2026-12-14, 사람 지시로 agent). KAN-21 하네스 에픽만 계속 열림 |
+| 파이프라인 메모 | Jira SDLC-25, 마지막 메모 37(2026-12-14 스프린트 3 종료·0.8.1), 다음 38 |
 
 ### 0-2. 한 일
 
 | 언제 | 무엇 | 기록 |
 | --- | --- | --- |
 | 2026-12-12부터 13일 | 사이클 1(KAN-4 API, KAN-10 웹 화면), 사이클 2(스프린트 2: KAN-11 오류 코드, KAN-13 수정·삭제, KAN-16 벤치마킹). 파이프라인 0.6.0, 0.6.1, 0.7.0 | 회고 Confluence 753741, 753869 |
-| 2026-12-13 19:25부터 23:40 | **스프린트 3**: G1 묶음(KAN-17 기획, KAN-22 하네스 설계), G2 묶음(KAN-23·24·25·28 spec), 개발 PR 9개 merge(#16부터 #24까지). KAN-23 하네스 1차(도구 레지스트리·위험 등급, 정책 판단, 결과 상한, 활동 기록, 루프 구조), KAN-24 p95 측정, KAN-25 화면 다듬기, KAN-28 오늘 브리핑·다가오는 일·반복 할 일(PR 3개), KAN-33 Allure 리포트, KAN-27 EKS 배포(PR #11) | `docs/sprints/sprint3-progress.md`, Confluence 819430(계획), 786660(KAN-28 결과) |
+| 2026-12-13 19:25부터 23:40 | **스프린트 3**: G1 묶음(KAN-17 기획, KAN-22 하네스 설계), G2 묶음(KAN-23·24·25·28 spec), 개발 PR 9개 merge(#11, #16, #17, #18, #20부터 #24까지; spec PR #14, #15, #19는 따로). KAN-23 하네스 1차(도구 레지스트리·위험 등급, 정책 판단, 결과 상한, 활동 기록, 루프 구조), KAN-24 p95 측정, KAN-25 화면 다듬기, KAN-28 오늘 브리핑·다가오는 일·반복 할 일(PR 3개), KAN-33 Allure 리포트, KAN-27 EKS 배포(PR #11) | `docs/sprints/sprint3-progress.md`, Confluence 819430(계획), 786660(KAN-28 결과) |
 | 2026-12-13 23:40 | 회고 KAN-26: 사람 개입 8번 + 세션 교체 1번, QA 결함 0 | sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle3.md`, HTML `docs/briefs/sprint3-retro.html`, Confluence 852315, Notion 사본 |
 | 2026-12-13 23:42 | 회고 결정 D-6·D-7·D-8 채택("셋 다 예") → 파이프라인 0.8.0, prototype1에 복사 | gates.md, SDLC-25 메모 35 |
 | 2026-12-14 00:25 | 피클·Meta Muse 심화 벤치마킹(항목 15개, 적용 후보 A-1부터 A-14, P-1부터 P-5, 수익화 옵션 A부터 E) | `docs/planning/03-benchmark-deep.md`, Confluence 1048615, Notion 사본, KAN-16 댓글 |
 | 2026-12-14 오전 | 로컬 인계 점검: Confluence·Notion·Jira·GitHub 대조. 낡은 사본 9쌍(정책서, 기획서, 하네스 설계서, KAN-23·24·28·33 spec, 카탈로그, 운영 규칙)을 원본에 맞추고 1048615 취소선 고침. 이 문서, `CLAUDE.md`, `README.md`, `docs/wiki/` 갱신 | SDLC-25 메모 36 |
+| 2026-12-14 로컬 | wiki 옮기기, 회고 보완(P11 배포 실패를 못 봄, I-27), Jira 스프린트 3 종료, 파이프라인 0.8.1(I-19부터 I-27까지) 원본 반영·복사, Confluence·Notion 사본 갱신 | sdlc-ax-pipeline `ea39150`, `47f4194`, SDLC-25 메모 37 |
 
 ### 0-3. 할 일 (다음 세션이 이어서)
 
 1. ~~wiki 옮기기 (D-8)~~ **완료 2026-12-14**: 로컬 세션이 `docs/wiki/` 4페이지(작업 메모리, 작업 지침, 사이드바, 스프린트 3 회고)를 GitHub wiki에 push(wiki `981e09e`)하고 `docs/wiki/`를 지웠다.
 2. **스프린트 4 계획** (사람이 "시작하자"라고 할 때 시작):
-   - 시작 전에 파이프라인 0.8.1: 스프린트 3 회고 개선 I-19부터 I-26까지를 sdlc-ax-pipeline 원본에 넣고 `VERSION` 올림 → prototype1에 복사 → `SOURCE.md`, 카탈로그 753676 + Notion 갱신.
+   - ~~시작 전에 파이프라인 0.8.1~~ **완료 2026-12-14** (I-19부터 I-27까지, 복사·카탈로그 갱신).
    - 계획 보고에서 **D-6 사전 허락**(마지막 PR도 조건 충족 시 agent merge)을 이번 스프린트에 켤지 묻는다.
    - 후보: 심화 벤치마킹 적용 후보 상위 A-1 AI 고지, A-2 활동 기록 보기, A-3 승인 대기열(+사용자 없는 턴 정책), A-4 사용량 원장, A-5 리마인더 알림 / KAN-28 리뷰 R-14(목록 요청 순번) / 하네스 다음 증분 KAN-21(H-2 승인 "묻기", 활동 기록 조회 API, KAN-23 리뷰 R-5 실패 경로 트랜잭션, R-6 적용 단계 전송 표시 소유 확인) / 분석 리포트 높음 2건 중 남은 것 확인.
    - 수익화(무료 + 하루 한도 → 일회성 이용권 → Plus)는 기획 후보로만. 결제 연동은 사람 결정 전에는 하지 않는다.
@@ -44,7 +45,6 @@
 
 | 할 일 | 왜 |
 | --- | --- |
-| Jira 스프린트 3 종료 | 사람이 결과를 보고 직접 닫기로 함 |
 | deploy `gitops-pr` 실패 해결 | 2026-12-13 11:11Z부터 main push마다 "Input required and not supplied: token". repo 변수 `GITOPS_REPO`는 있고 secret `GITOPS_TOKEN`이 없다. gitops repo(psk84/gitops) 쓰기 권한이 있는 fine-grained PAT를 `GITOPS_TOKEN`에 넣거나, 배포를 안 쓰면 `GITOPS_REPO`를 비운다(`docs/deploy.md`). agent는 repo 설정을 바꾸지 않는다 |
 | GitHub Copilot 질문에 답 | Copilot Pro/Pro+ 구독이 있는지. 있으면 1단계 코드 리뷰 보조, 2단계 coding agent 시험을 제안했다 |
 | 채팅에 붙여 넣었던 API 키 교체 | 보안. 새 키는 로컬 `.env`에만 |
@@ -91,7 +91,7 @@
 | 심화 벤치마킹 | 완료(2026-12-14). 다음 스프린트 후보로 쓴다(Jira 티켓 없음) |
 | Jira 완료 | KAN-4, KAN-10부터 KAN-20까지, KAN-22부터 KAN-33까지 |
 | Jira 열림 | KAN-21 하네스 에픽(다음 증분 계속) |
-| 파이프라인 | sdlc-ax-pipeline 0.8.0. 다음 0.8.1(I-19부터 I-26까지) |
+| 파이프라인 | sdlc-ax-pipeline 0.8.1 (2026-12-14) |
 
 ## 3. 열린 PR과 브랜치
 
@@ -120,7 +120,7 @@
 | 원본 문서 | 이 repo `docs/` (planning, specs, design, qa, review, sprints, briefs, perf) |
 | 서비스 사본 | Confluence prototype1 폴더 852015 + Notion prototype1 (같은 내용 전체, 맨 위에 원본 링크) |
 | 진행 | 각 Jira 이슈 댓글 (Gate 결정, 자동 통과, PR) |
-| 파이프라인 교훈 | Jira SDLC-25 메모, **다음 번호 37** |
+| 파이프라인 교훈 | Jira SDLC-25 메모, **다음 번호 38** |
 | 작업 메모리 | GitHub wiki [작업 메모리] |
 | 회고 | sdlc-ax-pipeline `docs/retros/` + Confluence SDLC 자동화 폴더(65869) + Notion SDLC AX |
 
@@ -192,5 +192,5 @@ prototype1 clone 폴더(이 맥북은 `/Users/since0523/work/work/workspace/sdlc
 4) 다음 작업: 스프린트 4 계획을 준비해. 먼저 스프린트 3 회고 개선 I-19~I-26을 ../sdlc-ax-pipeline 원본에 넣어 0.8.1로 올리고 이 repo에 복사해(SOURCE.md, Confluence 카탈로그 753676과 Notion 사본 갱신). 그다음 HANDOFF 0-3의 후보(심화 벤치마킹 A-1~A-5, KAN-28 R-14, 하네스 KAN-21 다음 증분)로 스프린트 4 계획을 짧게 보여주고, D-6 사전 허락을 이번 스프린트에 켤지 같이 물어봐. 내가 "시작하자"라고 하기 전에는 Jira 스프린트를 만들거나 시작하지 마.
 5) 시작할 때 지금 어디까지 왔고 무엇을 할지 짧게 보여주고 바로 진행해.
 
-규칙: G1·G2·G5는 내 승인 없이 넘어가지 마. G3·G4는 자동 조건을 모두 채울 때만 한 줄로 알리고 넘어가. 분할 PR의 중간 PR은 D-4 조건일 때만 merge하고, 마지막 PR은 내가 정하거나 그 스프린트에 내가 D-6 사전 허락을 준 경우에만 merge해. merge는 CI와 충돌을 다시 확인하고 squash로. PR 승인(APPROVE)은 하지 마. Gate 보고는 트랙을 묶어서 한 번에 해줘(D-5). 작은 범위 추가는 결정과 spec 승인을 한 번에 물어(D-7). 작업 하나가 끝나면 CLAUDE.md, README.md, .claude/skills 표시, docs/HANDOFF.md, wiki 작업 메모리를 갱신하고 커밋·push해. Confluence에 쓰는 내용은 Notion(공부 › 27년도 공부 › AI › SDLC AX › prototype1)에도 똑같이 전체로 쓰고, repo 원본을 고치면 같은 단계에서 사본도 고쳐. 진행은 Jira 이슈 댓글에, 파이프라인 교훈은 SDLC-25(다음 메모 37)에 남겨. skill을 고쳐야 하면 sdlc-ax-pipeline 원본을 먼저 고치고 버전을 올려서 복사해. API 키는 로컬 .env에만 두고 repo에 절대 push하지 마. AI 모델 이름은 코드 기본값이나 문서에 넣지 마. Jira 스프린트 종료, repo 설정, Confluence 페이지 삭제, 브랜치 정리는 내가 말할 때만 해. 다른 세션이 만든 PR과 브랜치는 건드리지 마.
+규칙: G1·G2·G5는 내 승인 없이 넘어가지 마. G3·G4는 자동 조건을 모두 채울 때만 한 줄로 알리고 넘어가. 분할 PR의 중간 PR은 D-4 조건일 때만 merge하고, 마지막 PR은 내가 정하거나 그 스프린트에 내가 D-6 사전 허락을 준 경우에만 merge해. merge는 CI와 충돌을 다시 확인하고 squash로. PR 승인(APPROVE)은 하지 마. Gate 보고는 트랙을 묶어서 한 번에 해줘(D-5). 작은 범위 추가는 결정과 spec 승인을 한 번에 물어(D-7). 작업 하나가 끝나면 CLAUDE.md, README.md, .claude/skills 표시, docs/HANDOFF.md, wiki 작업 메모리를 갱신하고 커밋·push해. Confluence에 쓰는 내용은 Notion(공부 › 27년도 공부 › AI › SDLC AX › prototype1)에도 똑같이 전체로 쓰고, repo 원본을 고치면 같은 단계에서 사본도 고쳐. 진행은 Jira 이슈 댓글에, 파이프라인 교훈은 SDLC-25(다음 메모 38)에 남겨. skill을 고쳐야 하면 sdlc-ax-pipeline 원본을 먼저 고치고 버전을 올려서 복사해. API 키는 로컬 .env에만 두고 repo에 절대 push하지 마. AI 모델 이름은 코드 기본값이나 문서에 넣지 마. Jira 스프린트 종료, repo 설정, Confluence 페이지 삭제, 브랜치 정리는 내가 말할 때만 해. 다른 세션이 만든 PR과 브랜치는 건드리지 마.
 ```
