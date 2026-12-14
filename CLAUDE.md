@@ -46,9 +46,9 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 | 항목 | 값 |
 | --- | --- |
-| 갱신 | 2026-12-14 11:40 KST 클라우드 세션(스프린트 4 스레드). G1 승인("제안대로"), PR #25·#26 merge(main `6428129`), 에픽 KAN-42·스토리 KAN-43·44, G2 spec 묶음(`docs/specs/KAN-36/`, `docs/specs/KAN-42/`) 올림. 이전: 10:55 스프린트 4 시작, 로컬 세션 스프린트 3 종료, 파이프라인 0.8.1
-| 단계 | **스프린트 3 작업·회고 완료** (Jira 스프린트 id 3, 2026-12-13 19:25 시작, 2026-12-14 종료). G1 묶음(KAN-17 기획 #12, KAN-22 설계 #13, 스토리 KAN-29부터 KAN-32까지), G2 묶음(spec #14, #15). 개발 PR 9개 merge: KAN-24 #16, KAN-25 #17, KAN-23 #18·#22, KAN-28 #20·#23·#24, KAN-33 #19·#21. 회고 KAN-26 완료(sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle3.md`, Confluence 852315, HTML `docs/briefs/sprint3-retro.html`). 개입 8 + 세션 교체 1, QA 결함 0. **2026-12-14부터 로컬 맥북 Claude Code에서 이어서 한다** |
-| 다음 할 일 | **스프린트 4 진행 중** (목표 A 신뢰 장치 마무리, 계획서 `docs/sprints/sprint4-plan.md`, Jira 스프린트 id 4). G1 완료. G2 승인(11:31 "기본값대로 승인", spec `docs/specs/KAN-36/`, `docs/specs/KAN-42/`). 지금 Dev. 순서: KAN-38 → KAN-39 → KAN-36 PR 1 → 활동 기록 API → KAN-37 → 화면 PR(마지막, 사람 G5). D-6 꺼짐. 사람 할 일은 HANDOFF 0-4
+| 갱신 | 2026-12-14 11:52 KST 클라우드 세션(스프린트 4 스레드). Dev 1 KAN-38(R-5·R-6) PR #28: G3 자동 통과, QA 결함 0, 리뷰 merge 가능(D-4). 이전: 11:45 G2 승인·spec PR #27 merge(main `f6fcd6a`), 11:40 G2 spec, 10:55 스프린트 4 시작, 파이프라인 0.8.1 |
+| 단계 | **스프린트 4 진행 중** (Jira 스프린트 id 4, 목표 A). G1 승인(PR #25·#26), G2 승인(PR #27). Dev 6개 PR 중 1번째 KAN-38 리뷰 끝(PR #28). 직전 스프린트 3은 작업·회고 완료(2026-12-14 종료) |
+| 다음 할 일 | **스프린트 4 진행 중** (목표 A 신뢰 장치 마무리, 계획서 `docs/sprints/sprint4-plan.md`, Jira 스프린트 id 4). G1 완료. G2 승인(11:31 "기본값대로 승인", spec `docs/specs/KAN-36/`, `docs/specs/KAN-42/`, PR #27). Dev 1번째 KAN-38은 PR #28 리뷰 끝(merge 가능, D-4 merge). 다음 Dev 2번째 KAN-39(R-14). 순서: KAN-38 → KAN-39 → KAN-36 PR 1 → 활동 기록 API → KAN-37 → 화면 PR(마지막, 사람 G5). D-6 꺼짐. 사람 할 일은 HANDOFF 0-4
 | 테스트 | 2026-12-14 main `6a7156b`: 단위·API·인수 625개(1개 건너뜀: 실제 API 키가 있을 때만), 성능 1개(`-m perf`), 화면 84개(`-m ui`, CI). CI 커버리지 기준 85%. CI에 `build`(이미지), main CI 성공 시 deploy 워크플로가 ECR push 후 `gitops-pr`. **`gitops-pr`는 `GITOPS_TOKEN` secret이 없어 실패 중**(사람 할 일). QA·리뷰 문서 `docs/qa/{에픽}/`, `docs/review/{에픽}/` |
 | 에픽 | KAN-4, KAN-13, KAN-28(오늘 브리핑·다가오는 일·반복 할 일, 스토리 KAN-29부터 KAN-32까지) 완료. **KAN-21 하네스 엔지니어링 레이어**는 열림(KAN-22 설계, KAN-23 1차 완료, 스프린트 4에서 KAN-36·37·38). **KAN-42 신뢰 장치**(스토리 KAN-43 AI 고지, KAN-44 활동 기록 보기) 스프린트 4. KAN-24, KAN-25, KAN-26 회고, KAN-27 EKS 배포, KAN-33 Allure 완료 |
 | 심화 벤치마킹 | `docs/planning/03-benchmark-deep.md` (2026-12-14, 사람 요청). 피클·Muse 항목 15개 비교, 장단점, 적용 후보 A-1~A-14·P-1~P-5(추천 상위: AI 고지, 활동 기록 보기, 승인 대기열+사용자 없는 턴 정책, 사용량 원장, 리마인더 알림), 수익화 옵션 A~E. 원자료 `docs/planning/03-benchmark-deep/`. 다음 스프린트 계획 때 후보로 쓴다(Jira 티켓 없음) |
@@ -108,7 +108,7 @@ uv run ruff check . && uv run ruff format --check .
 
 ### 테스트 리포트 (Allure, KAN-33)
 
-PR마다 CI의 `allure-report` 아티팩트(14일)와 PR 요약 댓글로 본다. 분류는 `tests/allure_support.py`가 폴더(층)와 테스트 이름(`test_acN_M_` → story `ACN-M`, Jira 링크)으로 자동으로 한다. 새 스토리가 생기면 `JIRA_KEYS` 표에 한 줄 더한다. 로컬: `uv run pytest --alluredir allure-results` 뒤 `npx allure generate allure-results -o allure-report` (Node 22 이상). 기본 `uv run pytest`는 결과 파일을 쓰지 않는다.
+PR마다 CI의 `allure-report` 아티팩트(14일)와 PR 요약 댓글로 본다. 분류는 `tests/allure_support.py`가 폴더(층)와 테스트 이름(`test_acN_M_` → story `ACN-M`, `test_hN_` → `H-N`, 리뷰 후속 `test_rN_` → `R-N`, Jira 링크)으로 자동으로 한다. 새 스토리가 생기면 `JIRA_KEYS` 표에, 리뷰 후속 R-N은 `STORY_JIRA_KEYS`에 한 줄 더한다. 로컬: `uv run pytest --alluredir allure-results` 뒤 `npx allure generate allure-results -o allure-report` (Node 22 이상). 기본 `uv run pytest`는 결과 파일을 쓰지 않는다.
 
 ### 가짜 어댑터 사용법 (테스트)
 

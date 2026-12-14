@@ -379,7 +379,7 @@ class Expect:
 | `AC17-2` | `origin=UNATTENDED`, 각본 add_todo | 전송 | 할 일 안 생김, 승인 요청 1 | 같은 파일 | 로컬 |
 | `AC17-3` | 시험 도구 등록, 각본 read_web_page → add_todo / list_todos → add_todo | 전송 2번 | 앞은 승인 요청, 뒤는 바로 추가 | 같은 파일 | 로컬 |
 | `AC7-3` (바뀜) | 기존 테스트 | | 삭제 도구 호출 → 승인 요청(AC16-1과 같은 기대)으로 바꾼다. 기획 변경 제안 12장 | `tests/acceptance/test_ac7_*.py` | 로컬 |
-| R-5 | 활동 기록 저장소 `add_many`가 예외를 내도록 monkeypatch, LLM 실패 각본 | 전송 | 응답 503, 바로 다음 전송이 409가 아니라 201 | `tests/unit/test_chat_failure_release.py` | 로컬 |
+| R-5 | 활동 기록 저장소 `add_many`가 예외를 내도록 monkeypatch, LLM 실패 각본 | 전송 | 응답 503, 바로 다음 전송이 409가 아니라 201 | `tests/unit/test_chat_service_stages.py`, 인수 `tests/acceptance/test_h_lease_ownership.py` | 로컬 |
 | R-6 | 첫 요청을 LLM에서 막아 두고 `clock.advance(seconds=61)`, 두 번째 요청이 표시를 잡음, 첫 요청 놓기 | 두 요청 | 첫 요청 503, 할 일 변경 없음, 활동 기록 `CANCELLED`, 두 번째 201 | `tests/acceptance/test_h_lease_ownership.py` (파일 SQLite) | 로컬 |
 | 단위 | 판단 순서 1~5, 실행기 ASK 처리, 만료 계산, 알림 문구 | | | `tests/unit/test_policy_v2.py`, `test_approval_service.py` | 로컬 |
 | 평가 세트 | 7.4 | | | `tests/harness_eval/` | 로컬, CI test |
@@ -440,3 +440,4 @@ class Expect:
 | --- | --- |
 | 2026-12-14 | 최초 작성 (KAN-36·37·38, 스프린트 4) |
 | 2026-12-14 | **G2 승인** (사람 "기본값대로 승인", 11:31 KST): W-1~W-8, SQ-1~SQ-5 기본값, AC7-3 기획 변경 제안 채택 |
+| 2026-12-14 | Review 정리(R-1, PR #28): 8장 R-5 행의 테스트 파일을 실제 위치(`test_chat_service_stages.py`, 인수 `test_h_lease_ownership.py`)로 바로잡음. 동작 변경 없음 |

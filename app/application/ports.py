@@ -116,6 +116,10 @@ class SendLeaseRepository(Protocol):
 
     def release(self, user_id: str, lease_id: str) -> None: ...
 
+    def holds(self, user_id: str, lease_id: str, now: datetime) -> bool:
+        """이 요청의 표시가 아직 있고 만료 전이면 True (KAN-36 spec 6.2, R-6)."""
+        ...
+
 
 class ActivityRepository(Protocol):
     """도구 활동 기록 (KAN-23 spec 5.3, POL-38)."""

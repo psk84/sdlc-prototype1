@@ -125,3 +125,14 @@ def test_settings_default_lease_is_60_seconds():
 def test_settings_reject_lease_not_longer_than_llm_timeout(lease):
     with pytest.raises(ValidationError, match="SEND_LEASE_SECONDS"):
         Settings(_env_file=None, llm_timeout_seconds=30, send_lease_seconds=lease)
+
+
+def test_holds_only_own_unexpired_lease(uow_factory):
+    """적용 전 소유 확인 (KAN-36 spec 6.2, R-6)."""
+    assert _acquire(uow_factory, "alice", "L1")
+    with uow_factory() as uow:
+        assert uow.send_leases.holds("alice", "L1", NOW)
+        assert uow.send_leases.holds("alice", "L1", LATER - timedelta(seconds=1))
+        assert not uow.send_leases.holds("alice", "L1", LATER)  # 만료 시각부터는 아님
+        assert not uow.send_leases.holds("alice", "OTHER", NOW)
+        assert not uow.send_leases.holds("bob", "L1", NOW)
