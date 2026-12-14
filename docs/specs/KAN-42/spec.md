@@ -119,7 +119,8 @@ app/
 
 - 사용자 ID 입력 대화 상자(`#user-dialog`): 입력란 위에 `<p id="ai-notice-intro" data-testid="ai-notice-intro">답변은 AI가 만들어요. 틀릴 수 있으니 중요한 일은 확인해 주세요.</p>`와 "이용 안내" 버튼(`#open-guide-from-intro`).
 - 상단 바(`.topbar`): 사용자 ID 옆에 `<span id="ai-notice" data-testid="ai-notice">답변은 AI가 만들어요</span>`. 닫기 버튼 없음, 숨기는 설정 없음.
-- 활동 기록·이용 안내 대화 상자를 열어도 상단 바는 그대로 보인다(대화 상자는 `<dialog>`이지만 `showModal()` 대신 `show()`로 열어 상단 바를 가리지 않는다, W-4).
+- 활동 기록·이용 안내 대화 상자를 열어도 상단 바는 그대로 보인다(대화 상자는 `<dialog>`이지만 `showModal()` 대신 `show()`로 열어 상단 바를 가리지 않는다, W-4). 예외: 사용자 ID 입력 대화 상자(모달) 위에서 이용 안내를 열 때만 `showModal()`로 연다. 모달 뒤의 요소는 누를 수 없기 때문이다(Review 정리 R-9, Dev 해석).
+- 이용 안내와 활동 기록 대화 상자는 같은 자리에 뜨므로 한 번에 하나만 연다. 하나를 열면 다른 하나를 닫는다(Review 정리 R-9, Dev 해석 5). `show()`로 연 대화 상자는 브라우저가 Esc로 닫지 않으므로 화면이 Esc를 받아 닫는다.
 
 ### 5.2 이용 안내 (`AC14-4`)
 
@@ -141,8 +142,8 @@ app/
 ### 5.4 활동 기록 보기 (`AC15-4`)
 
 - 상단 바 버튼 "활동 기록"(`#open-activity`) → `<dialog id="activity-dialog">`.
-- 열 때마다 처음부터 `GET /v1/activities?limit=20`. 아래에 "더 보기" 버튼(`#activity-more`)은 `next_cursor`가 있을 때만.
-- 줄 하나(`li.activity-row`, `data-id`): `{도구 이름} · {결과 말}` 한 줄, 그 아래 `{대상 제목 또는 "대상 없음"} · {위험 등급 말} · {시각(KST, YYYY-MM-DD HH:mm)}`. 예: "할 일 지우기 · 승인 대기".
+- 열 때마다 처음부터 `GET /v1/activities?limit=20`. 아래에 "기록 더 보기" 버튼(`#activity-more`)은 `next_cursor`가 있을 때만. 글자는 대화 목록의 "더 보기"와 접근성 이름이 겹치지 않도록 "기록 더 보기"로 한다(Review 정리 R-9, Dev 해석 4).
+- 줄 하나(`li.activity-row`, `data-id`): `{도구 이름} · {결과 말}` 한 줄, 그 아래 `{대상 제목 또는 "대상 없음"} · {위험 등급 말} · {시각(KST, YYYY-MM-DD HH:mm)}`. 예: "할 일 지우기 · 승인 대기". 위험 등급이 없는 기록(`risk = null`, 표에 없는 도구)은 그 칸을 빼고 `{대상} · {시각}`으로 보인다(Review 정리 R-9, Dev 해석 3).
 - 판단이 `APPROVED`면 결과 말 앞에 "승인으로 허용 · ", `GRANTED`면 "승인 범위로 허용 · ".
 - 도구 이름 말(`TOOL_LABELS`): add_todo 할 일 추가, list_todos 할 일 목록 보기, update_todo 할 일 고치기, complete_todo 할 일 완료, delete_todo 할 일 지우기, get_briefing 오늘 브리핑 보기, list_upcoming 다가오는 일 보기. 표에 없는 이름은 그대로 보인다. 서버 `notices.TOOL_LABELS`와 같은 표(KAN-36 SQ-3, 단위 테스트로 대조).
 - 위험 등급 말: READ 읽기, WRITE 쓰기, IRREVERSIBLE 되돌릴 수 없음.
@@ -157,12 +158,24 @@ app/
 | --- | --- |
 | `[data-testid=ai-notice-intro]`, `#open-guide-from-intro` | 사용자 ID 대화 상자의 고지, 이용 안내 열기 |
 | `[data-testid=ai-notice]` | 상단 바 고지 |
-| `#open-guide`, `#guide-dialog`, `#guide-dialog section` | 이용 안내 |
-| `.message.assistant [data-testid=ai-badge]` | AI 답변 표시 |
-| `.message.notice` | 알림 메시지 |
-| `#open-activity`, `#activity-dialog`, `li.activity-row`, `#activity-more`, `[data-testid=activity-empty]`, `#activity-notice` | 활동 기록 보기 |
+| `#open-guide`, `#guide-dialog`, `#guide-dialog section`(5개, 제목 `h3`), 버튼 "이용 안내 닫기" | 이용 안내 |
+| `.message.assistant [data-testid=ai-badge]`, 본문 `.message-text` | AI 답변 표시 |
+| `.message.notice`(`data-role=notice`, 앞에 "알림") | 알림 메시지 |
+| `#open-activity`, `#activity-dialog`, `li.activity-row`(`data-id`, `.activity-what`, `.activity-detail`), `#activity-more`, `[data-testid=activity-empty]`, `#activity-notice`, 버튼 "활동 기록 닫기" | 활동 기록 보기 |
+| `#approval-area`, `li.approval-row`(`data-id`, `.approval-what`, `.approval-time`), 버튼 `[data-choice=ONCE\|CONVERSATION\|DENY]`, `#approval-notice` | 승인 영역 (KAN-36 `AC16-10`, 5.6) |
 
-승인 영역 선택자는 KAN-36 화면과 같은 PR에서 이 표에 더한다(`#approval-area`, `li.approval-row`, 버튼 `[data-choice=ONCE|CONVERSATION|DENY]`).
+승인 영역 선택자는 화면 PR(#33)에서 더했다(Review 정리 R-8).
+
+### 5.6 승인 영역 (KAN-36 `AC16-10`, 화면 PR에서 정함)
+
+KAN-36 spec은 승인 영역의 자리·빈 상태·줄 모양을 정하지 않았다. 화면 PR(#33)의 Dev 해석 1·2를 Review가 받아들여 여기에 적는다(Review 정리 R-9).
+
+- 자리: 상단 바 아래, 세 칸 화면(대화 목록·대화·할 일) 밖의 `<section id="approval-area">`(제목 "승인을 기다리는 요청"). 결정 전 요청이 없고 오류 문구도 없으면 숨긴다(Dev 해석 1).
+- 읽기: 화면 시작, 메시지 전송 뒤, 결정 뒤에 `GET /v1/approvals?status=PENDING`. 늦게 온 이전 응답은 순번 `approvalSeq`로, 사용자를 바꾼 뒤의 응답은 `generation`으로 버린다(I-21).
+- 줄 하나(`li.approval-row`, `data-id` = 승인 요청 id): `{도구 이름} · {대상 제목 또는 "대상 없음"}`(`.approval-what`), `요청 {YYYY-MM-DD HH:mm} · {YYYY-MM-DD HH:mm}까지`(`.approval-time`, 요청·만료 시각, 한국 시간, Dev 해석 2), 버튼 "한 번 허용"(`ONCE`), "이 대화 동안 허용"(`CONVERSATION`), "거부"(`DENY`). 글자는 모두 `textContent`.
+- 결정 요청 중에는 모든 줄의 버튼을 잠근다.
+- 성공: 그 줄을 빼고, 5.3대로 알림을 붙이고, 승인 목록과 할 일 영역을 다시 읽는다. 대화 목록은 다시 읽지 않는다(KAN-36 SQ-4). 결정 전에 시작한 메시지 목록 읽기가 늦게 와도 붙인 알림은 남는다(리뷰 R-7).
+- `APPROVAL_NOT_FOUND`·`APPROVAL_ALREADY_DECIDED`: `#approval-notice`에 문구(KAN-36 spec 5.4)를 보이고 승인 목록을 다시 읽는다. `SEND_IN_PROGRESS`·`LLM_UNAVAILABLE`·그 밖: 문구만 보이고 줄을 남긴다(서버에서도 결정 전, KAN-36 W-4). `UNAUTHORIZED`는 사용자 ID 입력으로 돌아간다.
 
 ## 6. R-14 할 일 목록 응답 순서 (KAN-39)
 
@@ -233,3 +246,4 @@ app/
 | --- | --- |
 | 2026-12-14 | 최초 작성 (KAN-43·KAN-44·KAN-39, 스프린트 4) |
 | 2026-12-14 | **G2 승인** (사람 "기본값대로 승인", 11:31 KST): W-1~W-6, SQ-1~SQ-4 기본값 |
+| 2026-12-14 | Review 정리(R-8·R-9, PR #33): 5.5 선택자 표를 실제 선택자로 채우고 승인 영역 행을 더함(R-8). 화면 PR Dev 해석 5개를 받아들여 5.1(이용 안내·활동 기록 한 번에 하나, ID 입력 위에서만 `showModal()`), 5.4("기록 더 보기" 글자, 위험 등급 없는 기록), 새 5.6 승인 영역(자리·빈 상태·줄 모양·결정 처리)에 적음(R-9). 5.6에 결정 뒤 늦은 메시지 목록 응답 처리(R-7)를 적음. 동작 변경은 R-7 하나(알림이 사라지던 경합을 고침) |

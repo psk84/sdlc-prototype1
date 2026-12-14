@@ -478,3 +478,4 @@ E-19부터 E-22까지는 QA가 변이 검사에서 놓친 경계·조건을 잡�
 | 2026-12-14 | Review 정리(R-1, PR #28): 8장 R-5 행의 테스트 파일을 실제 위치(`test_chat_service_stages.py`, 인수 `test_h_lease_ownership.py`)로 바로잡음. 동작 변경 없음 |
 | 2026-12-14 | Review 정리(R-5·R-6·R-9, PR #30): 4.2 순서 2에 "기본 판단 `DENY` 아님"과 그 이유를 적음(Dev 해석 1, `AC17-2`·POL-37에 맞춤), 4.5-2 `execute_approved` 인자를 실제(`tool_name`, `tool_input`, `ctx`)로 바로잡음(Dev 해석 2), 8장에 `AC9-5` 화면 테스트 준비 변경 행을 더함. 동작 변경 없음. 번호는 `docs/review/KAN-36/review.md` 안의 번호(KAN-23 리뷰의 R-5·R-6과 다름) |
 | 2026-12-14 | Review 정리(R-13·R-14, PR #32): 7.2 시나리오 형식을 실제(`steps` 목록, `Send`·`Decide`·`Advance`·`DeleteTodo`, `Expect`의 `result_codes`·`states`·`approvals_total`, `seed_pending`)로 바꾸고 처음 안과의 대응, QA 도우미를 쓰지 않음, Allure story 규칙을 적음(Dev 해석 1~4). 7.4에 QA가 더한 E-19부터 E-22까지 행을 더함. 동작 변경 없음 |
+| 2026-12-14 | 화면 PR #33 리뷰: 승인 영역의 자리·빈 상태·줄 모양·결정 처리는 이 spec이 정하지 않아 KAN-42 spec 5.6에 적음(KAN-42 리뷰 R-9). 이 spec의 동작 변경 없음 |

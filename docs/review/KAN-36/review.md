@@ -212,3 +212,11 @@ PR에는 COMMENT 리뷰만 남긴다(승인 상태 없음). 중간 PR(6개 중 3
 
 - 사람 결정 항목: 없음.
 - PR에는 COMMENT 리뷰만 남긴다(승인 상태 없음). 중간 PR(6개 중 5번째)이고 결론 merge 가능, 사람 결정 없음이므로 D-4 조건(리뷰 커밋의 CI 통과, 충돌 없음)을 다시 확인한 뒤 squash merge(`KAN-37: Harness evaluation set (#32)`). merge 뒤 spec 7.2·7.4 변경을 Confluence·Notion 사본에 반영하고, 다음 Dev(마지막 화면 PR, 사람 G5)는 merge된 main에서 시작(I-5).
+
+## PR 6/6 화면 (PR #33, 마지막 PR): 승인 영역·알림 표시
+
+KAN-36 쪽 화면(`AC16-10` 승인 영역, 화면에서의 결정, 알림 표시, spec 5.1·5.2·5.4·SQ-4)은 KAN-42 화면과 같은 마지막 PR에서 리뷰했다. 대조표·지적·CI 링크는 `docs/review/KAN-42/review.md`의 "PR 6/6 화면 (PR #33, 마지막 PR)" 절에 있다. 지적 번호는 그 문서의 번호다.
+
+- 결론: **merge 가능**, 사람 결정 없음. 마지막 PR이고 D-6 꺼짐 → 사람 G5.
+- KAN-36 쪽 지적: R-7(주요, 고침: 결정 직전에 시작한 메시지 목록 응답이 붙인 알림을 덮음), R-9(경미, 고침: 승인 영역의 자리·빈 상태·줄 모양·결정 처리를 KAN-42 spec 5.6에 적고 이 spec 변경 이력에 한 줄), R-12(제안: 줄마다 같은 버튼 이름).
+- spec 5.4 화면 문구(`APPROVAL_NOT_FOUND`, `APPROVAL_ALREADY_DECIDED`)는 `messages.js`·정책서 8장과 같다.
