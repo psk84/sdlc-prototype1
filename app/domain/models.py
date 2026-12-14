@@ -11,6 +11,8 @@ DEFAULT_CONVERSATION_TITLE = "새 대화"
 TITLE_MAX = 100
 MESSAGE_MAX = 4000
 TODO_TITLE_MAX = 200
+# 할 일 알림 칸. 넷 중 하나가 바뀌면 넷을 함께 쓴다 (KAN-47 spec 4.5, SQ-1)
+REMINDER_FIELDS = ("remind_at", "reminder_state", "reminder_conversation_id", "reminder_fired_at")
 
 
 class Role(StrEnum):
@@ -22,6 +24,15 @@ class Role(StrEnum):
 class TodoStatus(StrEnum):
     OPEN = "OPEN"
     DONE = "DONE"
+
+
+class ReminderState(StrEnum):
+    """할 일 알림 상태 (POL-52, KAN-47 spec 3.1). 알림이 없으면 None."""
+
+    SCHEDULED = "SCHEDULED"
+    SENT = "SENT"
+    MISSED = "MISSED"
+    CANCELLED = "CANCELLED"
 
 
 class RepeatKind(StrEnum):
@@ -98,6 +109,12 @@ class Todo:
     created_at: datetime
     completed_at: datetime | None = None
     repeat: Repeat | None = None
+    # 알림 칸 4개 (POL-50·52, KAN-47 spec 3.1). remind_at이 None ⇔ reminder_state가 None.
+    # 넷은 한 덩어리로 바뀌고 저장된다(spec 4.5, SQ-1).
+    remind_at: datetime | None = None  # UTC, 초·마이크로초 0
+    reminder_state: ReminderState | None = None
+    reminder_conversation_id: str | None = None  # 메시지를 남길 대화. API로 정하면 None
+    reminder_fired_at: datetime | None = None  # SENT·MISSED가 된 시각 (UTC)
 
 
 class ApprovalStatus(StrEnum):
