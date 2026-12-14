@@ -37,7 +37,7 @@ from tests.acceptance.helpers import (
 )
 
 WAIT_S = 5.0  # 스레드·조건 대기 상한. FakeStep 자체 상한(10초)보다 짧다.
-LEASE_EXPIRED_S = 61  # 전송 표시 만료 60초(KAN-23 spec, SEND_LEASE_SECONDS 기본값) + 1
+LEASE_EXPIRED_S = 91  # 전송 표시 만료 90초(KAN-46 spec 8장 Q-24, SEND_LEASE_SECONDS 기본값) + 1
 
 
 @pytest.fixture

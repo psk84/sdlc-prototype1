@@ -10,7 +10,7 @@ from datetime import timedelta
 from sqlalchemy import Engine
 
 from app.adapters.outbound.clock import SystemClock
-from app.adapters.outbound.llm.anthropic_llm import AnthropicLlm
+from app.adapters.outbound.llm.anthropic_llm import AnthropicLlm, LlmConfigError
 from app.adapters.outbound.llm.fake import FakeLlm
 from app.adapters.outbound.persistence.migrate import run_migrations
 from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
@@ -41,14 +41,26 @@ class Container:
     briefing_service: BriefingService
     approvals: ApprovalService
     activities: ActivityQueryService
+    llm_mode: str = "practice"  # "real"이면 실제 모델 (KAN-46 spec 4.8, POL-46)
 
 
 def build_llm(settings: Settings) -> LlmPort:
+    """시작 검사 (KAN-46 spec 4.8, AC18-2). 오류 문장에는 빠진 변수 이름만 넣고 값은 넣지 않는다."""
     if settings.llm_provider == "anthropic":
+        required = {
+            "ASSISTANT_LLM_MODEL": settings.assistant_llm_model,
+            "ANTHROPIC_API_KEY": settings.anthropic_api_key,
+        }
+        missing = [name for name, value in required.items() if not (value or "").strip()]
+        if missing:
+            raise LlmConfigError(
+                f"LLM_PROVIDER=anthropic에 필요한 설정이 없어요: {', '.join(missing)}"
+            )
         return AnthropicLlm(
             model=settings.assistant_llm_model,
             api_key=settings.anthropic_api_key,
             max_tokens=settings.llm_max_tokens,
+            effort=settings.llm_effort,
         )
     return FakeLlm()
 
@@ -99,4 +111,5 @@ def build_container(
         briefing_service=briefing_service,
         approvals=ApprovalService(uow_factory, executor, clock, settings.send_lease_seconds),
         activities=ActivityQueryService(uow_factory, clock, settings.activity_retention_days),
+        llm_mode="real" if isinstance(llm, AnthropicLlm) else "practice",
     )

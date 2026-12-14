@@ -1,20 +1,23 @@
-"""시스템 프롬프트 (spec 6.4, KAN-28 spec 4.6, KAN-36 spec 4.8).
+"""시스템 프롬프트 (spec 6.4, KAN-28 spec 4.6, KAN-36 spec 4.8, KAN-46 spec 4.2).
 
-오늘 날짜(KST)를 넣어 날짜 말을 바꾸게 한다.
+오늘 날짜(KST)를 넣어 날짜 말을 바꾸게 한다. 날짜 줄은 캐시가 날마다 깨지지 않게
+고정 블록 뒤의 두 번째 블록으로 둔다(W-19). 문구는 그대로다.
 """
 
 from __future__ import annotations
 
 from datetime import date
 
+from app.application.ports import SystemPrompt
+
 _WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"]
 
 
-def build(today_kst: date) -> str:
+def build(today_kst: date) -> SystemPrompt:
     weekday = _WEEKDAYS[today_kst.weekday()]
-    return (
+    # 날마다 같은 지시문. 시각·요청 id·사용자 정보를 넣지 않는다 (spec 4.2)
+    stable = (
         "너는 사용자의 할 일을 관리해 주는 한국어 AI 비서야.\n"
-        f"오늘은 {today_kst.isoformat()} ({weekday}요일), 한국 시간 기준이야.\n"
         "규칙:\n"
         "- 사용자가 할 일을 추가, 조회, 완료, 수정, 삭제해 달라고 하면 도구를 써서 처리해.\n"
         "- 사용자가 오늘 할 일이나 급한 일을 물으면 get_briefing으로 확인하고, "
@@ -39,3 +42,5 @@ def build(today_kst: date) -> str:
         "- 도구로 처리하지 않은 일을 처리했다고 말하지 마.\n"
         "- 답변은 짧고 친절하게, 한국어로 해."
     )
+    context = f"오늘은 {today_kst.isoformat()} ({weekday}요일), 한국 시간 기준이야."
+    return SystemPrompt(stable, context)

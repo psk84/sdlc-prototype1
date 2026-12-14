@@ -31,6 +31,7 @@ from app.domain.models import (
     Role,
     Todo,
     TodoStatus,
+    TokenUsage,
 )
 from app.domain.repeat import from_storage, to_storage
 
@@ -97,7 +98,21 @@ def _to_message(row: MessageRow) -> Message:
         content=row.content,
         seq=row.seq,
         created_at=row.created_at,
+        usage=_to_usage(row),
     )
+
+
+def _to_usage(row: MessageRow) -> TokenUsage | None:
+    """네 칸이 모두 NULL이면 None (KAN-46 spec 3.2)."""
+    values = (
+        row.usage_input_tokens,
+        row.usage_output_tokens,
+        row.usage_cache_read_tokens,
+        row.usage_cache_write_tokens,
+    )
+    if all(v is None for v in values):
+        return None
+    return TokenUsage(*(v or 0 for v in values))
 
 
 def _to_todo(row: TodoRow) -> Todo:
@@ -111,6 +126,17 @@ def _to_todo(row: TodoRow) -> Todo:
         completed_at=row.completed_at,
         repeat=from_storage(row.repeat_rule),  # 알 수 없는 값은 ValueError (spec 7장)
     )
+
+
+def _usage_columns(usage: TokenUsage | None) -> dict[str, int | None]:
+    if usage is None:
+        return {}
+    return {
+        "usage_input_tokens": usage.input_tokens,
+        "usage_output_tokens": usage.output_tokens,
+        "usage_cache_read_tokens": usage.cache_read_tokens,
+        "usage_cache_write_tokens": usage.cache_write_tokens,
+    }
 
 
 class SqlConversationRepository:
@@ -172,6 +198,7 @@ class SqlMessageRepository:
                 content=message.content,
                 seq=message.seq,
                 created_at=message.created_at,
+                **_usage_columns(message.usage),
             )
         )
         try:

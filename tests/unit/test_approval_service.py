@@ -215,7 +215,7 @@ def test_lease_lost_before_apply_is_503_and_applies_nothing(container, clock, mo
     def take_over():
         # 표시가 만료되고 다른 요청이 잡은 상황 (R-6)
         with container.uow_factory(write=True) as uow:
-            later = clock.now() + timedelta(seconds=61)
+            later = clock.now() + timedelta(seconds=91)  # 표시 만료 90초(KAN-46 Q-24) + 1
             assert uow.send_leases.acquire("alice", "other", later, later + timedelta(seconds=60))
             uow.commit()
 

@@ -84,23 +84,23 @@ def test_ac5_2_kst_day_includes_early_morning_that_is_previous_utc_day(client, c
     "step",
     [
         FakeStep(error=TimeoutError()),
-        FakeStep(delay_s=31.0),
+        FakeStep(delay_s=61.0),
         FakeStep(error=RuntimeError("upstream 500")),
     ],
-    ids=["timeout-exception", "no-answer-within-30s", "llm-error"],
+    ids=["timeout-exception", "no-answer-within-60s", "llm-error"],
 )
 def test_ac5_3_llm_timeout_returns_503_and_saves_nothing(client, fake_llm, step):
     conv_id = create_conversation(client)
     fake_llm.extend([step])
 
-    # Given LLM이 30초 안에 답하지 않음, When 메시지를 보내면
+    # Given LLM이 60초 안에 답하지 않음, When 메시지를 보내면
     resp = send(client, conv_id, "답해줘")
 
     # Then LLM_UNAVAILABLE(503)이고 사용자 메시지는 저장되지 않는다
     assert_error(resp, 503, "LLM_UNAVAILABLE")
     assert history(client, conv_id) == []
-    # spec 5장: 마감 30초, 호출에 남은 시간을 넘긴다
-    assert 0 < fake_llm.calls[0].timeout_s <= 30
+    # spec 5장: 마감 60초(KAN-46 Q-24), 호출에 남은 시간을 넘긴다
+    assert 0 < fake_llm.calls[0].timeout_s <= 60
 
     # POL-8: 같은 메시지를 그대로 다시 보낼 수 있다
     fake_llm.queue("이제 답해요")

@@ -146,4 +146,5 @@ def test_ac1_4_health_needs_no_header(client):
     # spec 4장: GET /health 헤더 불필요
     resp = client.get("/health")
     assert resp.status_code == 200
-    assert resp.json() == {"status": "ok"}
+    # KAN-46 spec 4.8: 연습 모드 표시 llm_mode가 더해졌다 (가짜 LLM이면 practice)
+    assert resp.json() == {"status": "ok", "llm_mode": "practice"}

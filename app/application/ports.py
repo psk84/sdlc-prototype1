@@ -7,7 +7,15 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Protocol
 
-from app.domain.models import Approval, Conversation, Message, Role, Todo, TodoStatus
+from app.domain.models import (
+    Approval,
+    Conversation,
+    Message,
+    Role,
+    Todo,
+    TodoStatus,
+    TokenUsage,
+)
 
 if TYPE_CHECKING:
     from app.application.harness.activity import ActivityRecord
@@ -29,24 +37,41 @@ class ToolCall:
     arguments: dict[str, Any]
 
 
+@dataclass(frozen=True)
+class SystemPrompt:
+    """지시문 두 블록 (KAN-46 spec 3.3, 4.2). stable은 날마다 같아 캐시 표시를 붙인다."""
+
+    stable: str
+    context: str  # 오늘 날짜처럼 바뀌는 줄. 캐시 표시 뒤
+
+    def text(self) -> str:
+        """가짜 LLM 기록·검사용 한 덩어리."""
+        return f"{self.stable}\n{self.context}"
+
+
 @dataclass
 class LlmMessage:
     role: str  # "user" | "assistant" | "tool"
     content: str | None = None
     tool_calls: list[ToolCall] = field(default_factory=list)
     tool_call_id: str | None = None
+    # 어댑터가 준 응답 블록(생각 블록 포함). 내용을 모르는 값으로 그대로 되돌려 준다 (AC18-6)
+    provider_content: tuple[Any, ...] | None = None
 
 
 @dataclass
 class LlmResponse:
     text: str | None
     tool_calls: list[ToolCall] = field(default_factory=list)
+    refused: bool = False  # 모델이 거절함 (stop_reason == "refusal", POL-47)
+    usage: TokenUsage = field(default_factory=TokenUsage)
+    provider_content: tuple[Any, ...] | None = None
 
 
 class LlmPort(Protocol):
     def complete(
         self,
-        system: str,
+        system: SystemPrompt,
         messages: list[LlmMessage],
         tools: list[ToolSpec],
         timeout_s: float,
