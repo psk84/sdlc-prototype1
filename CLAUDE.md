@@ -15,9 +15,9 @@
 | Confluence 폴더 | MFS › [2027] project › prototype1 (852015) |
 | Notion 페이지 | 공부 › 27년도 공부 › AI › SDLC AX › prototype1 |
 | 문서 경로 | 기획 `docs/planning/`, spec `docs/specs/{에픽 키}/`, 분석 리포트 `docs/analysis/` |
-| PR 크기 기준 | 변경 400줄 안팎, 넘으면 spec의 커밋 순서대로 나눈다 |
-| skill 원본 | sdlc-ax-pipeline 0.8.1 (`.claude/skills/SOURCE.md`) |
-| D-6 사전 허락 | **꺼짐** (스프린트 3에서만 켜졌음, 22:27 사람 지시). 다음 스프린트는 시작 때 사람에게 새로 묻는다 (gates.md "마지막 PR 사전 허락 merge") |
+| PR 크기 기준 | 테스트를 뺀 `app/` 변경 400줄(D-9). 넘을 것 같으면 spec에서 미리 나누고, 못 나누면 G2에서 예외를 묻는다. 트랙들이 같은 화면 파일을 건드리면 화면은 마지막 PR 하나(D-10) |
+| skill 원본 | sdlc-ax-pipeline 0.8.2 (`.claude/skills/SOURCE.md`) |
+| D-6 사전 허락 | **켜짐 (스프린트 5)** 2026-12-14 17:43 KST 사람 "d-6은 키자". 조건(CI 통과, QA 결함 0, 리뷰 merge 가능, 열린 질문 없음)을 채우면 마지막 PR도 agent가 merge. 스프린트가 끝나면 꺼지고 다음 스프린트 시작 때 새로 묻는다 (gates.md "마지막 PR 사전 허락 merge") |
 
 ## 1. 새 세션이 가장 먼저 할 일
 
