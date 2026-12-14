@@ -699,7 +699,7 @@ SVG 구조(예시, 클래스 이름은 정한 값):
 | `AC20-3` | 가짜 SSE 몸통(`route.fulfill`)에 `thinking`·`reading`·`answering` | 보내기 | `MutationObserver`로 모은 `data-state` 순서가 받은 `phase` 순서, 상태 글자도 같은 순서 | `::test_ac20_3_avatar_follows_status` |
 | `AC20-3` | `emulate_media(reduced_motion="reduce")` | 상태 여러 개 | 아바타 요소들의 계산된 `animation-name`이 `none`, 상태마다 `data-state`와 글자는 바뀜 | `::test_ac20_3_reduced_motion_no_animation` |
 | `AC20-4` | 모든 요청 기록 | 화면 열고 보기 셋 돌기, 보내기 | 요청 URL이 모두 같은 출처 | `::test_ac20_4_no_external_requests` |
-| `AC20-4` | 정적 파일 | 읽기 | 파일 목록이 2.1 표와 같음, `@font-face` 없음, `<img` 없음, `url(`은 `url(#`만 | `tests/api/test_web_static.py::test_static_assets_are_listed_own_files`(로컬) |
+| `AC20-4` | 정적 파일 | 읽기 | 파일 목록이 2.1 표 안이고, 2.1 "들어오는 PR" 칸으로 그 PR까지 들어올 파일은 모두 있음(6b 뒤에는 2.1 표와 같음, Review 정리 R-4), 하위 폴더 없음, `@font-face` 없음, `<img` 없음, `url(`은 `url(#`만 | `tests/api/test_web_static.py::test_static_assets_are_listed_own_files`(로컬, 2.1 표 안), QA `tests/acceptance/test_qa_ac20_5b_design_tokens.py::test_ac20_4_static_files_follow_spec_2_1_table`(로컬, 그 PR까지 모두 있음) |
 | `AC20-5` | 폭 390px | 보내기, 보기 셋, 승인 결정, 알림 끄기, 할 일 고치기 | 모두 됨, 가로 스크롤 없음(`scrollWidth <= clientWidth`) | `::test_ac20_5_narrow_everything_works` |
 | `AC20-5` | 토큰 파일 | 읽기 | 3.3 표의 글자/바탕 짝 대비 4.5 이상, 구성 요소 짝 3.0 이상, `styles.css`에 `#` 색 값 없음 | `tests/unit/test_design_tokens.py`(로컬) |
 | `AC20-5` | 키보드만 | Tab·화살표·Enter로 보내기, 보기 바꾸기, 승인, 알림 끄기 | 모두 됨, 각 정지점에서 `outline-style`이 `solid` | `::test_ac20_5_keyboard_only` |
@@ -890,3 +890,4 @@ SVG 구조(예시, 클래스 이름은 정한 값):
 | --- | --- |
 | 2026-12-14 | 최초 작성 (KAN-48 디자인 개편과 스프린트 5 화면 장 전부: KAN-50·KAN-47·KAN-49·KAN-46 화면 부분) |
 | 2026-12-14 | G2 독립 검토 반영(사람이 G2를 위임): 작은 수정, 계획서 "G2 묶음 검토" 결과 표 참고 |
+| 2026-12-14 | Review 정리(R-4, PR #38 5b): 14장 `AC20-4` 로컬 행의 "파일 목록이 2.1 표와 같음"을 "2.1 표 안이고 그 PR까지 들어올 파일은 모두 있음(6b 뒤에는 같음)"으로 고침(5c·6a·6b 파일이 2.1 표에 있어 6b 전에는 같을 수 없음, Dev spec 질문 1·QA 제안, Dev 해석 1). 동작 변경 없음 |

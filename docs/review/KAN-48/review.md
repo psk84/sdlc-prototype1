@@ -108,3 +108,117 @@ QA 질문 0, 하네스 요청 0. QA 5장의 "로컬 연결 검사를 저장소 �
 | CI (QA head `274662c`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49325788564 (`test`, `ui`, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49325788723 |
 | CI (리뷰 head) | push 뒤 결과는 G5 보고와 PR 리뷰 코멘트에 적음 |
 | 테스트 리포트 | CI `allure-report` 작업 산출물 |
+
+## PR 5b 토큰과 모양 (PR #38)
+
+기준 브랜치 `agent/dev-KAN-48-5b`(분기점 main `ba5cd3c`, 5a merge 뒤라 5a 절이 든 이 파일이 이미 있어 이 절을 덧붙임). 리뷰 시작 head `e62fc42`(QA 커밋). main은 그 뒤 `634ede4`(KAN-46 PR 1a)가 더해져 PR이 `behind`이지만 겹치는 파일이 화면 쪽에 없고 충돌 없음(`mergeable: true`). rebase하지 않았다.
+
+### 1. 결론
+
+**merge 가능.** 5b가 맡은 spec 3.1부터 3.3까지, 3.7 정지 아바타, 기존 화면 다시 입히기가 문서와 맞다. 토큰 56개가 3.2 표와 글자 그대로 같고(색 31·그라데이션 1·모서리·간격·글자·그림자·움직임 24), `styles.css`는 색을 토큰으로만 쓰고, 자산은 3.1 목록의 셋뿐(직접 그린 인라인 SVG, `--grad-header`, CSS 도형), CSP·`mount.py` 바뀜 0, JS 바뀜 0, 선택자 바뀜 0. 기존 화면 테스트 22개 파일을 고치지 않고 CI `ui` 152 passed. 차단·주요 0.
+
+- Dev 해석으로 spec을 고친 수: **1** (14장 `AC20-4` 로컬 행 "2.1 표와 같음" → Dev spec 질문 1·QA 제안대로 "2.1 표 안, 그 PR까지 들어올 파일은 모두 있음", R-4)
+- 고친 지적 3(R-1·R-2 경미·테스트 추가, R-4 경미·문서), 5c로 넘긴 지적 1(R-3 경미), 기록만 한 제안 1(R-5). 사람 결정 없음.
+- 이 PR은 분할 계획의 마지막 PR이 아니다(18.1 순서 2, D-4). 이번 지시에 따라 merge는 리드가 한다.
+
+### 2. 지적
+
+| ID | 심각도 | 파일:줄 | 근거 | 내용 | 처리 |
+| --- | --- | --- | --- | --- | --- |
+| R-1 | 경미(테스트 추가) | `tests/unit/test_design_tokens.py` | POL-54 "글자와 배경의 대비 4.5:1", spec 16장 3:1, 3.3 | 대비 검사는 3.3 표의 짝만 본다. `styles.css`를 요소마다 따라가 실제로 쓰는 짝을 모두 계산했더니 표 밖 짝이 글자 4개(`text`/`surface-muted` 14.64 사용자 말풍선·오늘 요약·읽기 전용 입력창, `danger`/`surface-muted` 5.74 입력 영역 안 글자 수 넘침, `danger-text`/`surface` 9.31 지우기 확인, `text`/`danger-bg` 14.67 기한 지난 할 일), 구성 요소 6개(`border-strong`/`surface-muted` 3.10, `border-strong`/`danger-bg` 3.11, 초점 고리 `focus`/`bg`·`surface-muted`·`danger-bg`·`warning-bg`·머리 띠 세 색 5.52 이상)였다. 모두 기준 이상이라 결함은 없지만 테스트가 지키지 않았다 | 고침 `98f30fd`. 짝 13개 검사 추가(3.3 표는 그대로, "styles.css가 쓰는 짝"으로 따로 둠) |
+| R-2 | 경미(테스트 추가) | 같은 파일 | spec 3.8 "`outline: none`을 쓰지 않는다", 3.4 전역 `[hidden]` | 5b가 당겨 넣은 두 규칙을 지키는 로컬 검사가 없었다(화면 테스트가 고리 하나만 봄). `styles.css`에 3.8 문장 그대로의 `:focus-visible` 규칙이 있고 `outline: none`/`0`이 없음, 3.4 문장 그대로의 `[hidden]` 규칙이 있음을 검사 | 고침 `98f30fd`. 변이 2개(`[hidden]`에서 `!important` 뺌, 읽기 전용 입력창에 `outline: none`)를 넣어 각각 실패, 되돌려 통과 확인 |
+| R-3 | 경미 | `styles.css` `button`(테두리 `--color-border-strong`), `.topbar`(`--grad-header`) | spec 16장·3.3 "구성 요소 경계 3:1" | 상단 바 버튼 테두리와 머리 띠의 대비가 3.3 표에 없다. 계산하면 `#8A84A3` / 머리 띠는 2.96(0%, `#EDE7FF`)부터 3.10(55%)까지이고 띠의 왼쪽 약 19% 안에서 3.0 아래다. 지금은 `.user`가 오른쪽 끝(`margin-left: auto`)이라 버튼이 3.06 이상인 자리에만 놓여 위반은 없다 | 5c로 넘김. 5c는 좁은 화면 상단 바를 세 줄로 바꾸고(3.4) 셋째 줄 왼쪽에 버튼을 둔다. 5c Dev·QA가 그 자리의 띠 색을 확인하고, 3.0 아래면 버튼 자리나 3.3 표를 고친다(토큰·디자인 값이라 5c spec 판단) |
+| R-4 | 경미(문서) | spec 14장 `AC20-4` 로컬 행 | spec 2.1 "들어오는 PR" 칸, Dev spec 질문 1, QA 4장 제안 | "파일 목록이 2.1 표와 같음"은 2.1 표에 5c·6a·6b 파일(`view-nav.js`, `stream.js`, `avatar.js` 등)이 있어 6b 전에는 맞을 수 없다. 기대값은 2.1 표의 "들어오는 PR" 칸으로 정해진다 | spec 문구를 "2.1 표 안이고 그 PR까지 들어올 파일은 모두 있음(6b 뒤에는 같음), 하위 폴더 없음"으로 고치고 테스트 칸에 QA 테스트를 더함. 변경 이력 "Review 정리(R-4)". 동작 변경 없음. Confluence·Notion 사본은 merge 뒤 |
+| R-5 | 제안 | `app/adapters/inbound/web/mount.py:69` | 문서 근거 없음 | 5a R-3(정적 파일 `Cache-Control` 없음)이 5b에서 실제가 됐다. `index.html`은 `no-cache`인데 `styles.css`는 휴리스틱 캐시가 될 수 있어, 다시 온 사용자가 새 `index.html`(아바타 SVG)과 옛 `styles.css`를 함께 받으면 아바타에 크기 규칙이 없어 SVG 기본 크기로 크게 보일 수 있다(재검증되면 사라짐, 기능 영향 없음). `/static`에 `Cache-Control: no-cache`를 붙이거나 SVG에 `width`·`height` 속성(48)을 두는 것을 화면 트랙에서 정한다 | 기록만(이 PR 범위 밖, 기존 동작) |
+
+### 3. Dev가 정한 값, 당겨 넣은 것, 대화 상자 위치 판단
+
+| 점 | spec | 판단 |
+| --- | --- | --- |
+| `:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }` (3.8을 5b에서) | 3.8 문장 그대로. 18.1은 3.8을 5c에 두지만 `--color-focus` 토큰과 초점 고리 대비(3.3)는 5b | **받아들임.** 브라우저 기본 고리를 토큰 색 고리로 바꾸는 모양뿐이고 초점 순서·초점을 받는 요소는 그대로라 14.1 "모양만 바뀜"과 맞는다. 기존 CSS에 `outline: none`이 없어 사라지는 고리도 없다. R-2가 지킴. 3.8 나머지(순서, 건너뛰기, Escape)는 5c |
+| 전역 `[hidden] { display: none !important; }` (3.4를 5b에서) | 3.4 끝 문장 그대로 | **받아들임.** 없어진 개별 규칙은 `.approvals[hidden]`·`.summary[hidden]` 둘로 같은 일을 했다. `index.html`에서 `hidden`으로 시작하는 요소 12개를 JS가 모두 `.hidden` 속성으로만 켜고 끄고, `style.display` 등으로 `hidden`을 이기려는 코드가 없어 보이는 결과가 같다. 기존 숨김·보임 화면 테스트 통과. R-2가 지킴 |
+| 움직임 줄이기에서 모든 요소의 `animation`·`transition` 끄기 | 3.7: 아바타의 `animation`·`transition`을 `none`, 화면의 다른 전환도 같은 쿼리에서 끔 | **맞음(5b 범위).** 18.1이 3.7 정지 아바타를 5b에 두고 5b가 150ms 색 전환을 처음 넣으므로 같은 PR에서 끄는 것이 맞다. `*`에 `!important`라 6a의 아바타 움직임도 따로 규칙 없이 꺼진다. 6a는 3.7 "정지 모양은 상태마다 다름"을 `animation`이 아닌 속성(보이기, 점선, 색)으로 만들어야 한다(남은 위험) |
+| 이용 안내 `top` 64px → 76px | 3.5: 열 때마다 `header.topbar` `bottom + 8`을 계산(W-24, 5c) | **받아들임(5c 전 임시 값).** 넓은 화면 상단 바 높이는 아바타 48 + 위아래 여백 8×2 = 64px이고 76은 그 아래 12px로 3.5의 "bottom + 8" 이상이다. 예전 64px도 같은 방식의 고정 값이었고 계산은 5c 몫이라 3.5와 어긋나지 않는다. 좁은 화면 위험은 6장 |
+| 흰 글자를 `var(--color-surface)`로 | 3.3 "흰색 / `accent`" 등, 흰색 토큰 없음. `--color-surface`가 `#FFFFFF` | **받아들임.** 값이 같고 대비 검사(`WHITE`/`accent` 6.65 등)가 지킨다. `surface`가 바뀌면 흰 글자도 바뀌는 묶임이 생기니, 바꿀 일이 생기면 그때 `--color-on-accent` 같은 토큰을 spec에 더한다. spec 고침 없음 |
+| 사용자 ID 대화 상자 뒤 `color-mix(in srgb, var(--color-text) 40%, transparent)` | 3.2에 뒤 배경 토큰 없음, "색은 `var(--…)`로만" | **받아들임.** 토큰에서 만든 장식 색이라 3.2 규칙(색 값을 직접 쓰지 않음)과 맞고 글자를 담지 않는다. `color-mix`를 모르는 오래된 브라우저에서는 선언이 무시되어 브라우저 기본 뒤 배경이 나올 뿐이다 |
+| 아바타 48px | 3.5·3.7에 크기 값 없음 | **받아들임.** 테스트가 기대는 값이 아니고(머리말: 정한 값은 선택자·문구·시간·표시 규칙) `viewBox` 64에 맞춘 크기다. spec 고침 없음 |
+| `#avatar-status` 글자색 `text-muted` | 3.3 끝 문장 "상태는 `#avatar-status`(`text` / 머리 띠)로도 보인다" | **맞음.** 3.3 표에 `text-muted` / 머리 띠 세 색 5.81부터 6.08까지 행이 있어 4.5 이상이다. 끝 문장은 상태를 글자로도 보인다는 뜻으로 읽음. spec 고침 없음 |
+| `AVATAR_LABELS`를 넣지 않음 | 11장 표, 18.2 5b "JS 0" | **맞음.** 5b의 "준비됐어요"는 `index.html` 글자이고 상태 바꾸기·표는 6a(18.1) |
+
+### 4. 자산 확인 (spec 3.1, `AC20-4`, POL-54)
+
+| 확인 | 결과 |
+| --- | --- |
+| 자산이 3.1 표의 셋뿐 | 인라인 `<svg id="avatar">`(원 4개, 방사형 그라데이션 2개, 점 3개를 좌표로 직접 그림, 정지점 색은 클래스 `.orb-stop-*`로 토큰을 받음), `--grad-header`(`linear-gradient`), CSS 도형. 그림 파일·`<img`·`@font-face`·`@import`·외부 URL 없음(grep, `test_static_assets_are_listed_own_files`, QA `test_ac20_4_*`) |
+| `url(` | `index.html`의 `fill="url(#orb-fill)"` 하나(SVG 안 참조) |
+| 글꼴 | `--font-sans: system-ui, sans-serif`만(예전 글꼴 이름 목록도 지움) |
+| 다른 서비스의 이름·로고·아이콘 | 없음. 클래스 이름은 `avatar`, `orb`, `orb-halo`, `orb-shine`, `orb-ring`, `orb-dots`, `orb-stop-*`, `avatar-status`와 기존 이름뿐, 새 화면 글자는 "준비됐어요" 하나. 모델 이름 없음(POL-20) |
+| CSP·`style` 속성 | `mount.py` 바뀜 0. HTML·SVG에 `style` 속성 없음(`test_index_links_only_local_assets`), `xmlns` 없음 |
+
+### 5. spec 대조표
+
+| spec 절 | 결과 | 근거 |
+| --- | --- | --- |
+| 2.1 파일 (5b 몫 `tokens.css` 새 파일, `styles.css` 다시 씀, `index.html`) | 맞음 | `static/` 바로 아래, 하위 폴더 없음 |
+| 2.2-1 하위 폴더 없음 | 맞음 | `test_static_assets_are_listed_own_files`, 금지 패턴 검사가 `tokens.css`까지 |
+| 2.2-3 `tokens.css`를 `styles.css` 앞 별도 `<link>`, `@import` 없음 | 맞음 | `index.html:7`, `test_index_links_tokens_before_styles` |
+| 2.2-4 CSP, `style` 속성 없음(SVG 안 포함) | 맞음 | 4장 |
+| 2.2-2·5~9 | 맞음(바뀜 없음) | JS 바뀜 0 |
+| 3.1 방향과 자산 | 맞음 | 밝은 테마 하나, 4장 |
+| 3.2 토큰 | 맞음 | 56개 모두 표 값과 같음(리뷰 스크립트로 표를 읽어 대조, QA `test_ac20_5_color_tokens_have_spec_values`), `:root` 하나, `styles.css`에 `#`·`rgb(`·`hsl(` 없음. 3.2 "쓰는 곳"과 실제 쓰임 대조: 승인 영역·AI 고지 `warning`, 오류 줄 `notice`, 기한 지남 `danger-bg/text`, 지우기 `danger`, 서비스 알림 띠 `band`, 선택된 대화 `accent-soft`, 사용자 말풍선 `surface-muted`, 장식 테두리만 `border`, 입력창·버튼 테두리 `border-strong`. `success`·`info`·`orb-warm` 토큰은 아직 안 씀(6a·6b·5c 몫, 정지점 클래스는 있음) |
+| 3.3 대비 | 맞음 | 표 25+2+3 짝 계산 일치(Dev·QA 테스트), 표 밖 실제 쓰임 짝도 모두 기준 이상(R-1). 상단 바 버튼 테두리는 R-3 |
+| 3.4 배치 | 해당 없음(5c), 전역 `[hidden]`만 당겨 넣음 | 세 칸·`899px` 그대로. 3장 |
+| 3.5 상단 바 | 5b 몫 맞음 | 순서 아바타 → `h1` → `#avatar-status` → `.user`(고지, ID, 버튼). `#open-activity` 없애기·대화 상자 위치 계산은 5c. `top` 76px는 3장 |
+| 3.6 보기 탭 | 해당 없음(5c) | |
+| 3.7 아바타 | 5b 몫(정지) 맞음 | SVG 구조·클래스 이름(정한 값)이 예시와 같음, 정지점 색은 CSS, `transform-box: fill-box; transform-origin: center`, idle 고리·점 숨김, 움직임 줄이기 규칙. 상태 바꾸기·움직임은 6a |
+| 3.8 키보드와 초점 | 초점 모양만 당겨 넣음, 맞음 | 3장, R-2. 나머지 5c |
+| 3.9 AI 고지 | 맞음 | `#ai-notice`·`ai-badge`·`ai-notice-intro` 그대로, 모양만 바뀜. `AC14-3` 알림 띠(`band-bg`) ≠ 비서 답변(`surface`) |
+| 3.10, 4장~11장 | 해당 없음 | 5c 이후 |
+| 12.1 그대로 두는 선택자 | 맞음 | `index.html`·JS 선택자 바뀜 0. CSS 규칙에서 없어진 선택자는 `.approvals[hidden]`·`.summary[hidden]`(전역 규칙이 대신)과 `.dialog-head h2`(`dialog h2`가 대신)뿐 |
+| 12.2 | 해당 없음(5c) | |
+| 12.3 5b 선택자 | 맞음 | `#avatar`(`data-state="idle"`), `.orb`, `.orb-ring`, `.orb-dots`, `.orb-halo`, `#avatar-status`(`role=status`, "준비됐어요") |
+| 13장 외부 의존성·저장소·시계·환경 변수 | 맞음 | 새 의존성·저장소 없음, `mount.py` 바뀜 0 |
+| 14장 AC 매핑(5b 몫: `AC20-5` 로컬, `AC20-4` 로컬, `AC20-1`·`AC20-3` 정지 부분) | 맞음(문구 R-4) | Dev 로컬 38, QA 로컬 39·화면 4, 리뷰 13 |
+| 14.1 5b "기존 테스트 바뀜 없음(모양만 바뀜)" | 맞음 | `tests/ui` 바뀜은 QA 새 파일 하나(+81), 기존 22개 파일 바뀜 0, CI `ui` 152 passed |
+| 15장 로그 | 맞음 | JS 바뀜 0 |
+| 16장 비기능 | 5b 몫 맞음 | 대비(3.3, R-1), 움직임 줄이기(3.7). 키보드만·390px 가로 스크롤·44px는 5c |
+| 17장 실행 명령 | 맞음 | `uv run pytest tests/unit/test_design_tokens.py` |
+| 18.1 순서 2, 앞선 것 5a | 맞음 | base `main`(5a merge 뒤) |
+| **크기** (D-9, I-29, 18.2) | **맞음(400 아래)** | `git diff --numstat origin/main...HEAD -- app/`: `styles.css` +151 −117, `tokens.css` +69, `index.html` +24 = **361줄**(리뷰 커밋은 테스트·문서만이라 그대로). spec 어림 약 342(1.06배), 400 기준 아래. 나누지 않았고 커밋은 18.2의 나눔 자리(5b-1 토큰·상단 바·대화 `80aa080`, 5b-2 할 일·승인·대화 상자 `399d183`)대로 둘 |
+| 19장 W-n | 해당 없음 | W-24는 5c(3장) |
+| 20장 SQ | 맞음 | SQ-8 "준비됐어요" 그대로. 새 결정 없음 |
+
+정책서 POL-n: POL-54(직접 만든 자산, 시스템 글꼴, 아바타, 움직임 줄이기, 대비 4.5:1)는 4장·3.3·3.7로 확인, 키보드만·30초 알림은 5c·6b. POL-40(고지·AI 답변 표시는 끌 수 없음)은 요소·글자 그대로이고 모양만 바뀜. POL-22(외부 자원 없음, 글자 그대로)·POL-20(모델 이름 없음) 지킴. POL-49 상태 이름은 6a(5b는 SQ-8의 "준비됐어요"만). 서버 동작을 바꾸지 않아 그 밖의 POL은 해당 없음.
+
+체크리스트 메모: JS 바뀜 0이라 실패 경로(I-16)·응답 순서 경합(I-21·I-30)·uuid `id` 정렬(I-31)은 바뀜 없음(새 테스트에도 정렬 없음). 측정 테스트(I-22) 해당 없음. 쌓인 PR 아님. 커밋 메시지 Jira 키는 모두 `KAN-48`(브랜치·spec과 같음). main의 최근 워크플로(CI·deploy `634ede4`)는 모두 성공.
+
+### 6. QA spec 질문 처리
+
+QA 질문 0, 하네스 요청 0. 문서 정리 제안 1과 Dev spec 질문 1(같은 내용)은 R-4로 정함: 2.1 표 "들어오는 PR" 칸이 답을 주므로 skill 5장대로 spec 문구를 고침(제품 결정 아님). Dev 테스트(2.1 표 안)와 QA 테스트(그 PR까지 모두 있음)가 함께 새 문구를 덮는다. 6b가 마지막 PR이 되면 "같음"이 된다.
+
+### 7. 남은 위험, merge 전에 사람이 볼 것
+
+- 이용 안내 `top: 76px`(QA 5장): 좁은 폭에서 `.user`가 여러 줄로 접히면 상단 바가 76px보다 높아져 대화 상자가 상단 바 아래쪽(버튼 줄)에 겹칠 수 있다. 고지는 `.user`의 첫 줄이라 지금 계산으로는 가려지지 않고, 지금 화면 테스트(기본 폭의 `is_uncovered`)는 모두 통과한다. 5c의 위치 계산(3.5, W-24)이 없애며, 5c QA가 390px에서 확인할 항목.
+- 상단 바 버튼 테두리 대비(R-3): 5c 좁은 화면 배치에서 버튼이 머리 띠 왼쪽 약 19% 안에 놓이면 3.0 아래.
+- 움직임 줄이기 전역 규칙: 6a는 상태별 정지 모양을 `animation` 없이 만들어야 한다(`*`의 `animation: none !important`가 이긴다).
+- 정적 파일 캐시(R-5): 배포 직후 다시 온 사용자에게 옛 `styles.css`가 섞일 수 있다(모양만, 재검증되면 사라짐).
+- PR이 main보다 `behind`(KAN-46 PR 1a). 화면 파일과 겹치지 않고 충돌 없음. 저장소 규칙이 최신 반영을 요구하면 merge 전에 main을 합치고 CI를 다시 본다.
+
+### 8. 실행 결과
+
+| 무엇 | 명령 | 결과 |
+| --- | --- | --- |
+| 화면 제외(로컬, 리뷰 시작 head `e62fc42`) | `uv run pytest -q -m "not ui and not perf"` | 884 passed, 1 skipped, 153 deselected |
+| 화면 제외(로컬, 리뷰 커밋 뒤) | `uv run pytest -q -m "not ui and not perf" --cov --cov-fail-under=85` | 897 passed, 1 skipped, 153 deselected, 커버리지 99.43% (884 + 리뷰 13) |
+| 대비만 | `uv run pytest tests/unit/test_design_tokens.py` | 48 passed (Dev 35 + R-1·R-2 13) |
+| 린트 | `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
+| 화면(`ui`) | CI만(로컬 브라우저 없음) | QA head `e62fc42`: 152 passed |
+
+### 9. CI 실행·리포트 링크
+
+| 무엇 | 위치 |
+| --- | --- |
+| PR | https://github.com/psk84/sdlc-prototype1/pull/38 |
+| CI (QA head `e62fc42`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49337926297 (`test` 994 passed 1 skipped, `ui` 152 passed, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49337925704 |
+| CI (리뷰 head) | push 뒤 결과는 PR 리뷰 코멘트와 G5 보고에 적음 (리뷰 테스트 커밋 `98f30fd` 포함) |
+| 테스트 리포트 | CI `allure-report` 작업 산출물 |
