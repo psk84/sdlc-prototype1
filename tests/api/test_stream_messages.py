@@ -559,3 +559,17 @@ def test_stream_end_log_has_counts_only(client, fake_llm, caplog):
 def test_streaming_module_keeps_keepalive_at_15_seconds():
     assert streaming.KEEPALIVE_S == 15.0
 
+
+def test_request_log_for_stream_is_status_200_without_llm_rounds(client, fake_llm, caplog):
+    # spec 9장 app.request: 스트림 경로는 응답 머리를 보낼 때 남아 status=200, llm_rounds 없음
+    fake_llm.queue("비밀스러운 답")
+    cid = _conv(client)
+    with caplog.at_level(logging.INFO, logger="app.request"):
+        sse.stream_events(client, cid, "비밀 질문")
+        _post_stream(client, "no-such-conversation", "또")
+    lines = [r.getMessage() for r in caplog.records if r.name == "app.request"]
+    path = "path=/v1/conversations/{conversation_id}/messages/stream"
+    assert lines[-2].startswith(f"method=POST {path} status=200 duration_ms=")
+    assert "user_id=alice content_length=5" in lines[-2] and "llm_rounds" not in lines[-2]
+    assert f"{path} status=404 " in lines[-1] and "error_code=CONVERSATION_NOT_FOUND" in lines[-1]
+    assert "비밀" not in caplog.text
