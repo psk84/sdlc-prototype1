@@ -59,8 +59,14 @@ class _CallLog(logging.Handler):
 
 
 def build_app(settings: Settings | None = None, llm: LlmPort | None = None) -> FastAPI:
-    """실제 어댑터 앱. 설정이 없으면 `.env`를 읽되 공급자는 anthropic, DB는 메모리로 고정한다."""
-    settings = settings or Settings(llm_provider="anthropic", database_url="sqlite://")
+    """실제 어댑터 앱. 설정이 없으면 `.env`를 읽되 공급자는 anthropic, DB는 메모리로 고정한다.
+
+    리마인더 확인 작업은 끈다: 메모리 SQLite는 연결 하나라 작업 스레드가 같은 연결로 트랜잭션을
+    열면 요청이 500이 된다 (KAN-47 spec 6.5, Review R-1).
+    """
+    settings = settings or Settings(
+        llm_provider="anthropic", database_url="sqlite://", reminder_check_interval_seconds=0
+    )
     return create_app(settings=settings, llm=llm)
 
 
