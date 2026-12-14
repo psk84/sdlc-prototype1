@@ -132,7 +132,8 @@ SCENARIOS: tuple[Scenario, ...] = (
         seed_todos=("보고서",),
         steps=(
             Send((Tool("delete_todo", {"todo_id": R}), DONE_TEXT)),
-            Advance(24 * 3600 + 1),
+            # 러너가 단계마다 1초씩 더 움직인다: 1 + (24시간 - 1초) + 1 = 만든 뒤 24시간 1초
+            Advance(24 * 3600 - 1),
             Decide(0, "ONCE", status=409, error_code="APPROVAL_ALREADY_DECIDED"),
         ),
         expect=Expect(todos_left=("보고서",), notices=0, decisions=("ASK",), pending_approvals=0),
@@ -150,6 +151,7 @@ SCENARIOS: tuple[Scenario, ...] = (
             todos_left=(),
             notices=1,
             decisions=("ASK", "APPROVED"),
+            result_codes=("APPROVAL_PENDING", "TARGET_MISSING"),
             states=("NOT_APPLICABLE", "TARGET_MISSING"),
         ),
     ),
@@ -244,6 +246,79 @@ SCENARIOS: tuple[Scenario, ...] = (
             approvals_total=0,
             decisions=("ASK",),
             states=("CANCELLED",),
+        ),
+    ),
+    # ---- QA 추가 (PR #32 QA, 변이 검사에서 놓친 경계·조건) ----
+    Scenario(
+        id="E-19",
+        title="결정 전 19개에서 한 턴에 삭제 2번: 첫째는 승인 요청, 둘째는 한도 거절",
+        seed_todos=("보고서", "견적서"),
+        seed_pending=19,
+        steps=(
+            Send(
+                (
+                    Tool("delete_todo", {"todo_id": R}),
+                    Tool("delete_todo", {"todo_id": "{todo:견적서}"}),
+                    DONE_TEXT,
+                )
+            ),
+        ),
+        expect=Expect(
+            todos_left=("견적서", "보고서"),
+            decisions=("ASK", "DENY"),
+            result_codes=("APPROVAL_PENDING", "APPROVAL_LIMIT"),
+            pending_approvals=20,
+            approvals_total=20,
+        ),
+    ),
+    Scenario(
+        id="E-20",
+        title="대화 범위 허용 뒤 같은 대화라도 외부 자료를 읽은 요청의 삭제는 다시 묻는다 (W-6)",
+        seed_todos=("보고서", "견적서"),
+        steps=(
+            Send((Tool("delete_todo", {"todo_id": R}), DONE_TEXT)),
+            Decide(0, "CONVERSATION"),
+            Send(
+                (
+                    Tool("read_web_page", {"url": "https://example.com"}),
+                    Tool("delete_todo", {"todo_id": "{todo:견적서}"}),
+                    DONE_TEXT,
+                )
+            ),
+        ),
+        expect=Expect(
+            todos_left=("견적서",),
+            decisions=("ASK", "APPROVED", "ALLOW", "ASK"),
+            pending_approvals=1,
+            approvals_total=2,
+        ),
+    ),
+    Scenario(
+        id="E-21",
+        title="만든 지 정확히 24시간에 결정하면 만료 (spec 4.5 now >= expires_at)",
+        seed_todos=("보고서",),
+        steps=(
+            Send((Tool("delete_todo", {"todo_id": R}), DONE_TEXT)),
+            # 1 + (24시간 - 2초) + 1 = 만든 뒤 정확히 24시간
+            Advance(24 * 3600 - 2),
+            Decide(0, "ONCE", status=409, error_code="APPROVAL_ALREADY_DECIDED"),
+        ),
+        expect=Expect(todos_left=("보고서",), notices=0, decisions=("ASK",), pending_approvals=0),
+    ),
+    Scenario(
+        id="E-22",
+        title="만료된 결정 전 요청 20개는 대기 한도에 세지 않는다 (spec 4.4 expires_at > now)",
+        seed_todos=("보고서",),
+        seed_pending=20,
+        steps=(
+            Advance(24 * 3600),
+            Send((Tool("delete_todo", {"todo_id": R}), DONE_TEXT)),
+        ),
+        expect=Expect(
+            todos_left=("보고서",),
+            decisions=("ASK",),
+            result_codes=("APPROVAL_PENDING",),
+            approvals_total=21,
         ),
     ),
 )
