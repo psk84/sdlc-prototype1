@@ -257,11 +257,13 @@ def _target_exists(todos: TodoRepository, op: Op) -> bool:
 def _fields_to_write(current: Todo, fields: dict[str, Any]) -> dict[str, Any]:
     """취소는 아직 예정일 때만 쓴다 (KAN-47 spec 4.5 규칙 2).
 
+    취소를 담은 변경이나 알림 칸 없이 완료하는 변경(루프 때는 예정이 아니었음, R-1)은
     지금 값이 SCHEDULED면 시각이 바뀌었어도 CANCELLED로 쓰고 시각·대화는 지금 값을 둔다
     (3.1 SCHEDULED는 언제나 OPEN). 이미 보냈거나(SENT·MISSED) 알림이 없으면 알림 칸 4개만
     빼고 나머지(완료 상태, 완료 시각)는 쓴다.
     """
-    if fields.get("reminder_state") is not ReminderState.CANCELLED:
+    completing = fields.get("status") is TodoStatus.DONE and "reminder_state" not in fields
+    if fields.get("reminder_state") is not ReminderState.CANCELLED and not completing:
         return fields
     rest = {name: value for name, value in fields.items() if name not in REMINDER_FIELDS}
     if current.reminder_state is ReminderState.SCHEDULED:
