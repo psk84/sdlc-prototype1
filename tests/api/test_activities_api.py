@@ -115,6 +115,8 @@ def test_records_past_retention_are_hidden(client, container, clock):
         {"limit": 101},
         {"cursor": "!!!"},
         {"cursor": base64.urlsafe_b64encode(b"x|y").decode()},
+        # 500이 아니라 400 (Review R-2)
+        {"cursor": base64.urlsafe_b64encode(b"0001-01-01T00:00:00+05:00|id").decode()},
     ],
 )
 def test_bad_params_are_invalid_request(client, params):

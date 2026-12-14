@@ -99,6 +99,9 @@ def test_cursor_round_trip_keeps_time_and_id():
         base64.urlsafe_b64encode(b"2026-12-12T03:00:00|id").decode(),  # 시간대 없음
         base64.urlsafe_b64encode(b"2026-12-12T03:00:00+00:00|").decode(),  # id 없음
         base64.urlsafe_b64encode(b"\xff\xfe|x").decode(),
+        # UTC로 바꾸면 날짜 범위를 넘는 시각 (Review R-2)
+        base64.urlsafe_b64encode(b"0001-01-01T00:00:00+05:00|id").decode(),
+        base64.urlsafe_b64encode(b"9999-12-31T23:59:59-05:00|id").decode(),
     ],
 )
 def test_bad_cursor_is_invalid_request(cursor):

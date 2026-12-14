@@ -66,11 +66,12 @@ def decode_cursor(cursor: str) -> tuple[datetime, str]:
         text = base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8")
         at_text, record_id = text.split("|", 1)
         at = datetime.fromisoformat(at_text)
-    except (ValueError, UnicodeError, binascii.Error) as e:
+        if at.tzinfo is None or not record_id:
+            raise ValueError("cursor needs a timezone and an id")
+        # UTC로 바꿀 때 날짜 범위를 넘으면 OverflowError (예: 0001-01-01T00:00+05:00, Review R-2)
+        return at.astimezone(UTC), record_id
+    except (ValueError, OverflowError, UnicodeError, binascii.Error) as e:
         raise InvalidRequestError("cursor 형식이 맞지 않아요.") from e
-    if at.tzinfo is None or not record_id:
-        raise InvalidRequestError("cursor 형식이 맞지 않아요.")
-    return at.astimezone(UTC), record_id
 
 
 @dataclass(frozen=True)
