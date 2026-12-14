@@ -6,6 +6,8 @@ spec `docs/specs/KAN-36/spec.md` 5.1·5.2·5.4, 8장 `AC16-10`(마지막 화면 
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from playwright.sync_api import Page, Route, expect
 
@@ -318,3 +320,34 @@ def test_ac16_10_stale_list_response_does_not_bring_back_decided_request(page: P
     held[0].request.response()
     page.wait_for_timeout(300)
     expect(approval_rows(page)).to_have_count(0)  # 결정 뒤 다시 읽은 목록이 이긴다
+
+
+def test_ac16_10_notice_survives_message_load_that_started_before_decision(page: Page, live_server):
+    # Review R-7: 대화를 고른 뒤 메시지 목록 응답이 오기 전에 결정하면, 결정 전 내용의 늦은 응답이
+    # 붙여 둔 알림을 덮지 않아야 한다 (KAN-42 spec 5.3, KAN-36 SQ-4).
+    conv_a, _ = ask_delete(live_server, "보고서")
+    conv_b = api_create_conversation(live_server.url)
+    send_via_api(live_server, conv_b, "다른 대화예요.")  # 화면은 B를 먼저 연다
+    open_with_stored_id(page, live_server.url)
+    conversations = page.locator("#conversation-list li.conversation")
+    expect(conversations.first).to_have_attribute("aria-current", "true")
+    expect(approval_rows(page)).to_have_count(1)
+
+    held: list[Route] = []
+    messages_url = re.compile(rf"/v1/conversations/{conv_a}/messages$")
+    page.route(messages_url, lambda route: held.append(route))
+    page.locator(f'#conversation-list li.conversation[data-id="{conv_a}"]').click()
+    wait_until(lambda: len(held) == 1, page, what="붙잡은 메시지 목록 요청")
+    stale = held[0].fetch()  # 결정 전 내용: 사용자 메시지와 비서 답변 2개
+
+    choice(page, "ONCE").click()
+    expect(_notices(page)).to_have_count(1)
+
+    held[0].fulfill(response=stale)
+    held[0].request.response()
+    page.wait_for_timeout(300)
+    messages = page.locator("#message-list li.message")
+    expect(messages).to_have_count(3)
+    expect(_notices(page)).to_have_count(1)
+    expect(_notices(page)).to_contain_text('할 일 "보고서"을(를) 지웠어요.')
+    expect(messages.last).to_have_attribute("data-role", "notice")
