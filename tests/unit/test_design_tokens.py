@@ -126,3 +126,9 @@ def test_tokens_only_in_root():
 def test_styles_use_only_system_font_token():
     assert "font-family: var(--font-sans)" in STYLES
     assert "@font-face" not in STYLES
+
+
+def test_styles_use_tokens_for_every_color():
+    # styles.css는 색을 var(--…)로만 쓴다 (spec 3.2 끝, 14장 AC20-5)
+    assert re.findall(r"#[0-9A-Fa-f]{3,8}\b", STYLES) == []
+    assert re.findall(r"\b(?:rgba?|hsla?)\(", STYLES) == []
