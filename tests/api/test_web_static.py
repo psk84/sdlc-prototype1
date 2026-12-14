@@ -316,3 +316,16 @@ def test_screen_sends_through_stream_route():
     # 비서 초안 글자는 텍스트 노드에 이어 붙인다(5.2). textContent += 는 쓰지 않는다.
     assert ".appendData(delta)" in chat_js
     assert "textContent +=" not in chat_js
+
+
+def test_every_avatar_state_has_its_own_still_shape_and_motion():
+    # spec 3.7: 상태마다 정지 모양(움직임 줄이기에서도 보임)과 움직임. 정지 모양은 animation이 아닌
+    # 속성으로 만든다(전역 움직임 줄이기 규칙이 animation을 끈다, 5b Review 남은 위험).
+    css = (STATIC_DIR / "styles.css").read_text(encoding="utf-8")
+    for state in ("idle", "thinking", "reading", "writing", "approval", "answering", "checking"):
+        rules = re.findall(rf'\.avatar\[data-state="{state}"\][^{{]*\{{([^}}]*)\}}', css)
+        assert any("animation:" in rule for rule in rules), state
+    assert ".avatar .orb-ring, .avatar .orb-dots { visibility: hidden; }" in css
+    assert "fill: url(#orb-fill-warm)" in css
+    reduce = "*, *::before, *::after { animation: none !important; transition: none !important; }"
+    assert reduce in css

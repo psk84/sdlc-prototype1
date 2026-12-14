@@ -485,3 +485,46 @@ def test_ac20_3_avatar_follows_status(page: Page, live_server):
     assert seen["states"] == ["idle", "thinking", "reading", "answering", "idle"]
     labels = ["준비됐어요", "생각하는 중", "할 일 보는 중", "답 쓰는 중", "준비됐어요"]
     assert seen["labels"] == labels
+
+
+ANIMATED = """() => [document.querySelector('#avatar'), ...document.querySelectorAll('#avatar *')]
+    .map((e) => getComputedStyle(e).animationName).filter((name) => name !== 'none')"""
+
+# 상태마다 정지 모양이 다른지: 고리·점이 보이는지, 고리 점선, 몸통 색 참조, 바깥 빛 투명도
+STILL_SHAPE = """(state) => {
+  const avatar = document.getElementById('avatar');
+  avatar.setAttribute('data-state', state);
+  const css = (sel) => getComputedStyle(avatar.querySelector(sel));
+  const ring = css('.orb-ring');
+  return [ring.visibility, ring.strokeDasharray, css('.orb-dots').visibility, css('.orb').fill,
+          css('.orb-halo').opacity].join('|');
+}"""
+
+AVATAR_STATES = ["idle", "thinking", "reading", "writing", "approval", "answering", "checking"]
+
+
+def test_ac20_3_reduced_motion_no_animation(page: Page, live_server):
+    page.emulate_media(reduced_motion="reduce")
+    open_with_stored_id(page, live_server.url)
+    start_new_conversation(page)
+    _fake_status_stream(page)
+    page.evaluate(RECORD_AVATAR)
+    type_and_send(page, "상태 보기")
+
+    expect(page.locator("#message-list li.message")).to_have_count(2)
+    seen = page.evaluate(READ_AVATAR)
+    assert seen["states"] == ["idle", "thinking", "reading", "answering", "idle"]  # 상태는 바뀜
+    assert seen["labels"][-2:] == ["답 쓰는 중", "준비됐어요"]
+    shapes = {}
+    for state in AVATAR_STATES:
+        shapes[state] = page.evaluate(STILL_SHAPE, state)
+        assert page.evaluate(ANIMATED) == [], state  # 움직임 없음
+    assert len(set(shapes.values())) == len(AVATAR_STATES), shapes  # 정지 모양은 상태마다 다름
+
+
+def test_ac20_3_states_move_without_reduced_motion(page: Page, live_server):
+    page.emulate_media(reduced_motion="no-preference")
+    open_with_stored_id(page, live_server.url)
+    for state in AVATAR_STATES:
+        page.evaluate(STILL_SHAPE, state)
+        assert page.evaluate(ANIMATED) != [], state

@@ -210,3 +210,80 @@ def test_read_events_ignores_unknown_events_and_keepalive():
 
 def test_idle_limit_is_45_seconds():
     assert run_js("out(S.IDLE_LIMIT_MS);") == 45000
+
+
+# ---- 끊긴 뒤 저장 확인 (5.6) ----
+
+
+def saved(items: list[dict], known: list[str], content: str) -> bool:
+    return run_js(
+        f"out(S.hasSavedReply({json.dumps(items)}, new Set({json.dumps(known)}), "
+        f"{json.dumps(content)}));"
+    )
+
+
+def msg(mid: str, role: str, content: str = "x") -> dict:
+    return {"id": mid, "role": role, "content": content}
+
+
+def test_saved_reply_needs_new_same_user_text_then_assistant():
+    items = [msg("1", "user", "앞"), msg("2", "assistant"), msg("3", "user", "  보낸 문장\n"),
+             msg("4", "assistant")]  # fmt: skip
+    assert saved(items, ["1", "2"], "보낸 문장 ") is True
+
+
+def test_saved_reply_ignores_known_ids_other_text_and_missing_answer():
+    old = [msg("1", "user", "보낸 문장"), msg("2", "assistant")]
+    assert saved(old, ["1", "2"], "보낸 문장") is False  # 이미 알던 메시지
+    assert saved([msg("3", "user", "다른 문장"), msg("4", "assistant")], [], "보낸 문장") is False
+    assert saved([msg("3", "user", "보낸 문장")], [], "보낸 문장") is False  # 답이 아직 없음
+    assert saved([msg("4", "assistant"), msg("3", "user", "보낸 문장")], [], "보낸 문장") is False
+
+
+# setTimeout을 가짜로 바꿔 회차를 순서대로 돌린다. load가 끝나기 전 회차는 건너뛴다(busy).
+CHECK = """
+const timers = [];
+globalThis.setTimeout = (fn, ms) => timers.push({ ms, fn });
+globalThis.clearTimeout = (id) => { timers[id - 1].cleared = true; };
+const flush = () => new Promise((r) => setImmediate(r));
+async function check(load, isCurrent = () => true) {
+  const calls = [];
+  let now = 0;
+  let result = "pending";
+  S.waitForSavedReply(async () => { calls.push(now); return load(calls.length); },
+    (items) => items.length > 0, isCurrent).then((v) => { result = v; });
+  for (const t of [...timers]) {
+    if (t.cleared) continue;
+    now = t.ms;
+    t.fn();
+    await flush();
+  }
+  await flush();
+  return { calls, result, at: timers.map((t) => t.ms) };
+}
+"""
+
+
+def test_wait_reads_at_2s_then_every_5s_until_found():
+    result = run_js(CHECK + "out(await check((n) => (n === 3 ? ['found'] : [])));")
+    assert result["at"] == [*range(2000, 65000, 5000), 65000]
+    assert result["calls"] == [2000, 7000, 12000]
+    assert result["result"] == ["found"]
+
+
+def test_wait_gives_up_at_65s_and_failed_reads_try_again():
+    result = run_js(CHECK + "out(await check(() => null));")  # 읽기 실패는 null
+    assert result["calls"] == list(range(2000, 65000, 5000))  # 13번, 62초가 마지막
+    assert result["result"] is None
+
+
+def test_wait_skips_a_round_while_the_previous_read_is_pending():
+    result = run_js(CHECK + "out(await check(() => new Promise(() => {})));")
+    assert result["calls"] == [2000]
+    assert result["result"] is None  # 65초에 끝남
+
+
+def test_wait_stops_when_user_changes():
+    result = run_js(CHECK + "out(await check(() => ['found'], () => false));")
+    assert result["calls"] == []
+    assert result["result"] is None

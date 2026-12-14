@@ -9,6 +9,7 @@ spec `docs/specs/KAN-48/spec.md` 5장(보내기 흐름, 이벤트별 화면, SSE
 from __future__ import annotations
 
 import json
+import re
 import threading
 
 import pytest
@@ -221,4 +222,81 @@ def test_parser_rules(page: Page, live_server):
     expect(messages(page)).to_have_count(2)
     expect(page.locator(".message.assistant .message-text")).to_have_text(["저장본 하나"])
     expect(drafts(page)).to_have_count(0)
+    expect(notice(page)).to_be_hidden()
+
+
+# ---- AC22-5: 끊김 뒤 다시 읽기 (5.6) ----
+
+MESSAGES_LIST = re.compile(r"/v1/conversations/[^/?]+/messages$")
+
+
+def first_event_only(route) -> None:
+    """실제 응답을 끝까지 받은 뒤(답이 저장됨) 첫 이벤트만 준다: done 없이 몸통이 끝남."""
+    response = route.fetch()
+    body = response.body()
+    route.fulfill(response=response, body=body[: body.index(b"\n\n") + 2])
+
+
+def cut_stream(route) -> None:
+    route.fulfill(
+        status=200,
+        headers={"Content-Type": "text/event-stream; charset=utf-8"},
+        body=sse(("status", {"seq": 1, "phase": "thinking"})).encode("utf-8"),
+    )
+
+
+def empty_messages(route) -> None:
+    route.fulfill(status=200, content_type="application/json", body='{"items": []}')
+
+
+def test_ac22_5_disconnect_rereads_saved_answer(page: Page, live_server):
+    live_server.fake_llm.queue("끊겨도 저장된 답")
+    open_chat(page, live_server)
+    page.evaluate(RECORD_AVATAR)
+    page.route(STREAM_URL, first_event_only)
+    type_and_send(page, "끊길 문장")
+
+    expect(page.locator(".message.assistant [data-testid=ai-badge]")).to_have_count(1)
+    expect(messages(page)).to_have_count(2)
+    expect(messages(page).last.locator(".message-text")).to_have_text("끊겨도 저장된 답")
+    expect(drafts(page)).to_have_count(0)
+    expect(message_input(page)).to_have_value("")
+    expect(page.locator("#avatar")).to_have_attribute("data-state", "idle")
+    assert "checking" in page.evaluate(READ_AVATAR)["states"]
+
+
+def test_ac22_5_disconnect_without_answer(page: Page, live_server):
+    page.clock.install()
+    open_chat(page, live_server)
+    page.route(STREAM_URL, cut_stream)
+    page.route(MESSAGES_LIST, empty_messages)
+    type_and_send(page, "답이 안 올 문장")
+
+    expect(page.locator("#avatar")).to_have_attribute("data-state", "checking")
+    expect(page.locator("#avatar-status")).to_have_text("답을 확인하는 중")
+    page.clock.run_for(64_000)
+    expect(notice(page)).to_be_hidden()  # 65초 전에는 아직 확인 중
+    expect(send_button(page)).to_be_disabled()
+    page.clock.run_for(2_000)
+
+    expect(notice(page)).to_have_text(TEXT_LLM_UNAVAILABLE)
+    expect(message_input(page)).to_have_value("답이 안 올 문장")
+    expect(send_button(page)).to_be_enabled()
+    expect(messages(page)).to_have_count(0)
+    expect(page.locator("#avatar")).to_have_attribute("data-state", "idle")
+
+
+def test_ac22_5_locked_while_checking(page: Page, live_server):
+    page.clock.install()
+    open_chat(page, live_server)
+    page.route(STREAM_URL, cut_stream)
+    page.route(MESSAGES_LIST, empty_messages)
+    type_and_send(page, "확인 중 잠김")
+
+    expect(page.locator("#avatar")).to_have_attribute("data-state", "checking")
+    expect(drafts(page)).to_have_count(0)
+    expect(waiting_indicator(page)).to_be_visible()
+    expect(send_button(page)).to_be_disabled()
+    expect(message_input(page)).not_to_be_editable()
+    message_input(page).press("Enter")
     expect(notice(page)).to_be_hidden()

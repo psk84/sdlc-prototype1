@@ -2,6 +2,9 @@
 // 이벤트는 콜백으로 넘기고, 그리기는 view-chat.js가 한다.
 
 export const IDLE_LIMIT_MS = 45000; // 바이트가 이만큼 오지 않으면 끊김 (W-9, 서버 keepalive는 15초)
+export const CHECK_FIRST_MS = 2000; // 끊긴 뒤 다시 읽기: 2초 뒤부터 5초마다, 65초까지 (W-8)
+export const CHECK_EVERY_MS = 5000;
+export const CHECK_LIMIT_MS = 65000; // KAN-46 LLM_TIMEOUT_SECONDS 기본 60초 + 저장 여유 5초 (20.2)
 
 const END_EVENTS = new Set(["done", "error"]);
 
@@ -92,4 +95,35 @@ export async function readEvents(response, { onStatus, onText }, limitMs = IDLE_
   }
   reader.cancel().catch(() => {});
   return outcome;
+}
+
+// 끊긴 뒤 저장 확인 조건 (5.6-3): 아는 id가 아닌 user 메시지의 글자(앞뒤 공백 뺌)가 보낸 문장과 같고
+// 그 뒤에 assistant 메시지가 있다.
+export function hasSavedReply(items, knownIds, content) {
+  const text = content.trim();
+  const at = items.findIndex((m) => m.role === "user" && !knownIds.has(m.id) && String(m.content).trim() === text);
+  return at >= 0 && items.slice(at + 1).some((m) => m.role === "assistant");
+}
+
+// 2초, 7초, … 62초에 load()를 부르고(앞 읽기가 안 끝났으면 그 회차를 건너뜀) matches가 참이면 그 목록,
+// 65초까지 아니거나 isCurrent()가 거짓이 되면 null로 끝난다. load는 실패하면 null을 돌려준다(5.6-2, 6).
+export function waitForSavedReply(load, matches, isCurrent) {
+  return new Promise((resolve) => {
+    const timers = [];
+    let busy = false;
+    const finish = (value) => {
+      timers.forEach(clearTimeout);
+      resolve(value);
+    };
+    const tick = async () => {
+      if (busy) return;
+      if (!isCurrent()) return finish(null);
+      busy = true;
+      const items = await load();
+      busy = false;
+      if (items && matches(items)) finish(items);
+    };
+    for (let at = CHECK_FIRST_MS; at < CHECK_LIMIT_MS; at += CHECK_EVERY_MS) timers.push(setTimeout(tick, at));
+    timers.push(setTimeout(() => finish(null), CHECK_LIMIT_MS));
+  });
 }

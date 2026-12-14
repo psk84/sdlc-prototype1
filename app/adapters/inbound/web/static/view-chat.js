@@ -5,7 +5,7 @@ import { clearNotice, el, showNotice, textElement } from "./dom.js";
 import { contentLength, formatKst } from "./format.js";
 import { messageFor } from "./messages.js";
 import { MAX_MESSAGE_CHARS, PAGE_SIZE, api, guarded, handleError, hooks, state } from "./state.js";
-import { readEvents } from "./stream.js";
+import { hasSavedReply, readEvents, waitForSavedReply } from "./stream.js";
 
 // ---- 렌더링 ----
 export function renderConversations() {
@@ -208,8 +208,11 @@ function endSend() {
 }
 
 // 저장된 답이 기준이다(6.5 규칙 5). 보낸 대화가 열려 있을 때만 붙이고, 다시 읽기는 늘 한다(W-7).
-async function finishSaved(conversationId, saved) {
-  if (state.selectedId === conversationId) {
+// done은 두 메시지를 붙이고(saved), 끊긴 뒤 확인은 서버 목록으로 그린다(loaded, R-7 병합, 5.6-4).
+async function finishSaved(conversationId, { saved, loaded }) {
+  if (state.selectedId === conversationId && loaded) {
+    mergeLoaded(loaded);
+  } else if (state.selectedId === conversationId) {
     const have = new Set(state.messages.map((m) => m.id));
     state.messages = [...state.messages, ...saved.filter((m) => !have.has(m.id))];
     renderMessages();
@@ -217,6 +220,24 @@ async function finishSaved(conversationId, saved) {
   el.messageInput.value = "";
   endSend();
   await hooks.afterSend();
+}
+
+// 끊김(5.6): 초안을 지우고 아바타 checking. 입력창과 #typing은 잠긴 채로 두고 서버 목록을 다시 읽는다.
+// 읽기가 401이면 사용자 ID 입력으로 가고(generation이 바뀌어 확인이 끝남), 그 밖의 실패는 다음 회차에.
+function checkSaved(mine, content, knownIds, current) {
+  mine.assistant = mine.text = null;
+  el.streamList.replaceChildren();
+  renderDrafts();
+  setAvatarState("checking");
+  const load = async () => {
+    try {
+      return (await api.listMessages(mine.conversationId)).items;
+    } catch (error) {
+      if (current() && error instanceof ApiError && error.code === "UNAUTHORIZED") handleError(error);
+      return null;
+    }
+  };
+  return waitForSavedReply(load, (items) => hasSavedReply(items, knownIds, content), current);
 }
 
 export async function sendMessage() {
@@ -231,6 +252,7 @@ export async function sendMessage() {
   const generation = state.generation;
   const current = () => generation === state.generation;
   let conversationId = state.selectedId;
+  const knownIds = new Set(conversationId ? state.messages.map((m) => m.id) : []);
   clearNotice();
   setSending(true);
   setAvatarState("thinking");
@@ -250,10 +272,17 @@ export async function sendMessage() {
     });
     if (!current()) return;
     if (outcome.type === "done") {
-      await finishSaved(conversationId, [outcome.data.user_message, outcome.data.assistant_message]);
+      await finishSaved(conversationId, { saved: [outcome.data.user_message, outcome.data.assistant_message] });
       return;
     }
-    // error 이벤트와 끊김: 저장된 것이 없으니 문장을 그대로 두고 아무것도 다시 읽지 않는다(5.2, AC22-4).
+    const loaded = outcome.type === "disconnect" ? await checkSaved(mine, content, knownIds, current) : null;
+    if (!current()) return;
+    if (loaded) {
+      await finishSaved(conversationId, { loaded });
+      return;
+    }
+    // error 이벤트, 끊긴 뒤 65초까지 저장 안 됨: 저장된 것이 없으니 문장을 그대로 두고 아무것도 다시 읽지
+    // 않는다(5.2, 5.6-5, AC22-4).
     endSend();
     showNotice(messageFor(outcome.type === "error" ? outcome.error.code : "LLM_UNAVAILABLE"));
   } catch (error) {
