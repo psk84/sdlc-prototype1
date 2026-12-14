@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Protocol
+from enum import StrEnum
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from app.domain.models import (
     Approval,
@@ -68,6 +69,14 @@ class LlmResponse:
     provider_content: tuple[Any, ...] | None = None
 
 
+@dataclass(frozen=True)
+class LlmDelta:
+    """답변 글자 조각 (KAN-50 spec 3.3). restart: 다시 시도로 이 호출의 앞 글자가 무효."""
+
+    kind: Literal["text", "restart"]
+    text: str = ""
+
+
 class LlmPort(Protocol):
     def complete(
         self,
@@ -78,6 +87,36 @@ class LlmPort(Protocol):
     ) -> LlmResponse:
         """실패하면 LlmUnavailableError를 던진다."""
         ...
+
+    def stream(
+        self,
+        system: SystemPrompt,
+        messages: list[LlmMessage],
+        tools: list[ToolSpec],
+        timeout_s: float,
+        on_delta: Callable[[LlmDelta], None],
+    ) -> LlmResponse:
+        """complete와 같은 결과. 그동안 답변 답 글자 조각만 on_delta로 알린다."""
+        ...
+
+
+# ---- 진행 상태 (KAN-50 spec 5.3, DS-2) ----
+
+
+class ProgressPhase(StrEnum):
+    THINKING = "thinking"  # LLM 호출을 시작할 때, 다시 시도할 때
+    READING = "reading"  # READ 도구 실행
+    WRITING = "writing"  # WRITE·IRREVERSIBLE 도구를 ALLOW·GRANTED로 실행
+    APPROVAL = "approval"  # 판단 ASK: 승인 요청 만들기
+    ANSWERING = "answering"  # 한 LLM 호출의 첫 답변 글자 바로 앞
+
+
+class ProgressSink(Protocol):
+    """구현체는 예외를 내지 않는다(끊긴 뒤에도 조용히 버림). 도구 이름·입력·결과는 받지 않는다."""
+
+    def status(self, phase: ProgressPhase) -> None: ...
+
+    def text(self, delta: str) -> None: ...
 
 
 # ---- 시계 ----

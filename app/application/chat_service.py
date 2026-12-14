@@ -15,6 +15,9 @@
 
 모델이 거절하면(KAN-46 spec 5.1) ③에서 모아 둔 변경과 승인 요청 초안을 버리고 활동 기록은
 "취소됨"으로, 사용자 메시지와 정해진 거절 문장을 저장한다(하루 한도에 셈, Q-27).
+
+스트림 전송(KAN-50 spec 5.2)은 `prepare`(입력 검사 + ①)와 `run`(② + ③)을 따로 부른다.
+`send`는 둘을 이어 부른다.
 """
 
 from __future__ import annotations
@@ -42,6 +45,7 @@ from app.application.ports import (
     Clock,
     LlmMessage,
     LlmPort,
+    ProgressSink,
     SeqConflictError,
     UnitOfWork,
     UnitOfWorkFactory,
@@ -60,7 +64,7 @@ CONTEXT_HISTORY = 19  # 이전 메시지 19개 + 새 메시지 1개 = 20개 (spe
 APPLY_ATTEMPTS = 2  # seq 충돌이면 적용을 한 번만 다시 한다 (KAN-23 spec 4.4, W-3)
 # LLM 맥락에 넣는 역할. 알림(notice)은 넣지 않는다 (KAN-36 SQ-1)
 CONTEXT_ROLES = (Role.USER, Role.ASSISTANT)
-__all__ = ["MAX_TOOL_ROUNDS", "ChatResult", "ChatService", "TurnOrigin"]
+__all__ = ["MAX_TOOL_ROUNDS", "ChatResult", "ChatService", "PreparedSend", "TurnOrigin"]
 
 logger = logging.getLogger("app.chat")
 
@@ -72,10 +76,12 @@ class ChatResult:
     llm_rounds: int
     refused: bool = False
     usage: TokenUsage = field(default_factory=TokenUsage)
+    todos_changed: bool = False  # 건너뛰지 않고 적용한 할 일 변경이 있음 (KAN-50 spec 5.2)
+    approvals_created: int = 0  # ③에서 저장한 승인 요청 수
 
 
 @dataclass
-class _Prepared:
+class PreparedSend:
     user_id: str
     conversation_id: str
     text: str
@@ -117,13 +123,25 @@ class ChatService:
         origin: TurnOrigin = TurnOrigin.USER,
     ) -> ChatResult:
         """HTTP 라우터는 origin을 넘기지 않는다. 사용자 없는 턴은 테스트·평가 세트만 (spec 4.6)."""
+        return self.run(self.prepare(user_id, conversation_id, content), None, origin)
+
+    def prepare(self, user_id: str, conversation_id: str, content: str) -> PreparedSend:
+        """입력 검사 + ① 준비. 실패는 도메인 오류(400·404·409·429)."""
         text = content.strip() if isinstance(content, str) else ""
         if not text:
             raise InvalidRequestError("메시지 내용이 비어 있어요.")
         if len(text) > MESSAGE_MAX:
             raise InvalidRequestError(f"메시지는 {MESSAGE_MAX}자까지 보낼 수 있어요.")
+        return self._prepare(user_id, conversation_id, text)
 
-        prep = self._prepare(user_id, conversation_id, text)
+    def run(
+        self,
+        prep: PreparedSend,
+        progress: ProgressSink | None = None,
+        origin: TurnOrigin = TurnOrigin.USER,
+    ) -> ChatResult:
+        """② 루프 + ③ 적용. 실패하면 전송 표시를 풀고 예외를 다시 올린다."""
+        user_id, conversation_id = prep.user_id, prep.conversation_id
         log = ActivityLog(request_id=prep.lease_id)
         try:
             staged = StagedUnitOfWork(self._uow)
@@ -136,23 +154,20 @@ class ChatService:
                 origin=origin,
                 grants=prep.grants,
                 pending_count=prep.pending_count,
+                progress=progress,
             )
-            outcome = self._loop.run(system_prompt.build(prep.today), prep.messages, ctx)
+            prompt = system_prompt.build(prep.today)
+            outcome = self._loop.run(prompt, prep.messages, ctx, progress)
             if outcome.refused:
                 logger.info("reply refused")  # 범주(stop_details)는 남기지 않는다
-            user_message, assistant_message = self._apply_with_retry(
-                prep, outcome, staged.groups, log.records, ctx.approvals
-            )
+            return self._apply_with_retry(prep, outcome, staged.groups, log.records, ctx.approvals)
         except Exception:
             self._release_after_failure(prep, log.records)
             raise
-        return ChatResult(
-            user_message, assistant_message, outcome.rounds, outcome.refused, outcome.usage
-        )
 
     # ---- ① 준비 ----
 
-    def _prepare(self, user_id: str, conversation_id: str, text: str) -> _Prepared:
+    def _prepare(self, user_id: str, conversation_id: str, text: str) -> PreparedSend:
         with self._uow(write=True) as uow:
             if uow.conversations.get(conversation_id, user_id) is None:
                 raise ConversationNotFoundError()
@@ -167,7 +182,7 @@ class ChatService:
             uow.commit()  # LLM을 부르기 전에 닫는다
         messages = [LlmMessage(role=m.role.value, content=m.content) for m in history]
         messages.append(LlmMessage(role="user", content=text))
-        return _Prepared(
+        return PreparedSend(
             user_id,
             conversation_id,
             text,
@@ -188,12 +203,12 @@ class ChatService:
 
     def _apply_with_retry(
         self,
-        prep: _Prepared,
+        prep: PreparedSend,
         outcome: LoopResult,
         groups: list[OpGroup],
         records: list[ActivityRecord],
         drafts: list[ApprovalDraft],
-    ) -> tuple[Message, Message]:
+    ) -> ChatResult:
         for attempt in range(1, APPLY_ATTEMPTS + 1):
             try:
                 return self._apply(prep, outcome, groups, records, drafts)
@@ -205,12 +220,12 @@ class ChatService:
 
     def _apply(
         self,
-        prep: _Prepared,
+        prep: PreparedSend,
         outcome: LoopResult,
         groups: list[OpGroup],
         records: list[ActivityRecord],
         drafts: list[ApprovalDraft],
-    ) -> tuple[Message, Message]:
+    ) -> ChatResult:
         with self._uow(write=True) as uow:
             saved_at = self._clock.now()
             if not uow.send_leases.holds(prep.user_id, prep.lease_id, saved_at):
@@ -259,9 +274,20 @@ class ChatService:
                 )
             uow.send_leases.release(prep.user_id, prep.lease_id)
             uow.commit()
-        return user_message, assistant_message
+        applied = not outcome.refused and any(  # 거절이면 적용한 변경이 없다
+            g.ops and all(g is not s for s in skipped) for g in groups
+        )
+        return ChatResult(
+            user_message,
+            assistant_message,
+            outcome.rounds,
+            outcome.refused,
+            outcome.usage,
+            todos_changed=applied,
+            approvals_created=len(drafts),
+        )
 
-    def _release_after_failure(self, prep: _Prepared, records: list[ActivityRecord]) -> None:
+    def _release_after_failure(self, prep: PreparedSend, records: list[ActivityRecord]) -> None:
         """실패한 요청의 전송 표시를 먼저 풀고, 활동 기록은 그다음 트랜잭션에 "취소됨"으로 남긴다.
 
         어느 쪽이 실패해도 원래 예외를 그대로 올린다. 표시 풀기가 실패하면 만료에 맡긴다.

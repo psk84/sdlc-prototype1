@@ -18,7 +18,7 @@ from app.adapters.outbound.llm.anthropic_llm import (
     from_anthropic_message,
     usage_of,
 )
-from app.application.ports import LlmMessage, SystemPrompt, ToolCall
+from app.application.ports import LlmDelta, LlmMessage, SystemPrompt, ToolCall
 from app.domain.errors import LlmUnavailableError
 from app.domain.models import TokenUsage
 from tests import llm_wire as w
@@ -398,3 +398,65 @@ def test_fallback_flag_reads_block_or_iteration():
         content=[], usage=SimpleNamespace(iterations=[SimpleNamespace(type="fallback_message")])
     )
     assert [_used_fallback(m) for m in (plain, block, iteration)] == [False, True, True]
+
+
+# ---- stream: 글자 조각 (KAN-50 spec 3.3, 4.3 2, 4.6) ----
+
+
+def stream_run(wire: w.Wire, **kwargs):
+    got: list[LlmDelta] = []
+    kwargs.setdefault("sleep", lambda _s: None)
+    out = wire.llm(**kwargs).stream(PROMPT, USER, tool_specs(), 60.0, got.append)
+    return out, got
+
+
+def test_stream_sends_only_text_deltas_and_returns_same_result_as_complete():
+    blocks = (
+        w.thinking("생각-표시", "sig-1"),
+        w.text("확인해 볼게요"),
+        w.tool("tu1", "list_todos", {}),
+    )
+    out, got = stream_run(w.Wire([w.stream(*blocks)]))
+    assert got == [LlmDelta("text", "확인해 볼게요")]  # 생각·서명·도구 입력 조각은 없음
+    same, _ = run(w.Wire([w.stream(*blocks)]))
+    assert (out.text, out.tool_calls) == (same.text, same.tool_calls)
+    assert [b.type for b in out.provider_content] == ["thinking", "text", "tool_use"]
+
+
+def test_stream_retry_after_sent_text_sends_restart_then_new_text():
+    wire = w.Wire([w.stream(w.text("버릴 글자"), error_after=1), w.stream(w.text("다시 쓴 답"))])
+    out, got = stream_run(wire)
+    assert got == [
+        LlmDelta("text", "버릴 글자"),
+        LlmDelta("restart"),
+        LlmDelta("text", "다시 쓴 답"),
+    ]
+    assert out.text == "다시 쓴 답"
+
+
+def test_stream_retry_before_any_text_sends_no_restart():
+    out, got = stream_run(w.Wire([w.error(529), w.stream(w.text("답"))]))
+    assert got == [LlmDelta("text", "답")] and out.text == "답"
+
+
+def test_stream_failure_without_retry_raises_after_partial_text():
+    wire = w.Wire([w.stream(w.text("x"), error_after=1, error_type="invalid_request_error")])
+    got: list[LlmDelta] = []
+    with pytest.raises(LlmUnavailableError):
+        wire.llm(sleep=lambda _s: None).stream(PROMPT, USER, tool_specs(), 60.0, got.append)
+    assert got == [LlmDelta("text", "x")]  # 다시 하지 않으므로 restart 없음
+
+
+def test_stream_with_fallback_switch_uses_beta_and_still_sends_text():
+    wire = w.Wire([w.stream(w.text("대체 답"))])
+    out, got = stream_run(wire, refusal_fallback="default")
+    assert got == [LlmDelta("text", "대체 답")] and out.text == "대체 답"
+    assert wire.requests[0].headers["anthropic-beta"] == FALLBACK_BETA
+
+
+def test_stream_empty_text_delta_is_not_sent_and_causes_no_restart():
+    """빈 text_delta는 글자가 아니다: 알리지 않고, 다시 시도 때 restart도 없다 (spec 4.6, R-1)."""
+    wire = w.Wire([w.stream(w.text(""), error_after=1), w.stream(w.text("답"))])
+    out, got = stream_run(wire)
+    assert got == [LlmDelta("text", "답")]
+    assert out.text == "답" and len(wire.requests) == 2
