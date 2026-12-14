@@ -1,6 +1,6 @@
 # HANDOFF — 다음 세션이 이어받기
 
-갱신: 2026-12-14 KST. **스프린트 3은 작업과 회고까지 모두 끝났고, 지금부터는 사람의 로컬 맥북 Claude Code에서 이어서 한다.** 새 세션은 0장(한 일, 할 일, 결정 대기, 사람 할 일)을 먼저 읽고, 9장의 시작 프롬프트로 시작한다. 현재 상태의 기준은 이 문서 0장 → `CLAUDE.md` 3장 → wiki 작업 메모리(옮기기 전에는 `docs/wiki/작업-메모리.md`) 순서다. 파이프라인 규칙은 psk84/sdlc-ax-pipeline `docs/gates.md`(0.8.0)다.
+갱신: 2026-12-14 KST. **스프린트 3은 작업과 회고까지 모두 끝났고, 지금부터는 사람의 로컬 맥북 Claude Code에서 이어서 한다.** 새 세션은 0장(한 일, 할 일, 결정 대기, 사람 할 일)을 먼저 읽고, 9장의 시작 프롬프트로 시작한다. 현재 상태의 기준은 이 문서 0장 → `CLAUDE.md` 3장 → wiki 작업 메모리 순서다. 파이프라인 규칙은 psk84/sdlc-ax-pipeline `docs/gates.md`(0.8.0)다.
 
 사본: Confluence prototype1 폴더 "세션 인계"(786604), Notion prototype1 "세션 인계". 원본은 이 파일이다.
 
@@ -31,7 +31,7 @@
 
 ### 0-3. 할 일 (다음 세션이 이어서)
 
-1. **wiki 옮기기 (D-8)**: `docs/wiki/`의 작업 메모리, 작업 지침, 사이드바, 스프린트 3 회고를 GitHub wiki에 push한다(`docs/wiki/README.md` 명령). 클라우드 세션은 403으로 못 했다. 옮긴 뒤 `docs/wiki/`는 지워도 된다.
+1. ~~wiki 옮기기 (D-8)~~ **완료 2026-12-14**: 로컬 세션이 `docs/wiki/` 4페이지(작업 메모리, 작업 지침, 사이드바, 스프린트 3 회고)를 GitHub wiki에 push(wiki `981e09e`)하고 `docs/wiki/`를 지웠다.
 2. **스프린트 4 계획** (사람이 "시작하자"라고 할 때 시작):
    - 시작 전에 파이프라인 0.8.1: 스프린트 3 회고 개선 I-19부터 I-26까지를 sdlc-ax-pipeline 원본에 넣고 `VERSION` 올림 → prototype1에 복사 → `SOURCE.md`, 카탈로그 753676 + Notion 갱신.
    - 계획 보고에서 **D-6 사전 허락**(마지막 PR도 조건 충족 시 agent merge)을 이번 스프린트에 켤지 묻는다.
@@ -121,7 +121,7 @@
 | 서비스 사본 | Confluence prototype1 폴더 852015 + Notion prototype1 (같은 내용 전체, 맨 위에 원본 링크) |
 | 진행 | 각 Jira 이슈 댓글 (Gate 결정, 자동 통과, PR) |
 | 파이프라인 교훈 | Jira SDLC-25 메모, **다음 번호 37** |
-| 작업 메모리 | GitHub wiki [작업 메모리] (옮기기 전에는 `docs/wiki/작업-메모리.md`) |
+| 작업 메모리 | GitHub wiki [작업 메모리] |
 | 회고 | sdlc-ax-pipeline `docs/retros/` + Confluence SDLC 자동화 폴더(65869) + Notion SDLC AX |
 
 ## 6. 기록 규칙 (꼭 지킬 것)
