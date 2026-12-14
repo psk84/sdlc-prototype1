@@ -27,12 +27,12 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
-    "live: calls the real LLM API, runs only when keys are set",
+    "live: calls the real LLM API (paid), excluded from the default run, run with `uv run pytest -m live` (KAN-46)",
     "ui: browser tests with Playwright, run with `uv run pytest -m ui`",
     "perf: p95 response time measurement, run with `uv run pytest -m perf` (KAN-24)",
     "eval: harness evaluation scenarios, part of the default run (KAN-37)",
 ]
-addopts = "-m 'not ui and not perf'"
+addopts = "-m 'not ui and not perf and not live'"
 
 [tool.coverage.run]
 source = ["app"]

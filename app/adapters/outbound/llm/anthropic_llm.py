@@ -10,7 +10,7 @@ import json
 import logging
 import time
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Literal
 
 import anthropic
 
@@ -21,6 +21,7 @@ from app.domain.models import TokenUsage
 logger = logging.getLogger("app.llm")
 
 CACHE_MARK = {"type": "ephemeral"}
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
 MAX_ATTEMPTS = 3  # 처음 1번 + 다시 2번 (spec 4.6)
 RETRY_WAITS_S = (0.5, 1.0)
 SDK_TIMEOUT_CAP_S = 20.0  # 시도마다 SDK timeout = min(남은 시간, 20초) (G2 검토)
@@ -32,6 +33,7 @@ RETRYABLE_ERRORS = (
     anthropic.APIConnectionError,  # APITimeoutError 포함
 )
 _PARSED_STOPS = frozenset({"end_turn", "stop_sequence", "tool_use", "max_tokens"})
+_DROPPED_BEFORE_FALLBACK = frozenset({"thinking", "redacted_thinking", "tool_use"})
 _USAGE_FIELDS = (
     "input_tokens",
     "output_tokens",
@@ -120,6 +122,18 @@ def usage_of(message: Any) -> TokenUsage:
     return total
 
 
+def _after_fallback(blocks: list[Any]) -> list[Any]:
+    """답 도중 대체면 마지막 fallback 앞의 생각·도구 호출 블록을 뺀다 (spec 4.5, W-9)."""
+    marks = [i for i, b in enumerate(blocks) if getattr(b, "type", None) == "fallback"]
+    if not marks:
+        return blocks
+    return [
+        b
+        for i, b in enumerate(blocks)
+        if i >= marks[-1] or getattr(b, "type", None) not in _DROPPED_BEFORE_FALLBACK
+    ]
+
+
 def from_anthropic_message(message: Any) -> LlmResponse:
     """최종 메시지를 해석한다. stop_reason을 내용보다 먼저 본다 (spec 4.3 표)."""
     usage = usage_of(message)
@@ -128,7 +142,7 @@ def from_anthropic_message(message: Any) -> LlmResponse:
         return LlmResponse(text=None, refused=True, usage=usage)
     if stop not in _PARSED_STOPS:
         raise UnusableResponseError()
-    blocks = list(getattr(message, "content", None) or [])
+    blocks = _after_fallback(list(getattr(message, "content", None) or []))
     texts: list[str] = []
     calls: list[ToolCall] = []
     for block in blocks:
@@ -178,6 +192,7 @@ class AnthropicLlm:
         api_key: str,
         max_tokens: int,
         effort: str | None = None,
+        refusal_fallback: Literal["default"] | None = None,
         client: Any | None = None,
         sleep: Callable[[float], None] = time.sleep,
         monotonic: Callable[[], float] = time.monotonic,
@@ -185,6 +200,7 @@ class AnthropicLlm:
         self._model = model
         self._max_tokens = max_tokens
         self._effort = effort
+        self._fallback = refusal_fallback
         if client is None:
             # SDK는 스스로 다시 하지 않는다. 다시 시도는 이 어댑터가 마감 안에서 한다 (spec 4.6)
             client = anthropic.Anthropic(api_key=api_key, max_retries=0)
@@ -230,15 +246,17 @@ class AnthropicLlm:
             request["tools"] = to_anthropic_tools(tools)
         if self._effort:
             request["output_config"] = {"effort": self._effort}
+        if self._fallback:  # 서버 쪽 대체 (spec 4.5): beta 경로, 헤더, 본문 한 칸
+            request["betas"] = [FALLBACK_BETA]
+            request["fallbacks"] = self._fallback
         return request
 
     def _attempt(self, request: dict[str, Any], deadline: float) -> Any:
         remaining = deadline - self._monotonic()
         if remaining <= 0:
             raise DeadlineExceededError()
-        with self._client.messages.stream(
-            **request, timeout=min(remaining, SDK_TIMEOUT_CAP_S)
-        ) as stream:
+        api = self._client.beta.messages if self._fallback else self._client.messages
+        with api.stream(**request, timeout=min(remaining, SDK_TIMEOUT_CAP_S)) as stream:
             for _event in stream:
                 if self._monotonic() > deadline:
                     raise DeadlineExceededError()

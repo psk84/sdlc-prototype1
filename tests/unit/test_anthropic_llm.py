@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import logging
-import os
 from contextlib import contextmanager
 from datetime import date
 from types import SimpleNamespace
@@ -15,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.adapters.outbound.llm.anthropic_llm import (
+    FALLBACK_BETA,
     AnthropicLlm,
     to_anthropic_messages,
     to_anthropic_tools,
@@ -117,7 +117,7 @@ def test_request_shape_matches_spec_table():
     assert body["messages"] == [{"role": "user", "content": "안녕"}]
     for name in NOT_SENT:
         assert name not in body
-    assert "output_config" not in body and "fallbacks" not in body  # 서버 쪽 대체는 PR 1b
+    assert "output_config" not in body and "fallbacks" not in body
     assert "eager_input_streaming" not in str(body["tools"])
     assert "strict" not in str(body["tools"])
     assert wire.requests[0].url.path == "/v1/messages"
@@ -183,6 +183,18 @@ def test_sdk_timeout_is_min_of_remaining_and_20s(timeout_s, expected):
     assert messages.kwargs[0]["timeout"] == expected
 
 
+def test_fallback_uses_beta_stream_with_header_and_body():
+    messages = CapturingMessages()
+    beta = CapturingMessages()
+    client = SimpleNamespace(messages=messages, beta=SimpleNamespace(messages=beta))
+    llm = AnthropicLlm("test-model", "k", 10, refusal_fallback="default", client=client)
+    llm.complete(PROMPT, USER, [], 5)
+    assert messages.kwargs == []
+    (kwargs,) = beta.kwargs
+    assert kwargs["betas"] == [FALLBACK_BETA]
+    assert kwargs["fallbacks"] == "default"
+
+
 def test_client_error_is_not_retried_and_becomes_unavailable():
     wire = w.Wire([w.error(400)])
     with pytest.raises(LlmUnavailableError):
@@ -226,31 +238,15 @@ def test_builds_real_client_without_calling_api():
     assert llm._client is not None
 
 
-def test_build_llm_passes_effort():
+def test_build_llm_passes_effort_and_fallback():
     settings = Settings(
         _env_file=None,
         llm_provider="anthropic",
         assistant_llm_model="test-model",
         anthropic_api_key="test-key",
         llm_effort="high",
+        llm_refusal_fallback="default",
     )
     llm = build_llm(settings)
     assert isinstance(llm, AnthropicLlm)
-    assert (llm._effort, llm._max_tokens) == ("high", 4096)
-
-
-@pytest.mark.live
-@pytest.mark.skipif(
-    not (os.getenv("ANTHROPIC_API_KEY") and os.getenv("ASSISTANT_LLM_MODEL")),
-    reason="실제 API 키와 모델이 있을 때만 돈다",
-)
-def test_live_round_trip():
-    settings = Settings(llm_provider="anthropic")
-    llm = build_llm(settings)
-    out = llm.complete(
-        SystemPrompt("짧게 답해.", "오늘은 2026-12-12 (토요일), 한국 시간 기준이야."),
-        [LlmMessage(role="user", content="안녕이라고만 답해")],
-        tool_specs(),
-        30,
-    )
-    assert out.text or out.tool_calls
+    assert (llm._effort, llm._fallback, llm._max_tokens) == ("high", "default", 4096)

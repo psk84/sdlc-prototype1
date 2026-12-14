@@ -44,6 +44,11 @@ def thinking(value: str, signature: str) -> dict[str, Any]:
     }
 
 
+def redacted_thinking(data: str) -> dict[str, Any]:
+    """암호화된 생각 블록. 조각이 없다."""
+    return {"start": {"type": "redacted_thinking", "data": data}, "deltas": []}
+
+
 def tool(tool_id: str, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     return {
         "start": {"type": "tool_use", "id": tool_id, "name": name, "input": {}},

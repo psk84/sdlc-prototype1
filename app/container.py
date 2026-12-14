@@ -61,6 +61,7 @@ def build_llm(settings: Settings) -> LlmPort:
             api_key=settings.anthropic_api_key,
             max_tokens=settings.llm_max_tokens,
             effort=settings.llm_effort,
+            refusal_fallback=settings.llm_refusal_fallback,
         )
     return FakeLlm()
 
