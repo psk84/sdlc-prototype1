@@ -17,6 +17,7 @@ LAYERS: dict[str, tuple[str, str]] = {
     "acceptance": ("QA 인수", "acceptance"),
     "ui": ("화면", "ui"),
     "perf": ("성능", "perf"),
+    "harness_eval": ("하네스 평가", "harness_eval"),
 }
 
 # 2.2 id → Jira 키. AC1~AC17은 기획서 "스토리 매핑" 표(S1~S17). AC14~AC17은 규칙 ②보다 먼저
@@ -41,6 +42,7 @@ JIRA_KEYS: dict[str, str] = {
     "AC16": "KAN-36",
     "AC17": "KAN-36",
     "H": "KAN-23",
+    "E": "KAN-37",
 }
 # story 단위 예외: 기획서 매핑 표 "KAN-5 (AC1-5: KAN-11)"
 STORY_JIRA_KEYS: dict[str, str] = {
@@ -56,6 +58,8 @@ SPEC_AC_FROM = 14
 _AC_RE = re.compile(r"^test_ac(\d+)_(\d+)(_|$)")
 _H_RE = re.compile(r"^test_h(\d+)(_|$)")
 _R_RE = re.compile(r"^test_r(\d+)(_|$)")
+# 평가 세트: `test_eval[E-01]` → story E-01 (KAN-36 spec 7.1)
+_EVAL_RE = re.compile(r"^test_eval\[(E-\d+)\]$")
 
 
 def suite_labels(rel_path: str) -> list[tuple[str, str]]:
@@ -69,6 +73,8 @@ def suite_labels(rel_path: str) -> list[tuple[str, str]]:
 
 def story_of(test_name: str) -> tuple[str, str] | None:
     """테스트 이름 → (feature, story). 매개변수 표시(`[...]`)는 뗀다."""
+    if m := _EVAL_RE.match(test_name):
+        return "E", m.group(1)
     name = test_name.split("[", 1)[0]
     if m := _AC_RE.match(name):
         return f"AC{m.group(1)}", f"AC{m.group(1)}-{m.group(2)}"

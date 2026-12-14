@@ -40,6 +40,8 @@ def _story_labels(test_name: str) -> dict[str, str]:
         ("test_r6", {"feature": "R", "story": "R-6", "issue": "KAN-38"}),
         ("test_r14_x", {"feature": "R", "story": "R-14", "issue": "KAN-39"}),
         ("test_r99_x", {"feature": "R", "story": "R-99"}),  # 표에 없으면 링크 없음
+        ("test_eval[E-01]", {"feature": "E", "story": "E-01", "issue": "KAN-37"}),
+        ("test_eval_set_has_at_least_16_unique_scenarios", {}),
         ("test_update_title", {}),
         ("test_ac6_x", {}),  # M이 없으면 "그 밖"
         ("test_hello", {}),
@@ -62,6 +64,10 @@ def test_ac33_2_leading_zero_is_kept():
         ("tests/acceptance/test_x.py", [("parentSuite", "QA 인수"), ("layer", "acceptance")]),
         ("tests/ui/test_x.py", [("parentSuite", "화면"), ("layer", "ui")]),
         ("tests/perf/test_x.py", [("parentSuite", "성능"), ("layer", "perf")]),
+        (
+            "tests/harness_eval/test_eval.py",
+            [("parentSuite", "하네스 평가"), ("layer", "harness_eval")],
+        ),
         ("tests/test_x.py", []),
         ("tests/other/test_x.py", []),
         ("elsewhere/unit/test_x.py", []),
