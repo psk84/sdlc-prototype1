@@ -59,5 +59,5 @@ QA는 애플리케이션 코드(`app/`)와 Dev의 단위·API 테스트 코드�
 | 무엇 | 위치 |
 | --- | --- |
 | PR | https://github.com/psk84/sdlc-prototype1/pull/28 |
-| CI 실행 (QA 커밋) | PR #28의 Checks 탭에서 QA 커밋의 `test`, `ui`, `allure-report`, `build` 결과를 본다 (실행 URL은 push 뒤 확인해 채운다) |
-| Allure 리포트 | 위 실행의 artifact `allure-report`(14일), PR 요약 댓글 |
+| CI 실행 (QA 커밋 `5ca4c9d`) | CI https://github.com/psk84/sdlc-prototype1/actions/runs/49200703125 (`test`, `ui`, `allure-report` 모두 success), image-build https://github.com/psk84/sdlc-prototype1/actions/runs/49200703218 (success). PR #28의 Checks 탭에서도 본다 |
+| Allure 리포트 | 위 CI 실행의 artifact `allure-report`(14일, `gh run download 49200703125 -n allure-report`), PR 요약 댓글 |
