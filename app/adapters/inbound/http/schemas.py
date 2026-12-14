@@ -211,13 +211,15 @@ class TodoOut(_Out):
     created_at: datetime
     completed_at: datetime | None
     repeat: RepeatOut | None = None  # 반복 규칙 (KAN-28 spec 5장), 없으면 null
+    remind_at: datetime | None = None  # 알림 시각 UTC Z (KAN-47 spec 5.1)
+    reminder_state: str | None = None  # SCHEDULED, SENT, MISSED, CANCELLED
 
     @field_serializer("created_at")
     def _ser_created(self, v: datetime) -> str:
         return _iso_utc(v)
 
-    @field_serializer("completed_at")
-    def _ser_completed(self, v: datetime | None) -> str | None:
+    @field_serializer("completed_at", "remind_at")
+    def _ser_optional(self, v: datetime | None) -> str | None:
         return _iso_utc(v) if v else None
 
     @classmethod
@@ -230,6 +232,8 @@ class TodoOut(_Out):
             created_at=t.created_at,
             completed_at=t.completed_at,
             repeat=RepeatOut.of(t.repeat),
+            remind_at=t.remind_at,
+            reminder_state=t.reminder_state.value if t.reminder_state else None,
         )
 
 
