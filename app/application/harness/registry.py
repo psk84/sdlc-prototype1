@@ -26,7 +26,7 @@ from app.application.harness.approvals import (
 from app.application.harness.loop import ToolContext
 from app.application.harness.staging import OpGroup
 from app.application.ids import new_id
-from app.application.ports import Clock, ToolCall, ToolSpec
+from app.application.ports import Clock, ProgressPhase, ToolCall, ToolSpec
 from app.application.todo_service import TodoValidationError
 from app.domain.errors import TodoNotFoundError
 
@@ -138,6 +138,8 @@ class RegistryExecutor:
     def execute(self, call: ToolCall, ctx: ToolContext) -> str:
         definition = self.registry.get(call.name)
         decision = self.gate.decide(definition, ctx)
+        if ctx.progress is not None and definition is not None and decision is not Decision.DENY:
+            ctx.progress.status(_phase(definition, decision))  # 도구마다 한 번 (KAN-50 spec 5.3)
         record = None
         if ctx.activity is not None:
             record = self.recorder.attempt(
@@ -252,6 +254,13 @@ class RegistryExecutor:
             return {"error": exc.tool_code, "message": exc.message}
         except TodoNotFoundError as exc:
             return {"error": exc.code, "message": exc.message}
+
+
+def _phase(definition: ToolDefinition, decision: Decision) -> ProgressPhase:
+    """모르는 도구와 DENY는 부르지 않는다 (W-2). 이름·입력·결과는 넣지 않는다 (POL-49)."""
+    if decision is Decision.ASK:
+        return ProgressPhase.APPROVAL
+    return ProgressPhase.READING if definition.risk is Risk.READ else ProgressPhase.WRITING
 
 
 def cap_items(result: ToolResult, cap: int) -> ToolResult:

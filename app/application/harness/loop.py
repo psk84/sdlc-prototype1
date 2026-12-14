@@ -3,6 +3,7 @@
 LLM ↔ 도구 왕복을 돈다. 트랜잭션을 열지 않는다. 도구는 `ctx.uow`로 실행한다.
 마감(LLM_TIMEOUT_SECONDS)·왕복 제한(5번)·빈 답변 처리는 KAN-4 spec 5장 그대로다.
 거절이면 도구를 실행하지 않고 정해진 문장으로 끝낸다. 사용량은 왕복마다 더한다 (KAN-46 spec 5.1).
+진행 상태 sink를 주면 `llm.stream`으로 부르고 단계와 답 글자를 알린다 (KAN-50 spec 5.3).
 """
 
 from __future__ import annotations
@@ -16,8 +17,11 @@ from typing import TYPE_CHECKING, Protocol
 
 from app.application.notices import REFUSAL_REPLY
 from app.application.ports import (
+    LlmDelta,
     LlmMessage,
     LlmPort,
+    ProgressPhase,
+    ProgressSink,
     SystemPrompt,
     ToolCall,
     ToolSpec,
@@ -53,6 +57,7 @@ class ToolContext:
     grants: frozenset[str] = frozenset()  # 이 대화에서 "이 대화 동안 허용"된 도구 이름
     pending_count: int = 0  # 준비 때 센 결정 전(만료 안 된) 승인 요청 수
     approvals: list[ApprovalDraft] = field(default_factory=list)  # 이 요청의 승인 요청 초안
+    progress: ProgressSink | None = None  # 스트림 전송의 진행 상태 (KAN-50 spec 5.3)
 
 
 @dataclass
@@ -88,7 +93,13 @@ class HarnessLoop:
         self._max_rounds = max_rounds
         self._monotonic = monotonic
 
-    def run(self, system: SystemPrompt, messages: list[LlmMessage], ctx: ToolContext) -> LoopResult:
+    def run(
+        self,
+        system: SystemPrompt,
+        messages: list[LlmMessage],
+        ctx: ToolContext,
+        progress: ProgressSink | None = None,
+    ) -> LoopResult:
         specs = self._executor.specs()
         deadline = self._monotonic() + self._timeout_s
         rounds = 0
@@ -98,7 +109,12 @@ class HarnessLoop:
             if remaining <= 0:
                 raise LlmUnavailableError()
             rounds += 1
-            response = self._llm.complete(system, messages, specs, remaining)
+            if progress is None:  # 동기 전송: complete만 있는 LLM도 그대로 돈다
+                response = self._llm.complete(system, messages, specs, remaining)
+            else:
+                progress.status(ProgressPhase.THINKING)
+                relay = _relay(progress)
+                response = self._llm.stream(system, messages, specs, remaining, relay)
             if self._monotonic() > deadline:
                 raise LlmUnavailableError()
             usage = usage + response.usage
@@ -122,3 +138,21 @@ class HarnessLoop:
             for call in response.tool_calls:
                 result = self._executor.execute(call, ctx)
                 messages.append(LlmMessage(role="tool", content=result, tool_call_id=call.id))
+
+
+def _relay(progress: ProgressSink) -> Callable[[LlmDelta], None]:
+    """한 LLM 호출의 조각: 첫 글자 앞에 answering 한 번, restart면 thinking (spec 5.3)."""
+    answering = False
+
+    def on_delta(delta: LlmDelta) -> None:
+        nonlocal answering
+        if delta.kind == "restart":
+            answering = False
+            progress.status(ProgressPhase.THINKING)
+        elif delta.text:
+            if not answering:
+                answering = True
+                progress.status(ProgressPhase.ANSWERING)
+            progress.text(delta.text)
+
+    return on_delta
