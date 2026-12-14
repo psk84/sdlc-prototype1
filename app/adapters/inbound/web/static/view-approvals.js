@@ -1,0 +1,109 @@
+// 승인 영역 (KAN-48 spec 2.1). app.js에서 옮김.
+import { ApiError } from "./api.js";
+import { el, textElement } from "./dom.js";
+import { formatKstDateTime } from "./format.js";
+import { APPROVAL_CHOICES, messageFor, toolLabel } from "./messages.js";
+import { api, guarded, hooks, state } from "./state.js";
+
+// 승인 오류는 승인 영역 안 #approval-notice에 보인다. 문구가 있으면 영역도 보인다.
+function showApprovalNotice(text) {
+  el.approvalNotice.textContent = text;
+  el.approvalNotice.hidden = false;
+  renderApprovals();
+}
+
+export function clearApprovalNotice() {
+  el.approvalNotice.textContent = "";
+  el.approvalNotice.hidden = true;
+}
+
+// ---- 승인 영역 (KAN-36 AC16-10, spec 5.1·5.2) ----
+// 대화 밖에 결정 전 승인 요청을 보인다: 무엇을(도구 이름), 어떤 할 일에(제목), 언제(요청·만료 시각).
+// 요청이 없고 문구도 없으면 영역을 숨긴다.
+export function renderApprovals() {
+  const rows = state.approvals.map((a) => {
+    const li = document.createElement("li");
+    li.className = "approval-row";
+    li.dataset.id = a.id;
+    li.append(
+      textElement("span", "approval-what", `${toolLabel(a.tool_name)} · ${a.target_title ?? "대상 없음"}`),
+      textElement(
+        "span",
+        "approval-time",
+        `요청 ${formatKstDateTime(a.created_at)} · ${formatKstDateTime(a.expires_at)}까지`,
+      ),
+    );
+    const actions = document.createElement("div");
+    actions.className = "approval-actions";
+    for (const [choice, label] of APPROVAL_CHOICES) {
+      const button = textElement("button", "approval-choice", label);
+      button.type = "button";
+      button.dataset.choice = choice;
+      actions.append(button);
+    }
+    li.append(actions);
+    return li;
+  });
+  el.approvalList.replaceChildren(...rows);
+  el.approvalArea.hidden = state.userId === null || (rows.length === 0 && el.approvalNotice.hidden);
+  applyApprovalBusy();
+}
+
+function applyApprovalBusy() {
+  for (const button of el.approvalList.querySelectorAll("button[data-choice]")) button.disabled = state.approvalBusy;
+}
+
+function setApprovalBusy(busy) {
+  state.approvalBusy = busy;
+  applyApprovalBusy();
+}
+
+// ---- 승인 요청 (KAN-36) ----
+// 결정 전 승인 요청 목록을 다시 읽는다. 늦게 온 이전 응답은 순번으로 버린다.
+export async function loadApprovals() {
+  const seq = ++state.approvalSeq;
+  await guarded(async (current) => {
+    const data = await api.listApprovals();
+    if (!current() || seq !== state.approvalSeq) return;
+    state.approvals = data.items;
+    renderApprovals();
+  }, (text) => {
+    if (seq === state.approvalSeq) showApprovalNotice(text);
+  });
+}
+
+// 승인 결정 (KAN-36 spec 5.2). 성공하면 알림을 붙이고 승인 목록과 할 일 영역을 다시 읽는다.
+// 404·409(이미 결정)는 문구를 보이고 승인 목록을 다시 읽는다. 그 밖의 실패(답하는 중 409, 503 등)는
+// 문구만 보이고 요청을 그대로 둔다 (W-4: 서버에서도 결정 전으로 남는다).
+export async function decideApproval(approvalId, choice) {
+  if (state.approvalBusy || state.userId === null) return;
+  const generation = state.generation;
+  clearApprovalNotice();
+  setApprovalBusy(true);
+  let decided = false;
+  let reload = false;
+  try {
+    const result = await api.decideApproval(approvalId, choice);
+    if (generation !== state.generation) return;
+    decided = true;
+    reload = true;
+    state.approvals = state.approvals.filter((a) => a.id !== approvalId);
+    renderApprovals();
+    hooks.appendNoticeMessage(result);
+  } catch (error) {
+    if (generation !== state.generation) return;
+    const code = error instanceof ApiError ? error.code : "INTERNAL_ERROR";
+    if (code === "UNAUTHORIZED") {
+      hooks.resetUser(messageFor("UNAUTHORIZED"));
+      return;
+    }
+    showApprovalNotice(messageFor(code));
+    reload = code === "APPROVAL_NOT_FOUND" || code === "APPROVAL_ALREADY_DECIDED";
+  } finally {
+    if (generation === state.generation) setApprovalBusy(false);
+  }
+  const work = [];
+  if (reload) work.push(loadApprovals());
+  if (decided) work.push(hooks.refreshTodoArea());
+  await Promise.all(work);
+}

@@ -54,6 +54,7 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 | 심화 벤치마킹 | `docs/planning/03-benchmark-deep.md` (2026-12-14, 사람 요청). 피클·Muse 항목 15개 비교, 장단점, 적용 후보 A-1~A-14·P-1~P-5(추천 상위: AI 고지, 활동 기록 보기, 승인 대기열+사용자 없는 턴 정책, 사용량 원장, 리마인더 알림), 수익화 옵션 A~E. 원자료 `docs/planning/03-benchmark-deep/`. 다음 스프린트 계획 때 후보로 쓴다(Jira 티켓 없음) |
 | 분석 리포트 | `docs/analysis/2026-12-13-report.md` (2026-12-13, main d1632e5 기준). 코드 리뷰 높음 2건(LLM 대기 중 SQLite 잠금, 동시 전송 시 한도·seq 경쟁), 맥락 문서 점검, 제안 다음 할 일. 아직 Jira 이슈로 만들지 않음 |
 | 웹 화면 KAN-10 | 완료. PR #2 merge (75f40b1). QA AC6 7개 통과·결함 0, Review 주요 1·경미 5 수정, 제안 4 기록(R-7~R-10), RQ-1 결정으로 기획서 AC6-5 넓힘. 화면은 서버 실행 후 `http://127.0.0.1:8000/`, UI 테스트는 `uv run pytest -m ui` |
+| 화면 파일 구조 KAN-48 5a | 2026-12-14 PR(`agent/dev-KAN-48-5a`): `static/app.js`(1,043줄)를 같은 폴더의 ES 모듈로 나눔, 동작 바뀜 없음. `app.js`(시작점: `USER_ID_KEY`·`USER_ID_PATTERN`, 사용자 ID 대화 상자, 화면 비우기, 시작 순서, 이벤트 연결, `hooks` 넣기), `dom.js`(요소 표 `el`, `textElement`, 알림 줄), `state.js`(`state`, 상수, `api`, `hooks`, `handleError`, `guarded`), `format.js`(한국 시간, 반복 글자, 글자 수, 조합 확인), `view-chat.js`, `view-todos.js`, `view-approvals.js`, `view-activity.js`, `view-guide.js`. 보기 파일끼리는 가져오지 않고 `state.js`의 `hooks`로 부른다(spec 2.3). 하위 폴더 금지(정적 파일 검사가 바로 아래만 봄). 옮김 확인 `git diff --color-moved=zebra --color-moved-ws=allow-indentation-change`. 모듈 연결(import·export 이름, `hooks`)은 로컬 `tests/unit/test_web_module_wiring.py`가 검사(Review R-1). Review: merge 가능, `docs/review/KAN-48/review.md` |
 
 결정된 미결 사항: LLM은 Claude API(테스트는 가짜 LLM), 저장소는 SQLite + SQLAlchemy, 첫 기능은 할 일 관리, 하루 메시지 100개.
 
@@ -99,7 +100,7 @@ uv run ruff check . && uv run ruff format --check .
 | `app/domain/` | 모델(Conversation, Message, Todo)과 도메인 에러. 프레임워크 import 금지 |
 | `app/application/` | 서비스(대화, 메시지 전송, 할 일, 브리핑), 하네스(`harness/`: 루프, 모아 두기), 포트(LlmPort, 저장소, 전송 표시, Clock), 도구 7개, 시스템 프롬프트. 프레임워크 import 금지 |
 | `app/adapters/inbound/http/` | FastAPI 라우터, 스키마, X-User-Id 의존성, 에러 변환, 요청 로그 |
-| `app/adapters/inbound/web/` | 웹 화면(KAN-10): `/`, `/static`, 보안 헤더, 정적 HTML·CSS·JS. 스프린트 4: 상단 바 AI 고지·"활동 기록"·"이용 안내" 버튼, 승인 영역(`#approval-area`, 상단 바 아래), 이용 안내·활동 기록 대화 상자(`show()`로 열어 상단 바를 가리지 않음). 화면 문구·도구 이름 표·이용 안내는 `static/messages.js` 한 곳(서버 `notices.TOOL_LABELS`와 단위 테스트로 대조) |
+| `app/adapters/inbound/web/` | 웹 화면(KAN-10): `/`, `/static`, 보안 헤더, 정적 HTML·CSS·JS. 스프린트 4: 상단 바 AI 고지·"활동 기록"·"이용 안내" 버튼, 승인 영역(`#approval-area`, 상단 바 아래), 이용 안내·활동 기록 대화 상자(`show()`로 열어 상단 바를 가리지 않음). 화면 문구·도구 이름 표·이용 안내는 `static/messages.js` 한 곳(서버 `notices.TOOL_LABELS`와 단위 테스트로 대조). 스프린트 5(KAN-48 5a): JS는 `static/` 바로 아래 ES 모듈 여러 개(`app.js` 시작점, `dom.js`, `state.js`, `format.js`, `view-*.js`), 빌드 없음 |
 | `app/adapters/outbound/` | SQLAlchemy 저장소·UnitOfWork, FakeLlm·AnthropicLlm, 시계 |
 | `app/container.py`, `app/main.py` | 조립과 앱 생성(`create_app`) |
 | `tests/unit`, `tests/api` | Dev가 쓴 테스트. `tests/unit/test_architecture.py`가 의존 방향을 검사한다 |
