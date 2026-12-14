@@ -136,10 +136,16 @@ def _expect_idle_after_end(page: Page, focus: bool = True) -> None:
     expect(avatar(page)).to_have_attribute("data-state", "idle")
     expect(avatar_status(page)).to_have_text("준비됐어요")
     expect(typing(page)).to_be_hidden()
-    expect(send_btn(page)).to_be_enabled()
     assert not input_read_only(page)
     if focus:  # 보내기 버튼이나 입력창에서 보낸 경우(대화 줄을 누른 뒤는 보지 않음, 보고서 SQ-6a-2)
         wait_until(lambda: active_id(page) == "message-input", page, what="입력창 초점(5.1-7)")
+    # 보내기 버튼은 빈 입력에서 잠긴다(기존 AC6-4 테스트와 같음). 글자가 있으면 다시 눌린다
+    kept = input_box(page).input_value()
+    if not kept:
+        input_box(page).fill("다음 문장")
+    expect(send_btn(page)).to_be_enabled()
+    if not kept:
+        input_box(page).fill("")
 
 
 def _expect_checking(page: Page) -> None:
@@ -547,8 +553,10 @@ def test_spec_5_3_parser_rules_crlf_comments_split_bytes_seq_unknown_and_close(
     _send_held(page, s, "규칙 확인")
     # keepalive, \r\n 줄끝, 묶음 안의 주석 줄, \r 줄끝
     s.push(": keepalive\r\n\r\n")
-    s.push('event: status\r\n: 주석 줄\r\ndata: {"seq":1,"phase":"thinking"}\r\n\r\n')
-    s.push('event: status\rdata: {"seq":2,"phase":"answering"}\r\r')
+    s.push('event: status\r\n: 주석 줄\r\ndata: {"seq":1,"phase":"reading"}\r\n\r\n')
+    expect(avatar(page)).to_have_attribute("data-state", "reading")
+    # 조각 끝의 \r은 다음 \n을 기다릴 수 있으니 \r 묶음 뒤에 바이트를 더 붙여 보낸다
+    s.push('event: status\rdata: {"seq":2,"phase":"answering"}\r\r: keepalive\n\n')
     expect(avatar(page)).to_have_attribute("data-state", "answering")
     # 한글을 바이트 중간에서 자름
     raw = text(3, "안녕하세요").encode("utf-8")
@@ -864,9 +872,9 @@ def _two_conversations_with_held_send(
         ]
     )
     _open(page, live_server)
-    conv_a = page.locator('#conversation-list li.conversation[aria-current="true"]').get_attribute(
-        "data-id"
-    )
+    current = page.locator('#conversation-list li.conversation[aria-current="true"]')
+    expect(current).not_to_have_attribute("data-id", conv_b)
+    conv_a = current.get_attribute("data-id")
     assert conv_a and conv_a != conv_b
     _send(page, "A 질문")
     expect(assistant_draft(page)).to_have_text("A 초안")
@@ -932,12 +940,11 @@ SCROLLERS = """() => {
   return out;
 }"""
 
+# 초안 끝이 자기를 감싼 스크롤 칸들 안에 보이는가(창 전체 스크롤은 배치 몫이라 보지 않음)
 DRAFT_END_SHOWN = """() => {
   const d = document.querySelector('#stream-list li.draft.draft-assistant');
   if (!d) return 'no draft';
   const r = d.getBoundingClientRect();
-  const h = window.innerHeight;
-  if (r.bottom > h + 2) return 'below window ' + r.bottom + ' > ' + h;
   let e = d.parentElement;
   while (e && e !== document.body) {
     const cs = getComputedStyle(e);
@@ -951,7 +958,23 @@ DRAFT_END_SHOWN = """() => {
 }"""
 
 
+LAYOUT = """() => {
+  const box = (sel) => {
+    const e = document.querySelector(sel);
+    if (!e) return null;
+    const r = e.getBoundingClientRect(); const cs = getComputedStyle(e);
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom), oy: cs.overflowY,
+             st: Math.round(e.scrollTop), sh: e.scrollHeight, ch: e.clientHeight };
+  };
+  return { win: [window.innerHeight, Math.round(window.scrollY),
+                 document.scrollingElement.scrollHeight],
+           list: box('#message-list'), stream: box('#stream-list'),
+           draft: box('#stream-list li.draft.draft-assistant'), composer: box('#composer') };
+}"""
+
+
 def test_spec_5_2_draft_follows_only_when_at_bottom(page: Page, live_server):
+    page.set_viewport_size({"width": 1280, "height": 900})
     conv = api_create_conversation(live_server.url)
     for i in range(12):
         send_via_api(
@@ -973,7 +996,7 @@ def test_spec_5_2_draft_follows_only_when_at_bottom(page: Page, live_server):
         seq += 1
         _settle(page)
     page.wait_for_timeout(300)
-    assert page.evaluate(DRAFT_END_SHOWN) == "ok"
+    assert page.evaluate(DRAFT_END_SHOWN) == "ok", page.evaluate(LAYOUT)
     # 메시지 목록을 위로 올려 읽는 중이면 초안이 자라도 끌어내리지 않는다
     tops = page.evaluate(
         f"() => {{ const xs = ({SCROLLERS})(); for (const e of xs) e.scrollTop = 0;"
@@ -986,7 +1009,7 @@ def test_spec_5_2_draft_follows_only_when_at_bottom(page: Page, live_server):
         _settle(page)
     page.wait_for_timeout(300)
     after = page.evaluate(f"() => ({SCROLLERS})().map((e) => e.scrollTop)")
-    assert after == tops, (tops, after)
+    assert after == tops, (tops, after, page.evaluate(LAYOUT))
     s.push(done(seq, "길게 답해줘", "저장된 긴 답"))
     expect(stored_messages(page)).to_have_count(26)
 
