@@ -172,3 +172,21 @@ PR 1a의 R-2(`.env.example` `LLM_REFUSAL_FALLBACK=default`)는 이 PR `f5d1a06`�
 - 서버 쪽 대체의 실제 응답 모양(`fallback` 블록 칸, `usage.iterations` 항목, 이전 `fallback` 블록을 다음 호출에 되돌려 보내는 모양)은 `tests/llm_wire.py`의 SSE와 SDK 2.20.0 타입 정의로만 봤다. 실제로 대체를 일으키기 어려워 사람 로컬에서도 드러나기 어렵다. API가 다른 모양을 요구하면 그 요청은 400 → `LLM_UNAVAILABLE`(503)로 끝나고 데이터는 바뀌지 않는다.
 - CI는 `-m "not ui and not perf"`를 명시해 live 2개를 모은 뒤 키가 없어 건너뛴다(R-3 전과 같음). CI에 키 비밀값을 넣으면 live가 CI에서 돈다. 넣을 계획이면 CI 명령에도 `not live`를 더해야 한다.
 - spec 4.5·1장 문구(R-4·R-5)와 변경 이력 한 줄은 merge 뒤 Confluence·Notion 사본에 반영한다(이전 리뷰와 같은 방식).
+
+### 6. G5 보고
+
+- 결론: merge 가능. 고친 지적 3(R-3 주요, R-4·R-5 경미 문서), 남은 지적 0, 사람 결정 없음. PR 1a R-2 닫힘.
+- merge: 중간 PR(D-4), 리드가 squash merge. 제목 `KAN-46: Server-side fallback, live tests and local check script (PR 1b) (#39)`.
+- merge 뒤: spec 4.5·1장 문구와 변경 이력 한 줄을 Confluence·Notion 사본에 반영. PR 2(KAN-50 스트리밍)는 merge된 main에서 시작(확인 스크립트 스트림 단계, `test_live_stream_events` 포함). Jira KAN-46은 리드가 판단(1a·1b로 KAN-46 몫은 끝).
+- 사람 할 일: 로컬 `.env`로 HANDOFF 4-1(`uv run pytest -m live -rs`, `uv run python scripts/check_llm.py`). CI 통과로는 `AC18-1`·`AC18-8`이 확인되지 않는다.
+
+### 7. CI 실행·리포트 링크
+
+| 무엇 | 위치 |
+| --- | --- |
+| PR | https://github.com/psk84/sdlc-prototype1/pull/39 |
+| 리뷰 전 CI (QA 커밋 `b3f7745`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49343839151 (`test`, `ui`, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49343839125 (`build` success) |
+| 리뷰 커밋 CI (`108666d`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49347444965 (`test` 956 passed·2 skipped, perf 1 passed, `ui` 148 passed, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49347445269 (`build` success). 이 줄을 더한 커밋의 CI도 다시 확인 |
+| 테스트 리포트 | 위 실행의 artifact `allure-report`(14일), PR 요약 댓글 |
+
+로컬 실행(리뷰 커밋): `uv run pytest -q -m "not ui and not perf" --cov` → **956 passed, 2 skipped**(리뷰 R-3 2개 더함), 커버리지 99.44%. 기본 `uv run pytest -q` → **956 passed, 151 deselected**(live 2개는 선택되지 않음). `ruff check`·`ruff format --check` 통과.
