@@ -11,7 +11,8 @@ from app.adapters.outbound.persistence.migrate import alembic_config, run_migrat
 from app.adapters.outbound.persistence.orm import Base
 from app.adapters.outbound.persistence.repositories import build_engine
 
-HEAD = "0006_message_usage"  # 기대 바뀜: 0005 → 0006 (KAN-46 spec 3.2, I-28)
+HEAD = "0007_todo_reminder"  # 기대 바뀜: 0006 → 0007 (KAN-47 spec 14.1, I-28)
+REMINDER_COLUMNS = {"remind_at", "reminder_state", "reminder_conversation_id", "reminder_fired_at"}
 USAGE_COLUMNS = {
     "usage_input_tokens",
     "usage_output_tokens",
@@ -47,6 +48,10 @@ def test_db_made_by_create_all_is_stamped_then_upgraded(tmp_path):
         # messages에도 0006(KAN-46)의 사용량 칼럼이 없었다.
         for name in sorted(USAGE_COLUMNS):
             conn.execute(text(f"ALTER TABLE messages DROP COLUMN {name}"))
+        # todos에도 0007(KAN-47)의 알림 칼럼과 인덱스가 없었다.
+        conn.execute(text("DROP INDEX ix_todos_reminder_due"))
+        for name in sorted(REMINDER_COLUMNS):
+            conn.execute(text(f"ALTER TABLE todos DROP COLUMN {name}"))
         conn.execute(
             text(
                 "INSERT INTO todos (id, user_id, title, status, created_at) "
@@ -209,4 +214,55 @@ def test_0006_downgrade_drops_usage_columns_and_keeps_rows(tmp_path):
         command.downgrade(alembic_config(conn), "0005_approval_requests")
         assert not USAGE_COLUMNS & {c["name"] for c in inspect(conn).get_columns("messages")}
         assert conn.execute(text("SELECT count(*) FROM messages")).scalar_one() == 1
+    engine.dispose()
+
+
+def test_0007_adds_reminder_columns_and_keeps_old_rows_null(tmp_path):
+    """0006 DB에 0007이 알림 칼럼 4개와 인덱스를 더하고 기존 행은 알림 없음 (KAN-47 spec 9.1)."""
+    from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory
+
+    engine = build_engine(f"sqlite:///{tmp_path}/j.db")
+    with engine.begin() as conn:
+        command.upgrade(alembic_config(conn), "0006_message_usage")
+        assert not REMINDER_COLUMNS & {c["name"] for c in inspect(conn).get_columns("todos")}
+        conn.execute(
+            text(
+                "INSERT INTO todos (id, user_id, title, status, created_at) "
+                "VALUES ('t1', 'alice', '보고서', 'OPEN', '2026-12-12 03:00:00')"
+            )
+        )
+    run_migrations(engine)
+    assert _head_revision(engine) == HEAD
+    with engine.connect() as conn:
+        columns = {c["name"]: c["nullable"] for c in inspect(conn).get_columns("todos")}
+        assert all(columns[name] for name in REMINDER_COLUMNS)
+        indexes = {i["name"]: i["column_names"] for i in inspect(conn).get_indexes("todos")}
+        assert indexes["ix_todos_reminder_due"] == ["reminder_state", "remind_at"]
+    with SqlUnitOfWorkFactory(engine)() as uow:
+        todo = uow.todos.get("t1", "alice")
+        assert todo is not None and todo.remind_at is None and todo.reminder_state is None
+    assert _diff(engine) == []
+    engine.dispose()
+
+
+def test_0007_downgrade_drops_reminder_columns_and_keeps_rows(tmp_path):
+    engine = build_engine(f"sqlite:///{tmp_path}/k.db")
+    run_migrations(engine)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO todos (id, user_id, title, status, created_at, remind_at, "
+                "reminder_state) VALUES ('t1', 'alice', '보고서', 'OPEN', "
+                "'2026-12-12 03:00:00', '2026-12-13 00:00:00', 'SCHEDULED')"
+            )
+        )
+        command.downgrade(alembic_config(conn), "0006_message_usage")
+        assert not REMINDER_COLUMNS & {c["name"] for c in inspect(conn).get_columns("todos")}
+        assert "ix_todos_reminder_due" not in {
+            i["name"] for i in inspect(conn).get_indexes("todos")
+        }
+        assert conn.execute(text("SELECT count(*) FROM todos")).scalar_one() == 1
+    run_migrations(engine)
+    assert _head_revision(engine) == HEAD
+    assert _diff(engine) == []
     engine.dispose()

@@ -95,3 +95,117 @@ def test_unknown_repeat_rule_is_a_data_error(uow_factory):
         uow.commit()
     with uow_factory() as uow, pytest.raises(ValueError):
         uow.todos.get("t1", "alice")
+
+
+# ---- 알림 칸 저장 (KAN-47 spec 9.1·9.2, SQ-1) ----
+
+
+@pytest.fixture
+def engine():
+    engine = build_engine("sqlite://")
+    run_migrations(engine)
+    yield engine
+    engine.dispose()
+
+
+def _updates(engine, todo, change):
+    """save가 낸 UPDATE todos 문."""
+    from sqlalchemy import event
+
+    uow_factory = SqlUnitOfWorkFactory(engine)
+    statements: list[str] = []
+
+    def _capture(_conn, _cursor, statement, *_args):
+        if statement.startswith("UPDATE todos"):
+            statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", _capture)
+    try:
+        with uow_factory() as uow:
+            current = uow.todos.get(todo.id, todo.user_id)
+            change(current)
+            uow.todos.save(current)
+            uow.commit()
+    finally:
+        event.remove(engine, "before_cursor_execute", _capture)
+    return statements
+
+
+def _reminded(uow_factory, **kwargs):
+    from app.domain.models import ReminderState
+
+    todo = Todo(
+        "t1",
+        "alice",
+        "보고서",
+        TodoStatus.OPEN,
+        None,
+        NOW,
+        remind_at=datetime(2026, 12, 14, 0, 0, tzinfo=UTC),
+        reminder_state=ReminderState.SCHEDULED,
+        reminder_conversation_id="c1",
+        **kwargs,
+    )
+    with uow_factory() as uow:
+        uow.todos.add(todo)
+        uow.commit()
+    return todo
+
+
+def test_reminder_fields_round_trip(uow_factory):
+    from app.domain.models import ReminderState
+
+    _reminded(uow_factory, reminder_fired_at=datetime(2026, 12, 14, 0, 1, tzinfo=UTC))
+    with uow_factory() as uow:
+        found = uow.todos.get("t1", "alice")
+    assert found.remind_at == datetime(2026, 12, 14, 0, 0, tzinfo=UTC)
+    assert found.remind_at.tzinfo is not None
+    assert found.reminder_state is ReminderState.SCHEDULED
+    assert found.reminder_conversation_id == "c1"
+    assert found.reminder_fired_at == datetime(2026, 12, 14, 0, 1, tzinfo=UTC)
+
+
+def test_todo_without_reminder_reads_all_none(uow_factory):
+    from app.domain.models import REMINDER_FIELDS
+
+    _add(uow_factory, "t1", "alice")
+    with uow_factory() as uow:
+        found = uow.todos.get("t1", "alice")
+    assert all(getattr(found, name) is None for name in REMINDER_FIELDS)
+
+
+def test_changing_only_remind_at_writes_all_four_reminder_columns(engine):
+    uow_factory = SqlUnitOfWorkFactory(engine)
+    """SQ-1: 시각만 바꿔도 넷 모두 UPDATE에 들어가 다른 쓰기의 SENT 위에 새 시각만 남지 않는다."""
+    todo = _reminded(uow_factory)
+    new_at = datetime(2026, 12, 15, 0, 0, tzinfo=UTC)
+    (statement,) = _updates(engine, todo, lambda t: setattr(t, "remind_at", new_at))
+    for name in ("remind_at", "reminder_state", "reminder_conversation_id", "reminder_fired_at"):
+        assert f"{name}=" in statement
+    with uow_factory() as uow:
+        assert uow.todos.get("t1", "alice").remind_at == new_at
+
+
+def test_clearing_reminder_writes_all_four_as_null(engine):
+    uow_factory = SqlUnitOfWorkFactory(engine)
+    from app.domain.models import REMINDER_FIELDS
+
+    todo = _reminded(uow_factory)
+
+    def clear(t):
+        for name in REMINDER_FIELDS:
+            setattr(t, name, None)
+
+    (statement,) = _updates(engine, todo, clear)
+    assert "reminder_fired_at=" in statement
+    with uow_factory() as uow:
+        found = uow.todos.get("t1", "alice")
+    assert all(getattr(found, name) is None for name in REMINDER_FIELDS)
+
+
+def test_title_only_change_does_not_touch_reminder_columns(engine):
+    uow_factory = SqlUnitOfWorkFactory(engine)
+    todo = _reminded(uow_factory)
+    (statement,) = _updates(engine, todo, lambda t: setattr(t, "title", "새 제목"))
+    assert "title=" in statement
+    assert "remind" not in statement
