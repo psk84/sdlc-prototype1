@@ -83,7 +83,7 @@ POL-8(실패면 메시지·변경·사용량 없음, 표시 풀림), POL-9·49(�
 | --- | --- |
 | PR | https://github.com/psk84/sdlc-prototype1/pull/40 |
 | 리뷰 전 CI (QA 커밋 `fc5208b`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49360076067 (`test`, `ui`, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49360075965 (`build` success) |
-| 리뷰 커밋 CI | (리뷰 보고서 커밋 뒤 채움) |
+| 리뷰 커밋 CI (`fdfc1e0`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49367571867 (`test` 1094 passed·2 skipped, 커버리지 99%, perf 1 passed, `ui` 152 passed, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49367571872 (`build` success). 이 줄을 더한 커밋의 CI도 다시 확인 |
 | 테스트 리포트 | 위 실행의 artifact `allure-report`(14일), PR 요약 댓글. `AC22` → KAN-50 |
 
 로컬 실행(리뷰 커밋 `564ead7`): `uv run pytest -q -m "not ui and not perf"` → **1094 passed, 2 skipped**, 153 deselected(QA 시점 1092 + 리뷰 2). `ruff check`·`ruff format --check` 통과.
