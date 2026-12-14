@@ -121,10 +121,17 @@ def test_soon_is_tomorrow_through_six_days(days, is_soon):
     assert ("soon" in got) is is_soon
 
 
-def test_sent_or_missed_reminder_does_not_count_as_scheduled():
+@pytest.mark.parametrize(
+    "state", [ReminderState.SENT, ReminderState.MISSED, ReminderState.CANCELLED]
+)
+def test_sent_or_missed_reminder_does_not_count_as_scheduled(state):
+    # 7.1 scheduled는 SCHEDULED만 센다. 나머지 상태만 있으면 remind가 나온다 (Review R-1)
     t = todo(1, TODAY + timedelta(days=30))
-    t.remind_at, t.reminder_state = CREATED, ReminderState.SENT
+    t.remind_at, t.reminder_state = CREATED, state
     assert pick_ids([t], TODAY) == ["remind", "review", "add_todo"]
+    # SCHEDULED가 하나라도 있으면 remind는 빠진다
+    other = todo(2, TODAY + timedelta(days=30), scheduled=True)
+    assert pick_ids([t, other], TODAY) == ["review", "add_todo", "add_repeat"]
 
 
 # 서비스: 저장소에서 OPEN만 읽고 오늘은 KST 날짜 (7.1, 10장)
