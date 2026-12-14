@@ -16,7 +16,7 @@
 
 | ID | 심각도 | 파일:줄 | 근거 | 내용 | 처리 |
 | --- | --- | --- | --- | --- | --- |
-| R-1 | 주요 | `app/main.py:32` (`create_app` 로그 설정) | POL-17(로그에 대화 내용·메시지 본문 없음), POL-47(생각 내용 저장 안 함), spec 9장 "남기지 않는 것", 10장 비밀값(모델 이름이 로그에 없음) | SDK 로거 `anthropic._base_client`는 DEBUG에서 `Request options: {...}`로 요청 전체(지시문, 메시지 본문, 앞 왕복의 생각 블록과 서명, 모델 이름)를 찍는다. 앱은 루트를 WARNING, `app`만 `LOG_LEVEL`로 두지만, 운영에서 루트를 DEBUG로 두거나 SDK 환경 변수 `ANTHROPIC_LOG=debug`를 켜면(SDK가 import 때 `anthropic` 로거를 DEBUG로 바꿈) 그대로 나온다. QA가 남은 위험으로 올린 것을 재현했다(고치기 전 테스트가 메시지 본문으로 실패). POL-17은 로거를 가리지 않는 정책이라 운영 위험(로그)으로 주요 | 고침 `4003faf`: `create_app`이 `anthropic` 로거를 늘 WARNING으로 고정(SDK의 WARNING 이상 줄에는 요청 본문이 없음을 SDK 원본에서 확인). 테스트 `tests/api/test_llm_log_guard.py` 2개: 루트 DEBUG, `ANTHROPIC_LOG=debug` 각각에서 실제 어댑터(MockTransport) 두 왕복 뒤 모든 로그 줄에 본문·생각·서명·지시문·모델 이름 없음, 앱의 `llm call ok`는 남음 |
+| R-1 | 주요 | `app/main.py:33` (`create_app` 로그 설정) | POL-17(로그에 대화 내용·메시지 본문 없음), POL-47(생각 내용 저장 안 함), spec 9장 "남기지 않는 것", 10장 비밀값(모델 이름이 로그에 없음) | SDK 로거 `anthropic._base_client`는 DEBUG에서 `Request options: {...}`로 요청 전체(지시문, 메시지 본문, 앞 왕복의 생각 블록과 서명, 모델 이름)를 찍는다. 앱은 루트를 WARNING, `app`만 `LOG_LEVEL`로 두지만, 운영에서 루트를 DEBUG로 두거나 SDK 환경 변수 `ANTHROPIC_LOG=debug`를 켜면(SDK가 import 때 `anthropic` 로거를 DEBUG로 바꿈) 그대로 나온다. QA가 남은 위험으로 올린 것을 재현했다(고치기 전 테스트가 메시지 본문으로 실패). POL-17은 로거를 가리지 않는 정책이라 운영 위험(로그)으로 주요 | 고침 `4003faf`: `create_app`이 `anthropic` 로거를 늘 WARNING으로 고정(SDK의 WARNING 이상 줄에는 요청 본문이 없음을 SDK 원본에서 확인). 테스트 `tests/api/test_llm_log_guard.py` 2개: 루트 DEBUG, `ANTHROPIC_LOG=debug` 각각에서 실제 어댑터(MockTransport) 두 왕복 뒤 모든 로그 줄에 본문·생각·서명·지시문·모델 이름 없음, 앱의 `llm call ok`는 남음 |
 | R-2 | 경미 | `.env.example:15` | spec 8장(`.env.example`의 `LLM_REFUSAL_FALLBACK`는 `default`) | 이 PR은 값을 비워 뒀다. 어댑터 연결이 PR 1b라 채워도 효과가 없다는 Dev 해석(PR 본문 3)이 맞다 | 후속: PR 1b에서 `default`로 바꾼다(PR 1b 리뷰에서 확인) |
 
 ### 3. 문서 대조표
@@ -94,7 +94,7 @@
 | --- | --- |
 | PR | https://github.com/psk84/sdlc-prototype1/pull/37 |
 | 리뷰 전 CI (QA 커밋 `8499113`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49327312906 (`test`, `ui`, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49327312925 (`build` success) |
-| 리뷰 커밋 CI | 아래 커밋에서 채운다 |
+| 리뷰 커밋 CI (`91ccb5f`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49330956288 (`test` 905 passed·1 skipped, perf 1 passed, `ui` 148 passed, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49330956216 (`build` success). 이 줄을 더한 커밋의 CI도 다시 확인 |
 | 테스트 리포트 | 위 실행의 artifact `allure-report`(14일), PR 요약 댓글 |
 
 로컬 실행(리뷰 커밋 `4003faf`): `uv run pytest -q -m "not ui and not perf"` → **905 passed, 1 skipped**(리뷰 R-1 2개 더함), 커버리지 99%(`--cov=app`), `ruff check`·`ruff format --check` 통과.
