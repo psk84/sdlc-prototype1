@@ -104,9 +104,15 @@ class Run:
         self.fake_llm.queue(*steps)
 
     def _known_approvals(self) -> None:
+        # 한 턴의 승인 요청은 created_at이 같다(uuid id 순은 무작위).
+        # 순번은 그 턴의 도구 호출 순서(활동 기록 seq)로 정한다
         with self.container.engine.connect() as conn:
             ids = conn.execute(
-                text("SELECT id FROM approval_requests WHERE user_id = :u ORDER BY created_at, id"),
+                text(
+                    "SELECT ap.id FROM approval_requests ap"
+                    " LEFT JOIN activity_records ar ON ar.id = ap.activity_id"
+                    " WHERE ap.user_id = :u ORDER BY ap.created_at, ar.attempted_at, ar.seq, ap.id"
+                ),
                 {"u": USER},
             ).scalars()
             for approval_id in ids:
@@ -131,6 +137,7 @@ class Run:
             except DomainError as e:
                 status, detail = e.http_status, repr(e)
         assert status == step.status, detail
+        assert not self.fake_llm.script, f"각본이 남았어요: {list(self.fake_llm.script)}"
         self._known_approvals()
 
     def decide(self, step: Decide) -> None:
@@ -138,7 +145,10 @@ class Run:
         if step.while_sending:
             resp = self._decide_while_sending(approval_id, step.choice)
         else:
+            calls = len(self.fake_llm.calls)
             resp = self._decide(approval_id, step.choice)
+            # 승인 실행은 LLM을 부르지 않는다 (spec 1장·4.5, POL-42)
+            assert len(self.fake_llm.calls) == calls, "승인 결정이 LLM을 불렀어요"
         assert resp.status_code == step.status, resp.text
         if step.error_code:
             assert resp.json()["error"]["code"] == step.error_code, resp.text
@@ -167,11 +177,13 @@ class Run:
             while len(self.fake_llm.calls) <= calls:
                 assert time.monotonic() < deadline, "LLM 호출이 시작되지 않았어요"
                 time.sleep(0.01)
-            return self._decide(approval_id, choice)
+            resp = self._decide(approval_id, choice)
         finally:
             gate.set()
             thread.join(timeout=15)
-            assert result["resp"].status_code == 201, result["resp"].text
+        assert not thread.is_alive(), "막아 둔 메시지가 끝나지 않았어요"
+        assert result["resp"].status_code == 201, result["resp"].text
+        return resp
 
     def delete_todo(self, step: DeleteTodo) -> None:
         resp = self.client.delete(f"/v1/todos/{self.todo_ids[step.title]}", headers=H)

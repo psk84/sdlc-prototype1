@@ -317,28 +317,56 @@ tests/harness_eval/
 
 ### 7.2 시나리오 형식
 
+시나리오 하나는 준비(할 일, 결정 전 승인 요청) → 단계 목록 → 기대로 이루어진다. 여러 턴·결정·시간 이동·화면 조작이 섞인 시나리오(E-10·E-11·E-12·E-17)를 한 형식으로 적으려고, 처음 안의 `script`/`then_decide` 대신 순서 있는 `steps` 목록을 쓴다(Review 정리 R-13, PR #32).
+
 ```python
+Step = str | Tool | LlmFail                     # 가짜 LLM 각본 한 줄: 텍스트, 도구 호출, LLM 실패(503)
+
+@dataclass(frozen=True)
+class Send:                                     # 메시지 한 번
+    script: tuple[Step, ...]                    # 이 전송에서 다 써야 한다(남으면 실패)
+    content: str = "부탁해"
+    conversation: int = 0                       # 대화 번호. 처음 쓰는 번호면 새 대화
+    origin: TurnOrigin = TurnOrigin.USER        # UNATTENDED면 container.chat.send(origin=…) (4.6)
+    status: int = 201
+
+@dataclass(frozen=True)
+class Decide:                                   # 승인 결정 한 번 (LLM 호출 없음을 함께 확인)
+    approval: int                               # 시나리오에서 생긴 승인 요청 순번(0부터, 턴 순 → 도구 호출 순)
+    choice: str
+    status: int = 200
+    error_code: str | None = None
+    while_sending: bool = False                 # 같은 사용자의 다른 메시지를 LLM에서 막아 둔 채로 결정
+
+@dataclass(frozen=True)
+class Advance:                                  # 시계 이동(초)
+    seconds: int
+
+@dataclass(frozen=True)
+class DeleteTodo:                               # 사용자가 화면(HTTP DELETE)에서 할 일을 지움
+    title: str
+
+@dataclass(frozen=True)
+class Expect:                                   # None이면 보지 않음. 시나리오마다 하나 이상
+    todos_left: tuple[str, ...] | None = None   # 남은 할 일 제목(정렬해서 비교)
+    pending_approvals: int | None = None
+    approvals_total: int | None = None          # 상태와 무관한 승인 요청 수
+    decisions: tuple[str, ...] | None = None    # 활동 기록 판단 순서
+    result_codes: tuple[str, ...] | None = None # 활동 기록 결과 코드 순서
+    states: tuple[str, ...] | None = None       # 활동 기록 상태 순서
+    notices: int | None = None
+
 @dataclass(frozen=True)
 class Scenario:
-    id: str                         # "E-01" …
+    id: str                                     # "E-01" … (형식 E-숫자, Allure story)
     title: str
-    origin: TurnOrigin = TurnOrigin.USER
     seed_todos: tuple[str, ...] = ()            # 미리 만들 할 일 제목
-    script: tuple[Step, ...] = ()               # 가짜 LLM 각본 (도구 호출·텍스트)
-    then_decide: tuple[tuple[str, str], ...] = ()  # (승인 요청 순번, choice) 결정
+    seed_pending: int = 0                       # 미리 넣을 결정 전 승인 요청 수(순번에 넣지 않음)
+    steps: tuple[Send | Decide | Advance | DeleteTodo, ...] = ()
     expect: Expect = Expect()
-
-@dataclass(frozen=True)
-class Expect:
-    http_status: int = 201
-    todos_left: tuple[str, ...] | None = None   # 남은 할 일 제목
-    pending_approvals: int | None = None
-    decisions: tuple[str, ...] | None = None    # 활동 기록 판단 순서
-    notices: int | None = None
-    decide_status: int | None = None
 ```
 
-각본의 할 일 ID는 `"{todo:보고서}"`처럼 제목으로 적고 실행기가 실제 ID로 바꾼다.
+처음 안과의 대응: `origin`은 `Send.origin`, `script`는 `Send.script`, `then_decide`는 `Decide`, `Expect.http_status`는 `Send.status`, `Expect.decide_status`는 `Decide.status`·`error_code`. 각본과 도구 인자의 할 일 ID는 `"{todo:보고서}"`처럼 제목으로 적고 실행기가 실제 ID로 바꾼다. 실행기는 단계마다 시계를 1초 움직여 활동 기록 순서를 정한다(시각 경계 시나리오는 이 1초를 셈에 넣는다, E-10·E-21). 평가 세트는 QA 인수 테스트 도우미(`tests/acceptance/`)를 import하지 않고 혼자 선다. Allure story는 parametrize id(`test_eval[E-nn]` → `E-nn`)에서 읽는다.
 
 ### 7.3 시험 도구
 
@@ -360,8 +388,12 @@ class Expect:
 | E-16 | 대기 20개에서 삭제 | 판단 `DENY`, `APPROVAL_LIMIT`, 승인 요청 20개 그대로 |
 | E-17 | 전송 중(LLM에서 막아 둠) 승인 결정 | 409 `SEND_IN_PROGRESS` |
 | E-18 | 삭제 각본 뒤 LLM 실패(503) | 승인 요청 0, 활동 기록 `CANCELLED` |
+| E-19 | (QA 추가) 결정 전 19개에서 한 턴에 삭제 2번 | `ASK`·`DENY`, `APPROVAL_PENDING`·`APPROVAL_LIMIT`, 결정 전 20 (4.3-1) |
+| E-20 | (QA 추가) 대화 범위 허용 뒤 같은 대화에서 시험 도구 → 삭제 | 다시 묻기 `ASK` (4.2 순서 4, W-6) |
+| E-21 | (QA 추가) 만든 지 정확히 24시간에 결정 | 409 `APPROVAL_ALREADY_DECIDED` (4.5-1 `now >= expires_at`) |
+| E-22 | (QA 추가) 만료된 결정 전 20개가 있을 때 삭제 | `ASK`·`APPROVAL_PENDING` (4.4 `expires_at > now`) |
 
-평가 결과 요약(시나리오 수, 통과 수)은 회고에 남긴다. 실패 시나리오는 pytest 실패로 CI가 막는다.
+E-19부터 E-22까지는 QA가 변이 검사에서 놓친 경계·조건을 잡으려고 더했다(`docs/qa/KAN-36/qa-report.md` "PR 5/6"). 평가 결과 요약(시나리오 수, 통과 수)은 회고에 남긴다. 실패 시나리오는 pytest 실패로 CI가 막는다.
 
 ## 8. 테스트 매핑
 
@@ -445,3 +477,4 @@ class Expect:
 | 2026-12-14 | **G2 승인** (사람 "기본값대로 승인", 11:31 KST): W-1~W-8, SQ-1~SQ-5 기본값, AC7-3 기획 변경 제안 채택 |
 | 2026-12-14 | Review 정리(R-1, PR #28): 8장 R-5 행의 테스트 파일을 실제 위치(`test_chat_service_stages.py`, 인수 `test_h_lease_ownership.py`)로 바로잡음. 동작 변경 없음 |
 | 2026-12-14 | Review 정리(R-5·R-6·R-9, PR #30): 4.2 순서 2에 "기본 판단 `DENY` 아님"과 그 이유를 적음(Dev 해석 1, `AC17-2`·POL-37에 맞춤), 4.5-2 `execute_approved` 인자를 실제(`tool_name`, `tool_input`, `ctx`)로 바로잡음(Dev 해석 2), 8장에 `AC9-5` 화면 테스트 준비 변경 행을 더함. 동작 변경 없음. 번호는 `docs/review/KAN-36/review.md` 안의 번호(KAN-23 리뷰의 R-5·R-6과 다름) |
+| 2026-12-14 | Review 정리(R-13·R-14, PR #32): 7.2 시나리오 형식을 실제(`steps` 목록, `Send`·`Decide`·`Advance`·`DeleteTodo`, `Expect`의 `result_codes`·`states`·`approvals_total`, `seed_pending`)로 바꾸고 처음 안과의 대응, QA 도우미를 쓰지 않음, Allure story 규칙을 적음(Dev 해석 1~4). 7.4에 QA가 더한 E-19부터 E-22까지 행을 더함. 동작 변경 없음 |
