@@ -11,7 +11,7 @@ import re
 import pytest
 from playwright.sync_api import Page, Route, expect
 
-from tests.ui.ac6_helpers import USER_ID, enter_user_id, todos
+from tests.ui.ac6_helpers import USER_ID, enter_user_id, show_view, todos
 
 pytestmark = pytest.mark.ui
 
@@ -56,6 +56,7 @@ def _tab(page: Page, name: str):
 def test_ac25_1_initial_list_failure_shows_todo_notice(page: Page, live_server):
     page.route(TODO_LIST_URL, _error(500, "INTERNAL_ERROR"))
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     expect(_todo_notice(page)).to_have_text(TEXT_INTERNAL_ERROR)
     expect(page.locator("#notice")).to_be_hidden()
 
@@ -63,6 +64,7 @@ def test_ac25_1_initial_list_failure_shows_todo_notice(page: Page, live_server):
 def test_ac25_2_tab_change_failure_then_success(page: Page, live_server):
     _seed(live_server, "탭 바꿀 일")
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     expect(todos(page)).to_have_count(1)
     page.route(TODO_LIST_URL, _error(500, "INTERNAL_ERROR"))
     _tab(page, "전체").click()
@@ -98,6 +100,7 @@ def _hold(page: Page, method: str) -> list[Route]:
 def test_ac25_3_other_rows_and_tabs_blocked_while_saving(page: Page, live_server):
     a_id, b_id = _seed(live_server, "줄 A", "줄 B")
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     expect(todos(page)).to_have_count(2)
     held = _hold(page, "PATCH")
     a, b = _row(page, a_id), _row(page, b_id)
@@ -122,6 +125,7 @@ def test_ac25_3_other_rows_and_tabs_blocked_while_saving(page: Page, live_server
 def test_ac25_4_tab_click_ignored_while_delete_pending_then_failure(page: Page, live_server):
     [todo_id] = _seed(live_server, "지울 일")
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     held = _hold(page, "DELETE")
     row = _row(page, todo_id)
     row.locator('button[data-action="delete"]').click()
@@ -164,6 +168,7 @@ def _api_titles(live_server) -> list[str]:
 def test_ac25_5_enter_saves_and_focuses_edit_button(page: Page, live_server):
     [todo_id] = _seed(live_server, "엔터로 고칠 일")
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     row = _row(page, todo_id)
     row.locator('button[data-action="edit"]').click()
     title = row.locator('input[name="title"]')
@@ -178,6 +183,7 @@ def test_ac25_5_enter_saves_and_focuses_edit_button(page: Page, live_server):
 def test_ac25_6_escape_cancels_edit_without_request(page: Page, live_server):
     [todo_id] = _seed(live_server, "그대로 둘 일")
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     sent = _record_writes(page)
     row = _row(page, todo_id)
     row.locator('button[data-action="edit"]').click()
@@ -192,6 +198,7 @@ def test_ac25_6_escape_cancels_edit_without_request(page: Page, live_server):
 def test_ac25_7_escape_cancels_delete_confirm_without_request(page: Page, live_server):
     [todo_id] = _seed(live_server, "남길 일")
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     sent = _record_writes(page)
     row = _row(page, todo_id)
     row.locator('button[data-action="delete"]').click()
@@ -214,6 +221,7 @@ def _delete(page: Page, todo_id: str) -> None:
 def test_ac25_8_focus_after_delete_next_previous_then_list(page: Page, live_server):
     first, middle, last = _seed(live_server, "첫째", "가운데", "마지막")
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     expect(todos(page)).to_have_count(3)
     _delete(page, middle)  # 다음 줄로
     expect(_row(page, last).locator('button[data-action="edit"]')).to_be_focused()
@@ -228,6 +236,7 @@ def test_save_failure_focuses_title_input(page: Page, live_server):
     """R-10 표 "실패(입력값 유지)": 고치기 실패 뒤 초점은 그 줄 제목 칸."""
     [todo_id] = _seed(live_server, "실패할 일")
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     page.route("**/v1/todos/*", _error(500, "INTERNAL_ERROR"))
     row = _row(page, todo_id)
     row.locator('button[data-action="edit"]').click()

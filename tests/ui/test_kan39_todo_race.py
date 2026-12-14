@@ -11,7 +11,7 @@ import re
 import pytest
 from playwright.sync_api import Page, Route, expect
 
-from tests.ui.ac6_helpers import USER_ID, enter_user_id, todos
+from tests.ui.ac6_helpers import USER_ID, enter_user_id, show_view, todos
 
 pytestmark = pytest.mark.ui
 
@@ -33,6 +33,7 @@ def _tab(page: Page, name: str):
 def test_r14_late_older_open_response_is_ignored(page: Page, live_server):
     _add(live_server, "먼저 있던 일")
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     expect(todos(page)).to_have_count(1)
 
     held: list[Route] = []

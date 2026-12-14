@@ -146,6 +146,46 @@ def test_focus_ring_on_header_at_least_3():
         assert ratio >= COMPONENT_MIN, f"focus / {bg} = {ratio:.2f}"
 
 
+def header_gradient_samples(steps: int = 100) -> list[str]:
+    """`--grad-header`의 정지점 사이를 sRGB로 고르게 나눈 색들 (정지점 위치 % 포함)."""
+    stops = [
+        (float(pos), color)
+        for color, pos in re.findall(r"(#[0-9A-Fa-f]{6})\s+(\d+)%", tokens()["--grad-header"])
+    ]
+    samples = []
+    for i in range(steps + 1):
+        at = 100 * i / steps
+        (p0, c0), (p1, c1) = next(
+            (a, b) for a, b in zip(stops, stops[1:], strict=False) if a[0] <= at <= b[0]
+        )
+        t = 0 if p1 == p0 else (at - p0) / (p1 - p0)
+        rgb = [
+            round(int(c0[k : k + 2], 16) + t * (int(c1[k : k + 2], 16) - int(c0[k : k + 2], 16)))
+            for k in (1, 3, 5)
+        ]
+        samples.append("#" + "".join(f"{v:02X}" for v in rgb))
+    return samples
+
+
+def test_topbar_button_border_on_header_gradient_at_least_3():
+    # 5c: 좁은 화면에서 사용자 버튼이 셋째 줄 왼쪽(머리 띠의 가장 밝은 보라 쪽)으로 온다.
+    # 상단 바 버튼 테두리는 머리 띠 어디에서나 3:1 이상이어야 한다 (spec 3.3·16장, 5b Review R-3)
+    rule = re.search(r"\.topbar button \{[^}]*border-color: var\(--color-([a-z-]+)\)", STYLES)
+    assert rule, ".topbar button 테두리 규칙이 없다"
+    border = color(rule.group(1))
+    samples = header_gradient_samples()
+    assert len(samples) == 101 and samples[0] == "#EDE7FF" and samples[-1] == "#FCE9F3"
+    worst = min(contrast(border, bg) for bg in samples)
+    assert worst >= COMPONENT_MIN, f"{rule.group(1)} / 머리 띠 최저 {worst:.2f}"
+    # 버튼 안쪽(흰 바탕)과의 경계도 3:1 이상
+    assert contrast(border, color("surface")) >= COMPONENT_MIN
+
+
+def test_default_button_border_alone_fails_on_header_left():
+    # 왜 상단 바만 따로 정하는지: 기본 테두리(border-strong)는 머리 띠 왼쪽 보라에서 3:1에 못 미친다
+    assert contrast(color("border-strong"), "#EDE7FF") < COMPONENT_MIN
+
+
 def test_contrast_matches_spec_examples():
     # spec 3.3 표의 숫자와 계산이 같은지 (반올림 소수 둘째 자리)
     assert round(contrast(color("text"), color("surface")), 2) == 16.78

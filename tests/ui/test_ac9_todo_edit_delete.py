@@ -15,6 +15,7 @@ from tests.ui.ac6_helpers import (
     api_todos,
     enter_user_id,
     messages,
+    show_view,
     start_new_conversation,
     todos,
     tool_call,
@@ -67,6 +68,7 @@ def _start_with_todo(page: Page, live_server, title: str = TITLE, due: str | Non
     expect(messages(page)).to_have_count(2)
     [todo] = api_todos(live_server.url)
     expect(_row(page, todo["id"])).to_have_count(1)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     return todo["id"]
 
 
@@ -236,6 +238,7 @@ def test_ac9_5_assistant_delete_todo_reply_removes_row(page: Page, live_server):
         tool_call("delete_todo", {"todo_id": todo_id}),
         f"'{TITLE}' 할 일을 지웠어요.",
     )
+    show_view(page, "대화")
     type_and_send(page, "견적서 할 일 지워줘")
 
     # KAN-36부터 지우기 도구는 승인 요청을 남기고 멈춘다(AC16-1). 승인 전에는 줄이 남는다.
@@ -266,6 +269,7 @@ def test_ac9_5_assistant_update_todo_reply_refreshes_row(page: Page, live_server
         ),
         "제목과 기한을 바꿨어요.",
     )
+    show_view(page, "대화")
     type_and_send(page, "견적서 기한 모레로, 제목도 바꿔줘")
 
     expect(messages(page)).to_have_count(4)

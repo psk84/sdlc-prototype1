@@ -60,6 +60,73 @@ def test_index_has_still_avatar_and_ready_status(client):
     assert "xmlns" not in html  # 인라인 SVG는 이름공간 주소가 필요 없다 (외부 주소 검사)
 
 
+def test_index_has_view_tabs_and_panels(client):
+    # 5c: 보기 탭 3개와 보기 3개, 활동 기록은 "알림과 기록" 보기 안 (KAN-48 spec 3.6, 3.10, 12장)
+    html = client.get("/").text
+    assert '<nav id="view-nav" class="view-nav" role="tablist" aria-label="보기">' in html
+    for view in ("chat", "todos", "records"):
+        tab, panel = f"tab-{view}", f"view-{view}"
+        assert f'role="tab" id="{tab}" data-view="{view}" aria-controls="{panel}"' in html
+        assert f'id="{panel}"' in html and f'aria-labelledby="{tab}"' in html
+    assert html.count('role="tabpanel"') == 3
+    assert 'id="records-badge"' in html
+    records = html[html.index('id="view-records"') :]
+    assert records.index('id="activity-section"') < records.index('id="activity-more"')
+    for gone in ('id="open-activity"', 'id="activity-dialog"', 'id="close-activity"'):
+        assert gone not in html, gone
+
+
+def test_view_tab_labels_come_from_messages_js(client):
+    # 5c 리뷰 R-1: 탭 글자는 spec 11장대로 messages.js의 VIEW_LABELS에 두고 JS가 넣는다 (SQ-5c-2)
+    html = client.get("/").text
+    nav = html[html.index('<nav id="view-nav"') : html.index("</nav>")]
+    for view in ("chat", "todos"):
+        assert f'aria-controls="view-{view}" aria-selected=' in nav
+        tab = nav[nav.index(f'id="tab-{view}"') :]
+        assert tab[tab.index(">") + 1 :].startswith("</button>"), view  # HTML에 글자 없음
+    records = nav[nav.index('id="tab-records"') :]
+    assert records[records.index(">") + 1 :].startswith('<span id="records-badge"')  # 배지만
+    for label in ("대화", "할 일", "알림과 기록"):
+        assert label not in nav, label
+    messages = (STATIC_DIR / "messages.js").read_text(encoding="utf-8")
+    labels = (
+        "export const VIEW_LABELS = Object.freeze("
+        '{ chat: "대화", todos: "할 일", records: "알림과 기록" });'
+    )
+    assert labels in messages
+    nav_js = (STATIC_DIR / "view-nav.js").read_text(encoding="utf-8")
+    assert 'import { VIEW_LABELS } from "./messages.js";' in nav_js
+    assert "tab.prepend(VIEW_LABELS[tab.dataset.view])" in nav_js  # 배지 앞, 텍스트 노드
+    app_js = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    assert "\nrenderViewTabs();\n" in app_js
+
+
+def test_practice_badge_hidden_until_health_says_practice(client):
+    # 5c: 상단 바 "연습 모드"는 기본 숨김, /health의 llm_mode로만 보인다 (KAN-48 spec 8장, W-18)
+    html = client.get("/").text
+    topbar = html[html.index('<header class="topbar">') : html.index("</header>")]
+    badge = '<span id="practice-badge" class="practice-badge" data-testid="practice-badge" hidden>'
+    assert badge in topbar
+    js = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    assert 'fetch("health")' in js  # 페이지 기준 상대 경로, /v1이 아님, 사용자 헤더 없음
+    messages = (STATIC_DIR / "messages.js").read_text(encoding="utf-8")
+    assert 'export const PRACTICE_LABEL = "연습 모드";' in messages
+    assert 'export const PRACTICE_TITLE = "실제 모델이 아닌 정해진 답으로 돌아요";' in messages
+    assert client.get("/health").json()["llm_mode"] == "practice"  # 테스트 앱은 가짜 LLM
+
+
+def test_skip_link_is_first_and_rail_toggle_controls_rail(client):
+    # 5c: 건너뛰기 링크가 초점 순서 첫째, 서랍 버튼이 대화 목록 칸을 가리킨다 (spec 3.8, 4.1)
+    html = client.get("/").text
+    body = html[html.index("<body>") :]
+    assert body.index('id="skip-to-input"') < body.index('<header class="topbar">')
+    assert 'href="#message-input">입력창으로 건너뛰기</a>' in body
+    assert 'id="toggle-conversations" class="rail-toggle" aria-expanded="false"' in body
+    assert 'aria-controls="conversation-rail"' in body
+    rail = '<aside id="conversation-rail" class="panel conversations" aria-label="대화 목록">'
+    assert rail in body
+
+
 def test_static_css_served(client):
     r = client.get("/static/styles.css")
     assert r.status_code == 200

@@ -36,16 +36,17 @@ from tests.ui.qa_kan42_helpers import (
 
 pytestmark = pytest.mark.ui
 
-ACTIVITY_CLOSE = "활동 기록 닫기"
+# KAN-48 5c: 활동 기록은 "알림과 기록" 보기 안으로 옮겼다. 여는 도우미는 `#tab-records`,
+# 닫는 도우미는 `#tab-chat`을 누른다 (spec KAN-48 14.1).
 
 
 def _open(page: Page) -> None:
-    page.locator("#open-activity").click()
+    page.locator("#tab-records").click()
     expect(activity_dialog(page)).to_be_visible()
 
 
 def _close(page: Page) -> None:
-    page.get_by_role("button", name=ACTIVITY_CLOSE, exact=True).click()
+    page.locator("#tab-chat").click()
     expect(activity_dialog(page)).to_be_hidden()
 
 

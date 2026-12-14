@@ -9,6 +9,7 @@
   <script type="module" src="static/app.js"></script>
 </head>
 <body>
+  <a id="skip-to-input" class="skip-link" href="#message-input">입력창으로 건너뛰기</a>
   <header class="topbar">
     <svg id="avatar" class="avatar" viewBox="0 0 64 64" data-state="idle" aria-hidden="true" focusable="false">
       <defs>
@@ -34,14 +35,22 @@
     </svg>
     <h1>AI 비서</h1>
     <span id="avatar-status" class="avatar-status" role="status">준비됐어요</span>
-    <div class="user">
+    <div class="topbar-notices">
       <span id="ai-notice" class="ai-notice" data-testid="ai-notice">답변은 AI가 만들어요</span>
+      <span id="practice-badge" class="practice-badge" data-testid="practice-badge" hidden></span>
+    </div>
+    <div class="user">
       <span>사용자 ID: <strong id="user-id-label"></strong></span>
       <button type="button" id="change-user">ID 바꾸기</button>
-      <button type="button" id="open-activity">활동 기록</button>
       <button type="button" id="open-guide">이용 안내</button>
     </div>
   </header>
+
+  <nav id="view-nav" class="view-nav" role="tablist" aria-label="보기">
+    <button type="button" role="tab" id="tab-chat" data-view="chat" aria-controls="view-chat" aria-selected="true" tabindex="0"></button>
+    <button type="button" role="tab" id="tab-todos" data-view="todos" aria-controls="view-todos" aria-selected="false" tabindex="-1"></button>
+    <button type="button" role="tab" id="tab-records" data-view="records" aria-controls="view-records" aria-selected="false" tabindex="-1"><span id="records-badge" class="records-badge" data-testid="records-badge" hidden></span></button>
+  </nav>
 
   <section id="approval-area" class="approvals" aria-labelledby="approval-title" hidden>
     <h2 id="approval-title">승인을 기다리는 요청</h2>
@@ -51,14 +60,18 @@
   </section>
 
   <main class="layout">
-    <aside class="panel conversations" aria-label="대화 목록">
+    <section id="view-chat" class="view view-chat" role="tabpanel" aria-labelledby="tab-chat">
+    <aside id="conversation-rail" class="panel conversations" aria-label="대화 목록">
       <button type="button" id="new-conversation" class="primary">새 대화</button>
       <ul id="conversation-list" class="list"></ul>
       <button type="button" id="more-conversations" hidden>더 보기</button>
     </aside>
 
     <section class="panel chat" aria-label="대화">
-      <h2 id="chat-title">대화를 고르거나 새로 시작하세요</h2>
+      <div class="chat-head">
+        <button type="button" id="toggle-conversations" class="rail-toggle" aria-expanded="false" aria-controls="conversation-rail">대화 목록</button>
+        <h2 id="chat-title">대화를 고르거나 새로 시작하세요</h2>
+      </div>
       <ol id="message-list" class="messages" aria-live="polite"></ol>
       <p id="notice" class="notice" role="alert" hidden></p>
       <p id="typing" class="typing" hidden>답하는 중…</p>
@@ -71,7 +84,9 @@
         </div>
       </form>
     </section>
+    </section>
 
+    <section id="view-todos" class="view view-single" role="tabpanel" aria-labelledby="tab-todos" hidden>
     <aside class="panel todos" aria-label="할 일">
       <h2>할 일</h2>
       <div id="todo-summary" class="summary" role="group" aria-label="오늘 요약" hidden>
@@ -89,6 +104,17 @@
       <ul id="todo-list" class="list" tabindex="-1"></ul>
       <p id="todo-empty" class="empty" hidden>할 일이 없어요.</p>
     </aside>
+    </section>
+
+    <section id="view-records" class="view view-single" role="tabpanel" aria-labelledby="tab-records" hidden>
+      <section id="activity-section" class="panel activity" aria-labelledby="activity-title">
+        <h2 id="activity-title">활동 기록</h2>
+        <p id="activity-notice" class="notice" role="alert" hidden></p>
+        <ul id="activity-list" class="list"></ul>
+        <p id="activity-empty" class="empty" data-testid="activity-empty" hidden>아직 비서가 도구를 쓴 기록이 없어요.</p>
+        <button type="button" id="activity-more" hidden>기록 더 보기</button>
+      </section>
+    </section>
   </main>
 
   <footer class="footer">개인용 화면이에요. 로그인이 없으니 공개 인터넷에 열지 마세요.</footer>
@@ -114,15 +140,5 @@
     <div id="guide-content"></div>
   </dialog>
 
-  <dialog id="activity-dialog" class="side-dialog" aria-labelledby="activity-dialog-title">
-    <div class="dialog-head">
-      <h2 id="activity-dialog-title">활동 기록</h2>
-      <button type="button" id="close-activity" aria-label="활동 기록 닫기">닫기</button>
-    </div>
-    <p id="activity-notice" class="notice" role="alert" hidden></p>
-    <ul id="activity-list" class="list"></ul>
-    <p id="activity-empty" class="empty" data-testid="activity-empty" hidden>아직 비서가 도구를 쓴 기록이 없어요.</p>
-    <button type="button" id="activity-more" hidden>기록 더 보기</button>
-  </dialog>
 </body>
 </html>

@@ -14,6 +14,7 @@ from tests.ui.ac6_helpers import (
     enter_user_id,
     id_dialog,
     open_with_stored_id,
+    show_view,
 )
 from tests.ui.kan42_helpers import (
     activity_dialog,
@@ -96,24 +97,25 @@ def test_ac14_2_topbar_notice_stays_in_every_view_and_cannot_be_closed(page: Pag
     expect(page.locator("#message-list li.message")).to_have_count(2)
     expect(notice).to_be_visible()
 
-    # 할 일 보기: 탭을 바꿔도
+    # 할 일 보기: 보기 탭으로 들어가고(KAN-48 spec 14.1), 할 일 탭을 바꿔도
+    show_view(page, "할 일")
+    expect(notice).to_be_visible()
     for name in ("다가오는 일", "DONE", "전체", "OPEN"):
         _tab(page, name).click()
         expect(_tab(page, name)).to_have_attribute("aria-selected", "true")
         expect(notice).to_be_visible()
 
-    # 활동 기록 보기: 대화 상자를 열어도 상단 바 고지가 보인다 (W-4)
-    page.locator("#open-activity").click()
+    # 알림과 기록 보기(활동 기록)에 있어도 상단 바 고지가 보이고 그 위에 있다 (W-4)
+    show_view(page, "알림과 기록")
     expect(activity_dialog(page)).to_be_visible()
     expect(notice).to_be_visible()
     box = notice.bounding_box()
     dialog_box = activity_dialog(page).bounding_box()
     assert box and dialog_box and box["y"] + box["height"] <= dialog_box["y"], (box, dialog_box)
 
-    # 이용 안내를 열어도
+    # 이용 안내를 열어도 (활동 기록은 대화 상자가 아니라 "한 번에 하나만" 기대는 지움, spec 14.1)
     page.locator("#open-guide").click()
     expect(guide_dialog(page)).to_be_visible()
-    expect(activity_dialog(page)).to_be_hidden()  # 한 번에 하나만
     expect(notice).to_be_visible()
 
 
