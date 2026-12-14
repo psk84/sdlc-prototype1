@@ -46,7 +46,7 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 | 항목 | 값 |
 | --- | --- |
-| 갱신 | 2026-12-14 12:15 KST 클라우드 세션(스프린트 4 스레드). Dev 1 KAN-38 PR #28 merge(main `53b17b8`, D-4). Dev 2 KAN-39(R-14) PR #29. 이전: 11:52 KAN-38 리뷰, 11:45 G2 승인·spec PR #27 merge(main `f6fcd6a`), 11:40 G2 spec, 10:55 스프린트 4 시작, 파이프라인 0.8.1 |
+| 갱신 | 2026-12-14 12:20 KST 클라우드 세션(스프린트 4 스레드). Dev 1 KAN-38 PR #28 merge(main `53b17b8`, D-4). Dev 2 KAN-39(R-14) PR #29: QA 결함 0, 리뷰 merge 가능(D-4). 이전: 11:52 KAN-38 리뷰, 11:45 G2 승인·spec PR #27 merge(main `f6fcd6a`), 11:40 G2 spec, 10:55 스프린트 4 시작, 파이프라인 0.8.1 |
 | 단계 | **스프린트 4 진행 중** (Jira 스프린트 id 4, 목표 A). G1 승인(PR #25·#26), G2 승인(PR #27). Dev 6개 PR 중 1번째 KAN-38 merge(PR #28), 2번째 KAN-39 PR #29. 직전 스프린트 3은 작업·회고 완료(2026-12-14 종료) |
 | 다음 할 일 | **스프린트 4 진행 중** (목표 A 신뢰 장치 마무리, 계획서 `docs/sprints/sprint4-plan.md`, Jira 스프린트 id 4). G1 완료. G2 승인(11:31 "기본값대로 승인", spec `docs/specs/KAN-36/`, `docs/specs/KAN-42/`, PR #27). Dev 1번째 KAN-38 merge(PR #28). 지금 Dev 2번째 KAN-39(R-14, PR #29, `agent/dev-KAN-39`). 순서: KAN-38 → KAN-39 → KAN-36 PR 1 → 활동 기록 API → KAN-37 → 화면 PR(마지막, 사람 G5). D-6 꺼짐. 사람 할 일은 HANDOFF 0-4
 | 테스트 | 2026-12-14 main `6a7156b`: 단위·API·인수 625개(1개 건너뜀: 실제 API 키가 있을 때만), 성능 1개(`-m perf`), 화면 84개(`-m ui`, CI). CI 커버리지 기준 85%. CI에 `build`(이미지), main CI 성공 시 deploy 워크플로가 ECR push 후 `gitops-pr`. **`gitops-pr`는 `GITOPS_TOKEN` secret이 없어 실패 중**(사람 할 일). QA·리뷰 문서 `docs/qa/{에픽}/`, `docs/review/{에픽}/` |
