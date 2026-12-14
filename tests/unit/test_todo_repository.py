@@ -175,8 +175,8 @@ def test_todo_without_reminder_reads_all_none(uow_factory):
 
 
 def test_changing_only_remind_at_writes_all_four_reminder_columns(engine):
-    uow_factory = SqlUnitOfWorkFactory(engine)
     """SQ-1: 시각만 바꿔도 넷 모두 UPDATE에 들어가 다른 쓰기의 SENT 위에 새 시각만 남지 않는다."""
+    uow_factory = SqlUnitOfWorkFactory(engine)
     todo = _reminded(uow_factory)
     new_at = datetime(2026, 12, 15, 0, 0, tzinfo=UTC)
     (statement,) = _updates(engine, todo, lambda t: setattr(t, "remind_at", new_at))
