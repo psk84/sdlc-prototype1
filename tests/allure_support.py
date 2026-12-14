@@ -38,12 +38,19 @@ JIRA_KEYS: dict[str, str] = {
     "H": "KAN-23",
 }
 # story 단위 예외: 기획서 매핑 표 "KAN-5 (AC1-5: KAN-11)"
-STORY_JIRA_KEYS: dict[str, str] = {"AC1-5": "KAN-11"}
+STORY_JIRA_KEYS: dict[str, str] = {
+    "AC1-5": "KAN-11",
+    # 리뷰 지적 후속 (`test_rN_` → story R-N). KAN-36 spec 6장, KAN-42 spec 6장
+    "R-5": "KAN-38",
+    "R-6": "KAN-38",
+    "R-14": "KAN-39",
+}
 # 규칙 ②: 이 숫자 이상의 ACn은 spec이 직접 정한 AC라 KAN-{n}
 SPEC_AC_FROM = 14
 
 _AC_RE = re.compile(r"^test_ac(\d+)_(\d+)(_|$)")
 _H_RE = re.compile(r"^test_h(\d+)(_|$)")
+_R_RE = re.compile(r"^test_r(\d+)(_|$)")
 
 
 def suite_labels(rel_path: str) -> list[tuple[str, str]]:
@@ -62,6 +69,8 @@ def story_of(test_name: str) -> tuple[str, str] | None:
         return f"AC{m.group(1)}", f"AC{m.group(1)}-{m.group(2)}"
     if m := _H_RE.match(name):
         return "H", f"H-{m.group(1)}"
+    if m := _R_RE.match(name):
+        return "R", f"R-{m.group(1)}"
     return None
 
 

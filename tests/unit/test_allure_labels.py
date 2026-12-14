@@ -33,6 +33,10 @@ def _story_labels(test_name: str) -> dict[str, str]:
         ("test_ac99_1_x", {"feature": "AC99", "story": "AC99-1", "issue": "KAN-99"}),
         ("test_ac24_5", {"feature": "AC24", "story": "AC24-5", "issue": "KAN-24"}),
         ("test_h11", {"feature": "H", "story": "H-11", "issue": "KAN-23"}),
+        ("test_r5_x", {"feature": "R", "story": "R-5", "issue": "KAN-38"}),
+        ("test_r6", {"feature": "R", "story": "R-6", "issue": "KAN-38"}),
+        ("test_r14_x", {"feature": "R", "story": "R-14", "issue": "KAN-39"}),
+        ("test_r99_x", {"feature": "R", "story": "R-99"}),  # 표에 없으면 링크 없음
         ("test_update_title", {}),
         ("test_ac6_x", {}),  # M이 없으면 "그 밖"
         ("test_hello", {}),
