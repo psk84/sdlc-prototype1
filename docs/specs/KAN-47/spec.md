@@ -98,7 +98,7 @@ tests/allure_support.py               # JIRA_KEYS에 AC19 → KAN-47, AC21 → K
 
 | 순서 | 조건 | 도구 코드 | 메시지 (고정) |
 | --- | --- | --- | --- |
-| 1 | `remind_at`과 `remind_in_minutes`를 둘 다 줌 (도구만) | `REMIND_BOTH_GIVEN` | 알림 시각과 몇 분 뒤 중 하나만 정해 주세요. |
+| 1 | `remind_at`과 `remind_in_minutes`를 둘 다 줌 (도구만). `remind_at: null`(끄기)과 함께 줘도 이 코드이고, `remind_in_minutes: null`만 주면 주지 않은 것으로 본다 | `REMIND_BOTH_GIVEN` | 알림 시각과 몇 분 뒤 중 하나만 정해 주세요. |
 | 2 | `remind_at`이 문자열이 아니거나, 40자를 넘거나, 형식 `YYYY-MM-DDTHH:MM[:SS[.ffffff]](Z\|±HH:MM)`에 맞지 않거나(시간대 없음 포함), 날짜·시각이 없는 값 | `INVALID_REMIND_AT` | 알림 시각은 2026-12-15T09:00:00+09:00처럼 시간대를 붙여 주세요. |
 | 3 | 초나 소수 초가 0이 아님 (W-3) | `INVALID_REMIND_AT` | 알림 시각은 분 단위로 정해 주세요. |
 | 4 | `remind_in_minutes`가 정수가 아니거나(`bool` 포함), 1보다 작거나 525,600(365일)보다 큼 (도구만, W-1) | `INVALID_REMIND_IN` | 몇 분 뒤는 1분부터 365일까지 정할 수 있어요. |
@@ -178,7 +178,7 @@ tests/allure_support.py               # JIRA_KEYS에 AC19 → KAN-47, AC21 → K
 루프 동안 확인 작업이 같은 할 일의 알림을 보낼 수 있다. 두 규칙을 더한다.
 
 1. **알림 칸은 한 덩어리.** `UPDATABLE_FIELDS`에 알림 칸 4개를 더하고, `StagedTodos.save`는 넷 중 하나라도 바뀌면 넷 모두를 `UpdateOp.fields`에 넣는다. 그래야 적용할 때 "확인 작업이 `SENT`로 바꾼 행에 새 `remind_at`만 쓰여 `SENT` + 새 시각"이 되지 않는다.
-2. **취소는 아직 예정일 때만.** `apply_groups`에서 `fields["reminder_state"] == CANCELLED`인 변경은, 적용 트랜잭션에서 읽은 지금 값이 `SCHEDULED`이고 `remind_at`이 변경의 `remind_at`과 같을 때만 알림 칸 4개를 쓴다. 아니면(이미 보냄·놓침, 또는 API로 다른 시각을 정함) 알림 칸 4개만 빼고 나머지(상태 `DONE`, 완료 시각)는 쓴다. 묶음은 건너뛰지 않는다.
+2. **취소는 아직 예정일 때만.** `apply_groups`에서 `fields["reminder_state"] == CANCELLED`인 변경과, 알림 칸 없이 상태를 `DONE`으로 바꾸는 변경(루프가 본 알림이 예정이 아니던 할 일의 완료, Review R-1)은, 적용 트랜잭션에서 읽은 지금 값이 `SCHEDULED`이면 상태만 `CANCELLED`로 쓰고 `remind_at`·대화는 지금 값을 둔다(API로 다른 시각을 정했어도 같음, 3.1 `SCHEDULED`는 언제나 `OPEN`). 지금 값이 `SENT`·`MISSED`이거나 알림이 없으면 알림 칸 4개만 빼고 나머지(상태 `DONE`, 완료 시각)는 쓴다. 묶음은 건너뛰지 않는다.
 
 `StagedUnitOfWork`에 `reminders` 속성을 더하고 다른 저장소처럼 `RuntimeError`(도구는 쓰지 않는다).
 
@@ -347,6 +347,7 @@ tests/allure_support.py               # JIRA_KEYS에 AC19 → KAN-47, AC21 → K
 | 확인 둘이 같은 알림을 동시에 잡음 | 메시지 1개, `SENT` 1번 | 6.1 조건부 갱신, `AC21-2` |
 | 확인과 API 수정(새 시각·끄기)이 겹침 | SQLite는 쓰기 트랜잭션이 직렬화. 수정이 먼저면 확인의 조건(`remind_at`·`SCHEDULED`)이 틀려 건너뜀. 확인이 먼저면 보낸 뒤 수정이 새 `SCHEDULED`(또는 끔)로 덮음 | 5.2, 6.1 |
 | 확인과 대화 턴(루프 중 같은 할 일 완료)이 겹침 | 확인이 먼저 보내면 적용 때 취소를 쓰지 않아 `SENT`가 남고 할 일은 `DONE`. 적용이 먼저면 `CANCELLED`라 확인이 건너뜀 | 4.5 규칙 2 |
+| API 새 시각과 대화 턴(루프 중 같은 할 일 완료)이 겹침 | 적용 때 지금 값이 `SCHEDULED`라 `CANCELLED`(시각·대화는 API 값), 할 일은 `DONE`. 루프가 본 알림이 예정이 아니었어도 같음 | 4.5 규칙 2, 3.1 |
 | 확인과 대화 턴(루프 중 새 시각)이 겹침 | 적용이 알림 칸 4개를 함께 써서 새 `SCHEDULED` | 4.5 규칙 1 |
 | 확인과 대화 적용·승인 적용의 메시지 seq | 전송 표시가 있는 사용자는 미루므로(②-3) SQLite에서는 겹치지 않는다. 그래도 겹치면 확인 쪽이 한 번 다시 한다 | 6.1, W-8 |
 | 확인 중 할 일을 지움 | 지우기가 먼저면 `due`에 없거나 `claim` 0행. 확인이 먼저면 메시지가 남고 할 일이 지워짐(메시지는 남음) | 3.2 |
@@ -540,6 +541,7 @@ Dev 필수 단위 테스트: `reminder_rules`(3.3 표 전 행, 오프셋 `+09:00
 | `tests/api/test_todos.py` 목록 응답 칸 집합(`set(done_items[0]) == {...}`) | 기대 바뀜 | `remind_at`, `reminder_state` 추가 |
 | `tests/api/test_todo_update_delete.py::test_patch_title_and_clear_due` 칸 집합 | 기대 바뀜 | 같음 |
 | `tests/unit/test_migrations.py`의 head 값 비교(`"0005_approval_requests"`, KAN-46이 0006으로 바꿨으면 그 값) | 기대 바뀜 | head가 `0007_todo_reminder` |
+| `tests/unit/test_migrations.py::test_db_made_by_create_all_is_stamped_then_upgraded` | 준비만 바뀜 | `create_all`이 0007 칼럼 4개와 인덱스도 만들므로 0006 칼럼처럼 지운 뒤 올린다 (Review 정리 R-2) |
 | `tests/unit/test_time_and_prompt.py` 프롬프트 조각 | 그대로(조각을 더하기만) | 4.6 조각 확인을 더한다 |
 | `tests/api/test_messages.py::test_llm_receives_tools_and_timeout` 도구 이름 집합 | 그대로 | 새 도구 없음 |
 | `tests/unit/test_tool_labels.py` | 그대로 | 도구 이름 표 바뀌지 않음 |
@@ -628,3 +630,6 @@ QA 참고: 하네스 평가 세트(`tests/harness_eval`)에 "알림 정하기는
 | --- | --- |
 | 2026-12-14 | 최초 작성 (Spec Agent, 스프린트 5 기능 트랙 KAN-47·KAN-49). G1 결정 Q-22·Q-29·Q-30·Q-31 반영, 마이그레이션 0007, PR 3을 3a·3b로 나눔 |
 | 2026-12-14 | G2 독립 검토 반영(사람이 G2를 위임): 작은 수정, 계획서 "G2 묶음 검토" 결과 표 참고 |
+| 2026-12-15 | Dev 질문 정리(PR 3a #43, 리드가 G2 위임으로 결정): 4.5 규칙 2는 지금 값이 `SCHEDULED`면 시각이 달라도 `CANCELLED`(3.1 지킴), 3.3 1행에 `null`과 함께 줄 때 설명 |
+| 2026-12-15 | Review 정리(R-1, PR 3a #43): 4.5 규칙 2에 "알림 칸 없이 `DONE`으로 바꾸는 변경"을 더함(루프 중 API가 새 시각을 정한 할 일을 루프가 완료해도 `DONE` + `SCHEDULED`가 남지 않게, 3.1), 6.6 표에 그 경합 행 |
+| 2026-12-15 | Review 정리(R-2, PR 3a #43): 14.1에 `test_migrations.py`의 `create_all` 준비 바뀜 행(Dev가 PR 본문에 적은 차이) |

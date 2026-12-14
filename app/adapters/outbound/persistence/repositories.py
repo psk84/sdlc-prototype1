@@ -10,6 +10,7 @@ from pathlib import Path
 from sqlalchemy import Engine, and_, create_engine, delete, event, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy.pool import StaticPool
 
 from app.adapters.outbound.persistence.orm import (
@@ -23,11 +24,13 @@ from app.adapters.outbound.persistence.orm import (
 from app.application.harness.activity import ActivityRecord
 from app.application.ports import ActivityView, SeqConflictError
 from app.domain.models import (
+    REMINDER_FIELDS,
     Approval,
     ApprovalScope,
     ApprovalStatus,
     Conversation,
     Message,
+    ReminderState,
     Role,
     Todo,
     TodoStatus,
@@ -125,7 +128,20 @@ def _to_todo(row: TodoRow) -> Todo:
         created_at=row.created_at,
         completed_at=row.completed_at,
         repeat=from_storage(row.repeat_rule),  # 알 수 없는 값은 ValueError (spec 7장)
+        remind_at=row.remind_at,
+        reminder_state=ReminderState(row.reminder_state) if row.reminder_state else None,
+        reminder_conversation_id=row.reminder_conversation_id,
+        reminder_fired_at=row.reminder_fired_at,
     )
+
+
+def _reminder_columns(todo: Todo) -> dict[str, object]:
+    return {
+        "remind_at": todo.remind_at,
+        "reminder_state": todo.reminder_state.value if todo.reminder_state else None,
+        "reminder_conversation_id": todo.reminder_conversation_id,
+        "reminder_fired_at": todo.reminder_fired_at,
+    }
 
 
 def _usage_columns(usage: TokenUsage | None) -> dict[str, int | None]:
@@ -263,6 +279,7 @@ class SqlTodoRepository:
                 created_at=todo.created_at,
                 completed_at=todo.completed_at,
                 repeat_rule=to_storage(todo.repeat),
+                **_reminder_columns(todo),
             )
         )
         self._s.flush()
@@ -289,6 +306,14 @@ class SqlTodoRepository:
         row.due_date = todo.due_date
         row.completed_at = todo.completed_at
         row.repeat_rule = to_storage(todo.repeat)
+        reminder = _reminder_columns(todo)
+        if any(getattr(row, name) != reminder[name] for name in REMINDER_FIELDS):
+            # 알림 칸은 한 덩어리 (KAN-47 SQ-1): 하나라도 바뀌면 넷 모두 UPDATE에 넣는다.
+            # 그래야 운영 PostgreSQL에서 확인 작업이 바꾼 행에 새 시각만 쓰여
+            # "SENT + 새 시각"이 남지 않는다.
+            for name in REMINDER_FIELDS:
+                setattr(row, name, reminder[name])
+                flag_modified(row, name)
         self._s.flush()
 
     def delete(self, todo_id: str, user_id: str) -> bool:

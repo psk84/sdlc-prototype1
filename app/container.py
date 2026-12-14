@@ -78,7 +78,7 @@ def build_container(
     engine = build_engine(settings.database_url)
     run_migrations(engine)
     uow_factory = SqlUnitOfWorkFactory(engine)
-    todo_service = TodoService(clock)
+    todo_service = TodoService(clock, settings.reminder_pending_max)
     briefing_service = BriefingService(clock)
     cap = settings.tool_result_cap
     registry = ToolRegistry(todo_tools.definitions(todo_service, briefing_service, cap))

@@ -34,6 +34,9 @@ def test_list_and_filter(client, container, clock):
         "created_at",
         "completed_at",
         "repeat",
+        # 기대 바뀜: 알림 칸 2개 (KAN-47 spec 5.1·14.1)
+        "remind_at",
+        "reminder_state",
     }
 
 

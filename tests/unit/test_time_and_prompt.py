@@ -76,3 +76,21 @@ def test_system_prompt_splits_stable_and_date_blocks():
     assert "2026-12" not in first.stable
     assert first.stable.startswith("너는 사용자의 할 일을 관리해 주는 한국어 AI 비서야.\n규칙:\n")
     assert first.text() == f"{first.stable}\n{first.context}"
+
+
+def test_system_prompt_has_reminder_rules_after_delete_rule():
+    # KAN-47 spec 4.6: 삭제 승인 줄 다음, 날짜 말고 바뀌는 값 없음(캐시)
+    stable = system_prompt.build(date(2026, 12, 13)).stable
+    lines = [
+        "- 사용자가 정한 시각에 할 일을 알려 달라고 하면 add_todo나 update_todo의 remind_at에 "
+        "한국 시간으로 +09:00을 붙여 넘겨. '30분 뒤'처럼 지금부터의 시간이면 "
+        "remind_in_minutes를 써.",
+        "- 알림을 그만 받겠다고 하면 update_todo의 remind_at에 null을 넣어.",
+        "- 알림 시각을 정했으면 한국 시간 날짜와 시각을 답변에 알려.",
+        "- 도구 결과가 REMIND_AT_IN_PAST면 결과에 있는 지금 시각을 보고 더 늦은 시각을 물어. "
+        "REMINDER_LIMIT이면 보내기 전 알림이 꽉 찼다고 알려.",
+        "- 알림은 정한 시각에 서비스가 대화에 남겨. 네가 나중에 먼저 말을 걸 수는 없어.",
+    ]
+    block = "승인됐다고 말하지 마.\n" + "\n".join(lines) + "\n- 도구 결과에 error가 있으면"
+    assert block in stable
+    assert stable == system_prompt.build(date(2027, 1, 1)).stable
