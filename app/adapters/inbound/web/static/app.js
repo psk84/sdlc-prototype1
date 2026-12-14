@@ -484,7 +484,10 @@ async function selectConversation(id) {
       return;
     }
     if (!current() || state.selectedId !== id) return;
-    state.messages = data.items;
+    // 읽는 동안 화면에서 붙인 메시지(승인 결정 알림, 보낸 메시지)는 이 응답에 없을 수 있으니
+    // 뒤에 남긴다. 같은 id는 한 번만 (KAN-42 spec 5.3, 리뷰 R-7).
+    const loaded = new Set(data.items.map((m) => m.id));
+    state.messages = [...data.items, ...state.messages.filter((m) => !loaded.has(m.id))];
     renderMessages();
   });
 }
