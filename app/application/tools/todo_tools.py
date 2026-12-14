@@ -130,6 +130,10 @@ def definitions(
     def delete_todo(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
         return {"deleted": todo_to_dict(todos.delete(ctx.uow, ctx.user_id, args.get("todo_id")))}
 
+    def preview_delete_todo(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
+        # 묻기일 때 지우지 않고 대상을 찾는다. 없으면 TODO_NOT_FOUND (KAN-36 spec 4.1, W-8)
+        return {"todo": todo_to_dict(todos.get(ctx.uow, ctx.user_id, args.get("todo_id")))}
+
     def get_briefing(ctx: ToolContext, _args: dict[str, Any]) -> ToolResult:
         # 오늘은 시스템 프롬프트와 같은 준비 단계 날짜(ctx.today)다 (KAN-28 리뷰 R-2).
         return briefing_to_dict(briefing.briefing(ctx.uow, ctx.user_id, ctx.today))
@@ -232,6 +236,7 @@ def definitions(
             risk=Risk.IRREVERSIBLE,
             run=delete_todo,
             target_of=_result_todo_id,
+            preview=preview_delete_todo,
         ),
         ToolDefinition(
             name="get_briefing",

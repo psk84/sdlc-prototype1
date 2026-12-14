@@ -148,6 +148,8 @@ def test_screen_texts_match_policy_table():
         "SEND_IN_PROGRESS",
         "LLM_UNAVAILABLE",
         "INTERNAL_ERROR",
+        "APPROVAL_NOT_FOUND",
+        "APPROVAL_ALREADY_DECIDED",
     }
     js = (STATIC_DIR / "messages.js").read_text(encoding="utf-8")
     for code, text in texts.items():

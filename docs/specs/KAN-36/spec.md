@@ -181,10 +181,12 @@ class ToolDefinition:
 | 순서 | 조건 | 결과 |
 | --- | --- | --- |
 | 1 | 등록 안 된 도구, 표에 없는 도구 | `DENY` |
-| 2 | `ctx.origin == UNATTENDED`, 등급 WRITE·IRREVERSIBLE | `ASK` |
+| 2 | `ctx.origin == UNATTENDED`, 등급 WRITE·IRREVERSIBLE, 기본 판단 `DENY` 아님 | `ASK` |
 | 3 | `ctx.tainted`, 등급 WRITE·IRREVERSIBLE, 기본 판단 `ALLOW` | `ASK` |
 | 4 | 기본 판단 `ASK`, `name in ctx.grants`, `origin == USER`, `not tainted` | `GRANTED` (새 Decision 값) |
 | 5 | 그 밖 | 표의 기본 판단 |
+
+판단표에서 `DENY`인 도구는 사용자 없는 턴에서도 `DENY`다. 순서 2는 실행되던 쓰기를 승인 요청으로 늦추는 규칙이지(`AC17-2` "판단이 '허용'이어도"), 거절한 도구를 승인받을 수 있게 하는 규칙이 아니다(POL-37). 지금 판단표에 `DENY` 도구는 없다.
 
 `Decision`에 `GRANTED`, `APPROVED`를 더한다. `GRANTED`는 실행기에서 `ALLOW`처럼 실행한다. `APPROVED`는 판단표가 내지 않고 승인 실행만 쓴다.
 
@@ -217,7 +219,7 @@ LLM 문장, 메시지 본문, 도구 결과의 어떤 글자도 승인 상태를
 `choice`는 `ONCE`·`CONVERSATION`·`DENY`. 그 밖은 `INVALID_REQUEST` 400(검사 순서상 맨 앞).
 
 1. **잡기 (짧은 쓰기 트랜잭션)**: 승인 요청을 `id`와 `user_id`로 읽는다. 없으면 `APPROVAL_NOT_FOUND`. `status != PENDING`이면 `APPROVAL_ALREADY_DECIDED`. `now >= expires_at`이면 `EXPIRED`로 바꾸고 commit 한 뒤 `APPROVAL_ALREADY_DECIDED`. 전송 표시를 잡는다(`lease_id = new_id()`, 만료는 `SEND_LEASE_SECONDS`). 못 잡으면 `SEND_IN_PROGRESS`. commit.
-2. **실행 (트랜잭션 없음, 허용일 때만)**: `StagedUnitOfWork`와 `ToolContext(origin=USER)`를 만들어 `RegistryExecutor.execute_approved(approval, ctx)`를 부른다. 이 메서드는 판단 단계를 건너뛰고(판단은 사람이 했다) 정의를 찾아 묶음을 열고 실행한다. 정의가 없어졌으면 결과 `UNKNOWN_TOOL`.
+2. **실행 (트랜잭션 없음, 허용일 때만)**: `StagedUnitOfWork`와 `ToolContext(origin=USER)`를 만들어 `RegistryExecutor.execute_approved(approval.tool_name, approval.tool_input, ctx)`를 부른다(레지스트리가 승인 요청 모델과 저장소를 모르게). 반환은 `(도구 결과, 묶음, 대상 할 일 id)`. 이 메서드는 판단 단계를 건너뛰고(판단은 사람이 했다) 정의를 찾아 묶음을 열고 실행한다. 정의가 없어졌으면 결과 `UNKNOWN_TOOL`.
 3. **적용 (짧은 쓰기 트랜잭션)**: 전송 표시가 아직 자기 것인지 확인(`holds`, 6장 R-6과 같은 규칙, 아니면 503 `LLM_UNAVAILABLE`). 승인 요청을 다시 읽어 아직 `PENDING`인지 확인(아니면 409). 그리고:
    - 허용: `apply_groups`. 결과 코드는 도구 오류가 있으면 그 코드, `TODO_NOT_FOUND`이거나 묶음이 건너뛰어졌으면 `TARGET_MISSING`, 아니면 `OK`. 승인 요청 `status = ALLOWED`, `scope = choice`, `decided_at`, `result_code`. 활동 기록 1개 추가: `decision = APPROVED`, 같은 도구·등급·대상, `request_id = 승인 요청 id`, `seq = 1`, `state = APPLIED`(OK) / `TARGET_MISSING` / `NOT_APPLICABLE`(그 밖 오류).
    - 거부: 승인 요청 `status = DENIED`, `decided_at`. 실행하지 않는다.
@@ -378,6 +380,7 @@ class Expect:
 | `AC17-1` | `origin=UNATTENDED`, 각본 list_todos | 전송 | 실행됨, 판단 `ALLOW` | `tests/acceptance/test_ac17_unattended.py` | 로컬 |
 | `AC17-2` | `origin=UNATTENDED`, 각본 add_todo | 전송 | 할 일 안 생김, 승인 요청 1 | 같은 파일 | 로컬 |
 | `AC17-3` | 시험 도구 등록, 각본 read_web_page → add_todo / list_todos → add_todo | 전송 2번 | 앞은 승인 요청, 뒤는 바로 추가 | 같은 파일 | 로컬 |
+| `AC9-5` (준비만 바뀜) | 삭제 각본 → 승인 요청 → 승인 API `ONCE` → 다음 메시지 | 답변 뒤 | 줄 사라짐. AC9-5 문장(비서 답변 뒤 목록 새로고침)은 그대로이고, `AC7-3`과 같은 이유(Q-15)로 삭제가 승인 뒤에 일어나도록 준비만 고침 | `tests/ui/test_ac9_todo_edit_delete.py` | CI만 |
 | `AC7-3` (바뀜) | 기존 테스트 | | 삭제 도구 호출 → 승인 요청(AC16-1과 같은 기대)으로 바꾼다. 기획 변경 제안 12장 | `tests/acceptance/test_ac7_*.py` | 로컬 |
 | R-5 | 활동 기록 저장소 `add_many`가 예외를 내도록 monkeypatch, LLM 실패 각본 | 전송 | 응답 503, 바로 다음 전송이 409가 아니라 201 | `tests/unit/test_chat_service_stages.py`, 인수 `tests/acceptance/test_h_lease_ownership.py` | 로컬 |
 | R-6 | 첫 요청을 LLM에서 막아 두고 `clock.advance(seconds=61)`, 두 번째 요청이 표시를 잡음, 첫 요청 놓기 | 두 요청 | 첫 요청 503, 할 일 변경 없음, 활동 기록 `CANCELLED`, 두 번째 201 | `tests/acceptance/test_h_lease_ownership.py` (파일 SQLite) | 로컬 |
@@ -441,3 +444,4 @@ class Expect:
 | 2026-12-14 | 최초 작성 (KAN-36·37·38, 스프린트 4) |
 | 2026-12-14 | **G2 승인** (사람 "기본값대로 승인", 11:31 KST): W-1~W-8, SQ-1~SQ-5 기본값, AC7-3 기획 변경 제안 채택 |
 | 2026-12-14 | Review 정리(R-1, PR #28): 8장 R-5 행의 테스트 파일을 실제 위치(`test_chat_service_stages.py`, 인수 `test_h_lease_ownership.py`)로 바로잡음. 동작 변경 없음 |
+| 2026-12-14 | Review 정리(R-5·R-6·R-9, PR #30): 4.2 순서 2에 "기본 판단 `DENY` 아님"과 그 이유를 적음(Dev 해석 1, `AC17-2`·POL-37에 맞춤), 4.5-2 `execute_approved` 인자를 실제(`tool_name`, `tool_input`, `ctx`)로 바로잡음(Dev 해석 2), 8장에 `AC9-5` 화면 테스트 준비 변경 행을 더함. 동작 변경 없음. 번호는 `docs/review/KAN-36/review.md` 안의 번호(KAN-23 리뷰의 R-5·R-6과 다름) |

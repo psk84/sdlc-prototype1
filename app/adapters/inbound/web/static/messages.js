@@ -10,6 +10,8 @@ export const ERROR_MESSAGES = Object.freeze({
   SEND_IN_PROGRESS: "앞 메시지에 답하는 중이에요. 답이 온 뒤 다시 보내 주세요.",
   LLM_UNAVAILABLE: "비서가 지금 답할 수 없어요. 잠시 뒤 다시 보내 주세요.",
   INTERNAL_ERROR: "문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.",
+  APPROVAL_NOT_FOUND: "승인 요청을 찾을 수 없어요. 목록을 새로 고쳤어요.",
+  APPROVAL_ALREADY_DECIDED: "이미 처리했거나 시간이 지난 승인 요청이에요. 목록을 새로 고쳤어요.",
 });
 
 // 알 수 없는 코드와 네트워크 오류는 INTERNAL_ERROR 문구로 보여준다 (KAN-10 spec 3.3).

@@ -238,7 +238,18 @@ def test_ac9_5_assistant_delete_todo_reply_removes_row(page: Page, live_server):
     )
     type_and_send(page, "견적서 할 일 지워줘")
 
+    # KAN-36부터 지우기 도구는 승인 요청을 남기고 멈춘다(AC16-1). 승인 전에는 줄이 남는다.
     expect(messages(page)).to_have_count(4)
+    expect(row).to_have_count(1)
+
+    with api(live_server.url) as c:
+        pending = c.get("/v1/approvals", params={"status": "PENDING"}).json()["items"]
+        assert len(pending) == 1, pending
+        r = c.post(f"/v1/approvals/{pending[0]['id']}/decision", json={"choice": "ONCE"})
+    assert r.status_code == 200, r.text
+
+    # 승인 뒤 다음 답변이 오면 목록이 새로 고쳐진다(AC9-5).
+    type_and_send(page, "고마워")
     expect(row).to_have_count(0)
     expect(todos(page)).to_have_count(0)
 

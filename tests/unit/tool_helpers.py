@@ -1,4 +1,8 @@
-"""도구 단위 테스트 도우미. 실제 흐름처럼 모아 두기(StagedUnitOfWork)로 실행하고 바로 적용한다."""
+"""도구 단위 테스트 도우미. 실제 흐름처럼 모아 두기(StagedUnitOfWork)로 실행하고 바로 적용한다.
+
+도구 동작만 보려고 판단표의 모든 도구를 허용하는 게이트를 쓴다(묻기인 delete_todo도 실행).
+판단 2차는 `test_policy_v2.py`, 묻기 흐름은 인수 테스트 `test_ac16_*`가 본다 (KAN-36).
+"""
 
 from __future__ import annotations
 
@@ -9,8 +13,8 @@ from app.adapters.outbound.clock import SystemClock
 from app.application.briefing_service import BriefingService
 from app.application.harness.activity import ActivityRecorder
 from app.application.harness.loop import ToolContext
-from app.application.harness.policy import PolicyGate
-from app.application.harness.registry import RegistryExecutor, ToolRegistry
+from app.application.harness.policy import DECISIONS, PolicyGate
+from app.application.harness.registry import Decision, RegistryExecutor, ToolRegistry
 from app.application.harness.staging import StagedUnitOfWork, apply_groups
 from app.application.ports import ToolCall, ToolSpec, UnitOfWorkFactory
 from app.application.time_utils import kst_today
@@ -22,7 +26,8 @@ def make_executor(
     todos: TodoService, briefing: BriefingService | None = None, cap: int = 50
 ) -> RegistryExecutor:
     registry = ToolRegistry(todo_tools.definitions(todos, briefing, cap))
-    return RegistryExecutor(registry, PolicyGate(), ActivityRecorder(), todos.clock, cap)
+    gate = PolicyGate({name: Decision.ALLOW for name in DECISIONS})
+    return RegistryExecutor(registry, gate, ActivityRecorder(), todos.clock, cap)
 
 
 def tool_specs() -> list[ToolSpec]:

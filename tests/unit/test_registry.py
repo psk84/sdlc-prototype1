@@ -115,10 +115,12 @@ def test_non_dict_arguments_become_empty(uow_factory):
 # ---- 정책 판단 (spec 5.2, POL-37, H-13) ----
 
 
-def test_policy_table_allows_every_registered_todo_tool():
+def test_policy_table_covers_every_registered_todo_tool(uow_factory):
     gate = PolicyGate()
+    ctx = _ctx(uow_factory)
     for definition in todo_tools.definitions(TodoService(FixedClock(NOW))):
-        assert gate.decide(definition, None) is Decision.ALLOW  # type: ignore[arg-type]
+        expected = Decision.ASK if definition.name == "delete_todo" else Decision.ALLOW
+        assert gate.decide(definition, ctx) is expected  # KAN-36 Q-15: 삭제만 묻기
     assert set(DECISIONS) == {d.name for d in todo_tools.definitions(TodoService(FixedClock(NOW)))}
 
 
@@ -134,10 +136,8 @@ def test_h13_unknown_tool_keeps_code(uow_factory):
     assert out == {"error": "UNKNOWN_TOOL", "message": "알 수 없는 도구예요."}
 
 
-@pytest.mark.parametrize(
-    ("decision", "code"), [(Decision.DENY, "TOOL_DENIED"), (Decision.ASK, "TOOL_NEEDS_APPROVAL")]
-)
-def test_h13_denied_or_ask_tool_is_not_run(uow_factory, decision, code):
+@pytest.mark.parametrize("decision", [Decision.DENY, Decision.ASK])
+def test_h13_denied_or_ask_tool_is_not_run(uow_factory, decision):
     calls = []
 
     def run(ctx, args):
@@ -148,7 +148,11 @@ def test_h13_denied_or_ask_tool_is_not_run(uow_factory, decision, code):
     executor = _executor([_definition("list_todos", run=run)], gate)
     ctx = _ctx(uow_factory)
     out = json.loads(executor.execute(ToolCall("c1", "list_todos", {}), ctx))
-    assert out["error"] == code
+    if decision is Decision.DENY:
+        assert out["error"] == "TOOL_DENIED"
+    else:  # 묻기는 실행하지 않고 승인 요청 초안을 만든다 (KAN-36 spec 4.3)
+        assert out["approval_required"] is True
+        assert [d.id for d in ctx.approvals] == [out["approval_id"]]
     assert out["message"]
     assert calls == []
     assert ctx.uow.groups == []

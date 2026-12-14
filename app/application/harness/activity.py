@@ -29,8 +29,15 @@ TITLE_MAX = 200
 RESULT_OK = "OK"
 # 도구가 결과 없이 예외로 끝났을 때(요청은 500으로 실패). spec에 코드가 없어 HTTP 코드를 쓴다.
 RESULT_NOT_FINISHED = "INTERNAL_ERROR"
+# 묻기로 승인 요청을 만듦 / 대기가 차서 거절 (KAN-36 spec 3.3, POL-43)
+RESULT_APPROVAL_PENDING = "APPROVAL_PENDING"
+RESULT_APPROVAL_LIMIT = "APPROVAL_LIMIT"
+# 승인 실행에서 대상 할 일이 이미 없음 (KAN-36 spec 4.5)
+RESULT_TARGET_MISSING = "TARGET_MISSING"
 
 _WRITE_RISKS = ("WRITE", "IRREVERSIBLE")
+# 이 요청 안에서 실행된 판단. APPROVED는 승인 실행 트랜잭션이 직접 상태를 정한다 (spec 3.3)
+_EXECUTED_DECISIONS = ("ALLOW", "GRANTED")
 
 
 class ActivityState(StrEnum):
@@ -139,7 +146,7 @@ class ActivityRecorder:
         for record in records:
             applied = (
                 record.risk in _WRITE_RISKS
-                and record.decision == "ALLOW"
+                and record.decision in _EXECUTED_DECISIONS
                 and record.result_code == RESULT_OK
             )
             if not applied:

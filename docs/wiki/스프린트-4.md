@@ -100,3 +100,6 @@ KAN-36·37·38의 상위는 하네스 에픽 KAN-21. A-1·A-2의 기능 에픽�
 | 11:05 | 기획 | 기능 에픽 KAN-42, 스토리 KAN-43(S14)·KAN-44(S15) 생성, 스프린트 4에 넣음. KAN-34·35 완료. 정책서·기획서·설계서 Confluence·Notion 사본 갱신 |
 | 11:40 | Spec | G2 묶음: `docs/specs/KAN-36/spec.md`(하네스: KAN-36·37·38), `docs/specs/KAN-42/spec.md`(기능: KAN-43·44·39). 두 spec을 한 PR 순서로 묶고 화면은 마지막 PR 하나(사람 G5). 설계서의 마이그레이션 번호 0004는 0005로 바로잡음(0004는 KAN-28이 씀). G2 검토 대기 |
 | 11:31 | **개입 3: G2 승인** | 사람 "기본값대로 승인" (spec 2개의 W-n·SQ-n 기본값, AC7-3 변경 채택). 기획서 AC7-3 바꿈, PR #27 merge 뒤 Dev 시작(KAN-38부터) |
+| 11:52 | Dev 1 | KAN-38(R-5·R-6) PR #28: G3·G4 자동 통과, QA 결함 0, 리뷰 merge 가능 → D-4 squash merge `53b17b8` |
+| 12:25 | Dev 2 | KAN-39(R-14) PR #29: QA 결함 0, 리뷰 merge 가능 → D-4 squash merge `b4f734e` |
+| 12:40 | Dev 3 | KAN-36 PR 1(승인 대기열 백엔드: 정책 v2, `/v1/approvals`, 마이그레이션 0005, 서비스 알림 메시지) 작성. 테스트 676개 통과 |

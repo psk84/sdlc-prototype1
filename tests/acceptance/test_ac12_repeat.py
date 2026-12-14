@@ -631,12 +631,18 @@ def test_ac12_6_deleting_current_occurrence_ends_repeat(client, container, clock
     todo_id = seed(container, clock, "주간 보고", "2026-12-14", MON_THU)
     conv_id = create_conversation(client)
 
-    # When 지금 회차를 지우면
+    # When 지금 회차를 지우고 승인하면 (KAN-36: 삭제는 승인 뒤 실행, Q-15)
     result = tool(client, fake_llm, conv_id, "delete_todo", todo_id=todo_id)
+    assert result.get("approval_required") is True, result
+    decided = client.post(
+        f"/v1/approvals/{result['approval_id']}/decision",
+        json={"choice": "ONCE"},
+        headers={"X-User-Id": "alice"},
+    )
+    assert decided.status_code == 200, decided.text
+    assert decided.json()["approval"]["result_code"] == "OK"
 
     # Then 다음 회차는 생기지 않는다 (POL-35, POL-26)
-    assert "error" not in result, result
-    assert result["deleted"]["id"] == todo_id
     assert open_todos(client) == []
     assert todos(client) == []
 

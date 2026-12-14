@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     tool_result_cap: int = Field(default=50, ge=1)
     # 도구 활동 기록 보관 일수 (KAN-23 spec 5.3, DH-5)
     activity_retention_days: int = Field(default=90, ge=1)
+    # 승인 요청 만료 시간과 사용자별 대기 상한 (KAN-36 spec 9장, POL-43)
+    approval_ttl_hours: int = Field(default=24, ge=1)
+    approval_pending_max: int = Field(default=20, ge=1)
 
     @model_validator(mode="after")
     def _lease_longer_than_llm_timeout(self) -> Settings:

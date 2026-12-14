@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import timedelta
 
 from sqlalchemy import Engine
 
@@ -13,6 +14,7 @@ from app.adapters.outbound.llm.anthropic_llm import AnthropicLlm
 from app.adapters.outbound.llm.fake import FakeLlm
 from app.adapters.outbound.persistence.migrate import run_migrations
 from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
+from app.application.approval_service import ApprovalService
 from app.application.briefing_service import BriefingService
 from app.application.chat_service import ChatService
 from app.application.conversation_service import ConversationService
@@ -36,6 +38,7 @@ class Container:
     chat: ChatService
     todo_service: TodoService
     briefing_service: BriefingService
+    approvals: ApprovalService
 
 
 def build_llm(settings: Settings) -> LlmPort:
@@ -64,6 +67,14 @@ def build_container(
     briefing_service = BriefingService(clock)
     cap = settings.tool_result_cap
     registry = ToolRegistry(todo_tools.definitions(todo_service, briefing_service, cap))
+    executor = RegistryExecutor(
+        registry,
+        PolicyGate(),
+        ActivityRecorder(settings.activity_retention_days),
+        clock,
+        cap,
+        pending_max=settings.approval_pending_max,
+    )
     return Container(
         settings=settings,
         engine=engine,
@@ -74,19 +85,15 @@ def build_container(
         chat=ChatService(
             uow_factory=uow_factory,
             llm=llm,
-            tools=RegistryExecutor(
-                registry,
-                PolicyGate(),
-                ActivityRecorder(settings.activity_retention_days),
-                clock,
-                cap,
-            ),
+            tools=executor,
             clock=clock,
             daily_limit=settings.daily_message_limit,
             timeout_s=settings.llm_timeout_seconds,
             monotonic=monotonic or time.monotonic,
             lease_seconds=settings.send_lease_seconds,
+            approval_ttl=timedelta(hours=settings.approval_ttl_hours),
         ),
         todo_service=todo_service,
         briefing_service=briefing_service,
+        approvals=ApprovalService(uow_factory, executor, clock, settings.send_lease_seconds),
     )

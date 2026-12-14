@@ -1,0 +1,46 @@
+"""승인 결정 알림 문구 (KAN-36 spec 4.7, POL-44).
+
+알림 메시지(`role = notice`)는 서비스가 만든다. LLM 맥락에는 넣지 않는다(SQ-1).
+도구의 사람용 이름 표는 마지막 화면 PR에서 화면(`messages.js`)에도 같은 표를 두고 테스트로
+대조한다(SQ-3). 지금은 등록된 도구를 모두 덮는지만 본다.
+"""
+
+from __future__ import annotations
+
+from app.application.harness.activity import RESULT_OK, RESULT_TARGET_MISSING
+
+TOOL_LABELS: dict[str, str] = {
+    "add_todo": "할 일 추가",
+    "list_todos": "할 일 목록 보기",
+    "complete_todo": "할 일 완료",
+    "update_todo": "할 일 고치기",
+    "delete_todo": "할 일 지우기",
+    "get_briefing": "오늘 브리핑 보기",
+    "list_upcoming": "다가오는 일 보기",
+}
+
+NO_TITLE = "(제목 없음)"
+DELETE_TOOL = "delete_todo"
+
+
+def tool_label(tool_name: str) -> str:
+    return TOOL_LABELS.get(tool_name, tool_name)
+
+
+def allowed(tool_name: str, title: str | None, result_code: str) -> str:
+    """허용한 승인 요청을 실행한 뒤의 알림."""
+    name = title or NO_TITLE
+    if result_code == RESULT_OK:
+        if tool_name == DELETE_TOOL:
+            return f'할 일 "{name}"을(를) 지웠어요.'
+        return f"승인한 작업을 실행했어요: {tool_label(tool_name)}"
+    if result_code == RESULT_TARGET_MISSING:
+        return f'할 일 "{name}"이(가) 이미 없어서 실행하지 않았어요.'
+    return f"승인한 작업을 실행하지 못했어요: {tool_label(tool_name)}"
+
+
+def denied(tool_name: str, title: str | None) -> str:
+    """거부한 승인 요청의 알림."""
+    if tool_name == DELETE_TOOL:
+        return f'할 일 "{title or NO_TITLE}" 지우기를 거부했어요.'
+    return f"승인 요청을 거부했어요: {tool_label(tool_name)}"

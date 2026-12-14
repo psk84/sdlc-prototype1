@@ -8,10 +8,14 @@ from fastapi import APIRouter, Query, Request, Response, status
 
 from app.adapters.inbound.http.deps import ContainerDep, UserId
 from app.adapters.inbound.http.schemas import (
+    ApprovalListOut,
+    ApprovalOut,
     BriefingOut,
     ConversationOut,
     ConversationPageOut,
     CreateConversationIn,
+    DecisionIn,
+    DecisionOut,
     ErrorOut,
     MessageListOut,
     MessageOut,
@@ -23,6 +27,7 @@ from app.adapters.inbound.http.schemas import (
     UpdateTodoIn,
 )
 from app.application.todo_service import UNSET, parse_status
+from app.domain.errors import InvalidRequestError
 
 health_router = APIRouter()
 v1 = APIRouter(prefix="/v1", responses={401: {"model": ErrorOut}, 400: {"model": ErrorOut}})
@@ -143,3 +148,30 @@ def delete_todo(user_id: UserId, c: ContainerDep, todo_id: str) -> Response:
         c.todo_service.delete(uow, user_id, todo_id)
         uow.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@v1.get("/approvals", response_model=ApprovalListOut)
+def list_approvals(
+    user_id: UserId,
+    c: ContainerDep,
+    status_filter: Annotated[str, Query(alias="status")] = "PENDING",
+) -> ApprovalListOut:
+    """결정 전 승인 요청 (KAN-36 spec 5.1, POL-43). 하루 메시지 한도와 무관.
+
+    시간이 지난 요청을 먼저 EXPIRED로 바꾼다(W-3). 최대 20개라 페이지가 없다.
+    """
+    if status_filter != "PENDING":
+        raise InvalidRequestError("status는 PENDING만 쓸 수 있어요.")
+    return ApprovalListOut(items=[ApprovalOut.of(a) for a in c.approvals.list_pending(user_id)])
+
+
+@v1.post(
+    "/approvals/{approval_id}/decision",
+    response_model=DecisionOut,
+    responses={404: {"model": ErrorOut}, 409: {"model": ErrorOut}, 503: {"model": ErrorOut}},
+)
+def decide_approval(
+    user_id: UserId, c: ContainerDep, approval_id: str, body: DecisionIn
+) -> DecisionOut:
+    """승인 결정 (KAN-36 spec 5.2, POL-43·44). LLM을 부르지 않고 하루 메시지 한도와 무관."""
+    return DecisionOut.of(c.approvals.decide(user_id, approval_id, body.choice))
