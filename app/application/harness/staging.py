@@ -13,10 +13,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.application.ports import TodoRepository, UnitOfWorkFactory
-from app.domain.models import Todo, TodoStatus
+from app.domain.models import REMINDER_FIELDS, ReminderState, Todo, TodoStatus
 
 # 적용할 때 쓰는 필드. 바뀐 것만 UpdateOp.fields에 담는다 (필드 단위 변경).
-UPDATABLE_FIELDS = ("title", "due_date", "status", "completed_at", "repeat")
+# 알림 칸 4개는 한 덩어리: 하나라도 바뀌면 넷 모두 담는다 (KAN-47 spec 4.5 규칙 1).
+UPDATABLE_FIELDS = ("title", "due_date", "status", "completed_at", "repeat", *REMINDER_FIELDS)
 
 
 @dataclass
@@ -155,6 +156,8 @@ class StagedTodos:
             for name in UPDATABLE_FIELDS
             if getattr(todo, name) != getattr(previous, name)
         }
+        if any(name in changed for name in REMINDER_FIELDS):
+            changed.update({name: getattr(todo, name) for name in REMINDER_FIELDS})
         self._current[todo.id] = _copy(todo)
         if self._group is not None and (todo.id, todo.user_id) not in self._group.touched:
             self._group.touched.append((todo.id, todo.user_id))
@@ -225,6 +228,10 @@ class StagedUnitOfWork:
     def activity_reads(self) -> Any:
         raise RuntimeError("tools must not use activity_reads")
 
+    @property
+    def reminders(self) -> Any:
+        raise RuntimeError("tools must not use reminders")
+
     def __enter__(self) -> StagedUnitOfWork:
         return self
 
@@ -247,6 +254,21 @@ def _target_exists(todos: TodoRepository, op: Op) -> bool:
     return todos.get(op.todo_id, op.user_id) is not None
 
 
+def _fields_to_write(current: Todo, fields: dict[str, Any]) -> dict[str, Any]:
+    """취소는 아직 예정일 때만 쓴다 (KAN-47 spec 4.5 규칙 2).
+
+    루프 중 확인 작업이 이미 보냈거나(SENT·MISSED) API로 다른 시각을 정했으면 알림 칸 4개만
+    빼고 나머지(완료 상태, 완료 시각)는 쓴다.
+    """
+    if fields.get("reminder_state") is not ReminderState.CANCELLED:
+        return fields
+    if current.reminder_state is ReminderState.SCHEDULED and current.remind_at == fields.get(
+        "remind_at"
+    ):
+        return fields
+    return {name: value for name, value in fields.items() if name not in REMINDER_FIELDS}
+
+
 def apply_groups(todos: TodoRepository, groups: Sequence[OpGroup]) -> list[OpGroup]:
     """적용 트랜잭션의 저장소에 묶음을 쌓인 순서대로 반영하고, 건너뛴 묶음을 돌려준다.
 
@@ -264,7 +286,7 @@ def apply_groups(todos: TodoRepository, groups: Sequence[OpGroup]) -> list[OpGro
             elif isinstance(op, UpdateOp):
                 current = todos.get(op.todo_id, op.user_id)
                 assert current is not None
-                for name, value in op.fields.items():
+                for name, value in _fields_to_write(current, op.fields).items():
                     setattr(current, name, value)  # 바뀐 필드만 쓴다
                 todos.save(current)
             else:

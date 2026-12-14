@@ -361,3 +361,152 @@ def test_next_of_next_is_skipped_when_first_next_was_skipped(env):
         uow.commit()
     assert skipped == [c1, c2]
     assert _db_titles(uow_factory) == []
+
+
+# ---- 알림 칸 (KAN-47 spec 4.5) ----
+
+AT = datetime(2026, 12, 13, 0, 0, tzinfo=UTC)
+LATER = datetime(2026, 12, 14, 0, 0, tzinfo=UTC)
+
+
+def _seed_reminder(uow_factory, todo_id="r", at=AT):
+    from app.domain.models import ReminderState
+
+    with uow_factory() as uow:
+        uow.todos.add(
+            Todo(
+                todo_id,
+                "alice",
+                "보고서",
+                TodoStatus.OPEN,
+                None,
+                NOW,
+                remind_at=at,
+                reminder_state=ReminderState.SCHEDULED,
+                reminder_conversation_id="c1",
+            )
+        )
+        uow.commit()
+
+
+def _db_set(uow_factory, todo_id="r", **values):
+    """루프 중 다른 쓰기(확인 작업, API)가 DB를 바꾼 것처럼 한다."""
+    with uow_factory(write=True) as uow:
+        todo = uow.todos.get(todo_id, "alice")
+        for name, value in values.items():
+            setattr(todo, name, value)
+        uow.todos.save(todo)
+        uow.commit()
+
+
+def _apply(uow_factory, staged):
+    from app.application.harness.staging import apply_groups
+
+    with uow_factory(write=True) as uow:
+        skipped = apply_groups(uow.todos, staged.groups)
+        uow.commit()
+    with uow_factory() as uow:
+        return skipped, uow.todos.get("r", "alice")
+
+
+def test_reminder_fields_are_staged_as_one_block(env):
+    from app.domain.models import REMINDER_FIELDS, ReminderState
+
+    uow_factory, svc, _ = env
+    _seed_reminder(uow_factory)
+    staged = StagedUnitOfWork(uow_factory)
+    staged.begin_group("c1")
+    svc.update(
+        staged, "alice", "r", remind_at="2026-12-14T09:00:00+09:00", reminder_conversation_id="c1"
+    )
+    staged.end_group()
+    ((op,),) = [g.ops for g in staged.groups]
+    assert set(op.fields) == set(REMINDER_FIELDS)
+    assert op.fields["reminder_state"] is ReminderState.SCHEDULED
+    assert op.fields["reminder_fired_at"] is None
+
+
+def test_new_time_over_sent_row_becomes_scheduled(env):
+    """규칙 1: 루프 중 확인 작업이 SENT로 바꿔도 적용 뒤 'SENT + 새 시각'이 남지 않는다."""
+    from app.domain.models import ReminderState
+
+    uow_factory, svc, _ = env
+    _seed_reminder(uow_factory)
+    staged = StagedUnitOfWork(uow_factory)
+    staged.begin_group("c1")
+    svc.update(
+        staged, "alice", "r", remind_at="2026-12-14T09:00:00+09:00", reminder_conversation_id="c1"
+    )
+    staged.end_group()
+    _db_set(uow_factory, reminder_state=ReminderState.SENT, reminder_fired_at=AT)
+    skipped, todo = _apply(uow_factory, staged)
+    assert skipped == []
+    assert (todo.remind_at, todo.reminder_state) == (LATER, ReminderState.SCHEDULED)
+    assert todo.reminder_fired_at is None
+
+
+def test_cancel_is_written_while_still_scheduled(env):
+    from app.domain.models import ReminderState
+
+    uow_factory, svc, _ = env
+    _seed_reminder(uow_factory)
+    staged = StagedUnitOfWork(uow_factory)
+    staged.begin_group("c1")
+    svc.complete(staged, "alice", "r")
+    staged.end_group()
+    _, todo = _apply(uow_factory, staged)
+    assert todo.status is TodoStatus.DONE
+    assert (todo.reminder_state, todo.remind_at) == (ReminderState.CANCELLED, AT)
+
+
+def test_cancel_is_dropped_when_already_sent(env):
+    """규칙 2: 확인 작업이 먼저 보냈으면 SENT가 남고 할 일은 DONE (spec 6.6)."""
+    from app.domain.models import ReminderState
+
+    uow_factory, svc, _ = env
+    _seed_reminder(uow_factory)
+    staged = StagedUnitOfWork(uow_factory)
+    staged.begin_group("c1")
+    svc.complete(staged, "alice", "r")
+    staged.end_group()
+    _db_set(uow_factory, reminder_state=ReminderState.SENT, reminder_fired_at=AT)
+    skipped, todo = _apply(uow_factory, staged)
+    assert skipped == []  # 묶음은 건너뛰지 않는다
+    assert (todo.status, todo.completed_at) == (TodoStatus.DONE, NOW)
+    assert (todo.reminder_state, todo.reminder_fired_at) == (ReminderState.SENT, AT)
+
+
+def test_cancel_is_dropped_when_time_changed_by_api(env):
+    from app.domain.models import ReminderState
+
+    uow_factory, svc, _ = env
+    _seed_reminder(uow_factory)
+    staged = StagedUnitOfWork(uow_factory)
+    staged.begin_group("c1")
+    svc.complete(staged, "alice", "r")
+    staged.end_group()
+    _db_set(uow_factory, remind_at=LATER, reminder_conversation_id=None)
+    _, todo = _apply(uow_factory, staged)
+    assert todo.status is TodoStatus.DONE
+    assert (todo.remind_at, todo.reminder_state) == (LATER, ReminderState.SCHEDULED)
+    assert todo.reminder_conversation_id is None
+
+
+def test_limit_counts_staged_reminders(env):
+    uow_factory, _, clock = env
+    svc = TodoService(clock, reminder_pending_max=1)
+    staged = StagedUnitOfWork(uow_factory)
+    staged.begin_group("c1")
+    svc.add(staged, "alice", "하나", None, remind_in_minutes=10)
+    staged.end_group()
+    from app.application.todo_service import TodoValidationError
+
+    with pytest.raises(TodoValidationError) as info:
+        svc.add(staged, "alice", "둘", None, remind_in_minutes=20)
+    assert info.value.tool_code == "REMINDER_LIMIT"
+
+
+def test_staged_uow_blocks_reminders(env):
+    uow_factory, _, _ = env
+    with pytest.raises(RuntimeError):
+        _ = StagedUnitOfWork(uow_factory).reminders
