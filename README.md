@@ -107,7 +107,7 @@ uv run pytest -m ui                      # 화면 테스트
 - **활동 기록**: 상단 바 "활동 기록". 비서가 쓴 도구를 최근 것부터 20개씩("기록 더 보기") "할 일 지우기 · 승인 대기"처럼 보입니다. 열 때마다 처음부터 다시 읽습니다.
 - **승인 영역**: 결정 전 승인 요청이 있으면 상단 바 아래에 보입니다. 줄마다 "한 번 허용", "이 대화 동안 허용", "거부". 결정하면 열린 대화가 그 대화일 때 알림이 메시지 끝에 붙고 할 일 영역을 다시 읽습니다.
 
-화면 코드(스프린트 5, KAN-48 5a): 빌드 없이 `app/adapters/inbound/web/static/` 바로 아래 ES 모듈로 나뉘어 있습니다. `app.js`가 시작점(사용자 ID, 시작 순서, 이벤트 연결)이고, `dom.js`(화면 요소), `state.js`(상태·API·오류 처리·보기 사이 연결 `hooks`), `format.js`(시각·글자 형식), 보기별 `view-chat.js`·`view-todos.js`·`view-approvals.js`·`view-activity.js`·`view-guide.js`가 있습니다. 하위 폴더는 만들지 않습니다(`tests/api/test_web_static.py`가 바로 아래 파일만 검사).
+화면 코드(스프린트 5, KAN-48 5a): 빌드 없이 `app/adapters/inbound/web/static/` 바로 아래 ES 모듈로 나뉘어 있습니다. `app.js`가 시작점(사용자 ID, 시작 순서, 이벤트 연결)이고, `dom.js`(화면 요소), `state.js`(상태·API·오류 처리·보기 사이 연결 `hooks`), `format.js`(시각·글자 형식), 보기별 `view-chat.js`·`view-todos.js`·`view-approvals.js`·`view-activity.js`·`view-guide.js`가 있습니다. 하위 폴더는 만들지 않습니다(`tests/api/test_web_static.py`가 바로 아래 파일만 검사). 모양(KAN-48 5b)은 `tokens.css`의 디자인 토큰(색, 모서리, 간격, 글자)을 `styles.css`가 `var(--…)`로만 씁니다. 대비 계산은 `uv run pytest tests/unit/test_design_tokens.py`.
 
 ### 화면 테스트에서 오류 재현
 
