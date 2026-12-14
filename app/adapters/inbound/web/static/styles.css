@@ -32,7 +32,38 @@ button.primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
   border-bottom: 1px solid #d0d7de;
 }
 .topbar h1 { font-size: 1.2rem; margin: 0; }
-.user { display: flex; align-items: center; gap: 8px; }
+.user { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* AI 사용 고지 (KAN-42 spec 5.1, POL-40). 닫기·숨기기 없음. */
+.ai-notice {
+  font-size: 0.8rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fff8c5;
+  border: 1px solid #d4a72c;
+  color: #4d2d00;
+}
+.ai-notice-intro { padding: 8px 12px; border-radius: 6px; background: #fff8c5; color: #4d2d00; margin: 0; }
+#open-guide-from-intro { align-self: flex-start; }
+
+/* 승인 영역 (KAN-36 AC16-10). 대화 밖, 상단 바 아래. */
+.approvals {
+  margin: 12px 12px 0;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #d4a72c;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.approvals[hidden] { display: none; }
+.approvals h2 { font-size: 1rem; margin: 0; }
+.approval-help { margin: 0; font-size: 0.8rem; color: #59636e; }
+.approval-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; border: 1px solid #eaeef2; }
+.approval-what { font-weight: 600; overflow-wrap: anywhere; }
+.approval-time { font-size: 0.8rem; color: #59636e; }
+.approval-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.approval-actions button { font-size: 0.85rem; padding: 2px 10px; }
 
 .layout {
   flex: 1;
@@ -83,6 +114,28 @@ button.primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
 }
 .message.user { align-self: flex-end; background: #1f6feb; color: #fff; }
 .message.assistant { align-self: flex-start; background: #f3f4f6; }
+/* AI 답변 표시와 서비스 알림 (KAN-42 spec 5.3, AC14-3) */
+.message .ai-badge {
+  display: block;
+  width: fit-content;
+  margin-bottom: 4px;
+  font-size: 0.7rem;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #ddf4ff;
+  color: #0550ae;
+  white-space: nowrap;
+}
+.message.notice {
+  align-self: center;
+  max-width: 90%;
+  background: #eaeef2;
+  color: #424a53;
+  font-size: 0.85rem;
+  border-radius: 6px;
+  text-align: center;
+}
+.message.notice .notice-label { font-weight: 600; margin-right: 6px; }
 
 .notice {
   margin: 0;
@@ -138,6 +191,29 @@ dialog::backdrop { background: rgb(0 0 0 / 40%); }
 dialog form { display: flex; flex-direction: column; gap: 8px; }
 dialog input { font: inherit; padding: 6px 8px; border: 1px solid #d0d7de; border-radius: 6px; }
 .error { color: #cf222e; margin: 0; }
+
+/* 이용 안내·활동 기록 (KAN-42 spec 5.2, 5.4). show()로 열어 상단 바를 가리지 않는다 (W-4). */
+.side-dialog {
+  position: fixed;
+  top: 64px;
+  margin: 0 auto;
+  inset-inline: 0;
+  width: min(520px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100vh - 88px);
+  overflow-y: auto;
+  z-index: 10;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 15%);
+}
+.dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.dialog-head h2 { font-size: 1.1rem; margin: 0; }
+#guide-content section { margin-bottom: 10px; }
+#guide-content h3 { font-size: 0.95rem; margin: 0 0 4px; }
+#guide-content ul { margin: 0; padding-left: 20px; }
+.activity-row { display: flex; flex-direction: column; gap: 2px; border-bottom: 1px solid #eaeef2; }
+.activity-what { font-weight: 600; overflow-wrap: anywhere; }
+.activity-detail { font-size: 0.8rem; color: #59636e; overflow-wrap: anywhere; }
+#activity-more { align-self: flex-start; margin-top: 8px; }
 
 .sr-only {
   position: absolute;

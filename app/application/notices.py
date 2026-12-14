@@ -1,8 +1,8 @@
 """승인 결정 알림 문구 (KAN-36 spec 4.7, POL-44).
 
 알림 메시지(`role = notice`)는 서비스가 만든다. LLM 맥락에는 넣지 않는다(SQ-1).
-도구의 사람용 이름 표는 마지막 화면 PR에서 화면(`messages.js`)에도 같은 표를 두고 테스트로
-대조한다(SQ-3). 지금은 등록된 도구를 모두 덮는지만 본다.
+도구의 사람용 이름 표는 화면(`static/messages.js`의 `TOOL_LABELS`)에도 같은 표가 있다(SQ-3).
+`tests/unit/test_tool_labels.py`가 두 표를 대조하니 한쪽을 고치면 다른 쪽도 고친다.
 """
 
 from __future__ import annotations

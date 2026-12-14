@@ -11,10 +11,20 @@
   <header class="topbar">
     <h1>AI 비서</h1>
     <div class="user">
+      <span id="ai-notice" class="ai-notice" data-testid="ai-notice">답변은 AI가 만들어요</span>
       <span>사용자 ID: <strong id="user-id-label"></strong></span>
       <button type="button" id="change-user">ID 바꾸기</button>
+      <button type="button" id="open-activity">활동 기록</button>
+      <button type="button" id="open-guide">이용 안내</button>
     </div>
   </header>
+
+  <section id="approval-area" class="approvals" aria-labelledby="approval-title" hidden>
+    <h2 id="approval-title">승인을 기다리는 요청</h2>
+    <p class="approval-help">허용하기 전에는 실행되지 않아요.</p>
+    <p id="approval-notice" class="notice" role="alert" hidden></p>
+    <ul id="approval-list" class="list"></ul>
+  </section>
 
   <main class="layout">
     <aside class="panel conversations" aria-label="대화 목록">
@@ -62,12 +72,33 @@
   <dialog id="user-dialog" aria-labelledby="user-dialog-title">
     <form id="user-form" method="dialog">
       <h2 id="user-dialog-title">사용자 ID 입력</h2>
+      <p id="ai-notice-intro" class="ai-notice-intro" data-testid="ai-notice-intro">답변은 AI가 만들어요. 틀릴 수 있으니 중요한 일은 확인해 주세요.</p>
+      <button type="button" id="open-guide-from-intro">이용 안내</button>
       <p>이 브라우저에만 저장돼요. 영문, 숫자, -, _ 로 64자까지 쓸 수 있어요.</p>
       <label for="user-id-input">사용자 ID</label>
       <input id="user-id-input" name="user-id" autocomplete="off" maxlength="64" required>
       <p id="user-id-error" class="error" role="alert" hidden></p>
       <button type="submit" class="primary">시작하기</button>
     </form>
+  </dialog>
+
+  <dialog id="guide-dialog" class="side-dialog" aria-labelledby="guide-dialog-title">
+    <div class="dialog-head">
+      <h2 id="guide-dialog-title">이용 안내</h2>
+      <button type="button" id="close-guide" aria-label="이용 안내 닫기">닫기</button>
+    </div>
+    <div id="guide-content"></div>
+  </dialog>
+
+  <dialog id="activity-dialog" class="side-dialog" aria-labelledby="activity-dialog-title">
+    <div class="dialog-head">
+      <h2 id="activity-dialog-title">활동 기록</h2>
+      <button type="button" id="close-activity" aria-label="활동 기록 닫기">닫기</button>
+    </div>
+    <p id="activity-notice" class="notice" role="alert" hidden></p>
+    <ul id="activity-list" class="list"></ul>
+    <p id="activity-empty" class="empty" data-testid="activity-empty" hidden>아직 비서가 도구를 쓴 기록이 없어요.</p>
+    <button type="button" id="activity-more" hidden>기록 더 보기</button>
   </dialog>
 </body>
 </html>
