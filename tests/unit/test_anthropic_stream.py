@@ -1,6 +1,4 @@
-"""AnthropicLlm 스트림 해석, 거절, 다시 시도, 사용량 (KAN-46 spec 4.3·4.6·4.7).
-
-서버 쪽 대체(spec 4.5)는 PR 1b에서 더한다(spec 13장 분할).
+"""AnthropicLlm 스트림 해석, 거절, 대체, 다시 시도, 사용량 (KAN-46 spec 4.3·4.5·4.6·4.7).
 
 SDK 요청은 `tests/llm_wire.py`의 MockTransport로 가로챈다. 기다림과 시계는 주입해 쉬지 않는다.
 """
@@ -15,6 +13,7 @@ import pytest
 
 from app.adapters.outbound.clock import VirtualMonotonic
 from app.adapters.outbound.llm.anthropic_llm import (
+    FALLBACK_BETA,
     UnusableResponseError,
     from_anthropic_message,
     usage_of,
@@ -138,6 +137,103 @@ def test_thinking_block_goes_back_unchanged_and_is_never_logged(caplog):
         {"type": "tool_use", "id": "tu1", "name": "add_todo", "input": {"title": "a"}},
     ]
     assert "생각-표시" not in caplog.text
+
+
+# ---- 서버 쪽 대체 (spec 4.5, AC18-5 대체 켬) ----
+
+
+def test_fallback_switch_changes_only_path_header_and_body():
+    # 켬: beta 메서드, anthropic-beta 헤더, 본문 fallbacks. 나머지 칸은 꺼짐과 같다.
+    # SDK 2.20.0의 beta 메서드는 같은 /v1/messages로 보내고 쿼리를 붙이지 않는다(실측)
+    off, on = w.Wire([w.stream(w.text("a"))]), w.Wire([w.stream(w.text("a"))])
+    run(off, effort="low")
+    run(on, effort="low", refusal_fallback="default")
+    assert "anthropic-beta" not in off.requests[0].headers
+    assert "fallbacks" not in off.bodies[0]
+    assert on.requests[0].headers["anthropic-beta"] == FALLBACK_BETA
+    assert FALLBACK_BETA == "server-side-fallback-2026-07-01"
+    assert on.requests[0].url.path == off.requests[0].url.path == "/v1/messages"
+    assert on.requests[0].url.params == off.requests[0].url.params
+    body = dict(on.bodies[0])
+    assert body.pop("fallbacks") == "default"
+    assert body == off.bodies[0]
+
+
+def test_fallback_answer_without_boundary_is_plain_answer():
+    # 서버가 대체 모델로 다시 돌린 응답: stop_reason이 refusal이 아니면 보통 답
+    out, _ = run(
+        w.Wire([w.stream(w.text("대체 답"), w.tool("tu1", "add_todo", {"title": "a"}))]),
+        refusal_fallback="default",
+    )
+    assert out.refused is False
+    assert out.text == "대체 답"
+    assert out.tool_calls == [ToolCall("tu1", "add_todo", {"title": "a"})]
+
+
+def test_mid_answer_fallback_keeps_blocks_after_last_boundary():
+    # W-9: 도구 호출은 경계 뒤 것만, 글자는 앞뒤를 이어 붙인다. 경계 앞 생각·도구 블록은 뺀다
+    wire = w.Wire(
+        [
+            w.stream(
+                w.text("앞 "),
+                w.thinking("앞생각", "sig-a"),
+                w.tool("tu-old", "delete_todo", {"todo_id": "x"}),
+                w.fallback(),
+                w.text("뒤"),
+                w.tool("tu-new", "add_todo", {"title": "b"}),
+            ),
+            w.stream(w.text("끝")),
+        ]
+    )
+    llm = wire.llm(refusal_fallback="default")
+    out = llm.complete(PROMPT, USER, tool_specs(), 60)
+    assert out.text == "앞 뒤"
+    assert out.tool_calls == [ToolCall("tu-new", "add_todo", {"title": "b"})]
+    assert [b.type for b in out.provider_content] == ["text", "fallback", "text", "tool_use"]
+    messages = [
+        *USER,
+        LlmMessage(
+            role="assistant", tool_calls=out.tool_calls, provider_content=out.provider_content
+        ),
+        LlmMessage(role="tool", content="{}", tool_call_id="tu-new"),
+    ]
+    llm.complete(PROMPT, messages, tool_specs(), 60)
+    sent = wire.bodies[1]["messages"][1]["content"]
+    assert [b["type"] for b in sent] == ["text", "fallback", "text", "tool_use"]
+    assert sent[1]["from"] == {"model": w.TEST_MODEL}
+    assert "tu-old" not in str(sent) and "앞생각" not in str(sent) and "sig-a" not in str(sent)
+
+
+def test_only_last_boundary_counts_and_redacted_thinking_is_dropped():
+    # 경계가 둘이면 마지막 경계 앞의 thinking·redacted_thinking·tool_use를 모두 뺀다
+    wire = w.Wire(
+        [
+            w.stream(
+                w.redacted_thinking("숨은-1"),
+                w.text("하나 "),
+                w.fallback(),
+                w.tool("tu-mid", "add_todo", {"title": "m"}),
+                w.text("둘 "),
+                w.fallback(from_model="test-fallback", to_model="test-fallback-2"),
+                w.thinking("뒤생각", "sig-b"),
+                w.text("셋"),
+            )
+        ]
+    )
+    out = wire.llm(refusal_fallback="default").complete(PROMPT, USER, tool_specs(), 60)
+    assert out.text == "하나 둘 셋"
+    assert out.tool_calls == []
+    kinds = [b.type for b in out.provider_content]
+    assert kinds == ["text", "fallback", "text", "fallback", "thinking", "text"]
+
+
+def test_fallback_model_refusal_is_still_refusal():
+    out, _ = run(
+        w.Wire([w.stream(w.fallback(), w.text("일부"), stop_reason="refusal")]),
+        refusal_fallback="default",
+    )
+    assert out.refused is True
+    assert out.text is None and out.tool_calls == []
 
 
 # ---- 다시 시도와 마감 (spec 4.6, AC18-4) ----
@@ -271,6 +367,19 @@ def test_usage_sums_iterations_when_present():
         iterations=[item("message", 100, 3, 30, 40), item("fallback_message", 110, 20, 0, 5)],
     )
     assert usage_of(SimpleNamespace(usage=usage)) == TokenUsage(210, 23, 30, 45)
+
+
+def test_fallback_usage_sums_iterations_on_the_wire_and_logs_fallback(caplog):
+    caplog.set_level(logging.INFO, logger="app.llm")
+    iterations = [
+        {"type": "message", **w.usage(100, 3, 30, 40)},
+        {"type": "fallback_message", "model": "test-fallback", **w.usage(110, 20, 0, 5)},
+    ]
+    use = w.usage(110, 20, 0, 5, iterations=iterations)
+    out, _ = run(w.Wire([w.stream(w.text("대체 답"), use=use)]), refusal_fallback="default")
+    assert out.usage == TokenUsage(210, 23, 30, 45)
+    assert "fallback=true" in caplog.text
+    assert "test-fallback" not in caplog.text
 
 
 def test_usage_missing_cache_fields_count_as_zero():
