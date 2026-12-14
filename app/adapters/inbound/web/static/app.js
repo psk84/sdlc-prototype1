@@ -50,6 +50,7 @@ const state = {
   // 브리핑 응답의 today(YYYY-MM-DD, 한국 날짜). 줄의 기한 지남 판단에 쓴다 (spec 6.4). 못 받았으면 null.
   today: null,
   summarySeq: 0, // 요약 요청 순번. 늦게 온 이전 응답은 버린다.
+  todoSeq: 0, // 목록 요청 순번. 같은 탭이라도 늦게 온 이전 응답은 버린다 (KAN-42 spec 6장, R-14).
   // 고치기·지우기 확인 중인 줄 (KAN-13 spec 6.1). 한 번에 한 줄. { id, mode: "edit" | "confirm" }
   todoEdit: null,
   // 고치기·지우기 요청이 진행 중이면 true. 그동안 할 일 버튼과 탭을 막는다 (KAN-25 R-9).
@@ -323,11 +324,12 @@ async function selectConversation(id) {
 // 목록을 다시 그리면 고치기·확인 중인 줄은 보기로 돌아간다 (KAN-13 spec 6.1, AC9-5).
 // 조회 실패 문구는 #todo-notice에 보인다 (KAN-25 R-7).
 async function loadTodos() {
+  const seq = ++state.todoSeq;
   await guarded(async (current) => {
     const status = state.todoStatus;
     // 다가오는 일은 서버가 정한 순서 그대로 보인다 (spec 6.2, AC13-2).
     const data = status === "UPCOMING" ? await api.listUpcoming() : await api.listTodos(status);
-    if (!current() || state.todoStatus !== status) return;
+    if (!current() || state.todoStatus !== status || seq !== state.todoSeq) return;
     state.todos = data.items;
     state.todoEdit = null;
     renderTodos();
@@ -575,6 +577,7 @@ function clearScreen() {
   state.summary = { overdue: 0, due_today: 0, rest: 0 };
   state.today = null;
   state.summarySeq += 1;
+  state.todoSeq += 1;
   el.messageInput.value = "";
   clearNotice();
   clearTodoNotice();
