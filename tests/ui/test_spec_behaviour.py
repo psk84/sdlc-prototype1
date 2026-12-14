@@ -69,7 +69,8 @@ def test_internal_error_shows_policy_text_and_keeps_input(page: Page, live_serve
     def boom(*args, **kwargs):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(live_server.app.state.container.chat, "send", boom)
+    # KAN-48 6a: 화면은 스트리밍 경로로 보낸다. 작업자가 부르는 run이 실패하면 error INTERNAL_ERROR.
+    monkeypatch.setattr(live_server.app.state.container.chat, "run", boom)
     type_and_send(page, "남겨 둘 문장")
 
     expect(notice(page)).to_have_text(TEXT_INTERNAL_ERROR)
@@ -81,7 +82,7 @@ def test_internal_error_shows_policy_text_and_keeps_input(page: Page, live_serve
 def test_network_error_shows_internal_text_and_keeps_input(page: Page, live_server):
     enter_user_id(page, live_server.url)
     start_new_conversation(page)
-    page.route("**/v1/conversations/*/messages", lambda route: route.abort())
+    page.route("**/v1/conversations/*/messages/stream", lambda route: route.abort())
 
     type_and_send(page, "네트워크 문장")
 
@@ -128,7 +129,7 @@ def test_not_found_when_sending_refreshes_list_clears_selection_and_keeps_input(
 ):
     enter_user_id(page, live_server.url)
     start_new_conversation(page)
-    page.route("**/v1/conversations/*/messages", _error(404, "CONVERSATION_NOT_FOUND"))
+    page.route("**/v1/conversations/*/messages/stream", _error(404, "CONVERSATION_NOT_FOUND"))
 
     with page.expect_request(_is_list_request):
         type_and_send(page, "보낼 문장")

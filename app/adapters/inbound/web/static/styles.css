@@ -150,7 +150,7 @@ button.primary:hover:not(:disabled), button.primary:active:not(:disabled) { back
 .conversation .title { font-weight: var(--weight-bold); overflow-wrap: anywhere; }
 .conversation .time, .todo .due { font-size: var(--text-s); color: var(--color-text-muted); }
 
-.messages {
+.messages, .drafts {
   list-style: none;
   margin: 0;
   padding: var(--space-1);
@@ -161,15 +161,17 @@ button.primary:hover:not(:disabled), button.primary:active:not(:disabled) { back
   flex-direction: column;
   gap: var(--space-3);
 }
-.message {
+/* 스트리밍 초안 (KAN-48 spec 5.2). 메시지 목록 바로 아래, 자기 높이만큼만 */
+.drafts { flex: none; min-height: 0; max-height: 40vh; }
+.message, .draft {
   max-width: 80%;
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-l);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.message.user { align-self: flex-end; background: var(--color-surface-muted); border-bottom-right-radius: var(--space-1); }
-.message.assistant { align-self: flex-start; background: var(--color-surface); border: 1px solid var(--color-border); box-shadow: var(--shadow-1); border-bottom-left-radius: var(--space-1); }
+.message.user, .draft-user { align-self: flex-end; background: var(--color-surface-muted); border-bottom-right-radius: var(--space-1); }
+.message.assistant, .draft-assistant { align-self: flex-start; background: var(--color-surface); border: 1px solid var(--color-border); box-shadow: var(--shadow-1); border-bottom-left-radius: var(--space-1); }
 /* AI 답변 표시와 서비스 알림 (KAN-42 spec 5.3, AC14-3) */
 .message .ai-badge {
   display: block;
@@ -323,6 +325,6 @@ dialog input { font: inherit; padding: var(--space-1) var(--space-2); border: 1p
     max-height: 70vh;
     box-shadow: var(--shadow-2);
   }
-  .message { max-width: 92%; }
+  .message, .draft { max-width: 92%; }
   .side-dialog { max-height: calc(100vh - var(--dialog-top, 0px) - var(--tap-min) - var(--space-5)); }
 }

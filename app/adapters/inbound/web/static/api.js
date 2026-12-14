@@ -14,9 +14,11 @@ export class ApiError extends Error {
 }
 
 export function createApi(getUserId) {
-  async function request(method, path, body) {
+  // stream: 스트리밍 보내기(KAN-48 spec 5.3-1). 200이면 몸통을 읽지 않고 응답을 그대로 돌려주고,
+  // 아니면 다른 요청과 같이 JSON 오류를 ApiError로 던진다. stream.signal로 끊는다(5.3-10).
+  async function request(method, path, body, stream) {
     const headers = { "X-User-Id": getUserId() };
-    const init = { method, headers };
+    const init = { method, headers, signal: stream?.signal };
     if (body !== undefined) {
       headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(body);
@@ -27,6 +29,7 @@ export function createApi(getUserId) {
     } catch {
       throw new ApiError(NETWORK_ERROR, 0);
     }
+    if (stream && response.status === 200) return response;
     let data = null;
     try {
       data = await response.json();
@@ -52,6 +55,10 @@ export function createApi(getUserId) {
     },
     sendMessage(conversationId, content) {
       return request("POST", `v1/conversations/${encodeURIComponent(conversationId)}/messages`, { content });
+    },
+    streamMessage(conversationId, content, signal) {
+      const path = `v1/conversations/${encodeURIComponent(conversationId)}/messages/stream`;
+      return request("POST", path, { content }, { signal });
     },
     listTodos(status) {
       const query = status ? `?status=${encodeURIComponent(status)}` : "";

@@ -16,6 +16,7 @@ import {
   selectConversation,
   sendMessage,
   setRailOpen,
+  stopStream,
 } from "./view-chat.js";
 import { closeGuide, openGuide, renderGuide } from "./view-guide.js";
 import { bindViewNav, renderViewTabs, showView } from "./view-nav.js";
@@ -53,6 +54,7 @@ function openUserDialog(errorText) {
 
 function clearScreen() {
   state.generation += 1;
+  stopStream(); // 읽던 스트림을 끊고 아바타는 idle (KAN-48 spec 5.3-10)
   state.conversations = [];
   state.nextOffset = null;
   state.selectedId = null;

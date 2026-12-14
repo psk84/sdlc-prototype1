@@ -279,3 +279,40 @@ def test_static_assets_are_listed_own_files():
         assert "@font-face" not in text, path.name
         assert "<img" not in text, path.name
         assert re.findall(r"url\((?!#)", text) == [], f"{path.name} uses url() other than url(#...)"
+
+
+def test_index_has_stream_draft_list_below_messages(client):
+    # 6a: 초안 목록은 메시지 목록 바로 아래, 조각마다 읽지 않음 (KAN-48 spec 5.2, 5.4, 12.3)
+    html = client.get("/").text
+    messages = '<ol id="message-list" class="messages" aria-live="polite"></ol>'
+    drafts = '<ol id="stream-list" class="drafts" aria-live="off" hidden></ol>'
+    assert f"{messages}\n      {drafts}" in html
+
+
+def test_avatar_labels_match_spec_table():
+    # KAN-48 spec 3.7, 11장 AVATAR_LABELS (POL-49 다섯 이름 + idle·checking, SQ-8)
+    js = (STATIC_DIR / "messages.js").read_text(encoding="utf-8")
+    labels = {
+        "idle": "준비됐어요",
+        "thinking": "생각하는 중",
+        "reading": "할 일 보는 중",
+        "writing": "할 일 바꾸는 중",
+        "approval": "승인 요청 만드는 중",
+        "answering": "답 쓰는 중",
+        "checking": "답을 확인하는 중",
+    }
+    block = js[js.index("export const AVATAR_LABELS") :]
+    block = block[: block.index("});")]
+    assert re.findall(r"^  (\w+): \"([^\"]+)\",$", block, re.M) == list(labels.items())
+
+
+def test_screen_sends_through_stream_route():
+    # 6a: 보내기는 스트리밍 경로 (KAN-48 spec 1장, 5.1-5). 화면은 동기 전송을 부르지 않는다.
+    api_js = (STATIC_DIR / "api.js").read_text(encoding="utf-8")
+    assert "`v1/conversations/${encodeURIComponent(conversationId)}/messages/stream`" in api_js
+    chat_js = (STATIC_DIR / "view-chat.js").read_text(encoding="utf-8")
+    assert "api.streamMessage(" in chat_js
+    assert "api.sendMessage(" not in chat_js
+    # 비서 초안 글자는 텍스트 노드에 이어 붙인다(5.2). textContent += 는 쓰지 않는다.
+    assert ".appendData(delta)" in chat_js
+    assert "textContent +=" not in chat_js
