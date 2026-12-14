@@ -41,6 +41,9 @@ button.primary:hover:not(:disabled), button.primary:active:not(:disabled) { back
 }
 .topbar h1 { font-size: var(--text-xl); line-height: var(--leading-tight); font-weight: var(--weight-bold); margin: 0; }
 .user { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; }
+.user strong { overflow-wrap: anywhere; }
+/* 상단 바 버튼 테두리는 머리 띠 위 3:1을 넘도록 text-muted (머리 띠 세 색 5.81 이상, 5b Review R-3) */
+.topbar button { border-color: var(--color-text-muted); }
 .avatar-status { font-size: var(--text-s); color: var(--color-text-muted); }
 /* 아바타 빛 구슬 (KAN-48 spec 3.7). 5b는 정지 모양(idle)만. 색은 CSS로 준다. */
 .avatar { width: 48px; height: 48px; flex: none; overflow: visible; }
@@ -64,6 +67,30 @@ button.primary:hover:not(:disabled), button.primary:active:not(:disabled) { back
   color: var(--color-warning-text);
   font-weight: var(--weight-bold);
 }
+.topbar-notices { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* 연습 모드 (KAN-48 spec 8장). /health가 practice일 때만 보인다. */
+.practice-badge {
+  font-size: var(--text-xs);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+  font-weight: var(--weight-bold);
+}
+/* 입력창으로 건너뛰기 (KAN-48 spec 3.8, W-20). 화면 밖에 두고 초점을 받을 때만 보인다. */
+.skip-link {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 20;
+  transform: translateY(-300%);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  color: var(--color-accent);
+  box-shadow: var(--shadow-2);
+}
+.skip-link:focus { transform: none; }
 .ai-notice-intro { padding: var(--space-2) var(--space-3); border-radius: var(--radius-s); background: var(--color-warning-bg); color: var(--color-warning-text); margin: 0; }
 #open-guide-from-intro { align-self: flex-start; }
 
@@ -88,13 +115,16 @@ button.primary:hover:not(:disabled), button.primary:active:not(:disabled) { back
 .approval-actions button { font-size: var(--text-s); padding: 2px var(--space-3); }
 .approval-actions [data-choice="DENY"] { color: var(--color-danger); }
 
-.layout {
-  flex: 1;
-  display: grid;
-  grid-template-columns: 240px minmax(0, 1fr) 260px;
-  gap: var(--space-3);
-  padding: var(--space-3);
-}
+/* 보기 탭 (KAN-48 spec 3.6). 넓은 화면은 상단 바 아래 알약 묶음. */
+.view-nav { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3) var(--space-3) 0; }
+.view-nav [role="tab"] { border-radius: var(--radius-pill); padding: var(--space-1) var(--space-4); }
+.view-nav [role="tab"][aria-selected="true"] { background: var(--color-accent-soft); border-color: var(--color-accent); color: var(--color-accent-strong); font-weight: var(--weight-bold); }
+.records-badge { margin-left: var(--space-1); padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--color-accent-strong); color: var(--color-surface); font-size: var(--text-xs); }
+
+/* 보기 (KAN-48 spec 3.4). 대화 보기는 대화 목록 | 대화, 할 일·알림과 기록은 가운데 한 칸. */
+.layout { flex: 1; padding: var(--space-3); }
+.view-chat { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--space-3); }
+.view-single { max-width: 760px; margin: 0 auto; }
 
 .panel {
   background: var(--color-surface);
@@ -108,6 +138,8 @@ button.primary:hover:not(:disabled), button.primary:active:not(:disabled) { back
   min-height: 0;
 }
 .panel h2 { font-size: var(--text-l); line-height: var(--leading-tight); margin: 0; }
+.chat-head { display: flex; align-items: center; gap: var(--space-2); }
+.rail-toggle { display: none; }
 
 .list { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
 .list li { padding: var(--space-2); border-radius: var(--radius-s); }
@@ -215,23 +247,23 @@ button.primary:hover:not(:disabled), button.primary:active:not(:disabled) { back
   text-align: center;
 }
 
-dialog { border: 1px solid var(--color-border); border-radius: var(--radius-m); padding: var(--space-5); max-width: 420px; background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-2); }
+dialog { border: 1px solid var(--color-border); border-radius: var(--radius-m); padding: var(--space-5); max-width: min(420px, calc(100vw - var(--space-5))); background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-2); }
 dialog::backdrop { background: color-mix(in srgb, var(--color-text) 40%, transparent); }
 dialog form { display: flex; flex-direction: column; gap: var(--space-2); }
 dialog h2 { font-size: var(--text-l); line-height: var(--leading-tight); margin: 0; }
 dialog input { font: inherit; padding: var(--space-1) var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--radius-s); color: var(--color-text); background: var(--color-surface); }
 .error { color: var(--color-danger); margin: 0; }
 
-/* 이용 안내·활동 기록 (KAN-42 spec 5.2, 5.4). show()로 열어 상단 바를 가리지 않는다 (W-4).
-   top은 아바타가 든 상단 바(48px + 위아래 여백) 아래. 계산해 넣는 것은 5c (KAN-48 spec 3.5). */
+/* 이용 안내 (KAN-42 spec 5.2). show()로 열어 상단 바를 가리지 않는다 (W-4).
+   top은 열 때 view-guide.js가 상단 바 아래 끝 + 8px로 넣는다 (KAN-48 spec 3.5, W-24). */
 .side-dialog {
   position: fixed;
-  top: 76px;
+  top: var(--dialog-top, 0px);
   margin: 0 auto;
   inset-inline: 0;
   width: min(520px, calc(100vw - 24px));
   max-width: none;
-  max-height: calc(100vh - 100px);
+  max-height: calc(100vh - var(--dialog-top, 0px) - var(--space-5));
   overflow-y: auto;
   z-index: 10;
 }
@@ -258,7 +290,39 @@ dialog input { font: inherit; padding: var(--space-1) var(--space-2); border: 1p
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-@media (max-width: 899px) {
-  .layout { grid-template-columns: 1fr; }
+/* 좁은 화면 (KAN-48 spec 3.4, SQ-5 720px). 상단 바 세 줄, 보기 탭은 아래 고정, 대화 목록은 서랍. */
+@media (max-width: 720px) {
+  body { padding-bottom: calc(var(--tap-min) + var(--space-4)); }
+  button { min-height: var(--tap-min); }
+  .topbar { flex-wrap: wrap; row-gap: var(--space-2); }
+  .topbar-notices, .user { flex-basis: 100%; }
+  .user { margin-left: 0; }
+  .view-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 8;
+    flex-wrap: nowrap;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-2);
+  }
+  .view-nav [role="tab"] { flex: 1; padding: var(--space-1); }
+  .view-chat { grid-template-columns: minmax(0, 1fr); position: relative; }
+  .rail-toggle { display: inline-block; flex: none; }
+  .chat-head h2 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .conversations:not(.open) { display: none; }
+  .conversations.open {
+    position: absolute;
+    top: calc(var(--tap-min) + var(--space-5));
+    left: 0;
+    right: 0;
+    z-index: 6;
+    max-height: 70vh;
+    box-shadow: var(--shadow-2);
+  }
   .message { max-width: 92%; }
+  .side-dialog { max-height: calc(100vh - var(--dialog-top, 0px) - var(--tap-min) - var(--space-5)); }
 }

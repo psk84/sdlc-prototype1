@@ -41,11 +41,12 @@ def guide_dialog(page: Page) -> Locator:
 
 
 def activity_dialog(page: Page) -> Locator:
-    return page.locator("#activity-dialog")
+    # KAN-48 5c: 활동 기록은 대화 상자가 아니라 "알림과 기록" 보기 안 칸이다 (spec 3.10, 14.1).
+    return page.locator("#activity-section")
 
 
 def activity_rows(page: Page) -> Locator:
-    return page.locator("#activity-dialog li.activity-row")
+    return page.locator("#activity-section li.activity-row")
 
 
 def approval_area(page: Page) -> Locator:

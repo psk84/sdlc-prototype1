@@ -140,3 +140,88 @@
 | CI (Dev head `0471d89`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49335440608 (`test`, `ui`, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49335440446 |
 | CI (QA 커밋) | 아래 커밋 push 뒤 실행. 결과는 Jira 코멘트와 G4 보고에 적음 |
 | 테스트 리포트 | CI `allure-report` 작업 산출물 |
+
+## PR 5c 배치와 보기 (PR #41)
+
+### 1. 결론
+
+**5c 몫 AC 모두 통과(CI `ui`), 코드 결함 0, spec 질문 2(문서 쪽, 화면 동작 영향 없음), 하네스 요청 0.** 5c는 spec 18.1 순서 3(3.4부터 3.6까지, 3.8, 3.10, 4장, 8장 연습 모드)이다. QA는 5c 몫 `AC20-1`, `AC20-4`(스트리밍 경로 빼고), `AC20-5`(5c 몫: 390px 모든 기능, 키보드만 보내기·보기 탭·승인), `AC20-6`, `AC18-3` 화면 몫을 Dev 테스트와 따로 썼고(Dev의 새 화면 테스트 `test_ac20_design.py`·`test_ac18_practice_badge.py`는 읽지 않음), 바뀐 기존 화면 테스트 16개 파일(도우미 3개 포함)을 spec 14.1과 줄 단위로 대조했다. 5b에서 넘어온 두 항목(이용 안내 위치, 상단 바 버튼 테두리 대비)도 화면 계산값으로 확인했다. 열린 spec 질문이 있어 G4는 자동 통과가 아니다(6장).
+
+### 2. AC 표
+
+| AC | 5c 몫 | 테스트 (`tests/ui/`, CI `ui`) | 결과 | 비고 |
+| --- | --- | --- | --- | --- |
+| `AC20-1` 대화 보기가 첫 화면, 위에 아바타·상태, 옆에 대화 목록(좁으면 접힘), 탭 셋 | 전부 | `test_qa_ac20_5c_layout.py::test_ac20_1_chat_view_first_with_avatar_rail_and_three_tabs`, `::test_ac20_1_narrow_rail_collapsed_tabs_at_bottom_and_closes_on_pick` | 통과 | ID를 넣고 열면 `#tab-chat`만 `aria-selected=true`, `#view-chat`만 보임. `nav#view-nav` `role=tablist` `aria-label=보기`, 탭 순서·이름·`data-view`·`aria-controls`, 보기 `role=tabpanel`(3.6 표). 넓은 화면은 대화 목록이 대화 왼쪽 같은 줄, 서랍 버튼 없음. 390px은 탭이 아래 고정(`position: fixed`, 바닥에 붙음), 대화 목록 접힘, `#toggle-conversations`(`aria-expanded`, `aria-controls`)로 열고 대화를 고르면 닫힘(W-19) |
+| `AC20-4` 외부 글꼴·그림·스크립트 요청 없음 | 화면 요청(스트리밍 경로는 6a) | `::test_ac20_4_no_external_font_image_or_script_requests` | 통과 | ID 입력, 새 대화, 보내기, 보기 셋, 이용 안내, 390px 서랍까지 모든 요청이 같은 출처, `font`·`image` 요청 0(브라우저 favicon만 뺌). 정적 자산 검사는 5b QA 로컬 테스트가 계속 덮음 |
+| `AC20-5` 390px 모든 기능 | 보내기·보기 셋·승인·할 일 고치기(알림 끄기는 6b) | `test_qa_ac20_5c_narrow.py::test_ac20_5_narrow_390_send_views_approval_and_todo_edit_without_side_scroll`, `::test_ac20_5_narrow_buttons_and_tabs_at_least_tap_min` | 통과 | 단계마다 가로 스크롤 없음, 끝까지 내리면 입력창·보내기 버튼이 아래 탭에 가리지 않음(3.4 여백). 대화·서랍·할 일·알림과 기록 상태에서 보이는 버튼과 탭 높이 모두 44px 이상(16장, 3.2 `--tap-min`, 4.4 승인 버튼) |
+| `AC20-5` 키보드만 | 보내기·보기 탭·승인 | `::test_ac20_5_keyboard_only_send_switch_views_and_approve[wide\|narrow-390]` | 통과 | Tab·Shift+Tab·화살표·Home·End·Enter만. 지나간 모든 정지점 `outline-style: solid`. 고른 탭만 `tabindex=0`, 화살표로 옮기면 바로 그 보기(W-21), 초점은 탭에 남음. 탭 다음 정지점이 승인 영역(3.8 순서). 390px은 닫힌 서랍의 대화 목록 줄을 건너뛰고 서랍 버튼 Enter로 연다 |
+| `AC20-5` 대비(5b R-3 이어받음) | 상단 바 버튼 테두리 | `test_qa_ac20_5c_layout.py::test_ac20_5_topbar_button_border_contrast_on_header_at_least_3` | 통과 | 상단 바의 보이는 버튼(`#change-user`, `#open-guide`) 테두리 네 변의 계산된 색을 둘레 배경(가장 가까운 배경을 가진 조상, 여기서는 머리 띠 그라데이션의 정지점 사이 sRGB 표본 101점)과 버튼 바탕에 대해 WCAG 대비로 계산, 모두 3.0 이상 |
+| `AC20-6` 모든 보기에서 고지·AI 표시·연습 모드 | 전부 | `::test_ac20_6_ai_notice_badge_and_practice_mark_in_every_view[wide\|narrow-390]` | 통과 | 연습 모드 서버, 비서 답 하나. 보기 셋과 다시 대화 보기에서 `[data-testid=ai-notice]` "답변은 AI가 만들어요", `[data-testid=practice-badge]` "연습 모드", 대화 보기에서 "AI 답변" 표시 |
+| `AC18-3` 화면 몫 | 전부 | `test_qa_ac18_3_practice_badge.py`: `test_ac18_3_practice_server_shows_badge_in_topbar`, `test_ac18_3_health_once_before_id_without_user_header_and_not_v1`, `test_ac18_3_health_not_reread_on_view_switch_or_user_change`, `test_ac18_3_badge_only_for_200_practice_and_other_features_still_work[7]`, `test_ac18_3_real_adapter_server_hides_badge_and_no_model_name_on_screen` | 통과 | 아래 3장 |
+
+5c 범위 spec 동작(AC 매핑표 밖이지만 5c가 넣은 W 항목)도 같이 확인했다: W-3 보기를 바꿔도 다시 읽지 않고 "알림과 기록"에 들어갈 때만 `GET /v1/activities`(할 일·대화 목록 요청 0), I-30 (가)·(라) 보기를 떠났다 다시 들어간 뒤 늦게 온 첫 활동 기록 응답은 버림(4.3 `activitySeq`), W-4 사용자를 바꾸면 대화 보기, 4.4 승인 영역은 보기 밖이라 세 보기 모두에서 보임, 3.10·12.2 활동 기록은 `#view-records #activity-section`이고 `#open-activity`·`#activity-dialog`·`#close-activity`는 없음, 3.8·W-20 건너뛰기 링크는 `hidden`이 아니고 화면 밖에 있다가 첫 Tab에서 보이고 Enter로 `#message-input`에 초점(넓은·390px), 3.8 Escape로 서랍을 닫으면 초점이 `#toggle-conversations`로. (가)부터 (라)까지 중 (나)·(다)는 5c에 해당 요청이 없다(10.2 표의 해당 행은 6a·6b).
+
+### 3. `AC18-3` 화면 몫과 이어받은 항목
+
+| 항목 | 방법 | 결과 |
+| --- | --- | --- |
+| 연습 모드 서버 | `live_server`(가짜 LLM) | 상단 바 `#practice-badge` 보임, 글자 "연습 모드", `title` "실제 모델이 아닌 정해진 답으로 돌아요"(8장, 11장) |
+| `health` 읽기 | 요청 기록 | ID 대화 상자가 떠 있는 동안 `GET …/health` 한 번, 경로에 `/v1` 없음, `X-User-Id` 없음, ID 전 `/v1` 요청 0(`AC6-1`). ID 뒤에도, 보기 셋을 돌고 사용자를 바꿔도 `health`는 1번(8장 "사용자를 바꿔도 다시 읽지 않는다") |
+| `page.route`로 바꾼 응답 7가지 | PR 본문 방법 | 200 `practice`(대조군)만 보이고, 200 `real`·200 `unknown`·200 `llm_mode` 없음·**500인데 몸통은 `practice`**·200 JSON 아님·네트워크 실패는 숨김(8장 "응답이 200이고"). 일곱 경우 모두 보내기·AI 표시·할 일 보기·알림과 기록 보기가 그대로 동작 |
+| 실제 어댑터 서버 | CLAUDE.md "실제 어댑터를 키 없이": `tests/llm_wire.py` `Wire`로 실제 어댑터(모델 `llm_wire.TEST_MODEL`)를 넣은 uvicorn 서버를 테스트 파일 안 픽스처로 띄움 | `/health`가 `{"status":"ok","llm_mode":"real"}`, 표시 숨김. 화면에서 보내 실제 어댑터 답이 보이고(어댑터 요청 본문의 `model`이 그 값인지 준비 확인), 보기 셋과 이용 안내를 열 때마다 `page.content()`에 모델 값 없음, `/health` 응답에도 없음. 모델 값은 상수에서 읽고 글자로 적지 않음(14장) |
+| 이용 안내 위치(5b 남은 위험) | 화면 계산값 | 넓은 화면과 390px 모두 대화 상자 `top` = `header.topbar` 아래 끝 + 8(±1.5px), 상단 바 고지와 연습 모드 표시를 가리지 않음(`elementFromPoint`), 390px에서 대화 상자 아래 끝이 아래 탭 위이고 탭 셋을 가리지 않음. 넓게 열고 닫은 뒤 390px로 줄여 다시 열면 새 상단 바 높이로 다시 계산됨(열 때마다, W-24) — `test_spec_3_5_guide_opens_topbar_bottom_plus_8_without_covering_notice[wide\|narrow-390]`, `test_spec_3_5_guide_top_is_recomputed_on_every_open` |
+| 상단 바 버튼 테두리(5b R-3) | 화면 계산값 | 2장 `AC20-5` 대비 행. Dev 단위 테스트(`test_design_tokens.py`, 토큰 값으로 계산)와 따로, 실제 그려진 색으로 확인 |
+
+### 4. 바뀐 기존 화면 테스트 대조 (spec 14.1, I-28)
+
+`git diff origin/main...ccf4a38 -- tests/ui`에서 지운 줄을 모두 보고, 테스트 함수 삭제·이름 바꿈·건너뛰기·xfail이 없음을 확인했다.
+
+| 파일 | 바뀐 것 | 14.1 근거 | 판단 |
+| --- | --- | --- | --- |
+| `ac6_helpers.py` | `show_view(page, name)` 추가(`#view-nav` 안 탭 이름, 고른 뒤 `aria-selected=true` 확인) | "도우미 추가", SQ-9 | 맞음 |
+| `kan42_helpers.py`, `qa_kan42_helpers.py` | `activity_dialog()`·`activity_rows()`를 `#activity-section` 기준으로 | "`#activity-section` 기준" | 맞음 |
+| `test_ac15_activity_view.py`, `test_qa_ac15_activity.py` | 여는 도우미 `#tab-records`, 닫는 도우미 `#tab-chat`, "활동 기록 닫기" 버튼 줄 지움 | "여는 도우미는 `#tab-records`, 닫는 도우미는 `#tab-chat`" | 맞음. 기대(`to_be_visible`·`to_be_hidden`, 행 수, 처음부터 다시 읽음, 늦은 응답)는 그대로 |
+| `test_ac14_ai_notice.py::test_ac14_2_*` | 보기 탭으로 할 일·알림과 기록을 돎(고지 보임 확인 한 줄 더함), "한 번에 하나만" `to_be_hidden` 한 줄 지움 | 준비 바뀜 + "기대 바뀜: 그 줄을 지운다. 이용 안내가 열린 동안 고지가 가려지지 않는 기대는 남는다" | 맞음. 고지가 활동 기록 칸 위에 있다는 위치 비교도 남음 |
+| `test_qa_ac14_notice.py::test_ac14_2_notice_stays_in_every_view` | 보기 셋을 돎, 닫기는 `show_view(page, "대화")` | "모든 보기를 보기 탭 셋으로 돎" | 맞음 |
+| `test_ac6_3_todo_refresh.py`, `test_ac9_todo_edit_delete.py`, `test_ac13_screen.py`, `test_kan25_polish.py`, `test_kan28_screen.py`, `test_kan39_todo_race.py`, `test_todo_edit_delete_behaviour.py` | 할 일을 누르거나 보기 전에 `show_view(page, "할 일")`. `test_ac9`·`test_ac13`의 보내는 테스트 3개는 보내기 전에 `show_view(page, "대화")` | "준비만 바뀜: … 전에 `show_view(page, "할 일")`" | 맞음. 추가한 줄만 있고 기대 줄은 바뀜 0. "대화"로 돌아가는 줄은 같은 준비의 짝(대화 보기에서만 입력창을 누를 수 있음)이라 14.1 범위 안으로 봄 |
+| `test_smoke.py::test_narrow_screen_stacks_panels` | 600px에서 위치 비교를 지우고 "대화 목록" 접힘·`#toggle-conversations`로 열림 확인 | "기대 바뀜: 접혀 있음과 `#toggle-conversations`로 열림을 본다" | 맞음(이름 그대로) |
+| `test_spec_behaviour.py` | 할 일 확인 전에 `show_view(page, "할 일")` 2곳, 기대 바뀜 0 | **14.1 5c 행에 없음**(14.1은 이 파일을 6a 행에만 둠) | 바뀐 내용은 7개 파일 행과 같은 꼴의 준비만이지만 근거 목록에 빠짐 → spec 질문 SQ-5c-1 |
+| `tests/api/test_web_static.py`, `tests/unit/test_design_tokens.py` | Dev 로컬 테스트 추가만(기존 기대 바뀜 없음) | 14장 로컬 행 | QA는 내용을 읽지 않음(qa 1장) |
+
+### 5. Dev 열린 질문 (b) 탭 글자 위치
+
+spec 11장 제목은 "화면 문구 (`messages.js`에 더하는 것)"이고 첫 행이 `VIEW_LABELS` "대화 / 할 일 / 알림과 기록"이다. 같은 표의 마지막 행 "그 밖 화면 글자(HTML에 그대로)"에는 보기, 입력창으로 건너뛰기, 대화 목록(서랍 버튼), 알림, 활동 기록만 있고 탭 이름은 없다. 머리말은 상수 이름만 예시로 두고 문구는 정한 값이라고 한다. 따라서 spec은 탭 글자를 `messages.js`에 두도록 적고 있고, PR 본문이 밝힌 `index.html` 고정 글자는 그와 다르다 → spec 질문 SQ-5c-2. 화면에 보이는 글자는 spec 3.6 표·11장과 같다(`test_ac20_1_*`가 접근성 이름으로 확인). QA는 `messages.js`를 읽지 않았고 위치는 PR 본문의 Dev 설명에 기댄다.
+
+### 6. spec 질문 (G4 차단, 리드 판단 필요)
+
+| ID | 질문 | QA 제안 |
+| --- | --- | --- |
+| SQ-5c-1 | `tests/ui/test_spec_behaviour.py`가 5c에서 준비 단계(`show_view(page, "할 일")` 2곳)를 더했는데 14.1의 5c 행 목록에 없다(Dev 질문 (a)). 기대는 바뀌지 않았다 | 14.1의 "준비만 바뀜" 7개 파일 행에 이 파일을 더한다(Review 정리). 코드·테스트 바뀜 불필요 |
+| SQ-5c-2 | 보기 탭 글자를 spec 11장대로 `messages.js` 상수로 두나, 지금처럼 `index.html` 고정 글자로 두나(Dev 질문 (b)) | 둘 다 화면 동작은 같다. 11장 표에서 `VIEW_LABELS`를 "그 밖 화면 글자(HTML에 그대로)" 행으로 옮기는 spec 정리가 가장 작다. 상수로 옮기기로 하면 Dev가 6a 전에 고친다 |
+
+### 7. 남은 위험
+
+- Dev (f): 사용자를 바꾼 뒤 이전 사용자의 활동 기록 행이 숨은 "알림과 기록" 보기 DOM에 남는다(다음에 들어갈 때 다시 읽음). 보이지는 않지만 다시 들어간 직후 응답이 오기 전 잠깐 보일 수 있는지는 확인하지 않았다(4.3 "첫 응답 전" 상태가 목록을 비우는지 spec이 정하지 않음). Review 판단.
+- `AC20-3`(아바타 상태), `AC20-4` 스트리밍 경로, `AC20-5` 알림 끄기는 6a·6b 몫이라 이 PR에서 보지 않았다.
+- 화면 테스트는 로컬 브라우저가 없어 CI로만 판정했다. QA 첫 push(`6470a68`)에서 `is_uncovered`가 화면 밖 좌표를 받아 실패한 1건은 테스트 결함(문서 끝까지 내리지 않음)이라 QA가 고쳤다(`e65ad82`).
+
+### 8. 실행 명령과 숫자
+
+| 무엇 | 명령 | 결과 |
+| --- | --- | --- |
+| 화면 제외 전체(로컬, QA 커밋 포함) | `uv run pytest -q -m "not ui and not perf"` | 1,053 passed, 2 skipped(QA는 로컬 테스트를 더하지 않음) |
+| QA 화면 테스트 수집 | `uv run pytest -m ui --collect-only tests/ui/test_qa_ac20_5c_layout.py tests/ui/test_qa_ac20_5c_narrow.py tests/ui/test_qa_ac18_3_practice_badge.py` | 32개(17 + 4 + 11) |
+| 화면(CI `ui`) | `uv run pytest -m ui` | Dev head `ccf4a38`: 174 passed. QA 첫 push `6470a68`: 205 passed 1 failed(테스트 결함). QA 테스트 고친 뒤 `e65ad82`: **206 passed**(Dev 174 + QA 32) |
+| 린트 | `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
+
+애플리케이션 코드와 Dev의 새 화면 테스트(`test_ac20_design.py`, `test_ac18_practice_badge.py`)는 읽지 않았다. 바뀐 기존 테스트는 4장 대조를 위해 diff만 읽었다. 새 공통 도우미는 `tests/ui/qa_kan48_helpers.py`(선택자, 가로 스크롤·초점·대비 계산).
+
+### 9. CI 실행·리포트 링크
+
+| 무엇 | 위치 |
+| --- | --- |
+| PR | https://github.com/psk84/sdlc-prototype1/pull/41 |
+| CI (QA 첫 push `6470a68`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49368248099 (`test` success, `ui` 205 passed 1 failed: 테스트 결함), build https://github.com/psk84/sdlc-prototype1/actions/runs/49368247903 |
+| CI (QA 테스트 고친 뒤 `e65ad82`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49369058366 (`test` 1,053 passed 2 skipped, perf 1 passed, `ui` **206 passed**), build https://github.com/psk84/sdlc-prototype1/actions/runs/49369058331 |
+| CI (이 보고서 커밋) | 문서만 바뀜. 결과는 Jira 코멘트와 G4 보고에 적음 |
+| 테스트 리포트 | CI `allure-report` 작업 산출물 |

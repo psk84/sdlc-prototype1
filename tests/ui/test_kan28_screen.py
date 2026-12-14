@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 import pytest
 from playwright.sync_api import Page, Route, expect
 
-from tests.ui.ac6_helpers import USER_ID, enter_user_id, todos
+from tests.ui.ac6_helpers import USER_ID, enter_user_id, show_view, todos
 
 pytestmark = pytest.mark.ui
 
@@ -54,6 +54,7 @@ def test_summary_counts_and_overdue_alert(page: Page, live_server):
     _seed(live_server, "다음 주 일", "2026-12-16")
     _seed(live_server, "기한 없는 일", None)
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     expect(page.locator("#todo-summary")).to_be_visible()
     expect(_count(page, "overdue")).to_have_text("1")
     expect(_count(page, "due_today")).to_have_text("1")
@@ -66,6 +67,7 @@ def test_summary_counts_and_overdue_alert(page: Page, live_server):
 def test_empty_user_has_zero_summary_and_upcoming_empty_text(page: Page, live_server):
     live_server.clock.set(TODAY_NOW)
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     for group in ("overdue", "due_today", "rest"):
         expect(_count(page, group)).to_have_text("0")
     expect(page.locator('#todo-summary [data-group="overdue"]')).not_to_have_class("alert")
@@ -85,6 +87,7 @@ def test_tab_order_and_upcoming_list_in_server_order(page: Page, live_server):
     _seed(live_server, "먼 일", "2026-12-25")
     _seed(live_server, "기한 없는 일", None)
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     names = page.locator(".tabs [role=tab]").all_text_contents()
     assert names == ["OPEN", "다가오는 일", "DONE", "전체"]
     _tab(page, "다가오는 일").click()
@@ -105,6 +108,7 @@ def test_overdue_class_on_open_tab_and_not_on_done(page: Page, live_server):
         container.todo_service.complete(uow, USER_ID, done)
         uow.commit()
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     expect(_row(page, past)).to_have_class("todo overdue")
     _tab(page, "전체").click()
     expect(todos(page)).to_have_count(2)
@@ -118,6 +122,7 @@ def test_repeat_label_and_no_repeat_field_in_edit_form(page: Page, live_server):
     daily = _seed(live_server, "물 마시기", None, {"kind": "DAILY"})
     plain = _seed(live_server, "보통 일", None)
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     expect(_row(page, weekly).locator(".repeat")).to_have_text("반복 · 매주 월·목")
     expect(_row(page, daily).locator(".repeat")).to_have_text("반복 · 매일")
     expect(_row(page, plain).locator(".repeat")).to_have_count(0)
@@ -130,6 +135,7 @@ def test_clearing_due_of_repeat_todo_shows_notice_without_request(page: Page, li
     live_server.clock.set(TODAY_NOW)
     weekly = _seed(live_server, "주간 보고", "2026-12-14", {"kind": "WEEKLY", "weekdays": ["MON"]})
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     patches: list[str] = []
     page.on("request", lambda r: patches.append(r.url) if r.method == "PATCH" else None)
     row = _row(page, weekly)
@@ -146,6 +152,7 @@ def test_summary_refreshes_after_delete_and_edit(page: Page, live_server):
     past = _seed(live_server, "지난 일", "2026-12-10")
     other = _seed(live_server, "다른 일", None)
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     expect(_count(page, "overdue")).to_have_text("1")
     row = _row(page, past)
     row.locator('button[data-action="edit"]').click()
@@ -171,6 +178,7 @@ def test_summary_failure_shows_todo_notice(page: Page, live_server):
         ),
     )
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     expect(page.locator("#todo-notice")).to_have_text(TEXT_INTERNAL_ERROR)
     expect(page.locator("#notice")).to_be_hidden()
 
@@ -182,6 +190,7 @@ def test_late_summary_keeps_edit_input_and_marks_overdue_in_place(page: Page, li
     held: list[Route] = []
     page.route("**/v1/todos/briefing", lambda route: held.append(route))
     enter_user_id(page, live_server.url)
+    show_view(page, "할 일")  # KAN-48 5c: 할 일은 "할 일" 보기에 있다 (spec 14.1)
     row = _row(page, past)
     expect(row).to_be_visible()
     expect(row).not_to_have_class(re.compile(r"\boverdue\b"))  # 브리핑 today를 아직 모른다

@@ -53,6 +53,12 @@ export function renderComposer() {
   el.typing.hidden = !state.sending;
 }
 
+// 좁은 화면 대화 목록 서랍 (KAN-48 spec 4.1, W-19). 넓은 화면에서는 CSS가 목록을 늘 보이고 버튼을 숨긴다.
+export function setRailOpen(open) {
+  el.conversationRail.classList.toggle("open", open);
+  el.toggleConversations.setAttribute("aria-expanded", String(open));
+}
+
 // ---- 대화 ----
 export async function loadConversations({ reset }) {
   await guarded(async (current) => {

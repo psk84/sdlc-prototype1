@@ -40,10 +40,20 @@ def test_page_loads_and_one_message_round_trip_without_errors(page: Page, live_s
 
 
 def test_narrow_screen_stacks_panels(page: Page, live_server):
+    """좁은 화면: 대화 목록은 접혀 있고 `#toggle-conversations`로 연다.
+
+    KAN-48 5c(spec 3.4, 4.1, 14.1 "기대 바뀜"): 600px에서 "대화 목록" 칸이 접혀 있어 예전의
+    위치 비교(`chat.y > conversations.y`)는 할 수 없다. 접혀 있음과 서랍 버튼으로 열림을 본다.
+    """
     page.set_viewport_size({"width": 600, "height": 900})
     page.add_init_script("localStorage.setItem('aibo.userId', 'ui-narrow')")
     page.goto(f"{live_server.url}/")
-    conversations = page.get_by_role("complementary", name="대화 목록").bounding_box()
-    chat = page.get_by_role("region", name="대화").bounding_box()
-    assert conversations and chat
-    assert chat["y"] > conversations["y"]
+    conversations = page.get_by_role("complementary", name="대화 목록")
+    toggle = page.locator("#toggle-conversations")
+    expect(page.get_by_role("region", name="대화")).to_be_visible()
+    expect(toggle).to_be_visible()
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    expect(conversations).to_be_hidden()
+    toggle.click()
+    expect(conversations).to_be_visible()
+    expect(toggle).to_have_attribute("aria-expanded", "true")

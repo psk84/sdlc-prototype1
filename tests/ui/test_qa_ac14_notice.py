@@ -17,6 +17,7 @@ from tests.ui.ac6_helpers import (
     id_dialog,
     messages,
     open_with_stored_id,
+    show_view,
     start_new_conversation,
     type_and_send,
 )
@@ -37,7 +38,6 @@ from tests.ui.qa_kan42_helpers import (
 pytestmark = pytest.mark.ui
 
 GUIDE_CLOSE = "이용 안내 닫기"
-ACTIVITY_CLOSE = "활동 기록 닫기"
 
 
 def _tab(page: Page, name: str):
@@ -100,17 +100,19 @@ def test_ac14_2_notice_stays_in_every_view(page: Page, live_server):
     start_new_conversation(page)
     _expect_notice_shown(page)
 
-    # 할 일 보기: 탭 네 개를 모두 지난다
+    # 할 일 보기: 보기 탭으로 들어가(KAN-48 spec 14.1) 탭 네 개를 모두 지난다
+    show_view(page, "할 일")
+    _expect_notice_shown(page)
     for name in ("다가오는 일", "DONE", "전체", "OPEN"):
         _tab(page, name).click()
         expect(_tab(page, name)).to_have_attribute("aria-selected", "true")
         _expect_notice_shown(page)
 
-    # 활동 기록 보기: 열려 있는 동안에도 고정 영역 고지가 보이고 가려지지 않는다(W-4)
-    page.locator("#open-activity").click()
+    # 알림과 기록 보기(활동 기록): 있는 동안에도 고정 영역 고지가 보이고 가려지지 않는다(W-4)
+    show_view(page, "알림과 기록")
     expect(activity_dialog(page)).to_be_visible()
     _expect_notice_shown(page)
-    page.get_by_role("button", name=ACTIVITY_CLOSE, exact=True).click()
+    show_view(page, "대화")
     expect(activity_dialog(page)).to_be_hidden()
     _expect_notice_shown(page)
 

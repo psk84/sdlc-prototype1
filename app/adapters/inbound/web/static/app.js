@@ -2,7 +2,7 @@
 // 보기마다 따로 둔 모듈을 이어 붙인다 (KAN-48 spec 2장). 문자열은 모두 textContent로 넣는다 (POL-22).
 import { clearNotice, clearTodoNotice, el } from "./dom.js";
 import { isComposing } from "./format.js";
-import { messageFor } from "./messages.js";
+import { PRACTICE_LABEL, PRACTICE_TITLE, messageFor } from "./messages.js";
 import { guarded, hooks, state } from "./state.js";
 import { closeActivity, loadActivities, openActivity } from "./view-activity.js";
 import { clearApprovalNotice, decideApproval, loadApprovals, renderApprovals } from "./view-approvals.js";
@@ -15,8 +15,10 @@ import {
   renderMessages,
   selectConversation,
   sendMessage,
+  setRailOpen,
 } from "./view-chat.js";
 import { closeGuide, openGuide, renderGuide } from "./view-guide.js";
+import { bindViewNav, renderViewTabs, showView } from "./view-nav.js";
 import {
   cancelTodoMode,
   loadTodos,
@@ -71,7 +73,10 @@ function clearScreen() {
   clearNotice();
   clearTodoNotice();
   clearApprovalNotice();
-  // 사용자를 바꾸면 열린 활동 기록·이용 안내 대화 상자를 닫는다 (KAN-42 W-5). 늦은 응답은 activitySeq로 버린다.
+  // 사용자를 바꾸면 대화 보기로 돌아가고(KAN-48 W-4) 이용 안내를 닫는다(KAN-42 W-5).
+  // 늦은 활동 기록 응답은 activitySeq로 버린다.
+  showView("chat");
+  setRailOpen(false);
   closeActivity();
   closeGuide();
   render();
@@ -107,8 +112,11 @@ Object.assign(hooks, {
   afterSend: () => Promise.all([loadConversations({ reset: true }), refreshTodoArea(), loadApprovals()]),
   refreshTodoArea,
   appendNoticeMessage,
-  closeGuide,
-  closeActivity,
+  // view-nav.js가 보기를 바꾼 뒤 부른다. "알림과 기록"에 들어가면 활동 기록을 처음부터 읽는다 (W-3).
+  viewChanged: (previous, next) => {
+    if (previous === "records") closeActivity();
+    if (next === "records") openActivity();
+  },
 });
 
 // ---- 이벤트 ----
@@ -135,27 +143,17 @@ el.changeUser.addEventListener("click", () => resetUser());
 el.openGuide.addEventListener("click", openGuide);
 el.openGuideFromIntro.addEventListener("click", openGuide);
 el.closeGuide.addEventListener("click", closeGuide);
-el.openActivity.addEventListener("click", openActivity);
-el.closeActivity.addEventListener("click", closeActivity);
+bindViewNav();
 el.activityMore.addEventListener("click", () => {
   if (!state.activityLoading && state.activityCursor !== null) loadActivities(state.activityCursor);
 });
 // show()로 연 대화 상자는 브라우저가 Esc로 닫지 않으므로 직접 닫는다 (KAN-42 spec 5.2).
-for (const [dialog, close] of [
-  [el.guideDialog, closeGuide],
-  [el.activityDialog, closeActivity],
-]) {
-  dialog.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    event.preventDefault();
-    event.stopPropagation();
-    close();
-  });
-  // 어떤 방법으로 닫혀도 늦은 활동 기록 응답은 버린다.
-  dialog.addEventListener("close", () => {
-    if (dialog === el.activityDialog) state.activitySeq += 1;
-  });
-}
+el.guideDialog.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  event.preventDefault();
+  event.stopPropagation();
+  closeGuide();
+});
 
 el.approvalList.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-choice]");
@@ -217,20 +215,64 @@ el.newConversation.addEventListener("click", () => {
 
 el.moreConversations.addEventListener("click", () => loadConversations({ reset: false }));
 
+// 대화를 고르면 좁은 화면 서랍은 닫힌다 (KAN-48 spec 4.1).
+function chooseConversation(item) {
+  setRailOpen(false);
+  if (item.dataset.id !== state.selectedId) selectConversation(item.dataset.id);
+}
+
 el.conversationList.addEventListener("click", (event) => {
   const item = event.target.closest(".conversation");
-  if (item && item.dataset.id !== state.selectedId) selectConversation(item.dataset.id);
+  if (item) chooseConversation(item);
 });
 
 el.conversationList.addEventListener("keydown", (event) => {
   const item = event.target.closest(".conversation");
   if (item && (event.key === "Enter" || event.key === " ")) {
     event.preventDefault();
-    if (item.dataset.id !== state.selectedId) selectConversation(item.dataset.id);
+    chooseConversation(item);
   }
 });
 
+el.toggleConversations.addEventListener("click", () => {
+  setRailOpen(el.toggleConversations.getAttribute("aria-expanded") !== "true");
+});
+
+// Escape는 서랍을 닫고 초점을 서랍 버튼으로 (KAN-48 spec 3.8).
+for (const node of [el.conversationRail, el.toggleConversations]) {
+  node.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !el.conversationRail.classList.contains("open")) return;
+    event.preventDefault();
+    setRailOpen(false);
+    el.toggleConversations.focus();
+  });
+}
+
+// 입력창으로 건너뛰기 (KAN-48 spec 3.8, W-20). 다른 보기에 있으면 대화 보기로 바꾼 뒤 입력창으로.
+el.skipToInput.addEventListener("click", (event) => {
+  event.preventDefault();
+  showView("chat");
+  el.messageInput.focus();
+});
+
+renderViewTabs();
 renderGuide();
+
+// 연습 모드 표시 (KAN-48 spec 8장, W-18). 사용자 ID와 상관없이 페이지를 열 때 한 번 읽는다.
+// /v1이 아니고 X-User-Id도 붙이지 않는다(AC6-1). practice가 아니거나 실패하면 숨긴 채로 둔다.
+async function loadPracticeMode() {
+  try {
+    const response = await fetch("health");
+    const data = response.ok ? await response.json() : null;
+    if (data?.llm_mode !== "practice") return;
+  } catch {
+    return;
+  }
+  el.practiceBadge.textContent = PRACTICE_LABEL;
+  el.practiceBadge.title = PRACTICE_TITLE;
+  el.practiceBadge.hidden = false;
+}
+loadPracticeMode();
 
 // ---- 시작: 저장된 ID가 없으면 어떤 /v1 요청도 보내지 않는다 (AC6-1) ----
 const savedUserId = localStorage.getItem(USER_ID_KEY);
