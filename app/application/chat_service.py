@@ -45,7 +45,7 @@ from app.domain.errors import (
     LlmUnavailableError,
     SendInProgressError,
 )
-from app.domain.models import MESSAGE_MAX, Message, Role
+from app.domain.models import MESSAGE_MAX, Message, Role, TokenUsage
 
 CONTEXT_HISTORY = 19  # 이전 메시지 19개 + 새 메시지 1개 = 20개 (spec 6.1)
 APPLY_ATTEMPTS = 2  # seq 충돌이면 적용을 한 번만 다시 한다 (KAN-23 spec 4.4, W-3)
@@ -224,6 +224,7 @@ class ChatService:
                 content=reply,
                 seq=seq + 1,
                 created_at=saved_at,
+                usage=TokenUsage(),  # 답변별 사용량 (POL-48). 연습 모드는 0
             )
             uow.messages.add(user_message)
             uow.messages.add(assistant_message)

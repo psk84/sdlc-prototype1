@@ -58,6 +58,24 @@ class Conversation:
     last_message_at: datetime
 
 
+@dataclass(frozen=True)
+class TokenUsage:
+    """답변 하나의 토큰 사용량 (POL-48, KAN-46 spec 3.1). 연습 모드는 모두 0."""
+
+    input_tokens: int = 0  # 캐시 밖 입력
+    output_tokens: int = 0  # 생각 포함 출력
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
+
+    def __add__(self, other: TokenUsage) -> TokenUsage:
+        return TokenUsage(
+            self.input_tokens + other.input_tokens,
+            self.output_tokens + other.output_tokens,
+            self.cache_read_tokens + other.cache_read_tokens,
+            self.cache_write_tokens + other.cache_write_tokens,
+        )
+
+
 @dataclass
 class Message:
     id: str
@@ -67,6 +85,7 @@ class Message:
     content: str
     seq: int
     created_at: datetime
+    usage: TokenUsage | None = None  # 비서 답변만 값, user·notice는 None
 
 
 @dataclass
