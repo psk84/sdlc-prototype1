@@ -1,6 +1,6 @@
 # 스프린트 5 (사이클 5): 실제 모델, 뮤즈 기능·디자인, 알림
 
-> 원본: repo `docs/sprints/sprint5-plan.md`. 사본: Confluence(prototype1 폴더), Notion(공부 › 27년도 공부 › AI › SDLC AX › prototype1), wiki 사본 `docs/wiki/스프린트-5.md`(D-8).
+> 원본: repo `docs/sprints/sprint5-plan.md`. 사본: Confluence 1310722(prototype1 폴더), Notion 4369a8f1-9c98-81f9-9c77-d82c377b2e31(공부 › 27년도 공부 › AI › SDLC AX › prototype1), wiki 사본 `docs/wiki/스프린트-5.md`(D-8).
 > 작성 2026-12-14 · 파이프라인 sdlc-ax-pipeline 0.8.2 · 작업 방식: 클라우드 세션(스레드). 상태 기준은 repo `CLAUDE.md` 3장.
 > 이 페이지는 스프린트 5의 계획서이자 G1 묶음 검토서다. 스프린트에서 한 일은 아래 기록 장에 이어 쓴다.
 
