@@ -2,7 +2,7 @@
 // 보기마다 따로 둔 모듈을 이어 붙인다 (KAN-48 spec 2장). 문자열은 모두 textContent로 넣는다 (POL-22).
 import { clearNotice, clearTodoNotice, el } from "./dom.js";
 import { isComposing } from "./format.js";
-import { messageFor } from "./messages.js";
+import { PRACTICE_LABEL, PRACTICE_TITLE, messageFor } from "./messages.js";
 import { guarded, hooks, state } from "./state.js";
 import { closeActivity, loadActivities, openActivity } from "./view-activity.js";
 import { clearApprovalNotice, decideApproval, loadApprovals, renderApprovals } from "./view-approvals.js";
@@ -256,6 +256,22 @@ el.skipToInput.addEventListener("click", (event) => {
 });
 
 renderGuide();
+
+// 연습 모드 표시 (KAN-48 spec 8장, W-18). 사용자 ID와 상관없이 페이지를 열 때 한 번 읽는다.
+// /v1이 아니고 X-User-Id도 붙이지 않는다(AC6-1). practice가 아니거나 실패하면 숨긴 채로 둔다.
+async function loadPracticeMode() {
+  try {
+    const response = await fetch("health");
+    const data = response.ok ? await response.json() : null;
+    if (data?.llm_mode !== "practice") return;
+  } catch {
+    return;
+  }
+  el.practiceBadge.textContent = PRACTICE_LABEL;
+  el.practiceBadge.title = PRACTICE_TITLE;
+  el.practiceBadge.hidden = false;
+}
+loadPracticeMode();
 
 // ---- 시작: 저장된 ID가 없으면 어떤 /v1 요청도 보내지 않는다 (AC6-1) ----
 const savedUserId = localStorage.getItem(USER_ID_KEY);

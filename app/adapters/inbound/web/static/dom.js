@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 export const el = {
   topbar: document.querySelector("header.topbar"),
   skipToInput: $("skip-to-input"),
+  practiceBadge: $("practice-badge"),
   userLabel: $("user-id-label"),
   changeUser: $("change-user"),
   conversationRail: $("conversation-rail"),

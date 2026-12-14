@@ -19,6 +19,10 @@ export function messageFor(code) {
   return Object.hasOwn(ERROR_MESSAGES, code) ? ERROR_MESSAGES[code] : ERROR_MESSAGES.INTERNAL_ERROR;
 }
 
+// 연습 모드 표시 (KAN-48 spec 8장, 11장). 모델 이름은 화면 어디에도 쓰지 않는다 (POL-20).
+export const PRACTICE_LABEL = "연습 모드";
+export const PRACTICE_TITLE = "실제 모델이 아닌 정해진 답으로 돌아요";
+
 // 도구의 사람용 이름 (KAN-42 spec 5.4, KAN-36 SQ-3). 서버 app/application/notices.py의 TOOL_LABELS와
 // 같은 표다. tests/unit/test_tool_labels.py가 두 표를 대조한다. 표에 없는 이름은 그대로 보인다 (W-6).
 export const TOOL_LABELS = Object.freeze({

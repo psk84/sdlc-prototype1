@@ -76,6 +76,32 @@ def test_index_has_view_tabs_and_panels(client):
         assert gone not in html, gone
 
 
+def test_practice_badge_hidden_until_health_says_practice(client):
+    # 5c: 상단 바 "연습 모드"는 기본 숨김, /health의 llm_mode로만 보인다 (KAN-48 spec 8장, W-18)
+    html = client.get("/").text
+    topbar = html[html.index('<header class="topbar">') : html.index("</header>")]
+    badge = '<span id="practice-badge" class="practice-badge" data-testid="practice-badge" hidden>'
+    assert badge in topbar
+    js = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    assert 'fetch("health")' in js  # 페이지 기준 상대 경로, /v1이 아님, 사용자 헤더 없음
+    messages = (STATIC_DIR / "messages.js").read_text(encoding="utf-8")
+    assert 'export const PRACTICE_LABEL = "연습 모드";' in messages
+    assert 'export const PRACTICE_TITLE = "실제 모델이 아닌 정해진 답으로 돌아요";' in messages
+    assert client.get("/health").json()["llm_mode"] == "practice"  # 테스트 앱은 가짜 LLM
+
+
+def test_skip_link_is_first_and_rail_toggle_controls_rail(client):
+    # 5c: 건너뛰기 링크가 초점 순서 첫째, 서랍 버튼이 대화 목록 칸을 가리킨다 (spec 3.8, 4.1)
+    html = client.get("/").text
+    body = html[html.index("<body>") :]
+    assert body.index('id="skip-to-input"') < body.index('<header class="topbar">')
+    assert 'href="#message-input">입력창으로 건너뛰기</a>' in body
+    assert 'id="toggle-conversations" class="rail-toggle" aria-expanded="false"' in body
+    assert 'aria-controls="conversation-rail"' in body
+    rail = '<aside id="conversation-rail" class="panel conversations" aria-label="대화 목록">'
+    assert rail in body
+
+
 def test_static_css_served(client):
     r = client.get("/static/styles.css")
     assert r.status_code == 200

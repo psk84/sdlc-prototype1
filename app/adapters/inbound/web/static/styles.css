@@ -67,6 +67,16 @@ button.primary:hover:not(:disabled), button.primary:active:not(:disabled) { back
   color: var(--color-warning-text);
   font-weight: var(--weight-bold);
 }
+.topbar-notices { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* 연습 모드 (KAN-48 spec 8장). /health가 practice일 때만 보인다. */
+.practice-badge {
+  font-size: var(--text-xs);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+  font-weight: var(--weight-bold);
+}
 /* 입력창으로 건너뛰기 (KAN-48 spec 3.8, W-20). 화면 밖에 두고 초점을 받을 때만 보인다. */
 .skip-link {
   position: absolute;

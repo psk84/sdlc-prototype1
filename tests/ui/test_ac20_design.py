@@ -17,6 +17,8 @@ from tests.ui.ac6_helpers import (
     enter_user_id,
     open_with_stored_id,
     show_view,
+    start_new_conversation,
+    type_and_send,
 )
 from tests.ui.kan42_helpers import (
     ACTIVITIES_URL,
@@ -294,3 +296,104 @@ def test_skip_link_moves_focus_to_input(page: Page, live_server):
     page.keyboard.press("Enter")
     expect(page.locator("#view-chat")).to_be_visible()
     expect(page.locator("#message-input")).to_be_focused()
+
+
+# ---- AC20-4: 같은 출처 요청만 (5c 몫: 보기 셋, 보내기. 스트리밍 경로는 6a) ----
+
+
+def test_ac20_4_no_external_requests(page: Page, live_server):
+    urls: list[str] = []
+    page.on("request", lambda r: urls.append(r.url))
+    open_with_stored_id(page, live_server.url)
+    for _, name, _ in VIEWS:
+        show_view(page, name)
+    show_view(page, "대화")
+    start_new_conversation(page)
+    live_server.fake_llm.queue("안녕하세요")
+    type_and_send(page, "안녕")
+    expect(page.locator("#message-list li.message")).to_have_count(2)
+    page.locator("#open-guide").click()
+    assert urls, "요청을 모으지 못했다"
+    outside = [u for u in urls if not u.startswith(live_server.url + "/")]
+    assert outside == []
+
+
+# ---- AC20-5: 좁은 화면에서 모든 기능 (5c 몫. 알림 끄기는 6b) ----
+
+
+def test_ac20_5_narrow_everything_works(page: Page, live_server):
+    todo_id = seed_todo(live_server, "고칠 일")
+    ask_delete(live_server, "보고서")
+    page.set_viewport_size(NARROW)
+    open_with_stored_id(page, live_server.url)
+
+    # 보내기
+    live_server.fake_llm.queue("좁은 화면 답")
+    type_and_send(page, "좁은 화면에서 보내기")
+    expect(page.locator("#message-list li.message").last).to_contain_text("좁은 화면 답")
+    assert _no_horizontal_scroll(page)
+
+    # 승인 결정 (보기 바깥 승인 영역, 버튼 높이 44px 이상)
+    once = approval_area(page).locator("li.approval-row [data-choice=ONCE]")
+    box = once.bounding_box()
+    assert box and box["height"] >= 44, box
+    once.click()
+    expect(approval_area(page)).to_be_hidden()
+
+    # 할 일 고치기
+    show_view(page, "할 일")
+    row = page.locator(f'#todo-list li.todo[data-id="{todo_id}"]')
+    row.locator('button[data-action="edit"]').click()
+    row.locator('input[name="title"]').fill("고친 일")
+    row.locator('button[data-action="save"]').click()
+    expect(row).to_contain_text("고친 일")
+    assert _no_horizontal_scroll(page)
+
+    # 알림과 기록
+    show_view(page, "알림과 기록")
+    expect(page.locator("#activity-section li.activity-row").first).to_be_visible()
+    assert _no_horizontal_scroll(page)
+
+
+# ---- AC20-5: 키보드만으로 (5c 몫: 건너뛰기, 보기 탭, 보내기, 승인) ----
+
+
+def _tab_until(page: Page, selector: str, limit: int = 60) -> None:
+    for _ in range(limit):
+        page.keyboard.press("Tab")
+        if page.evaluate("(s) => document.activeElement?.matches(s) ?? false", selector):
+            style = page.evaluate("() => getComputedStyle(document.activeElement).outlineStyle")
+            assert style == "solid", (selector, style)
+            return
+    pytest.fail(f"Tab으로 {selector}에 닿지 못함")
+
+
+def test_ac20_5_keyboard_only(page: Page, live_server):
+    seed_todo(live_server, "키보드 할 일")
+    ask_delete(live_server, "보고서")
+    open_with_stored_id(page, live_server.url)
+    expect(approval_area(page)).to_be_visible()
+
+    # 건너뛰기 → 입력창 → Enter로 보내기
+    _tab_until(page, "#skip-to-input")
+    page.keyboard.press("Enter")
+    expect(page.locator("#message-input")).to_be_focused()
+    live_server.fake_llm.queue("키보드 답")
+    page.keyboard.type("키보드로 보내기")
+    page.keyboard.press("Enter")
+    expect(page.locator("#message-list li.message").last).to_contain_text("키보드 답")
+
+    # 상단 바 버튼 다음이 보기 탭(고른 탭 하나만 정지점), 화살표로 보기 바꾸기
+    page.locator("#open-guide").focus()
+    _tab_until(page, "#view-nav [role=tab]", limit=1)
+    expect(page.locator("#tab-chat")).to_be_focused()
+    page.keyboard.press("ArrowRight")
+    _expect_selected(page, "tab-todos")
+    expect(page.locator("#todo-list li.todo").filter(has_text="키보드 할 일")).to_be_visible()
+    page.keyboard.press("ArrowLeft")
+    _expect_selected(page, "tab-chat")
+
+    # 보기 탭 다음은 승인 영역: Tab으로 "한 번 허용"에 가서 Enter
+    _tab_until(page, "[data-choice=ONCE]", limit=1)
+    page.keyboard.press("Enter")
+    expect(approval_area(page)).to_be_hidden()
