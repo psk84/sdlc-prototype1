@@ -208,8 +208,8 @@ class RegistryExecutor:
         self, definition: ToolDefinition, args: dict[str, Any], ctx: ToolContext, record: Any
     ) -> tuple[ToolResult, dict[str, Any] | None]:
         """묻기 (spec 4.3): 실행하지 않고 초안을 만든다. 결과와 대상 할 일을 돌려준다."""
-        if ctx.pending_count + len(ctx.approvals) >= self.pending_max or input_too_long(args):
-            return APPROVAL_LIMIT, None
+        if ctx.pending_count + len(ctx.approvals) >= self.pending_max:
+            return APPROVAL_LIMIT, None  # 1. 대기 상한 (POL-43)
         title: str | None = None
         target: str | None = None
         todo: dict[str, Any] | None = None
@@ -221,6 +221,8 @@ class RegistryExecutor:
                 todo = found["todo"]
                 target = todo.get("id") if isinstance(todo.get("id"), str) else None
                 title = todo.get("title") if isinstance(todo.get("title"), str) else None
+        if input_too_long(args):
+            return APPROVAL_LIMIT, None  # 3. 입력 JSON이 4000자를 넘으면 1번과 같은 거절 (W-1)
         draft = ApprovalDraft(
             id=new_id(),
             activity_id=record.id if record is not None else new_id(),

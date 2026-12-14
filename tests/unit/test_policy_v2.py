@@ -187,6 +187,20 @@ def test_w1_long_input_is_refused(uow_factory):
     out = _run(_executor([_def("asked", Risk.IRREVERSIBLE)]), ctx, args={"x": "a" * TOOL_INPUT_MAX})
     assert out["error"] == "APPROVAL_LIMIT"
     assert ctx.approvals == []
+    assert ctx.activity.records[0].decision == "DENY"  # 1번과 같은 거절 (spec 3.3)
+
+
+def test_w1_length_is_checked_after_preview(uow_factory):
+    """spec 4.3 순서: 대상 찾기(2) 다음에 입력 길이(3). 대상이 없으면 TODO_NOT_FOUND가 먼저다."""
+
+    def missing(ctx, args):
+        raise TodoNotFoundError()
+
+    defs = [_def("asked", Risk.IRREVERSIBLE, preview=missing)]
+    ctx = _ctx(uow_factory, activity=ActivityLog("req"))
+    out = _run(_executor(defs), ctx, args={"x": "a" * TOOL_INPUT_MAX})
+    assert out["error"] == "TODO_NOT_FOUND"
+    assert ctx.approvals == []
 
 
 def test_granted_runs_and_external_content_taints(uow_factory):

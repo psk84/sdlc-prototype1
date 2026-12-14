@@ -15,6 +15,7 @@ from app.domain.errors import (
     ApprovalAlreadyDecidedError,
     ApprovalNotFoundError,
     InvalidRequestError,
+    LlmUnavailableError,
     SendInProgressError,
 )
 from app.domain.models import ApprovalStatus, Role
@@ -191,3 +192,58 @@ def test_list_pending_expires_and_orders(container, clock):
     assert container.approvals.list_pending("bob") == []
     with container.uow_factory() as uow:
         assert uow.approvals.get(old, "alice").status is ApprovalStatus.EXPIRED
+
+
+# ---- 3단계 다시 확인 (spec 4.5-3, R-6과 같은 규칙) ----
+
+
+def _during_execution(container, monkeypatch, action):
+    """2단계(실행) 중에 action을 한 번 실행한다. 실행 자체는 원래대로 한다."""
+    real = container.approvals._tools.execute_approved
+
+    def wrapped(*args, **kwargs):
+        out = real(*args, **kwargs)
+        action()
+        return out
+
+    monkeypatch.setattr(container.approvals._tools, "execute_approved", wrapped)
+
+
+def test_lease_lost_before_apply_is_503_and_applies_nothing(container, clock, monkeypatch):
+    todo, approval_id, conv_id = _seed(container, clock)
+
+    def take_over():
+        # 표시가 만료되고 다른 요청이 잡은 상황 (R-6)
+        with container.uow_factory(write=True) as uow:
+            later = clock.now() + timedelta(seconds=61)
+            assert uow.send_leases.acquire("alice", "other", later, later + timedelta(seconds=60))
+            uow.commit()
+
+    _during_execution(container, monkeypatch, take_over)
+    with pytest.raises(LlmUnavailableError):
+        container.approvals.decide("alice", approval_id, "ONCE")
+    with container.uow_factory() as uow:
+        assert uow.todos.get(todo.id, "alice") is not None
+        assert uow.approvals.get(approval_id, "alice").status is ApprovalStatus.PENDING
+        assert uow.messages.list_all(conv_id) == []
+        (lease,) = uow.session.query(SendLeaseRow).all()
+        assert lease.lease_id == "other"  # 다른 요청의 표시는 풀지 않는다
+
+
+def test_status_changed_before_apply_is_409_and_applies_nothing(container, clock, monkeypatch):
+    todo, approval_id, conv_id = _seed(container, clock)
+
+    def expire_elsewhere():
+        # 결정 중에 다른 경로(목록 조회의 만료 처리)가 상태를 바꾼 상황
+        with container.uow_factory(write=True) as uow:
+            uow.approvals.expire_due("alice", clock.now() + timedelta(hours=25))
+            uow.commit()
+
+    _during_execution(container, monkeypatch, expire_elsewhere)
+    with pytest.raises(ApprovalAlreadyDecidedError):
+        container.approvals.decide("alice", approval_id, "ONCE")
+    with container.uow_factory() as uow:
+        assert uow.todos.get(todo.id, "alice") is not None
+        assert uow.approvals.get(approval_id, "alice").status is ApprovalStatus.EXPIRED
+        assert uow.messages.list_all(conv_id) == []
+        assert uow.session.query(SendLeaseRow).count() == 0  # 이 결정의 표시만 풀었다
