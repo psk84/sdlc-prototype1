@@ -23,6 +23,7 @@ from app.application.harness.activity import ActivityRecorder
 from app.application.harness.policy import PolicyGate
 from app.application.harness.registry import RegistryExecutor, ToolRegistry
 from app.application.ports import Clock, LlmPort, UnitOfWorkFactory
+from app.application.reminder_service import ReminderService
 from app.application.todo_service import TodoService
 from app.application.tools import todo_tools
 from app.config import Settings
@@ -41,6 +42,7 @@ class Container:
     briefing_service: BriefingService
     approvals: ApprovalService
     activities: ActivityQueryService
+    reminders: ReminderService
     llm_mode: str = "practice"  # "real"이면 실제 모델 (KAN-46 spec 4.8, POL-46)
 
 
@@ -112,5 +114,6 @@ def build_container(
         briefing_service=briefing_service,
         approvals=ApprovalService(uow_factory, executor, clock, settings.send_lease_seconds),
         activities=ActivityQueryService(uow_factory, clock, settings.activity_retention_days),
+        reminders=ReminderService(uow_factory, clock),
         llm_mode="real" if isinstance(llm, AnthropicLlm) else "practice",
     )
