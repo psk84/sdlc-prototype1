@@ -225,26 +225,6 @@ dialog input { font: inherit; padding: 6px 8px; border: 1px solid #d0d7de; borde
 }
 
 @media (max-width: 899px) {
-  /* 승인 영역 (KAN-36 AC16-10). 대화 밖, 상단 바 아래. */
-.approvals {
-  margin: 12px 12px 0;
-  padding: 12px;
-  background: #fff;
-  border: 1px solid #d4a72c;
-  border-radius: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.approvals[hidden] { display: none; }
-.approvals h2 { font-size: 1rem; margin: 0; }
-.approval-help { margin: 0; font-size: 0.8rem; color: #59636e; }
-.approval-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; border: 1px solid #eaeef2; }
-.approval-what { font-weight: 600; overflow-wrap: anywhere; }
-.approval-time { font-size: 0.8rem; color: #59636e; }
-.approval-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
-.approval-actions button { font-size: 0.85rem; padding: 2px 10px; }
-
-.layout { grid-template-columns: 1fr; }
+  .layout { grid-template-columns: 1fr; }
   .message { max-width: 92%; }
 }
