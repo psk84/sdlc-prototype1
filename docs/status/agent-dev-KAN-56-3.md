@@ -9,7 +9,7 @@
 | 크기 | `app/` 614줄 추가, 36줄 삭제 (spec 예상 약 250, 2.5배, 400 넘음). 빈 줄 84·docstring 약 63·주석 7을 빼면 약 460. 커밋 경계: 스키마 187 / 승인 분기 180 / 걸기 256 |
 | 마이그레이션 | 없음 (spec대로 9c는 새 칼럼·테이블 없음) |
 | 남은 일 | 10a: 6.2의 5(`advance` 한 번), 6.3 통화 작업, 6.4 `_end` 일반화(받아쓰기·요약 표 전체), 7.2 각본 줄(`events`). 10b: 끊기·내가 받기 API(지금은 경합 #6을 저장소로 상태를 바꿔 시험) |
-| QA | 2026-12-15 QA 끝(Dev `81b6201` 기준, `origin/main` `9c54566`은 이미 들어 있음). 인수 테스트 64개 더함: `tests/acceptance/test_ac27_call_request.py` 9c 절(로컬 48 + `pg` 3), 새 `tests/acceptance/test_ac27_call_races.py`(로컬 6 + `pg` 7, 10.4 #1~#3). 9c 범위 `AC27-1`(카드)·`AC27-2`(허용·거부·만료·`CONVERSATION` 400·걸기 실패 `PLACE_FAILED` 200)·`AC27-4`(승인 때)·`AC27-8`(승인 때)와 경합 #1~#3 모두 통과. 코드 결함 0, 하네스 요청 0, spec 질문 0. `uv run pytest -q`: 2590 passed, 608 deselected. `-m pg -rs`(로컬 PostgreSQL 16): 197 passed, 건너뜀 0. CI: push 뒤 채움. 보고서 `docs/qa/KAN-56/qa-report-9c.md` |
+| QA | 2026-12-15 QA 끝(Dev `81b6201` 기준, `origin/main` `9c54566`은 이미 들어 있음). 인수 테스트 64개 더함: `tests/acceptance/test_ac27_call_request.py` 9c 절(로컬 48 + `pg` 3), 새 `tests/acceptance/test_ac27_call_races.py`(로컬 6 + `pg` 7, 10.4 #1~#3). 9c 범위 `AC27-1`(카드)·`AC27-2`(허용·거부·만료·`CONVERSATION` 400·걸기 실패 `PLACE_FAILED` 200)·`AC27-4`(승인 때)·`AC27-8`(승인 때)와 경합 #1~#3 모두 통과. 코드 결함 0, 하네스 요청 0, spec 질문 0. `uv run pytest -q`: 2590 passed, 608 deselected. `-m pg -rs`(로컬 PostgreSQL 16): 197 passed, 건너뜀 0. CI(QA 커밋 `a87a4e7`): https://github.com/psk84/sdlc-prototype1/actions/runs/49626474852 `test`·`pg`·`ui`·`allure-report` success, `build` success. 보고서 `docs/qa/KAN-56/qa-report-9c.md` |
 
 ## 기록할 것
 
