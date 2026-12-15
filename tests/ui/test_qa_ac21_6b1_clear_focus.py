@@ -5,7 +5,8 @@
 초점은 그 줄의 "고치기" 버튼으로 가고(KAN-25 "저장 성공"과 같은 꼴), `TODO_NOT_FOUND`(404)로 줄이
 없어지면 KAN-25 2.3 "지운 뒤" 규칙(다음 줄 "고치기", 앞 줄, `#todo-list`)을 따른다.
 KAN-25 spec 2.3 표: "지우기 성공 → 지운 줄 다음 줄의 `고치기` 버튼, 없으면 이전 줄, 없으면 할 일
-목록(`#todo-list`, `tabindex="-1"`)". 줄 순서는 화면에 그려진 순서(DOM)로 정한다.
+목록(`#todo-list`, `tabindex="-1"`)", "실패 → 그 줄 …". Review 정리 R-1이 3.8에 더한 줄: 그 밖의
+실패는 초점이 그 "끄기"로 돌아온다. 줄 순서는 화면에 그려진 순서(DOM)로 정한다.
 선택자는 PR #48 "QA에 넘길 것"(`li.todo [data-action=clear-reminder]`)과 KAN-25·KAN-28의
 `고치기` 버튼(`button[data-action="edit"]`), `#todo-list`. 애플리케이션 코드와 Dev 화면 테스트는
 읽지 않았다. CI `ui` 작업으로 판정한다.
@@ -21,6 +22,7 @@ from tests.ui.qa_kan48_6b_helpers import (
     add_todo,
     api_delete_todo,
     clear_button,
+    fulfill_error,
     reminder,
     todo_row,
 )
@@ -114,3 +116,31 @@ def test_spec_3_8_clear_404_on_only_row_focuses_todo_list(page: Page, live_serve
     todo_list = page.locator("#todo-list")
     expect(todo_list).to_have_attribute("tabindex", "-1")
     expect(todo_list).to_be_focused()
+
+
+@pytest.mark.parametrize("status", [500, 0], ids=["500", "network"])
+def test_spec_3_8_clear_other_failure_returns_focus_to_same_clear_button(
+    page: Page, live_server, status
+):
+    """3.8(Review 정리 R-1 줄)·KAN-25 2.3 "실패": 404가 아닌 실패면 줄과 "끄기"가 남고 초점은 그
+    "끄기"로 돌아온다."""
+    seeded = _seed_three(live_server)
+    _open_todos(page, live_server)
+    for todo_id in seeded:
+        expect(clear_button(todo_row(page, todo_id))).to_have_count(1)
+    target = _row_ids(page)[1]
+
+    def handler(route) -> None:
+        if route.request.method != "PATCH":
+            route.continue_()
+        elif status == 0:
+            route.abort()
+        else:
+            fulfill_error(route, status, "INTERNAL_ERROR")
+
+    page.route(f"**/v1/todos/{target}", handler)
+    _press_clear(page, todo_row(page, target), "Enter")
+    expect(page.locator("#todo-notice")).not_to_be_empty()
+    button = clear_button(todo_row(page, target))
+    expect(button).to_be_enabled()
+    expect(button).to_be_focused()
