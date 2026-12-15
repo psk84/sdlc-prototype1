@@ -19,6 +19,7 @@ import {
   stopStream,
 } from "./view-chat.js";
 import { closeGuide, openGuide, renderGuide } from "./view-guide.js";
+import { loadIdeas, renderIdeaTexts } from "./view-ideas.js";
 import { bindViewNav, renderViewTabs, showView } from "./view-nav.js";
 import {
   cancelTodoMode,
@@ -56,9 +57,13 @@ function clearScreen() {
   state.generation += 1;
   stopStream(); // 읽던 스트림을 끊고 아바타는 idle (KAN-48 spec 5.3-10)
   state.conversations = [];
+  state.conversationsLoaded = false;
+  state.conversationSeq += 1;
   state.nextOffset = null;
   state.selectedId = null;
   state.messages = [];
+  state.messagesLoadedFor = null;
+  state.ideaSeq += 1;
   state.sending = false;
   state.todoStatus = "OPEN";
   state.todos = [];
@@ -114,6 +119,8 @@ Object.assign(hooks, {
   afterSend: () => Promise.all([loadConversations({ reset: true }), refreshTodoArea(), loadApprovals()]),
   refreshTodoArea,
   appendNoticeMessage,
+  // view-chat.js가 빈 대화 화면을 보이게 될 때 부른다 (KAN-48 spec 6.2, W-11).
+  loadIdeas,
   // view-nav.js가 보기를 바꾼 뒤 부른다. "알림과 기록"에 들어가면 활동 기록을 처음부터 읽는다 (W-3).
   viewChanged: (previous, next) => {
     if (previous === "records") closeActivity();
@@ -259,6 +266,7 @@ el.skipToInput.addEventListener("click", (event) => {
 
 renderViewTabs();
 renderGuide();
+renderIdeaTexts();
 
 // 연습 모드 표시 (KAN-48 spec 8장, W-18). 사용자 ID와 상관없이 페이지를 열 때 한 번 읽는다.
 // /v1이 아니고 X-User-Id도 붙이지 않는다(AC6-1). practice가 아니거나 실패하면 숨긴 채로 둔다.

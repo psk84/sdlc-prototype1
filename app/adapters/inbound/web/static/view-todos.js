@@ -1,8 +1,8 @@
 // 할 일 보기: 오늘 요약, 할 일 탭·목록·고치기·지우기 (KAN-48 spec 2.1). app.js에서 옮김.
 import { ApiError } from "./api.js";
 import { clearTodoNotice, el, showTodoNotice, textElement } from "./dom.js";
-import { repeatLabel } from "./format.js";
-import { messageFor } from "./messages.js";
+import { formatReminderTime, repeatLabel } from "./format.js";
+import { REMINDER_STATE_LABELS, REMINDER_TEXTS, messageFor } from "./messages.js";
 import { MAX_TODO_TITLE_CHARS, api, guarded, hooks, state } from "./state.js";
 
 // 기한 지남: OPEN이고 기한이 브리핑 today보다 이르다 (spec 6.2, 6.4). 날짜 문자열 비교(YYYY-MM-DD).
@@ -38,6 +38,9 @@ export function renderTodos() {
       li.append(textElement("span", "title", t.title));
       if (t.due_date) li.append(textElement("span", "due", `기한 ${t.due_date}`));
       if (t.repeat) li.append(textElement("span", "repeat", `반복 · ${repeatLabel(t.repeat)}`));
+      // 알림 표시는 탭·할 일 상태와 상관없이 reminder_state로 정한다. 고치는 중인 줄에는 없다 (KAN-48 spec 7.2).
+      const reminder = REMINDER_STATE_LABELS.row[t.reminder_state];
+      if (reminder) li.append(textElement("span", "reminder", `${reminder} ${formatReminderTime(t.remind_at)}`));
       if (mode === "confirm") {
         li.append(
           textElement("span", "confirm-text", "이 할 일을 지울까요?"),
@@ -46,6 +49,11 @@ export function renderTodos() {
         );
       } else {
         li.append(actionButton("edit", "고치기"), actionButton("delete", "지우기"));
+      }
+      if (t.reminder_state === "SCHEDULED") {
+        const clear = actionButton("clear-reminder", REMINDER_TEXTS.clear);
+        clear.setAttribute("aria-label", REMINDER_TEXTS.clearLabel(t.title));
+        li.append(clear);
       }
     }
     return li;
@@ -263,6 +271,11 @@ export function onTodoAction(button) {
       break;
     case "save":
       saveTodo(row, todo);
+      break;
+    // 알림 끄기: 확인 없이 바로 (KAN-48 spec 7.2, W-14). 끝나면 고치기·지우기와 같이 다시 읽는다.
+    case "clear-reminder":
+      clearTodoNotice();
+      runTodoAction(row, () => api.clearReminder(todo.id));
       break;
     case "confirm-delete":
       clearTodoNotice();

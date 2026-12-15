@@ -65,6 +65,10 @@ export function createApi(getUserId) {
     updateTodo(todoId, changes) {
       return request("PATCH", `v1/todos/${encodeURIComponent(todoId)}`, changes);
     },
+    // 알림 끄기 (KAN-48 spec 7.2, Q-29). 화면은 시각을 정하지 않고 끄기만 한다.
+    clearReminder(todoId) {
+      return request("PATCH", `v1/todos/${encodeURIComponent(todoId)}`, { remind_at: null });
+    },
     // 성공은 204, 본문 없음 → null을 돌려준다.
     deleteTodo(todoId) {
       return request("DELETE", `v1/todos/${encodeURIComponent(todoId)}`);
@@ -76,6 +80,10 @@ export function createApi(getUserId) {
     // KAN-28 spec 5장, 6.2. { today, until, items } (items는 서버 순서 그대로)
     listUpcoming() {
       return request("GET", "v1/todos/upcoming");
+    },
+    // KAN-47 spec 5.4. { items: [{ id, title, prompt }] } (늘 3개)
+    listIdeas() {
+      return request("GET", "v1/ideas");
     },
     // KAN-42 spec 4장. { items, next_cursor } (최근 것부터). cursor는 앞 응답의 next_cursor.
     listActivities(cursor, limit = 20) {

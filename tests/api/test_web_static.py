@@ -332,3 +332,24 @@ def test_every_avatar_state_has_its_own_still_shape_and_motion():
     assert "fill: url(#orb-fill-warm)" in css
     reduce = "*, *::before, *::after { animation: none !important; transition: none !important; }"
     assert reduce in css
+
+
+def test_index_has_empty_chat_with_idea_group(client):
+    # 6b: 빈 대화 화면과 해볼 만한 일 묶음 (KAN-48 spec 6.1, 12.3). 글자는 messages.js에서 넣는다.
+    html = client.get("/").text
+    assert '<div id="chat-empty" class="chat-empty" hidden>' in html
+    assert '<div id="idea-chips" class="idea-chips" role="group" hidden></div>' in html
+    assert html.index('id="chat-empty"') < html.index('id="message-list"')
+
+
+def test_idea_and_reminder_texts_match_spec_11():
+    js = (STATIC_DIR / "messages.js").read_text(encoding="utf-8")
+    for text in (
+        "무엇을 도와드릴까요?", "해볼 만한 일", "알림 보냄", "알림 놓침", "늦은 알림", "놓침",
+        "끄기",
+        "다가오는 알림", "최근 알림", "다가오는 알림이 없어요", "지난 하루 동안 보낸 알림이 없어요",
+        "새 알림", "할 일에 알림 시각을 정하면 그 시각에 대화로 알려 줘요.",
+    ):  # fmt: skip
+        assert f'"{text}"' in js, text
+    assert "`${title} 알림 끄기`" in js
+    assert "`새 알림 ${n}개`" in js
