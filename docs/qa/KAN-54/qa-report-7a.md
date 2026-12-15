@@ -103,5 +103,5 @@ uv run ruff check . && uv run ruff format --check .               # 통과
 
 | 무엇 | 링크 |
 | --- | --- |
-| CI (QA 커밋) | (push 뒤 채움) |
+| CI (QA 커밋 `6b51bfb`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49655776984: `pg` success, `allure-report` success, `test` failure(D-1 4개뿐: 4 failed, 2885 passed, 3 skipped), `ui` failure 1개 `tests/ui/test_qa_ac15_activity.py::test_ac15_4_conversation_scope_shows_scope_prefix`(기대 "승인 범위로 허용", 실제 첫 줄 "승인으로 허용". 406 passed). 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49655776940 `build` success. 이 PR은 활동 기록·승인 화면을 바꾸지 않고 Dev `a010e7a`·main `facd109`의 `ui`는 success라 흔들림으로 보인다. QA 세션은 잡 다시 돌리기 권한이 없어(403) 이 줄을 더한 보고서 커밋의 CI로 다시 본다 |
 | 테스트 리포트 | CI `allure-report` 잡 산출물 |
