@@ -26,6 +26,7 @@ from playwright.sync_api import Page, expect
 
 from app.application.ports import LlmResponse
 from tests.ui.ac6_helpers import (
+    api,
     api_create_conversation,
     conversations,
     messages,
@@ -219,13 +220,18 @@ def test_race_c_edit_survives_new_reminder_and_todo_area_reads_after_edit_ends(
     wait_until(lambda: rec.count(TODO_BRIEFING, since=mark) >= 1, page, what="오늘 요약")
 
 
-@pytest.mark.parametrize("outcome", ["failure", "success"])
+@pytest.mark.parametrize(
+    "outcome", ["failure", "success", "failure_cleared_elsewhere", "failure_deleted_elsewhere"]
+)
 def test_lead_decision_deferred_todo_reread_runs_when_todo_action_ends(
     page: Page, live_server, outcome
 ):
-    """7.4-5와 리드 결정(Dev 질문 5): 할 일 동작이 진행 중이면 할 일 영역을 다시 읽지 않고 미룬다.
-    동작이 끝나면(성공이든 실패든) 고치는 줄이 없으므로 미룬 다시 읽기를 바로 한다."""
+    """7.4-5(Review 정리 R-1, 리드 결정, Dev 질문 5): 할 일 동작이 진행 중이면 할 일 영역을 다시
+    읽지 않고 미룬다. 동작이 끝나면(성공·실패 모두) 고치는 줄이 없으므로 바로 읽는다. 이 다시
+    읽기로 그 줄 "끄기"가 없어지면 초점은 그 줄 "고치기", 줄도 없으면 3.8 "지운 뒤" 규칙(다음 줄
+    "고치기"). 실패로 "끄기"가 남으면 초점은 그 "끄기"(3.8 R-1)."""
     todo_id = add_todo(live_server, "끌 알림 할 일", remind_at="2026-12-13T09:00:00+09:00")
+    next_id = add_todo(live_server, "다음 할 일")
     held: list = []
 
     def handler(route) -> None:
@@ -245,15 +251,23 @@ def test_lead_decision_deferred_todo_reread_runs_when_todo_action_ends(
     page.wait_for_timeout(800)
     assert rec.count(TODO_LIST, since=mark) == 0, "할 일 동작 중에 할 일 목록을 다시 읽음"
 
-    if outcome == "failure":
+    with api(live_server.url) as c:
+        if outcome == "failure_cleared_elsewhere":
+            r = c.patch(f"/v1/todos/{todo_id}", json={"remind_at": None})
+            assert r.status_code == 200, r.text
+        elif outcome == "failure_deleted_elsewhere":
+            r = c.delete(f"/v1/todos/{todo_id}")
+            assert r.status_code in (200, 204), r.text
+
+    if outcome == "success":
+        held[0].continue_()
+    else:
         held[0].fulfill(
             status=500,
             content_type="application/json",
             body=json.dumps({"error": {"code": "INTERNAL_ERROR", "message": "x"}}),
         )
         expect(page.locator("#todo-notice")).to_have_text(TEXT_INTERNAL_ERROR)
-    else:
-        held[0].continue_()
     wait_until(
         lambda: rec.count(TODO_LIST, since=mark) >= 1,
         page,
@@ -261,6 +275,16 @@ def test_lead_decision_deferred_todo_reread_runs_when_todo_action_ends(
         what="동작이 끝난 뒤 미룬 할 일 목록 다시 읽기",
     )
     wait_until(lambda: rec.count(TODO_BRIEFING, since=mark) >= 1, page, what="오늘 요약")
+
+    row = todo_row(page, todo_id)
+    if outcome == "failure":
+        expect(clear_button(row)).to_be_focused()
+    elif outcome == "failure_deleted_elsewhere":
+        expect(row).to_have_count(0)
+        expect(todo_row(page, next_id).locator('button[data-action="edit"]')).to_be_focused()
+    else:
+        expect(clear_button(row)).to_have_count(0)
+        expect(row.locator('button[data-action="edit"]')).to_be_focused()
 
 
 # ---- 10.1 W-7 다가오는 알림 다시 읽기 ----
