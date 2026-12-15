@@ -204,3 +204,99 @@ POL-16(알림 메시지는 `role = notice`라 하루 한도에 세지 않음, QA
 | 테스트 리포트 | 위 실행의 artifact `allure-report`(14일), PR 요약 댓글. `AC21` → KAN-49 |
 
 로컬 실행(리뷰 수정 커밋 `12a24e1` 위): `uv run pytest -q -m "not ui and not perf"` → **1495 passed, 3 skipped**, 208 deselected(QA 시점 1494 + 리뷰 1). PR head `5fe63e8`에서 리뷰 전 같은 명령은 1494 passed, 3 skipped. `ruff check`·`ruff format --check` 통과.
+
+## PR 3c KAN-49 `GET /v1/reminders` (PR #47, `agent/dev-KAN-49-3`, 중간 PR)
+
+대상: Dev 커밋 3개(`cccab3c` 경로, `8d60509` KAN-48 spec 18.1 문장, `59d7ed6` 인계 문서), QA 커밋 2개(`2c557ab`, `2c13a82`), 리뷰 커밋. base main `04243ab`(PR 3b #46 merge 뒤), 쌓지 않음. 기준: spec 5장 공통·5.3·5.5, 3.3 순서 2, 9.2, 10·12·13장, 14장 `AC21-1`·`AC21-4`·`AC21-5`, 15장 "2-1 PR 3c" 행, 16장 W-11·W-13, KAN-48 spec 18.1 6b 행·7.4, 정책서 POL-1·16·17·18·54. 범위 밖: 화면 알림 목록(KAN-48 6b, PR #48이 이 브랜치의 `59d7ed6` 위에 있음).
+
+### 1. 결론
+
+**merge 가능.** 5.3 계약(`now`, `upcoming` 전부·정렬, `fired` 창·정렬·20개, `ReminderOut` 일곱 칸, `late`)과 5.5, 9.2("새 SQL 없이 `uow.todos.list`")대로다. 주요 2건을 이 PR에서 고쳤다: R-1(`since`·알림 시각이 UTC로 바꿀 때 날짜 범위를 넘으면 400이 아니라 500, 알림 시각 쪽은 3a부터 있던 결함이고 대화 턴 전체가 500이 됨), R-2(배포 이미지의 uvicorn 접근 로그가 `?since=…`를 그대로 남김, spec 12장). 경미 1건(R-3 spec 문장 정리), 제안 1건(R-4 기록만). 차단 0, 사람 결정 없음. 크기 136줄(400 안). D-4 중간 PR 조건을 채운다(merge는 리드).
+
+**Dev 해석으로 spec을 고친 수: 3.** Dev의 해석 4개 중 1(날것 `+`는 400), 2(`since` 모양은 3.3과 같은 꼴, 초 허용), 4(지난 `SCHEDULED`는 확인 작업 전까지 `upcoming`)를 R-3으로 5.3에 적었다. 3(`>` 엄격, `max`)은 5.3 문장 그대로라 고치지 않았다. Dev가 이 PR에서 고친 spec은 KAN-48 18.1 6b 행 하나(리드 결정, 아래 대조표)다.
+
+### 2. 지적 목록
+
+| ID | 심각도 | 파일:줄 | 근거 | 내용 | 처리 |
+| --- | --- | --- | --- | --- | --- |
+| R-1 | 주요 | `app/application/reminder_service.py` `_parse_since`, `app/application/reminder_rules.py` `_parse_at` | spec 5.3·5.5(`since` 형식 → 400 `INVALID_REQUEST`), 3.3 순서 2("날짜·시각이 없는 값" → `INVALID_REMIND_AT`), 5.2(400, 아무것도 바뀌지 않음) | 형식은 맞지만 UTC로 바꾸면 1년보다 앞이거나 9999년 뒤인 값(`0001-01-01T00:00+09:00`, `9999-12-31T23:59-09:00`)은 `astimezone(UTC)`가 `OverflowError`를 내는데 `ValueError`만 잡아 500 `INTERNAL_ERROR`가 됐다. 리뷰 재현(uvicorn): `GET /v1/reminders?since=0001-01-01T00:00%2B09:00` → 500. 같은 원인이 3a의 `_parse_at`에도 있어 `PATCH /v1/todos/{id}`가 500, 비서가 이런 `remind_at`으로 `update_todo`를 부르면 **메시지 전송 전체가 500**(도구 오류 결과가 아님). 활동 기록 커서의 같은 경우는 KAN-42 Review R-2에서 이미 고친 꼴(`activity_query.py`) | 고침 `fbcf634`: 두 곳 모두 `(ValueError, OverflowError)`를 잡아 기존 형식 오류로. `_parse_at`은 `astimezone`을 `try` 안으로. 테스트 `tests/api/test_reminder_time_range.py` 9개(서비스 둘, `GET` 400, `PATCH` 400·그대로, 대화 도구 결과 `INVALID_REMIND_AT`). 고치기 전 9개 모두 실패 확인 |
+| R-2 | 주요 | `Dockerfile`(uvicorn 기본 접근 로그), `app/adapters/inbound/http/logging.py`, `app/main.py` | spec 12장 "`since` 값도 남기지 않는다", POL-17(로그는 ID·글자 수·소요 시간·결과 코드) | 앱 요청 로그(`app.request`)는 경로 틀만 남겨 Dev·QA 테스트는 통과하지만, 배포 이미지는 `uvicorn app.main:app`을 기본 설정으로 띄워 `uvicorn.access`가 요청마다 `"GET /v1/reminders?since=2026-12-15T00:00:00Z HTTP/1.1" 200`을 남긴다(리뷰 재현). 화면(KAN-48 6b)이 15초마다 부르므로 사용자마다 줄이 쌓인다 | 고침 `839b297`: `DropQueryString` 거르개가 uvicorn 접근 줄의 경로 인자에서 `?` 뒤를 뺀다(인자 5개 모양일 때만, 그 밖의 기록은 그대로). `create_app`이 `uvicorn.access` 로거에 한 번만 단다. 테스트 `tests/api/test_access_log_query.py` 4개(고치기 전 실패 확인). 실제 uvicorn으로 다시 띄워 `"GET /v1/reminders HTTP/1.1" 200`만 남는 것을 확인. 다른 경로의 질의(`cursor`, `status`)도 함께 빠진다. 접근 줄의 클라이언트 주소는 그대로(기존, 아래 남은 위험) |
+| R-3 | 경미 | `docs/specs/KAN-47/spec.md` 3.3·5.3·12·15장 | 리뷰 skill 5장(애매한 문구는 기획서·정책서 기준으로 고침), I-34 | 5.3은 "시간대가 붙은 ISO-8601"만 적어 화면(6b)이 기댈 받는 모양·`+` 인코딩·지난 `SCHEDULED`의 자리가 PR 본문에만 있었다. 15장 3c 행에 브랜치가 없고, 14장 파일 이름과 QA가 쓴 파일이 다르며(QA 보고서 4절), "이후" 행은 KAN-48 18.1을 3c로 "읽으라"고 했는데 이 PR이 고쳤다 | 고침(리뷰 문서 커밋): 5.3 `since` 모양·`%2B`·UTC 범위, `upcoming` 행, 3.3 순서 2, 12장 접근 로그, 15장 3c 행(브랜치, `tests/acceptance/test_ac21_reminder_list.py`)·"이후" 행, 변경 이력 "Review 정리(R-1·R-2·R-3)". Dev 해석 3 |
+| R-4 | 제안 | `app/application/reminder_service.py` `overview` | spec 9.2(사용자당 할 일 수가 작다), 13장(p95 200ms, 할 일 수십 개 기준) | `overview`는 그 사용자의 할 일 **전부**(완료한 것 포함, 끝이 없음)를 읽어 파이썬에서 거른다. 9.2가 고른 방식이고 `fired`는 보낸 뒤 완료한 할 일도 담아야 해 `status` 조건을 쓸 수 없다. 리뷰가 로컬 PostgreSQL 16에서 쟀다(아래). 할 일 수천 개부터는 화면 폴링(15초)마다 수십~백수십 ms가 든다 | 기록만. 필요해지면 `reminder_state IS NOT NULL`(또는 `IN ('SCHEDULED','SENT','MISSED')`) 조건과 (`user_id`, `reminder_state`) 인덱스로 좁히는 후속(spec 9.2 변경) |
+
+#### 운영 PostgreSQL 질의 비용 (지시 초점, 리뷰 확인, 저장소에 넣지 않음)
+
+로컬 PostgreSQL 16에 마이그레이션을 올리고 앱의 `build_container`·`ReminderService.overview`로 쟀다. 데이터: 사용자마다 할 일 1,000개(그중 `SCHEDULED` 50, `SENT`·`MISSED` 각 50, 나머지 대부분 `DONE`), 그다음 10,000개.
+
+| 항목 | 결과 |
+| --- | --- |
+| SQL | `overview` 한 번에 SQL 문 **1개**(`SELECT … FROM todos WHERE user_id = ? ORDER BY created_at, id`, SQLAlchemy `before_cursor_execute`로 셈). 제목은 같은 행에서 오므로 N+1 없음 |
+| 계획 | `Bitmap Index Scan on ix_todos_user_status_created`(`user_id` 앞부분) → 정렬. 1,000개 0.37 ms, 10,000개 3.6 ms(`EXPLAIN ANALYZE`) |
+| 서비스 전체(행 → `Todo` 변환, 거르기, 정렬) | 1,000개 18~26 ms, 10,000개 약 145 ms |
+| `ix_todos_reminder_due`(`reminder_state`, `remind_at`) | 이 경로에서는 쓰지 않음(사용자 조건이 앞). 확인 작업의 `due`용(3b), 9.1대로 |
+
+13장 기준(할 일 수십 개, p95 200ms) 안이다. 늘어나는 것은 완료한 할 일 수에 비례하는 파이썬 변환 비용이라 R-4로 남긴다.
+
+### 3. 문서 대조표
+
+| spec | 결과 | 확인 |
+| --- | --- | --- |
+| 1장 "화면 확인" 행 | 맞음 | `GET /v1/reminders`(다가오는 알림 + 최근 보낸·놓친 알림). 폴링 간격은 화면(6b) |
+| 2장 바뀌는 파일·의존 방향 | 맞음 | `reminder_service.py`(`overview`), `routers.py`, `schemas.py`(`ReminderOut`), `reminder_rules.py`(정규식 이름 공개). 리뷰 R-2는 `http/logging.py`·`main.py`(inbound 어댑터·조립). `reminder_service`는 `app.application`·`app.domain`만 import, 스키마가 서비스의 `is_late`·`ReminderOverview`를 import(어댑터 → 애플리케이션, 기존 방향). `test_architecture.py` 통과 |
+| 5장 공통 | 맞음 | `X-User-Id` 없으면 401 `UNAUTHORIZED`(Dev·QA), 하루 한도와 무관(한도 다 써도 200, QA), 새 에러 코드 없음, 모르는 질의 무시 |
+| 5.3 `since` | 맞음 (R-1·R-3 뒤) | `ISO_WITH_TZ`(3.3과 같은 정규식, `[0-9]`, 대문자 `T`·`Z`) + 40자 + `fromisoformat` → UTC. 오프셋은 어떤 값이든 UTC로(Dev·QA `+09:00`·`Z`·`-05:00`·초 없음·밀리초·마이크로초). 날것 `+`·빈 값·날짜만·시간대 없음·13월·숫자 → 400. 범위 밖 → 400(R-1). 화면은 서버 `now`(UTC `Z`, 마이크로초)에서 60초를 빼므로 `+`가 생기지 않는다(KAN-48 7.4, QA 왕복 테스트) |
+| 5.3 `now` | 맞음 | 주입 시계, `_iso_utc`로 UTC `Z` |
+| 5.3 `upcoming` | 맞음 | `SCHEDULED` 전부, `(remind_at, created_at, id)` 오름차순. 지난 `SCHEDULED`도 남음(읽기만, 놓침 처리 없음, R-3에 적음) |
+| 5.3 `fired` | 맞음 | `SENT`·`MISSED`이고 `fired_at > max(since, now − 24시간)`(엄격 `>`), `(fired_at, id)` 내림차순, 거른 뒤 앞 20개(`FIRED_MAX`). 창 밖은 20개에 세지 않음(QA `limit_applies_after_window`). 미래 `since`면 빔 |
+| 5.3 `ReminderOut` | 맞음 | 일곱 칸 그대로. `title`은 지금 제목, `remind_at`·`fired_at` UTC `Z`(`SCHEDULED`면 `fired_at` null), `conversation_id`는 `reminder_conversation_id`(`SENT`면 실제로 남긴 대화: 3b의 `set_conversation`), `late`는 `SENT`이고 `fired_at − remind_at >= 5분`(경계 5분 true, 4m59s false, `MISSED`는 false) |
+| 5.3 마지막 문단 | 맞음 | 지운 할 일은 행이 없어 사라지고 메시지는 남음(W-11, QA), 남의 할 일은 `list(user_id)`라 보이지 않음(Dev bob, QA bob·carol) |
+| 5.5 에러 | 맞음 (R-1 뒤) | `since` 형식 400 `INVALID_REQUEST`, 메시지 "since는 2026-12-15T09:00:00+09:00처럼 시간대를 붙여 주세요."(값을 되풀이하지 않음). 화면 문구는 정책서 8장 그대로 |
+| 3.3 순서 2 (3a 코드) | 맞음 (R-1 뒤) | UTC로 바꿀 수 없는 값도 `INVALID_REMIND_AT`. 순서 3(초)보다 앞에서 걸리지만 둘 다 400·같은 도구 코드 |
+| 9.2 저장소 | 맞음 | 새 SQL 없이 읽기 UnitOfWork 하나에서 `uow.todos.list(user_id, None)`. 쓰기 없음(Dev·QA: GET 뒤 할 일·대화·메시지·활동 기록 그대로). 비용은 위 절, R-4 |
+| 10장 시계 | 맞음 | `now`는 `Clock.now()`, `since`는 UTC로 바꿔 비교. 시간대 표시는 화면 몫 |
+| 12장 로그 | 맞음 (R-2 뒤) | 서비스는 로그를 남기지 않음. 앱 요청 로그는 `path=/v1/reminders status=… user_id=…`(Dev·QA). 400 메시지에 값 없음. uvicorn 접근 로그 질의는 R-2 |
+| 13장 비기능 | 맞음 | 성능 테스트 변경 없음(I-17·I-22). PostgreSQL 측정은 위 절 |
+| 14장 매핑 (3c 몫) | 맞음 | `AC21-1`(대화로 정한 알림이 `upcoming`에), `AC21-4`(완료·지운 할 일 → `upcoming`·`fired` 비어 있음), `AC21-5`(23h59m·24h `fired[].late == true`, 24h1m `state == "MISSED"`): Dev API 테스트와 QA 인수 59개가 Then을 응답으로 본다(가짜 어댑터 없음, `run_due()` 직접 호출). 파일 이름은 `test_ac21_reminder_list.py`(R-3에 적음). 건너뛰기·xfail 없음 |
+| 15장 PR 분할 | 맞음 (R-3 뒤) | 커밋 단위 "(3c) GET /v1/reminders" + 문서 커밋. 3b에 기대는 것(`fired_at`·대화 채우기)은 main에 있음 |
+| 16장 W-11·W-13 | 맞음 | W-11 지우면 사라지고 메시지 남음, W-13 24시간·20개(`FIRED_MAX`, 11장 상수) |
+| 17.3·KAN-48 18.1 6b 행 | 맞음 | Dev `8d60509`가 KAN-48 18.1 6b 행의 앞 PR을 "KAN-47 PR 3c(`/v1/reminders`, 알림 칸 3a·보내기 3b 뒤)"로 고치고 KAN-48 변경 이력에 "리드 결정(G2 위임)"을 남김. 문장만, 동작 변경 없음. KAN-48 spec에 3b를 `/v1/reminders`의 PR로 적은 다른 곳은 없음(`grep`). 15장 "이후" 행은 R-3으로 맞춤. KAN-48 7.4(`since` = `now` − 60초, 첫 읽기는 `since` 없이)와 이 PR의 받는 모양이 맞음 |
+| **크기** | **맞음 (400 안)** | 테스트를 뺀 `app/` 변경 **136줄**(추가 130, 삭제 6, `git diff --numstat origin/main...HEAD -- app/`). Dev 112줄 + 리뷰 24줄(R-1 4, R-2 18, 서식 2). spec 15장에 3c 예상은 따로 없고 3b 리뷰가 "5.3까지 담으면 약 458줄"(3b 348줄)이라 적은 차이 약 110줄과 맞다. D-9 기준 맞음 |
+
+#### 정책서 확인
+
+POL-1(`X-User-Id`, 없으면 401), POL-16(한도 밖, 읽기만), POL-17(로그: 서비스 로그 없음, 요청 로그는 경로 틀, R-2 뒤 접근 로그도 질의 없음, 제목 없음), POL-18(응답 UTC `Z`), POL-50·51·52(상태 넷 중 `CANCELLED`는 어느 목록에도 없음, 놓침 처리는 확인 작업만), POL-54(화면 30초는 6b) 맞음. 남의 데이터: 질의가 `user_id` 하나로 거르고 응답의 `conversation_id`는 그 할 일의 칸뿐이다. 비밀값·AI 모델 이름 없음(diff 검색 결과 없음).
+
+체크리스트 6장: 화면 변경 없음(I-16·I-21 해당 없음, 경합 꼴은 6b). uuid `id`로 순서를 정하는 정렬(I-31): `upcoming`의 셋째 키와 `fired`의 둘째 키는 spec 5.3이 정한 같은 시각 사이의 결정적 순서이고, 테스트는 기대값을 `sorted(..., reverse=True)`로 계산하거나 시각을 다르게 둔다(Dev·QA, I-15). 측정 테스트 변경 없음(I-22). 쌓인 PR 아님(단, PR #48이 이 브랜치의 옛 head `59d7ed6` 위에 있음, 아래 5절). main 워크플로 최근 결과(I-27): `04243ab`의 CI·deploy 모두 성공, 실패 없음.
+
+### 4. QA spec 질문·하네스 요청·Dev 해석 처리
+
+- QA spec 질문: 0건. QA 결함 0(QA 자기 테스트 준비 실수 1건은 QA가 `2c13a82`로 고침, 코드 결함 아님).
+- Dev 해석 4개(PR 본문 "spec과 다르게 한 점"): 리뷰도 모두 문제없다고 본다. 1·2·4는 화면이 기댈 계약이라 R-3으로 5.3에 적었다(Dev 해석 3). 3은 spec 그대로. 해석 2의 받는 모양은 R-1로 "UTC로 바꿀 수 있는 값"까지 좁혀졌다.
+- 하네스 요청: 0건. QA 메모(httpx 요청 줄은 질의를 남기므로 앱 로그만 보려면 로거 `app`으로 거름)는 테스트 클라이언트 이야기다. 서버의 uvicorn 접근 로그는 R-2로 고쳤다.
+- `CLAUDE.md` "가짜 어댑터 사용법"의 "알림 목록 읽기 (KAN-49 3c)" 줄은 코드와 맞다(`overview(user, since_or_None)`, `%2B`, 경계 `fired_at == now − 24시간`이면 빠짐). 바꿀 것 없음.
+
+### 5. 남은 위험, merge 전에 사람이 볼 것
+
+1. **PR #48(KAN-48 6b-1)은 이 브랜치의 `59d7ed6` 위에 있다.** 리뷰 커밋은 `app/application/reminder_rules.py`·`reminder_service.py`(R-1, 각 1~3줄), `app/adapters/inbound/http/logging.py`·`app/main.py`(R-2), 새 테스트 파일 2개, `docs/specs/KAN-47/spec.md`, `docs/review/KAN-49/review.md`, `CLAUDE.md`·`README.md`(상태표)만 고쳤다. #48은 앞의 넷과 KAN-47 spec을 고치지 않으므로 이 PR을 squash merge한 뒤 #48에 main을 합치면 겹치는 것은 `CLAUDE.md`·`README.md` 상태표뿐일 것이다.
+2. R-4(완료한 할 일이 많은 사용자의 폴링 비용). 지금 데이터로는 문제없다.
+3. uvicorn 접근 로그 줄에 클라이언트 주소가 남는 것은 기존 동작이다(POL-17이 남길 것으로 적지 않은 값). 이번 PR은 spec 12장이 짚은 질의만 뺐다. 접근 로그를 아예 끌지(`--no-access-log`)는 운영 결정이라 리드에게 남긴다(사람 결정은 아님: 제품 동작 아님).
+4. 화면 6b가 `since`를 서버 `now`가 아닌 브라우저 시각·`+09:00` 모양으로 만들면 400이 된다(QA 남은 위험 1과 같음). 5.3에 적었으니 6b 리뷰에서 실제 폴링 요청이 200인지 본다.
+5. Confluence·Notion의 spec 사본은 이번 변경 이력(R-3)을 아직 반영하지 않았다. merge 뒤 리드가 사본을 맞춘다.
+
+### 6. G5 보고
+
+- 결론: merge 가능. 고친 지적 3(R-1·R-2 주요, R-3 경미), 남은 지적 0(R-4 제안 기록만), 사람 결정 없음.
+- merge: 중간 PR(D-4), 리드가 squash merge. 제목 `KAN-49: Reminders overview endpoint GET /v1/reminders (PR 3c) (#47)`.
+- merge 뒤: Jira KAN-49 완료 전환(3a·3b·3c 끝), PR #48에 main을 합치고 CI 확인, spec 사본 맞추기.
+
+### 7. CI 실행·리포트 링크
+
+| 무엇 | 위치 |
+| --- | --- |
+| PR | https://github.com/psk84/sdlc-prototype1/pull/47 |
+| 리뷰 전 CI (QA 커밋 `2c13a82`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49432837193 (`test`, `ui`, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49432837212 (`build` success) |
+| 리뷰 수정 커밋 CI (`839b297`) | RUN_FIX |
+| 마지막 커밋 CI | G5 보고(리드에게 보내는 마지막 메시지)에 적는다 |
+| 테스트 리포트 | 위 실행의 artifact `allure-report`(14일), PR 요약 댓글. `AC21` → KAN-49 |
+
+로컬 실행(리뷰 수정 커밋 `839b297` 위): `uv run pytest -q -m "not ui and not perf"` → **1754 passed, 3 skipped**, 266 deselected(QA 시점 1741 + 리뷰 13). PR head `2c13a82`에서 리뷰 전 같은 명령 → 1741 passed, 3 skipped. `uv run ruff check .`, `uv run ruff format --check .` 통과.
