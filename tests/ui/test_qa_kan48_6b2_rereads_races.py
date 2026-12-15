@@ -317,7 +317,12 @@ def test_w7_todo_actions_reread_upcoming(page: Page, live_server, action):
     """10.1: 할 일 고치기·지우기(화면) → 기존 + 다가오는 알림. 할 일 줄 알림 끄기 성공 → 다가오는
     알림(6b-1 QA가 6b-2로 넘긴 위험). 끄기는 다가오는 알림 칸에서도 그 줄이 빠진다."""
     todo_id = add_todo(live_server, "동작할 일", remind_at="2026-12-13T09:00:00+09:00")
-    _, _, rec = _start(page, live_server)
+    pause_page_clock(page)
+    reqs = ReminderRequests(page)
+    rec = Requests(page)
+    open_with_stored_id(page, live_server.url)
+    wait_settled(page, reqs, 1)
+    expect(upcoming_row(page, todo_id).locator(".reminder-title")).to_have_text("동작할 일")
     show_view(page, "할 일")
     row = todo_row(page, todo_id)
     mark = rec.mark()
