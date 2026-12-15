@@ -8,7 +8,7 @@
 | 크기 | `app/` 496줄 추가, 13줄 삭제 (spec 예상 약 370, 1.34배, 400 넘음). 커밋 경계: 저장소·마이그레이션 263 / 게이트·레지스트리 85 / 도구·미리 보기 131 / 대화 저장·프롬프트 17 |
 | 남은 일 | 9c(승인 분기·걸기). 9c 전에는 통화 승인을 허용해도 걸지 않고 결과 코드 `CALLING_DISABLED`(스위치 기본 꺼짐이라 배포 영향 없음) |
 | QA | 2026-12-15 QA 끝(Dev `63a30d7` 기준, `origin/main` `f4d28bb` merge). 인수 테스트 `tests/acceptance/test_ac27_call_request.py` 97개(로컬 83 + `pg` 14, 로컬 PostgreSQL 16 통과). 9b 범위 `AC27-1`(요청)·`AC27-3`·`AC27-4`(요청)·`AC27-8`(요청)·`AC27-9` 모두 통과. 코드 결함 0, 하네스 요청 0, spec 질문 1(SQ-9b-1, 막지 않음 제안). `uv run pytest -q`: 2432 passed, 536 deselected. `-m pg`: 125 passed. CI(QA 커밋 `2b90f35`): `test`·`pg`·`ui`·`allure-report`·`build` success. 보고서 `docs/qa/KAN-56/qa-report-9b.md` |
-| 리뷰 | 2026-12-15 리뷰 끝: **merge 가능**(차단 0, 주요 0, 경미 1 R-1 문서 고침). `origin/main` `062790e`(KAN-55 PR 2) 충돌 없이 merge. spec 정리 `caddc85`(SQ-9b-1 18장 "9c~12a", 16.1 `test_messages.py` 행). `uv run pytest -q`: 2452 passed, 554 deselected. `-m pg`: 143 passed. Dev 해석으로 spec을 고친 수 0. 보고서 `docs/review/KAN-56/review-9b.md`. 리뷰 커밋 CI: push 뒤 적음 |
+| 리뷰 | 2026-12-15 리뷰 끝: **merge 가능**(차단 0, 주요 0, 경미 1 R-1 문서 고침). `origin/main` `062790e`(KAN-55 PR 2) 충돌 없이 merge. spec 정리 `caddc85`(SQ-9b-1 18장 "9c~12a", 16.1 `test_messages.py` 행). `uv run pytest -q`: 2452 passed, 554 deselected. `-m pg`: 143 passed. Dev 해석으로 spec을 고친 수 0. 보고서 `docs/review/KAN-56/review-9b.md`. 리뷰 커밋 `8230ab8` CI: https://github.com/psk84/sdlc-prototype1/actions/runs/49585556111 (`test`·`pg`·`ui`·`allure-report` success), `image-build` success |
 
 ## 기록할 것
 

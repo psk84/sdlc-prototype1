@@ -111,5 +111,5 @@ merge 방법: squash 권장(`KAN-56: … (#58)`). merge 뒤: 리드가 이 PR �
 
 | 무엇 | 링크 |
 | --- | --- |
-| CI (리뷰 커밋) | push 뒤 상태 파일에 적는다 |
+| CI (리뷰 커밋 `8230ab8`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49585556111 (`test`, `pg`, `ui`, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49585556103 (`image-build` success). 이 줄을 더한 커밋도 CI를 다시 확인 |
 | 테스트 리포트 | CI `allure-report` 잡 산출물 |
