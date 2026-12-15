@@ -2,10 +2,10 @@
 
 | 항목 | 값 |
 | --- | --- |
-| 단계 | QA, 2026-12-15. KAN-55 PR 1(PostgreSQL CI). `AC26-1` 통과, 결함 0, spec 질문 0, 하네스 요청 0. G4 확인 대기(CI) |
+| 단계 | QA, 2026-12-15. KAN-55 PR 1(PostgreSQL CI). `AC26-1` 통과, 결함 0, spec 질문 0, 하네스 요청 0. QA 커밋 `e5a5a87` CI 모두 통과(`test`·`pg`·`ui`·`allure-report`). G4 조건 충족, 리뷰 대기 |
 | 테스트 | 로컬 CI 명령(`-m "not ui and not perf and not pg" --cov`): 1794 passed, 3 skipped(live), 커버리지 99.43%. `-m pg -rs`(로컬 PostgreSQL 16.15): 77 passed, 건너뜀 0. CI 결과는 PR #56 |
-| QA 테스트 | `tests/acceptance/test_qa_ac26_1_pg_ci.py` 15개(SQLite 잡 10, `pg` 5). 로컬 CI 명령: 1804 passed, 3 skipped(live), 커버리지 99.43%. `-m pg -rs`(로컬 PostgreSQL 16.15): 82 passed, 건너뜀 0. CI는 PR #56 |
-| 남은 일 | QA 커밋 CI 확인 뒤 리뷰. 사람 확인: SQ-1(운영 주 버전), SQ-5(`pg` 필수 검사). 다음은 KAN-55 PR 2·PR 3 |
+| QA 테스트 | `tests/acceptance/test_qa_ac26_1_pg_ci.py` 15개(SQLite 잡 10, `pg` 5). 로컬 CI 명령: 1804 passed, 3 skipped(live), 커버리지 99.43%. `-m pg -rs`(로컬 PostgreSQL 16.15): 82 passed, 건너뜀 0. CI(`e5a5a87`): `test` 1804 passed·3 skipped, `pg` 82 passed·건너뜀 0, `ui` 407 passed |
+| 남은 일 | 리뷰. 사람 확인: SQ-1(운영 주 버전), SQ-5(`pg` 필수 검사). 다음은 KAN-55 PR 2·PR 3 |
 | 보고서 | `docs/qa/KAN-55/qa-report.md` "PR 1" 절 |
 
 ## 기록할 것

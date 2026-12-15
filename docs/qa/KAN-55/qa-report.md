@@ -10,7 +10,7 @@ QA는 애플리케이션 코드(`app/**`)와 Dev의 단위 테스트(`tests/unit
 
 ### 1. 결론
 
-**`AC26-1` 통과(QA 인수 테스트 15개: SQLite 잡 10, `pg` 잡 5). 코드 결함 0, spec 질문 0, 하네스 요청 0.** QA 커밋의 CI 결과는 7장. "통과해야 merge할 수 있다"의 저장소 필수 검사 설정은 사람 확인 사항(SQ-5)으로 남는다(5장).
+**`AC26-1` 통과(QA 인수 테스트 15개: SQLite 잡 10, `pg` 잡 5). 코드 결함 0, spec 질문 0, 하네스 요청 0.** QA 커밋 `e5a5a87`의 CI는 `test`·`pg`·`ui`·`allure-report`·`build` 모두 통과(7장). "통과해야 merge할 수 있다"의 저장소 필수 검사 설정은 사람 확인 사항(SQ-5)으로 남는다(5장).
 
 ### 2. AC별 결과
 
@@ -79,7 +79,7 @@ uv run ruff check . && uv run ruff format --check .                    # 통과
 | 무엇 | 위치 |
 | --- | --- |
 | PR | https://github.com/psk84/sdlc-prototype1/pull/56 |
-| CI (QA 커밋) | 확인 중 (push 뒤 이 칸을 채운다) |
+| CI (QA 커밋 `e5a5a87`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49549699997 : `test` success(1804 passed, 3 skipped live, 커버리지 99.43%, perf 1 passed), `pg` success(82 passed, 건너뜀 0), `ui` success(407 passed), `allure-report` success. 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49549700037 (`build` success). 이 줄을 더한 보고서 커밋에서도 CI를 다시 확인 |
 | Allure | 위 실행의 artifact `allure-report`, `AC26` → KAN-55 링크(`tests/allure_support.py`). `pg` 잡 결과는 `allure-results-pg`로 합쳐짐 |
 
 ### 8. 운영 환경 점검 (spec 14장)
