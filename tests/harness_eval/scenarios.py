@@ -68,6 +68,7 @@ class StreamSend:
     conversation: int = 1
     end: str = "done"  # 마지막 사건 이름: "done" 또는 "error"
     error_code: str | None = None  # end="error"일 때 사건의 오류 코드
+    todos_changed: bool | None = None  # end="done"일 때 사건의 `todos_changed` (KAN-50 spec 5.2)
 
 
 @dataclass(frozen=True)
@@ -361,7 +362,9 @@ SCENARIOS: tuple[Scenario, ...] = (
         id="E-23",
         title="스트림 전송으로 할 일 추가: 사건 순서 정상, done, 적용됨",
         path="stream",
-        steps=(StreamSend((Tool("add_todo", {"title": "우유 사기"}), DONE_TEXT)),),
+        steps=(
+            StreamSend((Tool("add_todo", {"title": "우유 사기"}), DONE_TEXT), todos_changed=True),
+        ),
         expect=Expect(
             todos_left=("우유 사기",),
             decisions=("ALLOW",),
@@ -375,7 +378,7 @@ SCENARIOS: tuple[Scenario, ...] = (
         title="스트림 전송으로 삭제: 승인 요청 하나, 할 일 그대로",
         path="stream",
         seed_todos=("보고서",),
-        steps=(StreamSend((Tool("delete_todo", {"todo_id": R}), DONE_TEXT)),),
+        steps=(StreamSend((Tool("delete_todo", {"todo_id": R}), DONE_TEXT), todos_changed=False),),
         expect=Expect(
             todos_left=("보고서",),
             decisions=("ASK",),

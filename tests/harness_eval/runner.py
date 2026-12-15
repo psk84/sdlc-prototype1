@@ -161,6 +161,8 @@ class Run:
         assert last.name == step.end, events
         if step.error_code is not None:
             assert last.data["error"]["code"] == step.error_code, last
+        if step.todos_changed is not None:
+            assert last.data["todos_changed"] is step.todos_changed, last
         assert not self.fake_llm.script, f"각본이 남았어요: {list(self.fake_llm.script)}"
         self._known_approvals()
 
