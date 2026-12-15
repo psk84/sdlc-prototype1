@@ -228,7 +228,12 @@ def _decision_retries_held_seq(
         resp = deciding.join()
 
     assert resp.status_code == 200, resp.text
-    assert resp.json()["notice_message"]["seq"] == held.seq + 1
+    notice_id = resp.json()["notice_message"]["id"]
+    with container.engine.connect() as conn:
+        notice_seq = conn.execute(
+            text("SELECT seq FROM messages WHERE id = :id"), {"id": notice_id}
+        ).scalar_one()
+    assert notice_seq == held.seq + 1  # 붙잡은 순번 다음
     assert _seqs(container, conv_id) == [held.seq, held.seq + 1]
     assert approval_row(container, approval_id)["status"] == status.value
     # 결정이 활동 기록을 두 번 쓰지 않는다: 허용은 하나, 거부는 쓰지 않는다(KAN-36 spec 4.5)
@@ -239,7 +244,6 @@ def _decision_retries_held_seq(
 
 
 @pg_only
-@pytest.mark.xfail(strict=True, reason="KAN-55 PR 2 작업 순서 ②에서 고침(spec 5.2.3)")
 def test_ac26_3_decision_retries_held_seq_allow(client, container, clock, db, pg_admin, caplog):
     _decision_retries_held_seq(
         client, container, clock, db, pg_admin, caplog, "ONCE", ApprovalStatus.ALLOWED
@@ -247,7 +251,6 @@ def test_ac26_3_decision_retries_held_seq_allow(client, container, clock, db, pg
 
 
 @pg_only
-@pytest.mark.xfail(strict=True, reason="KAN-55 PR 2 작업 순서 ②에서 고침(spec 5.2.3)")
 def test_ac26_3_decision_retries_held_seq_deny(client, container, clock, db, pg_admin, caplog):
     _decision_retries_held_seq(
         client, container, clock, db, pg_admin, caplog, "DENY", ApprovalStatus.DENIED
