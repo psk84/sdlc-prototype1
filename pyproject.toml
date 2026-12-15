@@ -31,8 +31,9 @@ markers = [
     "ui: browser tests with Playwright, run with `uv run pytest -m ui`",
     "perf: p95 response time measurement, run with `uv run pytest -m perf` (KAN-24)",
     "eval: harness evaluation scenarios, part of the default run (KAN-37)",
+    "pg: PostgreSQL에서 도는 테스트. TEST_PG_URL이 있어야 한다 (KAN-55 spec 5.1)",
 ]
-addopts = "-m 'not ui and not perf and not live'"
+addopts = "-m 'not ui and not perf and not live and not pg'"
 
 [tool.coverage.run]
 source = ["app"]
