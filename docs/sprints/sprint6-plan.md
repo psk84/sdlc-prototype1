@@ -1,6 +1,6 @@
 # 스프린트 6 (사이클 6): 쓸 수 있는 상태, 먼저 찾아오는 비서, 품질, AI 통화
 
-> 원본: repo `docs/sprints/sprint6-plan.md`. 사본: Confluence (작성 후 추가)(prototype1 폴더), Notion (작성 후 추가)(공부 › 27년도 공부 › AI › SDLC AX › prototype1), wiki 사본 `docs/wiki/스프린트-6.md`(D-8).
+> 원본: repo `docs/sprints/sprint6-plan.md`. 사본: Confluence 2490379(prototype1 폴더), Notion 4379a8f1-9c98-8173-a4ed-e92d78711829(공부 › 27년도 공부 › AI › SDLC AX › prototype1), wiki 사본 `docs/wiki/스프린트-6.md`(D-8).
 > 작성 2026-12-15 · 파이프라인 sdlc-ax-pipeline 0.8.3 · 작업 방식: 클라우드 세션(스레드). 상태 기준은 repo `CLAUDE.md` 3장.
 > 이 페이지는 스프린트 6의 계획서이자 G1 묶음 검토서다. 스프린트에서 한 일은 아래 기록 장에 이어 쓴다.
 

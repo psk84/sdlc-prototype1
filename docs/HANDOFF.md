@@ -211,6 +211,8 @@ Atlassian 사이트 psk84 (cloudId `e5321f85-1043-4a4a-8fc0-1baf65a78d2c`), Conf
 | KAN-47 spec (해볼 만한 일·리마인더) | 2228225 | 4369a8f1-9c98-81b8-a59b-f1df9e04105a |
 | KAN-48 spec (새 디자인·스프린트 5 화면) | 2228249 | 4369a8f1-9c98-819c-b326-fdbf103e5322 |
 | 스프린트 5 회고 (SDLC 자동화, HTML `docs/briefs/sprint5-retro.html`) | 2523137 | Notion SDLC AX 아래 사본 |
+| 스프린트 6 (사이클 6) 계획서 | 2490379 | 4379a8f1-9c98-8173-a4ed-e92d78711829 |
+| AI 통화 기획 참고서 (`docs/planning/04-ai-calling.md`) | 2555916 | 4379a8f1-9c98-819c-9563-f8cdd05a5996 |
 | SDLC 자동화 폴더 | 65869 | 42d9a8f1-9c98-8126-bc97-f27c6edc5659 (SDLC AX) |
 
 원본은 repo이고 Confluence·Notion은 사본이다. 원본을 고치면 사본도 같이 고친다. 2026-12-14에 정책서, 기획서, 하네스 설계서, KAN-23·24·28·33 spec, 카탈로그, 운영 규칙 사본을 repo main(`6a7156b`)과 sdlc-ax-pipeline `e9597c8`에 맞췄다.

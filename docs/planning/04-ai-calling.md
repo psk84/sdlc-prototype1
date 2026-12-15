@@ -1,6 +1,6 @@
 작성: 기획 Agent(조사 Agent 1) · 2026-12-15 · 프로젝트: prototype1 (AI 비서) · Jira: KAN-56 (기획 KAN-52) · 관련: [01-policy.md](01-policy.md) 5-5장, [01-requirements.md](01-requirements.md) F23·S27
 
-> 원본: repo `docs/planning/04-ai-calling.md`. 사본: Confluence (작성 후 추가), Notion (작성 후 추가).
+> 원본: repo `docs/planning/04-ai-calling.md`. 사본: Confluence 2555916(prototype1 폴더), Notion 4379a8f1-9c98-819c-9563-f8cdd05a5996(공부 › 27년도 공부 › AI › SDLC AX › prototype1).
 > 이 문서는 법률 자문이 아니다. 공개 웹페이지만 읽고 쓴 기획용 조사이고, 조문은 국가법령정보센터(law.go.kr) 원문으로 다시 확인해야 한다. 실제 서비스로 공개하기 전에는 별도 법률 검토가 필요하다.
 
 # AI 통화 (비서가 대신 전화 걸기) 기획 참고서
