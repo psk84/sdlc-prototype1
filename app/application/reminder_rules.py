@@ -12,7 +12,7 @@ REMIND_AT_MAX_LEN = 40
 REMIND_IN_MAX = 525_600  # 365일 (W-1)
 REMIND_AHEAD_MAX = timedelta(days=365)  # W-2
 # YYYY-MM-DDTHH:MM[:SS[.ffffff]](Z|±HH:MM). \d는 다른 문자 체계의 숫자도 받으므로 [0-9]
-_REMIND_AT = re.compile(
+ISO_WITH_TZ = re.compile(
     r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]{1,6})?)?(Z|[+-][0-9]{2}:[0-9]{2})"
 )
 
@@ -35,16 +35,17 @@ def _parse_at(value: object) -> datetime:
     if (
         not isinstance(value, str)
         or len(value) > REMIND_AT_MAX_LEN
-        or not _REMIND_AT.fullmatch(value)
+        or not ISO_WITH_TZ.fullmatch(value)
     ):
         raise _invalid_at()
     try:
         parsed = datetime.fromisoformat(value)
-    except ValueError as exc:  # 13월, 25시, +24:00 같은 값
+        at = parsed.astimezone(UTC)
+    except (ValueError, OverflowError) as exc:  # 13월, 25시, +24:00, UTC로 1년 앞·9999년 뒤
         raise _invalid_at() from exc
     if parsed.second or parsed.microsecond:
         raise ReminderRuleError("INVALID_REMIND_AT", "알림 시각은 분 단위로 정해 주세요.")  # W-3
-    return parsed.astimezone(UTC)
+    return at
 
 
 def _parse_in(value: object, now: datetime) -> datetime:

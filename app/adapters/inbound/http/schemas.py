@@ -10,6 +10,7 @@ from app.application.activity_query import ActivityItem
 from app.application.approval_service import DecisionResult
 from app.application.briefing_service import Briefing, BriefingGroup, Upcoming
 from app.application.ideas import Idea
+from app.application.reminder_service import ReminderOverview, is_late
 from app.domain.models import Approval, Conversation, Message, Repeat, Role, Todo
 
 
@@ -302,6 +303,53 @@ class IdeaOut(BaseModel):
 
 class IdeaListOut(BaseModel):
     items: list[IdeaOut]  # 언제나 정확히 3개, 7장의 순서
+
+
+class ReminderOut(_Out):
+    """다가오는 알림·보낸 알림 한 줄 (KAN-47 spec 5.3)."""
+
+    todo_id: str
+    title: str
+    remind_at: datetime
+    state: str
+    conversation_id: str | None
+    fired_at: datetime | None
+    late: bool
+
+    @field_serializer("remind_at", "fired_at")
+    def _ser_time(self, v: datetime | None) -> str | None:
+        return _iso_utc(v) if v else None
+
+    @classmethod
+    def of(cls, t: Todo) -> ReminderOut:
+        assert t.remind_at is not None and t.reminder_state is not None
+        return cls(
+            todo_id=t.id,
+            title=t.title,
+            remind_at=t.remind_at,
+            state=t.reminder_state.value,
+            conversation_id=t.reminder_conversation_id,
+            fired_at=t.reminder_fired_at,
+            late=is_late(t),
+        )
+
+
+class RemindersOut(BaseModel):
+    now: datetime
+    upcoming: list[ReminderOut]
+    fired: list[ReminderOut]
+
+    @field_serializer("now")
+    def _ser_now(self, v: datetime) -> str:
+        return _iso_utc(v)
+
+    @classmethod
+    def of(cls, o: ReminderOverview) -> RemindersOut:
+        return cls(
+            now=o.now,
+            upcoming=[ReminderOut.of(t) for t in o.upcoming],
+            fired=[ReminderOut.of(t) for t in o.fired],
+        )
 
 
 class ErrorBody(BaseModel):

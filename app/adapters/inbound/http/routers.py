@@ -24,6 +24,7 @@ from app.adapters.inbound.http.schemas import (
     IdeaOut,
     MessageListOut,
     MessageOut,
+    RemindersOut,
     SendMessageIn,
     SendMessageOut,
     TodoListOut,
@@ -197,6 +198,14 @@ def list_activities(
     return ActivityPageOut(
         items=[ActivityOut.of(x) for x in page.items], next_cursor=page.next_cursor
     )
+
+
+@v1.get("/reminders", response_model=RemindersOut)
+def list_reminders(
+    user_id: UserId, c: ContainerDep, since: Annotated[str | None, Query()] = None
+) -> RemindersOut:
+    """다가오는 알림과 새로 보낸·놓친 알림 (KAN-47 spec 5.3). 읽기만, 하루 메시지 한도와 무관."""
+    return RemindersOut.of(c.reminders.overview(user_id, since))
 
 
 @v1.get("/approvals", response_model=ApprovalListOut)

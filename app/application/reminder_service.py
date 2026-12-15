@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from app.application import notices
 from app.application.ids import new_id
@@ -19,12 +19,15 @@ from app.application.ports import (
     UnitOfWork,
     UnitOfWorkFactory,
 )
+from app.application.reminder_rules import ISO_WITH_TZ, REMIND_AT_MAX_LEN
+from app.domain.errors import InvalidRequestError
 from app.domain.models import (
     DEFAULT_CONVERSATION_TITLE,
     Conversation,
     Message,
     ReminderState,
     Role,
+    Todo,
 )
 
 logger = logging.getLogger("app.reminder")
@@ -32,6 +35,7 @@ logger = logging.getLogger("app.reminder")
 LATE_AFTER = timedelta(minutes=5)  # 이만큼 늦으면 늦은 알림 문장 (W-6)
 MISSED_AFTER = timedelta(hours=24)  # 이보다 늦으면 보내지 않고 MISSED (POL-51, W-7)
 BATCH = 100  # 확인 한 번에 보는 수. 나머지는 다음 확인 (spec 6.1)
+FIRED_MAX = 20  # GET /v1/reminders의 fired: 최근 24시간, 최대 20개 (W-13)
 
 
 @dataclass
@@ -42,6 +46,32 @@ class RunResult:
     deferred: int = 0
     skipped: int = 0
     failed: int = 0
+
+
+@dataclass(frozen=True)
+class ReminderOverview:
+    """GET /v1/reminders (spec 5.3). 읽기만 한다(놓침 처리는 확인 작업만)."""
+
+    now: datetime
+    upcoming: list[Todo]
+    fired: list[Todo]
+
+
+def is_late(todo: Todo) -> bool:
+    """보낸 알림이 5분 이상 늦었나 (spec 5.3 `late`)."""
+    fired, at = todo.reminder_fired_at, todo.remind_at
+    if todo.reminder_state is not ReminderState.SENT or fired is None or at is None:
+        return False
+    return fired - at >= LATE_AFTER
+
+
+def _parse_since(value: str) -> datetime:
+    if len(value) <= REMIND_AT_MAX_LEN and ISO_WITH_TZ.fullmatch(value):
+        try:
+            return datetime.fromisoformat(value).astimezone(UTC)
+        except (ValueError, OverflowError):  # 13월, UTC로 1년 앞·9999년 뒤 (Review R-1)
+            pass
+    raise InvalidRequestError("since는 2026-12-15T09:00:00+09:00처럼 시간대를 붙여 주세요.")
 
 
 class ReminderService:
@@ -69,6 +99,25 @@ class ReminderService:
                 result.failed,
             )
         return result
+
+    def overview(self, user_id: str, since: str | None) -> ReminderOverview:
+        now = self._clock.now()
+        floor = now - MISSED_AFTER
+        if since is not None:
+            floor = max(floor, _parse_since(since))
+        with self._uow() as uow:
+            todos = list(uow.todos.list(user_id, None))
+        upcoming = [t for t in todos if t.reminder_state is ReminderState.SCHEDULED]
+        upcoming.sort(key=lambda t: (t.remind_at, t.created_at, t.id))
+        fired = [
+            t
+            for t in todos
+            if t.reminder_state in (ReminderState.SENT, ReminderState.MISSED)
+            and t.reminder_fired_at is not None
+            and t.reminder_fired_at > floor
+        ]
+        fired.sort(key=lambda t: (t.reminder_fired_at, t.id), reverse=True)
+        return ReminderOverview(now, upcoming, fired[:FIRED_MAX])
 
     def _fire_with_retry(self, item: DueReminder) -> str:
         """메시지 순번 충돌이면 한 번만 새 트랜잭션으로 다시 한다. 그 밖의 실패는 다음 확인에서."""

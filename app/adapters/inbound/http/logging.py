@@ -25,6 +25,22 @@ ALLOWED_FIELDS = (
 )
 
 
+class DropQueryString(logging.Filter):
+    """uvicorn 접근 로그 줄에서 질의 문자열을 뺀다 (KAN-47 spec 12장 `since`, POL-17, R-2)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) == 5 and isinstance(args[2], str):
+            record.args = (*args[:2], args[2].split("?", 1)[0], *args[3:])
+        return True
+
+
+def install_access_log_filter() -> None:
+    access = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, DropQueryString) for f in access.filters):
+        access.addFilter(DropQueryString())
+
+
 def format_line(fields: dict[str, object]) -> str:
     return " ".join(f"{k}={fields[k]}" for k in ALLOWED_FIELDS if fields.get(k) is not None)
 
