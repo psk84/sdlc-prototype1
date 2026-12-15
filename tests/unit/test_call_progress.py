@@ -239,6 +239,29 @@ def test_switch_off_after_take_over_adds_no_ai_line(uow_factory, clock):
     assert port.calls == [("place", "call-1")]
 
 
+def test_switch_off_tick_reads_no_events_and_places_nothing(uow_factory, clock):
+    # 리뷰 10a: 스위치가 꺼진 작업은 사건을 읽지도, 걸지도 않고
+    # 진행 중 통화를 끝내기만 한다(6.3의 1)
+    class _Watched(PracticeTelephony):
+        def __init__(self) -> None:
+            super().__init__()
+            self.reads = 0
+
+        def events(self, *args, **kwargs):
+            self.reads += 1
+            return super().events(*args, **kwargs)
+
+    _, port = _placed(uow_factory, clock, _Watched())
+    reads_after_place = port.reads
+    clock.advance(seconds=11)
+    off = CallService(uow_factory, clock, False, port)
+    assert off.run_due() == TickResult(active=1, advanced=0, ended=1)
+    assert off.run_due() == TickResult(active=0, advanced=0, ended=0)
+    assert port.reads == reads_after_place
+    assert [c for c, _ in port.calls] == ["place", "hang_up"]
+    assert [s for s, _, _ in _lines(uow_factory)] == [1, 2]  # 밝힘 문장 + 끝 인사뿐
+
+
 def test_dialing_without_ref_times_out_after_sixty_seconds(uow_factory, clock):
     port = PracticeTelephony()
     _seed(uow_factory, make_call(1, status=CallStatus.DIALING, placed_at=NOW))
