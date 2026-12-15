@@ -124,7 +124,7 @@ merge 방법: squash 권장(`KAN-56: 연습 통화 진행·끝·요약 (#63)` �
 | 무엇 | 링크 |
 | --- | --- |
 | CI (리뷰 전 head `f665bda`) | `test`, `pg`, `ui`, `allure-report`, `build` 모두 success (QA 보고서 7장의 실행과 같은 워크플로) |
-| CI (리뷰 커밋) | 아래 상태 파일과 PR 댓글에 실행 URL을 적음 |
+| CI (리뷰 커밋 `7ab394e`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49672013937 (`test`, `pg`, `ui`, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49672013807 (`image-build` success). 이 줄을 더한 커밋도 CI를 다시 확인 |
 | main 워크플로 최근 결과 (I-27) | `CI`·`deploy` `facd109` success (그 앞 `61dce03`·`9c54566`·`062790e`도 success) |
 | 테스트 리포트 | CI `allure-report` 잡 산출물 |
 
