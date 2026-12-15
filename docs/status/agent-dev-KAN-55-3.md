@@ -4,7 +4,7 @@
 | --- | --- |
 | 단계 | Dev, 2026-12-15. PR 3(알림 한도 경쟁 막기, 알림 목록 읽기 로그 줄이기, 알림 색인) 구현 끝 |
 | 테스트 | 로컬 CI 명령(`-m "not ui and not perf and not pg" --cov`): 2496 passed, 3 skipped, 564 deselected, 커버리지 99.48%. `-m pg -rs`(로컬 PostgreSQL 16): 156 passed, 0 skipped |
-| QA 테스트 | `tests/acceptance/test_qa_ac26_4_reminder_limit_race.py`·`test_qa_ac26_5_reminder_poll_log.py`·`test_qa_ac26_6_reminder_overview_query.py` 66개(SQLite 잡 40, `pg` 26). `AC26-4`·`AC26-5`·`AC26-6` 통과, 코드 결함 0. 로컬 CI 명령: 2536 passed, 3 skipped(live), 커버리지 99.48%. `-m pg -rs`(PostgreSQL 16.15): 182 passed, 건너뜀 0. 이 PR 전 코드(`origin/main` `9c54566`)에서는 QA 테스트 SQLite 15·`pg` 14개 실패(재현). CI: (push 뒤 채움) |
+| QA 테스트 | `tests/acceptance/test_qa_ac26_4_reminder_limit_race.py`·`test_qa_ac26_5_reminder_poll_log.py`·`test_qa_ac26_6_reminder_overview_query.py` 66개(SQLite 잡 40, `pg` 26). `AC26-4`·`AC26-5`·`AC26-6` 통과, 코드 결함 0. 로컬 CI 명령: 2536 passed, 3 skipped(live), 커버리지 99.48%. `-m pg -rs`(PostgreSQL 16.15): 182 passed, 건너뜀 0. 이 PR 전 코드(`origin/main` `9c54566`)에서는 QA 테스트 SQLite 15·`pg` 14개 실패(재현). CI(`8c49a1d`): `test` 2536 passed·3 skipped, `pg` 182 passed·건너뜀 0, `ui` 407 passed, `allure-report`·`build` success |
 | 새 테스트 | `tests/acceptance/test_ac26_reminder_limit_race.py`(경쟁 6종, `[sqlite]`·`[pg]`), `tests/unit/test_staging_reminder_limit.py`, `tests/unit/test_reminder_quota_lock.py`, `tests/api/test_ac26_reminder_poll_log.py`, `tests/unit/test_ac26_reminder_overview_query.py`, 저장소·마이그레이션 단위 테스트 추가 |
 | 마이그레이션 | `0009_todo_user_reminder_index`(down_revision `0008_calls`, KAN-56 PR 9b #58 다음). 사슬 0007 → 0008 → 0009 |
 | `app/` 변경 | +254 −27(합 281, 12개 파일) (spec 예상 약 160) |

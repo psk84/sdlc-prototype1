@@ -295,7 +295,7 @@ SQLite 2536 = PR 본문 2496 + QA 40. 화면 테스트(`-m ui`)는 이 PR이 화
 | 무엇 | 위치 |
 | --- | --- |
 | PR | https://github.com/psk84/sdlc-prototype1/pull/59 |
-| CI (QA 커밋) | (push 뒤 채움) |
+| CI (QA 커밋 `8c49a1d`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49632943442 : `test` success(2536 passed, 3 skipped live, 커버리지 99.48%, perf 1 passed), `pg` success(182 passed, 건너뜀 0), `ui` success(407 passed), `allure-report` success. 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49632943469 (`build` success). 이 줄을 더한 보고서 커밋에서도 CI를 다시 확인 |
 | Allure | 위 실행의 artifact `allure-report`. `test_ac26_` 이름은 `AC26` → KAN-55(`tests/allure_support.py`), `pg` 잡 결과는 `allure-results-pg`로 합쳐짐 |
 
 ### 8. 운영 환경 점검 (spec 14장)
