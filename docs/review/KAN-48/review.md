@@ -354,3 +354,139 @@ uuid `id` 정렬(I-31): 앱 코드·새 테스트·도우미에 정렬 없음(di
 | CI (R-4 고친 뒤 `bad407c`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49373445453 (`test` 1101 passed 2 skipped, perf 1 passed, `ui` 207 passed, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49373445361 |
 | CI (이 보고서 커밋) | 문서만 바뀜. 결과는 PR 리뷰 코멘트와 G5 보고에 적음 |
 | 테스트 리포트 | CI `allure-report` 작업 산출물 |
+
+## PR 6a 스트리밍 표시 (PR #44)
+
+기준 브랜치 `agent/dev-KAN-48-6a`(분기점 main `e4178eb`, KAN-50 PR 2b merge 뒤라 스트림 경로가 main에 있음). 리뷰 시작 head `1d09c0e`(QA 커밋, CI 성공). 충돌 없음(`mergeable_state` clean). 리뷰는 새 작업 트리에서 했다.
+
+### 1. 결론
+
+**merge 가능.** 6a가 맡은 spec 5장(보내기 흐름, 이벤트별 화면, SSE 읽기 규칙, 접근성, 스트림 전 오류, 끊김, 409 잠금), 3.7 아바타 상태, 9장의 초안·아바타·`#typing` 행, 10.2 (라)의 `done`, 12.3 6a 선택자, KAN-46 spec 6장 계약이 코드와 테스트에 있다. 차단·주요 0. 리드가 G2 위임으로 정한 QA spec 질문 둘(SQ-6a-1, SQ-6a-2)을 spec에 반영했다.
+
+- Dev 해석으로 spec을 고친 수: **3** (R-3 14.1 6a 행에 `test_spec_behaviour.py` monkeypatch 바꿈, R-4 5.1-7 초점 조건, R-5 5.2 따라 내려감 기준을 초안 목록으로. 모두 코드가 이미 하는 일을 적은 것이고 동작 변경 없음)
+- 고친 지적 5(R-1 경미·코드, R-2 경미·코드 정리, R-3·R-4·R-5 경미·문서), 기록만 한 제안 2(R-6, R-7). 사람 결정 없음.
+- 이 PR은 분할 계획의 마지막 PR이 아니다(18.1 순서 4, D-4). 이번 지시에 따라 merge는 리드가 한다.
+
+### 2. 지적
+
+| ID | 심각도 | 파일:줄 | 근거 | 내용 | 처리 |
+| --- | --- | --- | --- | --- | --- |
+| R-1 | 경미 | `static/stream.js` `createSseParser().push`, `readEvents` 끝 | spec 5.3-3(`\r`도 줄 끝), SSE 규칙 | 조각 끝의 `\r`은 다음 조각의 `\n`을 기다리려고 남겨 두는데, 몸통이 끝났을 때도 남겨 두었다. 그래서 `\r`만으로 끝나는 마지막 묶음(예: `event: done\rdata: {…}\r\r`로 몸통 끝)이 버려져 `done`이 끊김으로 바뀌었다(Node로 재현: `{"type":"disconnect"}`). 서버는 `\n`만 보내므로 지금 운영 영향은 없고(끊김이면 다시 읽기로 저장된 답을 찾음), QA도 이 꼴을 테스트 준비에서 피했다(QA 보고 6장) | 고침 `45822a8`(Dev 역할). `push(text, end)`: 몸통 끝 flush에서만 끝 `\r`을 줄 끝으로 읽음(바뀐 줄 4). 빈 줄로 끝나지 않은 묶음은 그대로 버림. 로컬 단위 테스트 2개(`test_read_events_cr_at_the_very_end_of_the_body_still_ends_the_event`, `test_parser_end_flag_reads_a_trailing_cr_as_a_line_end`). 고치기 전 코드로 되돌리면 둘 다 실패, 되돌려 통과 |
+| R-2 | 경미(정리) | `static/api.js` `sendMessage` | spec 1장·5.1-5(보내기는 스트림 경로), 2.1 `api.js` 행(6a는 `streamMessage` 추가), Dev 질문 2 | 화면은 동기 전송을 더 부르지 않는데 `api.sendMessage`가 남아 있었다(앱·테스트 어디서도 부르지 않음, spec이 남기라고 하지 않음) | 지움 `f8957b9`(3줄). `test_web_static.py::test_screen_sends_through_stream_route`에 `api.js`에 `sendMessage(`와 동기 POST 경로가 없음을 더함(되돌리면 실패). 동기 경로 `POST …/messages`는 서버 API로 그대로 |
+| R-3 | 경미(문서) | spec 14.1 6a "준비만 바뀜" 행 | QA SQ-6a-1·Dev 질문 5, 리드 결정(G2 위임) | `test_spec_behaviour.py::test_internal_error_shows_policy_text_and_keeps_input`의 `monkeypatch` 대상이 `chat.send` → `chat.run`으로 바뀌었는데(기대 그대로) 14.1 6a 행에 없었다 | spec 14.1 6a 행에 테스트 이름과 바뀜(스트림 경로의 작업이 `run`을 부름, 화면은 HTTP 500 대신 `error` 이벤트 `INTERNAL_ERROR`)을 더함. 변경 이력 "Review 정리(R-3·R-4·R-5)". 스트림 전 500은 QA `test_ac22_3_pre_stream_json_error_…[500]`이 덮는다 |
+| R-4 | 경미(문서) | spec 5.1-7 | QA SQ-6a-2, 5c Review R-5 제안, 리드 결정(G2 위임) | spec은 "끝: … 입력창에 초점"인데 코드(`view-chat.js` `endSend`)는 초점이 아직 입력창·보내기 버튼·`body`일 때만 입력창으로 보낸다(5c R-5 제안을 6a가 반영) | spec 5.1-7에 그 조건과 "보내는 동안 옮긴 초점은 그대로 둔다"를 적음. 코드 바뀜 없음 |
+| R-5 | 경미(문서) | spec 5.2 끝 줄 | Dev 질문 3, spec 5.2 "사용자가 위로 올려 읽는 중이면 따라가지 않는다" | spec은 "메시지 목록이 아래 끝에 있을 때만 초안이 자랄 때 따라간다"인데 코드는 초안 목록 `#stream-list`를 메시지 목록 아래 따로 두고(`max-height: 40vh`, 넘치면 따로 스크롤) 초안 목록이 아래 끝일 때만 따라간다. 메시지 목록의 위치는 초안이 자라도 바뀌지 않으므로(QA `test_spec_5_2_draft_follows_only_when_at_bottom`) "올려 읽는 중이면 옮기지 않음"이라는 뜻은 지킨다 | 받아들이고 spec 5.2 문장을 초안 목록 기준으로 고침(문서 맞추기, 화면 문구·선택자·표시 규칙 바뀜 없음) |
+| R-6 | 제안 | `static/avatar.js` `setAvatarState`, `view-chat.js` `onStatus` | KAN-46 spec 6.4(phase 다섯만), Dev 질문 4 | 모르는 `phase`의 `status`는 아바타를 그대로 두고 비서 초안 글자는 지운다. 서버 계약 밖 값이고, 초안 지우기는 6.5 규칙 4("`status`를 받으면")와 같은 쪽, 화면은 3.7 일곱 상태 밖으로 가지 않는다(QA `test_unknown_phase_…`) | 기록만. spec에 적지 않음(계약 밖 값의 방어 처리) |
+| R-7 | 제안 | `static/view-chat.js` `sendMessage`의 `knownIds` | spec 5.1-3("지금 메시지 목록의 id 집합"), 5.6-3 | 대화를 고른 직후 메시지 목록 응답이 오기 전에 보내면 `knownIds`가 비어 있다. 그 보내기가 끊기면 확인 읽기가 그 대화의 **예전** 같은 문장(예: 매일 보내는 "오늘 할 일 알려줘")과 그 답을 저장 확인으로 볼 수 있다(목록 읽기 몇백 ms 안에 보내고, 끊기고, 같은 문장이 예전에 있어야 함). spec대로의 동작이다 | 기록만. 6b나 후속에서 "목록 첫 응답 전에는 보내기를 잠그거나 `knownIds`를 확인 첫 회차 전에 다시 읽기"를 spec에서 정할지 고려 |
+
+### 3. Dev PR 질문 판단
+
+| # | Dev 질문 | 판단 |
+| --- | --- | --- |
+| 1 | 사용자 중지 버튼 없음 | **맞음.** spec 5장·12.3에 없고 끊는 때는 사용자 바뀜뿐(5.3-10) |
+| 2 | 동기 `api.sendMessage`를 남김 | **지움(R-2).** 쓰는 곳 없고 spec이 남기지 않는다. 크기 +1줄(363 → 364) |
+| 3 | 초안 목록 `max-height: 40vh` 따로 스크롤 | **받아들임, spec 문장 고침(R-5)** |
+| 4 | 모르는 phase는 아바타 그대로, 초안 지움 | **받아들임(R-6 기록)** |
+| 5 | `test_spec_behaviour.py` monkeypatch 바꿈이 14.1에 없음 | **SQ-6a-1, 리드 결정으로 R-3** |
+| 6 | 이 보내기에서 대화를 만들면 `knownIds` 빈 집합 | **맞음.** 새 대화는 메시지가 없다. 비슷하지만 다른 경우(고른 직후, 목록 전)는 R-7 |
+| 7 | W-7 알림 다시 읽기, 10.2 (가)(나)(다)는 6b | **맞음.** 18.1이 6b에 "6·7장, 10장 나머지". (나)의 계기(폴링)와 (가)의 `reminderSeq`·`ideaSeq`·`conversationSeq`는 6b에 생긴다. 6a에서 생길 수 있는 (나)(대화를 고른 직후 목록 응답 전에 `done`)는 기존 R-7 병합(`mergeLoaded`, 서버 목록 뒤에 없는 로컬 메시지)으로 남는다 |
+
+### 4. 집중 확인 (SSE 읽기, 감시, 끊김, 경합, 보안)
+
+| 항목 | spec | 코드 | 테스트 | 결과 |
+| --- | --- | --- | --- | --- |
+| `\r\n`·`\r` 줄끝, 조각 경계 | 5.3-3 | `push`가 `\r\n?` → `\n`, 조각 끝 `\r`은 다음 조각까지 보류, 몸통 끝이면 줄 끝(R-1) | Dev 단위 `test_parser_accepts_crlf_and_cr_…`, 리뷰 R-1 둘, QA 화면 `test_spec_5_3_parser_rules_…` | 맞음(R-1 뒤) |
+| 한글이 바이트 중간에서 잘림 | 5.3-3 | `TextDecoder("utf-8")` `{ stream: true }`, 끝에 `decode()` flush | Dev `test_read_events_keeps_korean_split_inside_a_character`, QA 화면 | 맞음 |
+| 주석·keepalive, `data` 여러 줄, 나쁜 JSON | 5.3-4 | `:` 줄 버림, `data`를 `\n`으로 이어 `JSON.parse`, 실패면 묶음 버림, `seq`가 정수가 아니면 버림 | Dev 단위 3개, QA 화면 | 맞음 |
+| `seq` 중복·역순 | 5.3-5 | `payload.seq <= lastSeq`면 버림(버린 묶음은 `lastSeq`를 바꾸지 않음) | Dev `test_parser_drops_repeated_and_older_seq` | 맞음 |
+| `done`·`error` 뒤 멈춤 | 5.3-6 | `ended` 뒤 묶음을 나누지 않고 버퍼 비움, 읽기 고리 끝, `reader.cancel()` | Dev `test_parser_stops_after_done_or_error`, QA `test_spec_5_3_events_after_done_in_same_body_are_ignored` | 맞음 |
+| 200인데 `text/event-stream` 아님 | 5.3-2 | 몸통 취소, `INTERNAL_ERROR`(끊김 확인 안 함) | Dev 단위, QA 화면 | 맞음 |
+| 몸통 끝·읽기 실패 = 끊김 | 5.3-7·8 | `chunk.done`이나 `reader.read()` 예외면 `{type:"disconnect"}`(받은 `done`이 있으면 `done`) | Dev 단위, QA 화면(읽기 오류) | 맞음 |
+| 45초 감시, keepalive가 다시 잼 | 5.3-9, W-9 | 읽기마다 새 45초 시계(`Promise.race`), 바이트가 오면 시계 지움. keepalive도 바이트라 다시 잼 | Dev `test_read_events_silence_past_limit_is_disconnect`·`test_idle_limit_is_45_seconds`, QA `test_w9_…`(44초 그대로, keepalive 뒤 다시 잼, 45초 넘김 `checking`) | 맞음. 응답 머리 전(`fetch`가 아직 안 끝남)에는 감시가 없다(spec도 "바이트를 받은 뒤"). 서버는 검사 뒤 바로 스트림을 연다 |
+| 끊김 확인 일정 | 5.6-2, W-8 | 2·7·…·62초 `setTimeout` 13개, 65초 `finish(null)`. 앞 읽기가 안 끝났으면 그 회차 건너뜀(`busy`), 읽기 실패는 `null`로 다음 회차 | Dev 단위 4개(일정, 포기, 겹침 건너뜀, 사용자 바뀜), QA `test_w8_…`(1.9초 0번, 2.1초 1번, 12.1초 건너뜀, 62.1초까지 12번, 65.1초 문구) | 맞음 |
+| 확인 조건 | 5.6-3 | `hasSavedReply`: `knownIds`에 없는 `user`, `trim()` 비교, 그 뒤 `assistant` | Dev 단위 2개, QA 화면(앞뒤 공백, 아는 id, 다른 글자) | 맞음(R-7 제안) |
+| 확인 중 401·그 밖 실패 | 5.6-6 | 401이고 지금 사용자면 `handleError`(ID 대화 상자, `generation` 바뀜), 그 밖은 `null` | QA `test_spec_5_6_401_…`, `test_ac22_5_read_failure_…` | 맞음 |
+| 사용자 바꾸면 끊음 | 5.3-10, 5.6-7 | `clearScreen` → `stopStream()`이 `AbortController.abort()`, 초안 비움, 아바타 `idle`. 이후 콜백은 `stream !== mine`·`current()`로 버림, 확인 회차는 `isCurrent()`로 끝남(새 읽기 없음) | QA `test_spec_5_3_10_…`(signal abort, 초안·문장 없음), `test_spec_5_6_user_change_stops_checking`(70초 동안 이전 대화 읽기 0) | 맞음 |
+| 초안은 보낸 대화에 묶임 (W-22), (라) `done` 뒤 | 5.2, 10.2 (라) | `renderDrafts()`가 `stream.conversationId !== state.selectedId`면 숨김(`renderMessages`마다 부름), `finishSaved`는 보낸 대화가 열렸을 때만 붙이고 다시 읽기는 늘 | Dev `test_drafts_stay_with_their_conversation`·`test_race_d_done_after_switch_not_appended`, QA 같은 꼴 둘 | 맞음 |
+| 끝난 뒤 초점 | 5.1-7(R-4) | `endSend`: 활성 요소가 입력창·보내기 버튼·`body`일 때만 | QA `_expect_idle_after_end`(끝 꼴 다섯) | 맞음 |
+| XSS(서버 글자) | 2.2-5, POL-22 | 초안은 `textElement`(`textContent`)와 텍스트 노드 `appendData`, 저장된 메시지는 기존 `messageItem`. `innerHTML`류 없음 | 정적 금지 패턴 검사(바로 아래 파일 전부), `test_screen_sends_through_stream_route`(`appendData`, `textContent +=` 없음) | 맞음 |
+| 같은 출처 | 2.2-9, `AC20-4` | 상대 경로 `v1/…/messages/stream`, 외부 URL 없음 | QA `test_ac20_4_streaming_send_makes_only_same_origin_requests`, 정적 검사 | 맞음 |
+| 움직임 줄이기 | 3.7, POL-54 | 전역 `animation: none !important; transition: none !important`, 정지 모양은 `visibility`·`stroke-dasharray`·`fill`·`opacity`로만 | Dev `test_ac20_3_reduced_motion_no_animation`, QA 4개(일곱 정지 모양이 서로 다름, 화면 전체 움직임 없음) | 맞음 |
+| 직접 만든 자산, 모델 이름 | 3.1, POL-20, `AC20-4` | 새 파일 `stream.js`·`avatar.js`(2.1 표 안), 그림·글꼴·`url(`(`url(#` 밖) 없음. 정적 파일에 모델·다른 서비스 이름 없음(`grep`) | `test_static_assets_are_listed_own_files` | 맞음 |
+
+uuid `id` 정렬(I-31): 앱 코드·새 테스트·도우미에 정렬 없음(`sort`는 기존 `format.js` 요일 정렬뿐). 측정 테스트(I-22) 해당 없음. 쌓인 PR 아님.
+
+### 5. spec 대조표
+
+| spec 절 | 결과 | 근거 |
+| --- | --- | --- |
+| 2.1 파일(6a 몫 `stream.js`, `avatar.js`) | 맞음 | `static/` 바로 아래. `api.js` `streamMessage`(R-2로 동기 `sendMessage` 지움) |
+| 2.2 제약 | 맞음 | 하위 폴더 없음, `style` 속성 없음, 글자는 `textContent`·텍스트 노드, 오류 문구는 `ERROR_MESSAGES`만(새 코드·문구 없음), 상대 경로 |
+| 2.3 모듈 사이 규칙 | 맞음 | `stream.js`는 화면 요소를 만지지 않고(가져오는 것 없음) 콜백·결과로 넘김. `avatar.js`는 `dom`·`messages`만. 다시 읽기는 `hooks.afterSend()` |
+| 3.7 아바타 | 맞음 | `data-state` 일곱, 글자 `AVATAR_LABELS`(11장 그대로), 움직임 시간 4·1.6·1.2·1·2·1.2·3초, 정지 모양 표대로, `approval`은 `status` 동안만(W-23, 끝나면 `idle`). `idle` 숨쉬기는 4초 `alternate`(한 번 커졌다 작아지는 데 8초)라 "4초 숨쉬기"를 한 방향 4초로 읽음 |
+| 3.9 AI 고지 | 맞음 | 초안에 "AI 답변" 없음, 저장된 답에만(QA) |
+| 4.1 대화 보기 상태 | 맞음 | 보내는 중·끊김 확인 중·오류 행(9장과 같음) |
+| 5.1 보내기 흐름 | 맞음(R-4 뒤) | 검사 → 대화 만들기 → 잠금·`thinking` → 사용자 초안 → 스트림 → 끝 |
+| 5.2 이벤트별 화면 | 맞음(R-5 뒤) | `status` 초안 지움(비서 초안 없으면 만들지 않음), `text` `appendData`, `done` 저장본으로·늘 다시 읽기, `error` 문구·입력창 그대로·다시 읽기 없음, keepalive·모르는 이벤트 무시. `#stream-list` `aria-live=off`, `.message` 아님 |
+| 5.3 SSE 읽기 규칙 1부터 10까지 | 맞음(R-1 뒤) | 4장 |
+| 5.4 접근성 | 맞음 | `#avatar-status` 같은 글자 다시 안 넣음(W-10), 초안 `aria-live=off` |
+| 5.5 스트림 전 오류 | 맞음 | 200이 아니면 JSON 오류를 `ApiError`로(기존 `request`), 401 ID 대화 상자, 404 대화 빼고 목록, 409·429·400 문구, `fetch` 실패 `INTERNAL_ERROR` 문구, 모두 입력창 그대로·초안 지움 |
+| 5.6 끊김 | 맞음 | 4장. 성공이면 서버 목록으로 그림(R-7 병합)·입력창 비움·다시 읽기, 65초 실패면 `LLM_UNAVAILABLE` |
+| 5.7 409와 잠금 | 맞음 | 스트림·확인 중 버튼 `disabled`, 입력창 `readOnly`, Enter 막음(기존 `state.sending`), 다시 시도 없음 |
+| 9장 표시 규칙(6a 몫) | 맞음 | 아바타 `idle` 아닌 상태, 초안 말풍선(열린 대화가 보낸 대화이고 확인 중 아님), `#typing` |
+| 10.1 다시 읽기(6a 몫) | 맞음 | `done`·확인 성공: 대화 목록·할 일·요약·승인(다가오는 알림은 6b). `error`·확인 실패: 없음. 404: 대화 목록 |
+| 10.2 경합 | 6a 몫 맞음 | (라) `done`. (가)(나)(다)는 6b(3장 7) |
+| 11장 문구 | 맞음 | `AVATAR_LABELS`(정적 검사가 표와 대조) |
+| 12.3 선택자(6a) | 맞음 | `#avatar[data-state]`, `#avatar-status`, `#stream-list`, `li.draft.draft-user`, `li.draft.draft-assistant` |
+| 13장 | 맞음 | 새 외부 의존성·저장소·환경 변수 없음, `mount.py`·CSP 그대로 |
+| 14장 AC 매핑(6a 몫) | 맞음 | 14장 6a 행 테스트 이름 14개(`test_ac22_4_error_clears_draft_keeps_input`부터 `test_drafts_stay_with_their_conversation`까지, `test_race_b_…`는 6b)가 Dev 화면 테스트에 그대로 있음. QA 화면 43, 리뷰 로컬 2(R-1) |
+| 14.1 기존 테스트 영향 | 맞음(R-3 뒤) | 바뀐 기존 테스트는 `test_spec_behaviour.py` 3곳(경로 패턴 2, monkeypatch 1)과 `test_ac20_design.py`(머리말·추가만). 함수 삭제·이름 바꿈·건너뛰기·xfail 0 |
+| 15장 로그 | 맞음 | `console.log` 없음 |
+| 16장 비기능 | 6a 몫 맞음 | 움직임 줄이기 |
+| 18.1 순서 4, 앞선 것 5c·KAN-46 PR 2 | 맞음 | base main(5c·2a·2b merge 뒤) |
+| **크기** (D-9, I-29, 18.2) | **맞음(400 아래)** | `git diff --numstat origin/main...HEAD -- app/`: Dev 363줄 + 리뷰 R-2 1줄(지운 3줄이 Dev의 `api.js` 바꿈과 겹쳐 합계는 +1, R-1은 새 파일 안 4줄 바꿈이라 0) = **364줄**(`view-chat.js` 165, `stream.js` 129, `styles.css` 31, `api.js` 12, `messages.js` 11, `avatar.js` 10, `dom.js` 3, `app.js` 2, `index.html` 1). spec 어림 약 366(0.99배), 400 아래라 나누지 않음. 커밋은 18.2 나눔 자리(6a-1 `6cb99ef`, 6a-2 `e969447`)대로 |
+| 19장 W-n | 맞음 | W-5·6·7(6a 몫)·8·9·10·22·23 |
+| 20장 SQ | 맞음 | SQ-8(`idle`·`checking` 글자) |
+| KAN-46 spec 6장 계약 | 맞음 | 6.1 `fetch` + 몸통 읽기(POST), 6.2 스트림 전 JSON 오류, 6.3 `text/event-stream`·keepalive, 6.4 이벤트 넷과 `seq`, 6.5 규칙 4·5·6(늘 다시 읽음), 6.6 이어 받기 없이 목록 다시 읽기 |
+
+정책서 POL-n: POL-20(모델 이름 없음), POL-22(글자 그대로·외부 자원 없음), POL-23(문구는 코드로), POL-39·44(409는 문구만, 다시 시도 없음), POL-40(AI 표시는 저장된 답에), POL-49(진행 상태 이름 다섯 그대로, 지시문·도구 원문은 화면에 없음), POL-54(움직임 줄이기, 직접 만든 자산) 지킴. 서버 동작을 바꾸지 않아 그 밖의 POL은 해당 없음.
+
+체크리스트 메모: 커밋 메시지 Jira 키는 모두 `KAN-48`(브랜치·spec과 같음). main의 최근 워크플로(CI·deploy `e4178eb`, `563e054`, `62f24f5`)는 모두 성공. QA 하네스 요청 0.
+
+### 6. QA spec 질문 처리
+
+| ID | 질문 | 결정 | 반영 |
+| --- | --- | --- | --- |
+| SQ-6a-1 | `test_spec_behaviour.py::test_internal_error_shows_policy_text_and_keeps_input` monkeypatch `chat.send` → `chat.run`이 14.1 6a 행에 없음 | 리드가 23:00 G2 위임으로 결정: 14.1 6a 행에 더한다(문서 맞추기, 제품 변경 아님) | spec 14.1(R-3), 변경 이력, 계획서 기록 표 07:21 |
+| SQ-6a-2 | 5.1-7 "입력창에 초점"과 코드의 R-5 조건이 다름 | 리드가 같은 G2 위임으로 결정: 5.1-7에 조건(입력창·보내기 버튼·`body`일 때만)을 적는다 | spec 5.1-7(R-4), 변경 이력, 계획서 기록 표 07:21 |
+
+둘 다 "사람 결정" 아님. 이것으로 G4는 통과로 본다. 하네스 요청 0.
+
+### 7. 남은 위험, merge 전에 사람이 볼 것
+
+- R-7: 대화를 고른 직후 목록 응답 전에 보낸 메시지가 끊기면, 예전의 같은 문장을 저장 확인으로 볼 수 있다(드묾). 6b·후속에서 정할지 판단.
+- 응답 머리가 오기 전(`fetch`가 안 끝남)에는 45초 감시가 없다. 서버는 검사 뒤 바로 스트림을 열므로 지금은 해당 없음.
+- 끊김 확인 기한 65초는 서버 `LLM_TIMEOUT_SECONDS`를 따라가지 않는다(spec 20.2, 기존).
+- 정적 파일 캐시(5a R-3·5b R-5): 6a는 `index.html`·`dom.js`·`view-chat.js`·새 모듈을 함께 바꾼다. 휴리스틱 캐시된 옛 모듈과 새 `index.html`이 섞이면 `#stream-list`를 못 찾고 멈출 수 있다(재검증되면 사라짐).
+- `tests/unit/test_web_stream.py`는 Node가 없으면 건너뛴다(CI `test`에는 Node가 있어 돈다). 같은 규칙은 CI `ui`가 브라우저에서 본다.
+- spec 고침(R-3·R-4·R-5)의 Confluence·Notion 사본 반영은 merge 뒤.
+
+### 8. 실행 결과
+
+| 무엇 | 명령 | 결과 |
+| --- | --- | --- |
+| 화면 제외(로컬, 리뷰 커밋 `f8957b9`) | `uv run pytest -m "not ui and not perf" --cov --cov-fail-under=85` | 1205 passed, 3 skipped, 266 deselected, 커버리지 99.37% (QA head 1203 + 리뷰 R-1 2) |
+| 린트 | `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
+| 화면 제외(CI `test`, `f8957b9`) | 같음 | 1205 passed, 3 skipped, 266 deselected |
+| 성능(CI) | `uv run pytest -m perf` | 1 passed |
+| 화면(CI `ui`, `f8957b9`) | `uv run pytest -m ui`(로컬 브라우저 없음) | **265 passed**(Dev 222 + QA 43, 리뷰가 화면 테스트를 바꾸지 않음) |
+
+### 9. CI 실행·리포트 링크
+
+| 무엇 | 위치 |
+| --- | --- |
+| PR | https://github.com/psk84/sdlc-prototype1/pull/44 |
+| CI (리뷰 시작 head `1d09c0e`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49405549690 (성공) |
+| CI (리뷰 코드 커밋 `f8957b9`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49408363719 (`test` 1205 passed 3 skipped, perf 1 passed, `ui` 265 passed, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49408363577 (success) |
+| CI (이 보고서 커밋) | 문서만 바뀜. 결과는 PR 리뷰 코멘트와 G5 보고에 적음 |
+| 테스트 리포트 | CI `allure-report` 작업 산출물 |

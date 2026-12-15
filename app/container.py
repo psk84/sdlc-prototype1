@@ -22,6 +22,7 @@ from app.application.conversation_service import ConversationService
 from app.application.harness.activity import ActivityRecorder
 from app.application.harness.policy import PolicyGate
 from app.application.harness.registry import RegistryExecutor, ToolRegistry
+from app.application.ideas import IdeaService
 from app.application.ports import Clock, LlmPort, UnitOfWorkFactory
 from app.application.reminder_service import ReminderService
 from app.application.todo_service import TodoService
@@ -40,6 +41,7 @@ class Container:
     chat: ChatService
     todo_service: TodoService
     briefing_service: BriefingService
+    ideas: IdeaService  # 해볼 만한 일 (KAN-47 spec 7장)
     approvals: ApprovalService
     activities: ActivityQueryService
     reminders: ReminderService
@@ -112,6 +114,7 @@ def build_container(
         ),
         todo_service=todo_service,
         briefing_service=briefing_service,
+        ideas=IdeaService(clock),
         approvals=ApprovalService(uow_factory, executor, clock, settings.send_lease_seconds),
         activities=ActivityQueryService(uow_factory, clock, settings.activity_retention_days),
         reminders=ReminderService(uow_factory, clock),

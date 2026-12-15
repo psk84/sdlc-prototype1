@@ -225,3 +225,93 @@ spec 11장 제목은 "화면 문구 (`messages.js`에 더하는 것)"이고 첫 
 | CI (QA 테스트 고친 뒤 `e65ad82`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49369058366 (`test` 1,053 passed 2 skipped, perf 1 passed, `ui` **206 passed**), build https://github.com/psk84/sdlc-prototype1/actions/runs/49369058331 |
 | CI (이 보고서 커밋) | 문서만 바뀜. 결과는 Jira 코멘트와 G4 보고에 적음 |
 | 테스트 리포트 | CI `allure-report` 작업 산출물 |
+
+## PR 6a 스트리밍 표시 (PR #44)
+
+### 1. 결론
+
+**6a 몫 AC 모두 통과, 코드 결함 0, 하네스 요청 0, spec 질문 2(둘 다 문서 정리, 코드·테스트 바뀜 불필요).** spec 질문이 열려 있어 qa 3장 8항대로 G4 자동 통과는 하지 않고 리드 판단을 기다린다. 인수 테스트 43개(`tests/ui/test_qa_ac22_6a_stream.py` 35개, `tests/ui/test_qa_ac20_3_avatar.py` 8개)와 공통 도우미 `tests/ui/qa_kan48_stream_helpers.py`를 더했다. 기준은 기획서 `AC22-3`(화면)·`AC22-4`·`AC22-5`·`AC22-6`·`AC20-3`·`AC6-4`·`AC20-4`(스트림 경로), spec KAN-48 3.7·5장·9장·10.2 (라)·12.3, KAN-46 spec 6장. CI `ui` 265 passed(Dev 222 + QA 43), `test` 1,203 passed 3 skipped.
+
+### 2. AC 표
+
+| AC / 항목 | 테스트 (`tests/ui/`, CI `ui`) | 결과 | 비고 |
+| --- | --- | --- | --- |
+| `AC22-6` 아바타 상태와 답 글자가 차례로, 끝나면 저장된 답(AI 표시) | `test_qa_ac22_6a_stream.py::test_ac22_6_real_stream_shows_user_draft_status_and_text_then_saved_answer`, `::test_ac22_6_done_shows_saved_text_and_rereads_lists_always`, `::test_spec_5_3_events_after_done_in_same_body_are_ignored` | 통과 | 실제 서버(가짜 LLM, `HeldDeltas`로 `done` 전에 멈춤): 보내자마자 `li.draft.draft-user`(W-5), `text`가 `li.draft.draft-assistant`에 이어 붙음, 아바타 `answering`·"답 쓰는 중", 초안은 `.message` 아님. 놓으면 초안 0, 저장된 두 메시지, 답에 "AI 답변", 흘려 받은 글자는 없음(6.5 규칙 5), 입력창 비움, 아바타 `idle`. 가짜 SSE `text` "임시" → `done` "저장본"이면 "저장본"만. `done` 뒤 같은 몸통의 `text`·`error`는 무시 |
+| `AC22-6` W-6 `status`에서 비서 초안 지움 | `::test_w6_status_clears_assistant_draft_in_tool_round`, `::test_spec_5_2_status_before_text_makes_no_assistant_draft` | 통과 | 실제 서버 도구 왕복(add_todo): 상태 `idle → thinking → answering → writing → thinking → answering`, 초안은 마지막 호출 글자 "추가했어요"만. `status`만 온 동안 비서 초안 말풍선을 만들지 않음(5.2) |
+| `AC22-6` W-7 `done` 뒤 늘 다시 읽기(6a 몫) | `::test_ac22_6_done_shows_saved_text_and_rereads_lists_always`, `::test_w7_w23_approval_phase_then_idle_and_approval_area_reread` | 통과 | `todos_changed=false`, `approvals_created=0`이어도 대화 목록, 할 일 목록, 오늘 요약(`/v1/todos/briefing`), 승인 목록을 다시 읽음. 실제 서버 delete_todo(ASK) 뒤 승인 영역에 1줄. 다가오는 알림 다시 읽기는 6b(아래 4장 7) |
+| `AC22-4` 화면은 흘려 받은 글자를 지우고 입력한 문장을 남김 | `::test_ac22_4_error_event_clears_drafts_keeps_input_and_rereads_nothing[4]`, `::test_ac22_4_real_llm_failure_after_tool_round_keeps_input_and_saves_nothing` | 통과 | `error` `LLM_UNAVAILABLE`·`DAILY_LIMIT_EXCEEDED`·`INTERNAL_ERROR`는 정책서 8장 문구, 모르는 코드는 `INTERNAL_ERROR` 문구(5.2). 초안 0, "반쯤" 없음, 입력창 그대로, `.message` 수 그대로, 아무것도 다시 읽지 않음. 실제 서버(첫 왕복 뒤 실패)도 같고 저장된 메시지 0 |
+| `AC22-3`(화면) 스트림 전 오류 | `::test_ac22_3_pre_stream_json_error_shows_policy_text_and_keeps_input[400,409,429,500]`, `::test_ac22_3_pre_stream_401_returns_to_id_dialog`, `::test_ac22_3_real_409_while_another_send_holds_the_user`, `::test_spec_5_3_200_without_event_stream_type_is_internal_error_not_disconnect` | 통과 | 5.5 표대로 문구, 입력창 그대로, 다시 시도 없음(스트림 요청 1번, 5.7), 다시 읽기 없음. 401은 ID 대화 상자. 실제 409: 다른 탭(공개 API)이 가짜 LLM에서 멈춘 동안 화면에서 보내면 `SEND_IN_PROGRESS` 문구. 200인데 `Content-Type`이 `text/event-stream`이 아니면 `INTERNAL_ERROR`, 끊김 확인 읽기 없음(5.3-2). 404·네트워크 실패는 기존 `test_spec_behaviour.py`가 덮음 |
+| `AC22-5` 끊겨도 답은 저장되어 목록에 보임 | `::test_ac22_5_real_server_disconnect_then_saved_answer_appears`, `::test_ac22_5_read_failure_then_recheck_finds_saved_answer_trimmed_and_failed_read_retried`, `::test_ac22_5_recheck_works_when_conversation_is_created_by_this_send` | 통과 | 실제 서버 응답의 첫 묶음만 넘김(spec 14장 방법): 초안 0, 아바타 `checking`·"답을 확인하는 중", `#typing` 보임, 잠김 → 저장된 답(AI 표시), 입력창 비움, 다시 읽기. 읽기 실패(`reader.read()` 오류, 5.3-8) 뒤 첫 확인 읽기가 500이면 문구 없이 다음 회차(5.6-6), 앞뒤 공백을 뺀 같은 문장이면 저장 확인(5.6-3). 대화를 이 보내기에서 만든 경우도 확인됨 |
+| `AC22-5` 확인 일정과 포기(W-8) | `::test_w8_recheck_schedule_skips_overlap_and_gives_up_after_65_seconds`, `::test_ac22_5_recheck_ignores_known_message_and_other_text_then_gives_up` | 통과 | `page.clock`: 1.9초 0번, 2.1초 1번, 둘째 읽기 응답을 붙잡으면 12.1초 회차를 건너뜀, 이어서 5초마다, 62.1초까지 12번, 61.9초에는 문구 없음, 65.1초 `LLM_UNAVAILABLE` 문구·입력창 그대로·`idle`, 그 뒤 읽기 없음. 보내기 전부터 있던 같은 글자 메시지(`knownIds`)와 새 메시지지만 글자가 다른 것은 저장 확인으로 보지 않음 |
+| `AC22-5` 확인 중 잠김, 401, 사용자 바뀜 | `::test_ac22_5_locked_while_checking`, `::test_spec_5_6_401_while_checking_returns_to_id_dialog`, `::test_spec_5_6_user_change_stops_checking` | 통과 | 버튼 잠김, 입력창 읽기 전용, Enter로 다시 보내지 않음. 확인 읽기 401이면 ID 대화 상자. 사용자를 바꾸면 그 뒤 70초 동안 이전 대화 읽기 0, 문구 없음 |
+| 5.3 SSE 읽기 규칙, W-9 | `::test_spec_5_3_parser_rules_crlf_comments_split_bytes_seq_unknown_and_close`, `::test_w9_no_bytes_for_45_seconds_is_disconnect_and_keepalive_resets_it` | 통과 | keepalive 주석, 묶음 안 주석 줄, `\r\n`·`\r` 줄끝, 한글을 바이트 중간에서 자름(깨진 글자 없음), 같은·작은 `seq` 버림, 모르는 이벤트 무시, JSON 아닌 묶음 버림, `data` 줄 여럿은 `\n`으로 이음, 조각 경계에 걸친 묶음, `done`이면 읽기를 닫음. 44초 무소식은 그대로, keepalive가 감시를 다시 재고, 바이트 없이 45초를 넘기면 `checking` |
+| 5.3-10 사용자 바꾸면 끊고 그리지 않음 | `::test_spec_5_3_10_user_change_aborts_stream_and_draws_nothing` | 통과 | `fetch`의 `signal`이 abort됨, 새 사용자 화면에 초안·이전 문장 없음, 3초 뒤에도 끊김 확인으로 가지 않음 |
+| W-22, 10.2 (라) 초안은 보낸 대화에 묶임 | `::test_w22_drafts_stay_with_their_conversation`, `::test_race_d_done_after_switch_is_not_appended_but_lists_reread` | 통과 | 다른 대화를 고르면 초안 숨김, 돌아오면 다시 보임. 다른 대화가 열린 채 `done`이면 그 대화에 붙이지 않고 다시 읽기는 함, 보낸 대화를 열면 저장된 답 |
+| `AC6-4` 보내는 동안 잠김 | `::test_ac6_4_locked_while_streaming_and_enter_does_not_send_again` | 통과 | 버튼 잠김, 입력창 읽기 전용, "답하는 중…", Enter로 다시 보내지 않음(스트림 요청 1번) |
+| `AC20-4` 스트림 경로도 같은 출처 | `::test_ac20_4_streaming_send_makes_only_same_origin_requests` | 통과 | 5c에서 남긴 스트리밍 부분 |
+| spec 1장 화면은 스트림 경로로 보냄 | `::test_spec_1_send_uses_stream_route_not_sync_route` | 통과 | 동기 `POST …/messages` 0번(PR 질문 2) |
+| 5.2 아래 끝일 때만 따라감 | `::test_spec_5_2_draft_follows_only_when_at_bottom` | 통과 | 메시지 24개, 1280×900. 아래 끝에서 초안이 자라면 초안 끝이 감싼 스크롤 칸 안에 보임, 메시지 목록을 위로 올린 뒤에는 초안이 자라도 `scrollTop` 그대로(PR 질문 3) |
+| `AC20-3` 진행 상태가 바뀌면 아바타 표시와 글자가 바뀜 | `test_qa_ac20_3_avatar.py::test_ac20_3_avatar_state_and_label_follow_every_phase_in_order`, `::test_w10_same_label_in_a_row_is_not_written_again`, `::test_spec_5_4_live_regions`, `::test_unknown_phase_keeps_avatar_in_a_known_state_and_send_finishes` | 통과 | phase 다섯을 차례로 받으면 `data-state`와 상태 글자가 3.7·11장 표 순서 그대로, 끝나면 `idle`·"준비됐어요". 같은 phase가 연달아 오면 글자를 다시 넣지 않음(W-10). `#avatar-status` `role=status`, `#stream-list` `aria-live=off`, `#message-list` `aria-live=polite` |
+| `AC20-3` 움직임 줄이기면 움직이지 않음, 상태마다 모양이 다름 | `::test_spec_3_7_every_state_moves_without_reduced_motion`, `::test_ac20_3_reduced_motion_avatar_never_moves_and_each_state_looks_different`, `::test_ac20_3_reduced_motion_states_and_labels_still_change`, `::test_spec_3_7_reduced_motion_nothing_on_screen_moves_while_streaming` | 통과 | 보통은 일곱 상태 모두 움직임이 있음(대조군). `reduce`면 아바타와 그 안 요소의 `animation-name` 모두 `none`, `transition-duration` 0. 일곱 정지 모양이 서로 다르고 3.7 표대로 `idle`은 고리·점 숨김, `thinking`은 점 3개 보임, `reading`·`writing`·`checking`은 고리 보임(`reading`은 점선), `approval`은 몸통 칠이 `idle`과 다름, `answering`은 바깥 빛이 `idle`과 다름. 흐름에서 상태·글자는 그대로 바뀜. 스트리밍 중 문서 전체 요소에 움직임·전환 없음 |
+| 5.1-7 끝나면 입력창에 초점 | 위 테스트의 `_expect_idle_after_end` | 통과 | `done`, `error`, 스트림 전 오류, 끊김 성공·포기 뒤 `document.activeElement`가 `#message-input`. 대화 줄을 누른 뒤 끝난 경우는 보지 않음(SQ-6a-2) |
+
+`AC20-5` 알림 끄기, 10.2 (가)·(나)·(다), W-7의 다가오는 알림은 6b 몫이라 보지 않았다(4장 7).
+
+### 3. 바뀐 기존 화면 테스트 대조 (spec 14.1, I-28)
+
+`git diff origin/main...803cd22 -- tests/`에서 지운 줄은 4줄이고 모두 아래 표에 있다. 테스트 함수 삭제·이름 바꿈·건너뛰기·xfail 없음.
+
+| 파일 | 바뀐 것 | 14.1 근거 | 판단 |
+| --- | --- | --- | --- |
+| `test_spec_behaviour.py::test_network_error_shows_internal_text_and_keeps_input`, `::test_not_found_when_sending_refreshes_list_clears_selection_and_keeps_input` | `page.route` 패턴을 `…/messages/stream`으로 | 6a 행 "준비만 바뀜" | 맞음 |
+| `test_spec_behaviour.py::test_internal_error_shows_policy_text_and_keeps_input` | `monkeypatch` 대상 `chat.send` → `chat.run`, 기대 그대로 | **14.1에 없음**(PR 질문 5) | 준비만 바뀐 같은 꼴이지만 근거 목록에 빠짐 → SQ-6a-1. 이 바꿈으로 이 테스트는 HTTP 500이 아니라 `error` 이벤트 `INTERNAL_ERROR`를 보게 됐다. 스트림 전 500은 QA `test_ac22_3_pre_stream_json_error_shows_policy_text_and_keeps_input[500]`이 덮는다 |
+| `test_ac20_design.py` | 머리말 한 줄, `AC20-3` 테스트 추가 | 14장 `AC20-3` 행 | 맞음(기존 기대 바뀜 없음) |
+| `tests/api/test_web_static.py`, `tests/unit/test_web_stream.py`, `tests/ui/test_ac22_stream_screen.py`, `tests/ui/test_kan48_races.py`, `tests/ui/stream_helpers.py` | Dev 테스트·도우미 추가만 | 14장 | QA는 도우미(`stream_helpers.py`)만 읽고 나머지 내용은 읽지 않음 |
+
+### 4. Dev PR 질문 판단
+
+| # | Dev 질문 | 판단 | 근거 |
+| --- | --- | --- | --- |
+| 1 | 사용자 중지 버튼 없음 | 괜찮음 | spec 5장·12.3에 중지 버튼이 없고 끊기는 때는 사용자 바뀜뿐(5.3-10). 넣으면 spec 밖 동작 |
+| 2 | 동기 `api.sendMessage`를 남기고 화면에서 안 씀 | 괜찮음(Review 판단) | 화면은 스트림 경로만 부름(`test_spec_1_send_uses_stream_route_not_sync_route`). spec 1장은 대체 경로를 두지 않는다. 쓰지 않는 함수를 지울지는 코드 정리라 Review 몫 |
+| 3 | 초안 목록 `max-height: 40vh` 따로 스크롤, 끝일 때만 따라감 | 괜찮음 | 5.2는 높이를 정하지 않고 "아래 끝일 때만 따라감, 올려 읽는 중이면 따라가지 않음"만 정한다. 두 동작 모두 통과(`test_spec_5_2_draft_follows_only_when_at_bottom`) |
+| 4 | 모르는 `status` phase는 아바타 그대로, 초안 지움 | 괜찮음 | 서버 계약(KAN-46 6.4)은 phase 다섯만 보낸다. 화면은 3.7의 일곱 상태 밖으로 가지 않고 글자도 짝이 맞으며 보내기가 정상 끝남(`test_unknown_phase_…`). 초안을 지우는 것은 5.2 "`status`면 초안 지움"과 같은 쪽이다. spec에 한 줄 적을지는 선택(질문으로 올리지 않음) |
+| 5 | `test_spec_behaviour.py` monkeypatch 바꿈이 14.1에 없음 | **spec 질문 SQ-6a-1** | 3장. 5c의 SQ-5c-1과 같은 꼴 |
+| 6 | 이 보내기에서 대화를 만들면 `knownIds`가 비어 있음 | 괜찮음 | 5.1-3은 "지금 메시지 목록의 id 집합"이고 새 대화는 메시지가 없으니 빈 집합이 맞다. 저장 확인도 됨(`test_ac22_5_recheck_works_when_conversation_is_created_by_this_send`) |
+| 7 | W-7 알림 다시 읽기와 10.2 (가)(나)(다)를 6b로 | 괜찮음 | 18.1이 6a를 "5장, 3.7 아바타 상태", 6b를 "6·7장, 10장 나머지"로 나눈다. 다가오는 알림(`/v1/reminders`), 폴링(`reminderSeq`), 해볼 만한 일(`ideaSeq`)은 6b에 생긴다. (가)의 `conversationSeq`(새로 더함)도 10.2 표 행이라 6b QA에서 본다. 6a 몫인 (라) `done`은 통과 |
+
+### 5. spec 질문 (G4 차단, 리드 판단 필요, 둘 다 문서만)
+
+| ID | 질문 | QA 제안 |
+| --- | --- | --- |
+| SQ-6a-1 | `tests/ui/test_spec_behaviour.py::test_internal_error_shows_policy_text_and_keeps_input`의 `monkeypatch` 대상이 `chat.send`에서 `chat.run`으로 바뀌었는데 14.1의 6a 행에 없다(Dev 질문 5). 기대는 그대로 | 14.1 6a 행에 "`test_internal_error_…`: 준비만 바뀜(실패를 넣는 자리를 `chat.run`으로, 스트림 경로가 부름)"을 더한다(Review 정리). 스트림 전 500은 QA 테스트가 따로 덮는다 |
+| SQ-6a-2 | spec 5.1-7은 "끝: … 입력창에 초점"인데, 6a는 5c Review R-5 제안대로 "초점이 아직 입력창·보내기 버튼·`body`일 때만" 입력창으로 보낸다(CLAUDE.md 3장 6a 줄. PR 본문은 "보낸 뒤 입력창으로 초점 되돌림(5c R-5)"만 적음). 보내는 동안 사용자가 다른 곳(대화 줄, 보기 탭)으로 옮긴 초점은 뺏지 않는다 | R-5 조건이 키보드 사용자에게 낫다. 5.1-7에 그 조건을 적는다(Review 정리). QA는 보내기 버튼·입력창에서 보낸 경우만 확인했다 |
+
+### 6. 남은 위험
+
+- `FETCH_STUB`(도우미 머리말)은 화면이 스트림 경로에 부르는 `fetch`의 응답 자리만 테스트가 쥔 `ReadableStream`으로 바꾼다. 화면이 `fetch` 대신 다른 방법으로 읽게 바뀌면 이 테스트들이 먼저 실패해 알려 준다. 실제 서버 경로는 실제 서버 테스트 11개가 따로 덮는다.
+- 아바타 정지 모양은 상태마다 `data-state`를 직접 바꿔 계산된 스타일로 봤다(눈으로 본 그림 비교는 아님). 흐름에서 `data-state`가 바뀌는지는 따로 확인했다.
+- 끊김 확인 기한 65초는 서버 `LLM_TIMEOUT_SECONDS`를 따라가지 않는다(spec 20.2, 기존 위험).
+- 첫 push(`ac8b8da`)의 화면 실패 12개는 모두 테스트 결함이라 QA가 고쳤다(`b9efbb3`): 빈 입력에서 보내기 버튼이 잠기는 기존 동작(AC6-4)을 끝 상태 확인에 넣지 않음 9개, 조각 끝 `\r`(다음 `\n`을 기다릴 수 있음)로 묶음을 끝낸 읽기 규칙 준비 1개, 새 대화 선택을 기다리지 않음 2개(W-22·(라)), 창 전체 높이로 따라감을 본 확인 1개(배치가 바닥글까지 창보다 길어 스크롤 칸 기준으로 바꿈, 1280×900).
+
+### 7. 실행 명령과 숫자
+
+| 무엇 | 명령 | 결과 |
+| --- | --- | --- |
+| 화면 제외 전체(로컬, QA 커밋 포함) | `uv run pytest -q -m "not ui and not perf"` | 1,203 passed, 3 skipped(QA는 로컬 테스트를 더하지 않음) |
+| QA 화면 테스트 수집 | `uv run pytest -m ui --collect-only tests/ui/test_qa_ac22_6a_stream.py tests/ui/test_qa_ac20_3_avatar.py` | 43개(35 + 8) |
+| 화면(CI `ui`) | `uv run pytest -m ui` | Dev head `803cd22`: 222 passed. QA 첫 push `ac8b8da`: 253 passed 12 failed(테스트 결함). 고친 뒤 `b9efbb3`: **265 passed**(Dev 222 + QA 43) |
+| 린트 | `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
+
+애플리케이션 코드(`app/**`, 화면 HTML·JS·CSS)와 Dev의 새 화면 테스트(`test_ac22_stream_screen.py`, `test_kan48_races.py`, `test_ac20_design.py`의 6a 부분)는 읽지 않았다. 하네스로는 `tests/ui/stream_helpers.py`, `tests/ui/conftest.py`, CLAUDE.md "가짜 어댑터 사용법", 가짜 LLM의 `FakeStep` 칸 정의(`app/adapters/outbound/llm/fake.py` 머리 부분, 하네스 표가 가리키는 곳)만 읽었다. 바뀐 기존 테스트는 3장 대조를 위해 diff만 읽었다. 초점 조건(SQ-6a-2)은 CLAUDE.md 3장과 `docs/review/KAN-48/review.md` 5c R-5 줄에서 확인했다.
+
+### 8. CI 실행·리포트 링크
+
+| 무엇 | 위치 |
+| --- | --- |
+| PR | https://github.com/psk84/sdlc-prototype1/pull/44 |
+| CI (Dev head `803cd22`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49398891619 (`test`, `ui` 222 passed, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49398891618 |
+| CI (QA 첫 push `ac8b8da`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49402745802 (`test` success, `ui` 253 passed 12 failed: 테스트 결함) |
+| CI (QA 테스트 고친 뒤 `b9efbb3`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49404203045 (`test` 1,203 passed 3 skipped, perf 1 passed, `ui` **265 passed**), build https://github.com/psk84/sdlc-prototype1/actions/runs/49404202710 |
+| CI (이 보고서 커밋) | 문서만 바뀜. 결과는 Jira 코멘트와 G4 보고에 적음 |
+| 테스트 리포트 | CI `allure-report` 작업 산출물 |

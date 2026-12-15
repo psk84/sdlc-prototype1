@@ -38,6 +38,8 @@ def _story_labels(test_name: str) -> dict[str, str]:
         ("test_ac18_4_retry", {"feature": "AC18", "story": "AC18-4", "issue": "KAN-46"}),
         # 같은 이유로 AC22는 KAN-22가 아니라 KAN-50 (KAN-50, spec 11.1)
         ("test_ac22_1_stream", {"feature": "AC22", "story": "AC22-1", "issue": "KAN-50"}),
+        # AC19는 KAN-19가 아니라 KAN-47 해볼 만한 일 (KAN-47 spec 2장)
+        ("test_ac19_1_overdue_first", {"feature": "AC19", "story": "AC19-1", "issue": "KAN-47"}),
         # AC21은 KAN-21(하네스 에픽)이 아니라 KAN-49 리마인더 (KAN-47 spec 2장)
         ("test_ac21_3_past_time", {"feature": "AC21", "story": "AC21-3", "issue": "KAN-49"}),
         ("test_ac14_5", {"feature": "AC14", "story": "AC14-5", "issue": "KAN-43"}),

@@ -3,7 +3,7 @@
 spec `docs/specs/KAN-48/spec.md` 3.4부터 3.6까지, 3.8, 3.10, 4장, 14장 `AC20-1`·`AC20-6` 행과
 W-3(알림과 기록에 들어갈 때만 활동 기록을 다시 읽음), W-4(사용자를 바꾸면 대화 보기),
 W-21(화살표로 바로 바뀜).
-아바타 상태(`AC20-3`)와 스트리밍은 6a, 알림·해볼 만한 일은 6b 몫이라 여기서 보지 않는다.
+알림·해볼 만한 일은 6b 몫이라 여기서 보지 않는다. 6a는 아바타 상태(`AC20-3`)를 끝에 더했다.
 """
 
 from __future__ import annotations
@@ -29,6 +29,7 @@ from tests.ui.kan42_helpers import (
     send_via_api,
     wait_until,
 )
+from tests.ui.stream_helpers import READ_AVATAR, RECORD_AVATAR, STREAM_URL, done, fulfill_sse, sse
 
 pytestmark = pytest.mark.ui
 
@@ -452,3 +453,79 @@ def test_ac20_5_keyboard_only(page: Page, live_server):
     _tab_until(page, "[data-choice=ONCE]", limit=1)
     page.keyboard.press("Enter")
     expect(approval_area(page)).to_be_hidden()
+
+
+# ---- AC20-3 아바타 상태 (6a) ----
+
+
+def _fake_status_stream(page: Page) -> None:
+    page.route(
+        STREAM_URL,
+        fulfill_sse(
+            sse(
+                ("status", {"seq": 1, "phase": "thinking"}),
+                ("status", {"seq": 2, "phase": "reading"}),
+                ("status", {"seq": 3, "phase": "answering"}),
+                ("text", {"seq": 4, "delta": "답"}),
+                done(5, "상태 보기", "답"),
+            )
+        ),
+    )
+
+
+def test_ac20_3_avatar_follows_status(page: Page, live_server):
+    open_with_stored_id(page, live_server.url)
+    start_new_conversation(page)
+    _fake_status_stream(page)
+    page.evaluate(RECORD_AVATAR)
+    type_and_send(page, "상태 보기")
+
+    expect(page.locator("#message-list li.message")).to_have_count(2)
+    expect(page.locator("#avatar")).to_have_attribute("data-state", "idle")
+    seen = page.evaluate(READ_AVATAR)
+    assert seen["states"] == ["idle", "thinking", "reading", "answering", "idle"]
+    labels = ["준비됐어요", "생각하는 중", "할 일 보는 중", "답 쓰는 중", "준비됐어요"]
+    assert seen["labels"] == labels
+
+
+ANIMATED = """() => [document.querySelector('#avatar'), ...document.querySelectorAll('#avatar *')]
+    .map((e) => getComputedStyle(e).animationName).filter((name) => name !== 'none')"""
+
+# 상태마다 정지 모양이 다른지: 고리·점이 보이는지, 고리 점선, 몸통 색 참조, 바깥 빛 투명도
+STILL_SHAPE = """(state) => {
+  const avatar = document.getElementById('avatar');
+  avatar.setAttribute('data-state', state);
+  const css = (sel) => getComputedStyle(avatar.querySelector(sel));
+  const ring = css('.orb-ring');
+  return [ring.visibility, ring.strokeDasharray, css('.orb-dots').visibility, css('.orb').fill,
+          css('.orb-halo').opacity].join('|');
+}"""
+
+AVATAR_STATES = ["idle", "thinking", "reading", "writing", "approval", "answering", "checking"]
+
+
+def test_ac20_3_reduced_motion_no_animation(page: Page, live_server):
+    page.emulate_media(reduced_motion="reduce")
+    open_with_stored_id(page, live_server.url)
+    start_new_conversation(page)
+    _fake_status_stream(page)
+    page.evaluate(RECORD_AVATAR)
+    type_and_send(page, "상태 보기")
+
+    expect(page.locator("#message-list li.message")).to_have_count(2)
+    seen = page.evaluate(READ_AVATAR)
+    assert seen["states"] == ["idle", "thinking", "reading", "answering", "idle"]  # 상태는 바뀜
+    assert seen["labels"][-2:] == ["답 쓰는 중", "준비됐어요"]
+    shapes = {}
+    for state in AVATAR_STATES:
+        shapes[state] = page.evaluate(STILL_SHAPE, state)
+        assert page.evaluate(ANIMATED) == [], state  # 움직임 없음
+    assert len(set(shapes.values())) == len(AVATAR_STATES), shapes  # 정지 모양은 상태마다 다름
+
+
+def test_ac20_3_states_move_without_reduced_motion(page: Page, live_server):
+    page.emulate_media(reduced_motion="no-preference")
+    open_with_stored_id(page, live_server.url)
+    for state in AVATAR_STATES:
+        page.evaluate(STILL_SHAPE, state)
+        assert page.evaluate(ANIMATED) != [], state

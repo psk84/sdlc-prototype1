@@ -1,9 +1,11 @@
 // 대화 보기: 대화 목록, 메시지 목록, 보내기 (KAN-48 spec 2.1). app.js에서 옮김.
 import { ApiError } from "./api.js";
+import { setAvatarState } from "./avatar.js";
 import { clearNotice, el, showNotice, textElement } from "./dom.js";
 import { contentLength, formatKst } from "./format.js";
 import { messageFor } from "./messages.js";
 import { MAX_MESSAGE_CHARS, PAGE_SIZE, api, guarded, handleError, hooks, state } from "./state.js";
+import { hasSavedReply, readEvents, waitForSavedReply } from "./stream.js";
 
 // ---- 렌더링 ----
 export function renderConversations() {
@@ -25,6 +27,7 @@ export function renderMessages() {
   el.chatTitle.textContent = selected ? selected.title : "대화를 고르거나 새로 시작하세요";
   el.messageList.replaceChildren(...state.messages.map(messageItem));
   el.messageList.scrollTop = el.messageList.scrollHeight;
+  renderDrafts();
 }
 
 // 메시지 한 줄 (KAN-42 spec 5.3, AC14-3). 비서 답변(ai_generated)에는 "AI 답변" 표시,
@@ -100,12 +103,16 @@ export async function selectConversation(id) {
       return;
     }
     if (!current() || state.selectedId !== id) return;
-    // 읽는 동안 화면에서 붙인 메시지(승인 결정 알림, 보낸 메시지)는 이 응답에 없을 수 있으니
-    // 뒤에 남긴다. 같은 id는 한 번만 (KAN-42 spec 5.3, 리뷰 R-7).
-    const loaded = new Set(data.items.map((m) => m.id));
-    state.messages = [...data.items, ...state.messages.filter((m) => !loaded.has(m.id))];
-    renderMessages();
+    mergeLoaded(data.items);
   });
+}
+
+// 읽는 동안 화면에서 붙인 메시지(승인 결정 알림, 보낸 메시지)는 서버 목록에 없을 수 있으니
+// 뒤에 남긴다. 같은 id는 한 번만 (KAN-42 spec 5.3, 리뷰 R-7).
+function mergeLoaded(items) {
+  const loaded = new Set(items.map((m) => m.id));
+  state.messages = [...items, ...state.messages.filter((m) => !loaded.has(m.id))];
+  renderMessages();
 }
 
 // 승인 결정 응답의 알림을 지금 열린 대화가 그 대화일 때만 목록 끝에 붙인다 (KAN-36 SQ-4, KAN-42 spec 5.3).
@@ -129,10 +136,108 @@ export async function createConversation() {
   return conversation;
 }
 
-// ---- 메시지 보내기 (AC6-2~AC6-5) ----
+// ---- 메시지 보내기: 스트리밍 (AC6-2~AC6-5, KAN-48 spec 5장) ----
+// 보내는 중인 스트림: { conversationId, controller, assistant(li), text(Text) }.
+// 초안은 보낸 대화에 묶여 그 대화가 열려 있을 때만 보인다(W-22). .message가 아니라 기존 개수 세기와 무관.
+let stream = null;
+
 function setSending(sending) {
   state.sending = sending;
   renderComposer();
+}
+
+function renderDrafts() {
+  el.streamList.hidden = !stream || stream.conversationId !== state.selectedId || !el.streamList.firstChild;
+}
+
+// 사용자를 바꿀 때(app.js clearScreen) 읽던 스트림을 끊고 아무것도 그리지 않는다(5.3-10).
+export function stopStream() {
+  const current = stream;
+  stream = null;
+  current?.controller.abort();
+  el.streamList.replaceChildren();
+  el.streamList.hidden = true;
+  setAvatarState("idle");
+}
+
+// 초안이 자랄 때 초안 목록이 아래 끝에 있을 때만 따라간다(5.2).
+function followDrafts(grow) {
+  const list = el.streamList;
+  const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 8;
+  grow();
+  renderDrafts();
+  if (atEnd) list.scrollTop = list.scrollHeight;
+}
+
+// status: 아바타를 바꾸고 비서 초안 글자를 지운다(KAN-46 6.5 규칙 4, W-6). 끊은 스트림(mine)은 무시한다.
+function onStatus(mine, phase) {
+  if (stream !== mine) return;
+  setAvatarState(phase);
+  mine.assistant?.remove();
+  mine.assistant = mine.text = null;
+  renderDrafts();
+}
+
+// text: 비서 초안이 없으면 만들고 텍스트 노드에 이어 붙인다.
+function onText(mine, delta) {
+  if (stream !== mine) return;
+  followDrafts(() => {
+    if (!mine.assistant) {
+      mine.text = document.createTextNode("");
+      mine.assistant = document.createElement("li");
+      mine.assistant.className = "draft draft-assistant";
+      mine.assistant.append(mine.text);
+      el.streamList.append(mine.assistant);
+    }
+    mine.text.appendData(delta);
+  });
+}
+
+// 보내는 상태를 풀고 아바타 idle. 초점은 아직 입력창·보내기 버튼·body에 있을 때만 입력창으로 돌린다
+// (5.1-7, 5c Review R-5: 사용자가 옮긴 초점을 끌어오지 않는다).
+function endSend() {
+  stream = null;
+  el.streamList.replaceChildren();
+  renderDrafts();
+  setSending(false);
+  setAvatarState("idle");
+  const active = document.activeElement;
+  if (!active || active === document.body || active === el.messageInput || active === el.sendButton) {
+    el.messageInput.focus();
+  }
+}
+
+// 저장된 답이 기준이다(6.5 규칙 5). 보낸 대화가 열려 있을 때만 붙이고, 다시 읽기는 늘 한다(W-7).
+// done은 두 메시지를 붙이고(saved), 끊긴 뒤 확인은 서버 목록으로 그린다(loaded, R-7 병합, 5.6-4).
+async function finishSaved(conversationId, { saved, loaded }) {
+  if (state.selectedId === conversationId && loaded) {
+    mergeLoaded(loaded);
+  } else if (state.selectedId === conversationId) {
+    const have = new Set(state.messages.map((m) => m.id));
+    state.messages = [...state.messages, ...saved.filter((m) => !have.has(m.id))];
+    renderMessages();
+  }
+  el.messageInput.value = "";
+  endSend();
+  await hooks.afterSend();
+}
+
+// 끊김(5.6): 초안을 지우고 아바타 checking. 입력창과 #typing은 잠긴 채로 두고 서버 목록을 다시 읽는다.
+// 읽기가 401이면 사용자 ID 입력으로 가고(generation이 바뀌어 확인이 끝남), 그 밖의 실패는 다음 회차에.
+function checkSaved(mine, content, knownIds, current) {
+  mine.assistant = mine.text = null;
+  el.streamList.replaceChildren();
+  renderDrafts();
+  setAvatarState("checking");
+  const load = async () => {
+    try {
+      return (await api.listMessages(mine.conversationId)).items;
+    } catch (error) {
+      if (current() && error instanceof ApiError && error.code === "UNAUTHORIZED") handleError(error);
+      return null;
+    }
+  };
+  return waitForSavedReply(load, (items) => hasSavedReply(items, knownIds, content), current);
 }
 
 export async function sendMessage() {
@@ -145,32 +250,48 @@ export async function sendMessage() {
     return;
   }
   const generation = state.generation;
+  const current = () => generation === state.generation;
   let conversationId = state.selectedId;
+  const knownIds = new Set(conversationId ? state.messages.map((m) => m.id) : []);
   clearNotice();
   setSending(true);
+  setAvatarState("thinking");
   try {
     // 대화가 없으면 먼저 만든다.
     conversationId ??= (await createConversation())?.id ?? null;
-    if (!conversationId || generation !== state.generation) return;
-    const result = await api.sendMessage(conversationId, content);
-    if (generation !== state.generation) return;
-    if (state.selectedId === conversationId) {
-      state.messages = [...state.messages, result.user_message, result.assistant_message];
-      renderMessages();
+    if (!conversationId || !current()) return;
+    const mine = { conversationId, controller: new AbortController(), assistant: null, text: null };
+    stream = mine;
+    el.streamList.append(textElement("li", "draft draft-user", content));
+    renderDrafts();
+    const response = await api.streamMessage(conversationId, content, mine.controller.signal);
+    if (!current()) return;
+    const outcome = await readEvents(response, {
+      onStatus: (phase) => onStatus(mine, phase),
+      onText: (delta) => onText(mine, delta),
+    });
+    if (!current()) return;
+    if (outcome.type === "done") {
+      await finishSaved(conversationId, { saved: [outcome.data.user_message, outcome.data.assistant_message] });
+      return;
     }
-    el.messageInput.value = "";
-    setSending(false);
-    // 대화가 목록 맨 위로 오고, 비서가 바꾼 할 일과 새 승인 요청이 보이도록 다시 조회한다.
-    await hooks.afterSend();
+    const loaded = outcome.type === "disconnect" ? await checkSaved(mine, content, knownIds, current) : null;
+    if (!current()) return;
+    if (loaded) {
+      await finishSaved(conversationId, { loaded });
+      return;
+    }
+    // error 이벤트, 끊긴 뒤 65초까지 저장 안 됨: 저장된 것이 없으니 문장을 그대로 두고 아무것도 다시 읽지
+    // 않는다(5.2, 5.6-5, AC22-4).
+    endSend();
+    showNotice(messageFor(outcome.type === "error" ? outcome.error.code : "LLM_UNAVAILABLE"));
   } catch (error) {
-    if (generation !== state.generation) return;
-    // 실패한 요청은 저장되지 않으므로 이력에 붙이지 않고, 입력한 문장은 그대로 둔다 (POL-23).
+    if (!current()) return;
+    // 스트림 전 오류(5.5): 저장되지 않았으므로 이력에 붙이지 않고 입력한 문장은 그대로 둔다 (POL-23).
+    // 초안은 finally의 endSend가 지운다.
     handleError(error);
     if (isConversationGone(error)) await forgetConversation(conversationId);
   } finally {
-    if (generation === state.generation) {
-      setSending(false);
-      el.messageInput.focus();
-    }
+    if (current() && state.sending) endSend();
   }
 }

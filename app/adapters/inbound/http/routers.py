@@ -20,6 +20,8 @@ from app.adapters.inbound.http.schemas import (
     DecisionIn,
     DecisionOut,
     ErrorOut,
+    IdeaListOut,
+    IdeaOut,
     MessageListOut,
     MessageOut,
     SendMessageIn,
@@ -174,6 +176,13 @@ def delete_todo(user_id: UserId, c: ContainerDep, todo_id: str) -> Response:
         c.todo_service.delete(uow, user_id, todo_id)
         uow.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@v1.get("/ideas", response_model=IdeaListOut)
+def list_ideas(user_id: UserId, c: ContainerDep) -> IdeaListOut:
+    """해볼 만한 일 3개 (KAN-47 spec 5.4, POL-53). 읽기만 하고 LLM을 부르지 않으며 한도와 무관."""
+    with c.uow_factory() as uow:
+        return IdeaListOut(items=[IdeaOut.of(i) for i in c.ideas.suggest(uow, user_id)])
 
 
 @v1.get("/activities", response_model=ActivityPageOut)
