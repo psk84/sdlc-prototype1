@@ -694,12 +694,11 @@ uuid `id` 정렬(I-31): 새 앱 코드·테스트·도우미에 정렬 없음(�
 
 ### 6. QA spec 질문 처리
 
-리뷰 시점에 QA 보고서에 6b-2 절과 spec 질문이 없다(QA가 같은 브랜치에서 진행 중, 테스트 커밋 3개는 들어옴: `tests/acceptance/test_qa_kan48_6b2_static.py`, 화면 `test_qa_ac21_6b2_polling.py`·`test_qa_ac21_6b2_reminder_section.py`·`test_qa_kan48_6b2_rereads_races.py`, 도우미 `qa_kan48_6b2_helpers.py`). QA의 R-1 테스트(`test_lead_decision_deferred_todo_reread_runs_when_todo_action_ends` 4꼴)는 spec 7.4-5 문장과 같은 초점 자리를 기대하고 통과한다. Dev 질문 5는 리드가 G2 위임으로 정했고 R-1로 반영했다(사람 결정 아님). QA가 새 spec 질문을 올리면 리드 판단 몫이다.
+리뷰 시점에 QA 보고서에 6b-2 절과 spec 질문이 없다(QA가 같은 브랜치에서 진행 중, 테스트 커밋 3개는 들어옴: `tests/acceptance/test_qa_kan48_6b2_static.py`, 화면 `test_qa_ac21_6b2_polling.py`·`test_qa_ac21_6b2_reminder_section.py`·`test_qa_kan48_6b2_rereads_races.py`, 도우미 `qa_kan48_6b2_helpers.py`). QA의 R-1 테스트(`test_lead_decision_deferred_todo_reread_runs_when_todo_action_ends` 4꼴)는 spec 7.4-5 문장과 같은 초점 자리를 기대하고 통과한다. 그 뒤 QA 보고서 "PR 6b-2" 절(`3919bfc`)이 들어왔다: G4 통과, 결함 0, spec 질문 0, 하네스 요청 0. Dev 질문 1~5 판단은 이 절 3장과 같다. Dev 질문 5는 리드가 G2 위임으로 정했고 R-1로 반영했다(사람 결정 아님). QA가 새 spec 질문을 올리면 리드 판단 몫이다.
 
 ### 7. 남은 위험, merge 전에 사람이 볼 것
 
 - 화면 테스트는 로컬에 브라우저가 없어 CI `ui`에서만 돌았다. R-1 테스트가 고치기 전 코드로 실패하는지는 로컬에서 보지 못했다(고치기 전에는 500 뒤 다시 읽기가 없어 "알림 12월 12일 12:05"가 남으므로 첫 기대에서 실패해야 함).
-- QA 보고서 6b-2 절(결함·spec 질문)은 리뷰 뒤에 들어온다. 결함이 나오면 분석 Agent·리드 판단 몫.
 - 실제 시간으로 기다리는 화면 테스트는 `test_ac21_8_new_reminder_within_30s` 하나(SQ-7). 폴링 응답이 사용자 헤더만 보는 `expect_response`에 걸리는 흔들림은 이 PR이 두 곳 고쳤고, 새 테스트는 URL 경로를 보라(PR 본문).
 - spec 고침(R-1, 6b-2 리드 결정 두 줄)의 Confluence·Notion 사본 반영은 merge 뒤.
 - merge 뒤: squash 권장(`KAN-48: … (#49)`), Jira 완료 전환과 브랜치 정리는 리드·사람.
@@ -727,5 +726,6 @@ uuid `id` 정렬(I-31): 새 앱 코드·테스트·도우미에 정렬 없음(�
 | CI (보고서 커밋 `6c5d714`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49451242245 (`ui` 실패 1: R-5 흔들림, 문서만 바뀐 커밋) |
 | CI (QA `53d3126`·`3c4b163`, R-5 `9c7f648`) | `ui` 실패 1: QA 테스트 `test_qa_kan48_6b2_rereads_races.py::test_w7_todo_actions_reread_upcoming[edit]`가 가짜 알림 응답을 써서 고친 제목을 볼 수 없었음(테스트 쪽, 앱 결함 아님). QA가 `fcdef8a`에서 실제 응답을 읽게 고침 |
 | CI (QA `fcdef8a`, 리뷰 코드 모두 포함) | https://github.com/psk84/sdlc-prototype1/actions/runs/49452963973 (`test` 1784 passed 3 skipped, `ui` 407 passed, `allure-report` success, build success) |
+| CI (QA 보고서 `3919bfc`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49454160129 (`test` 1784 passed 3 skipped, `ui` 407 passed, 모두 success) |
 | CI (이 보고서 고침 커밋) | 문서만 바뀜. 결과는 PR 리뷰 코멘트와 G5 보고에 적음 |
 | 테스트 리포트 | CI `allure-report` 작업 산출물 |
