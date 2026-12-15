@@ -10,6 +10,7 @@
 | 마이그레이션 | 없음 (spec대로 9c는 새 칼럼·테이블 없음) |
 | 남은 일 | 10a: 6.2의 5(`advance` 한 번), 6.3 통화 작업, 6.4 `_end` 일반화(받아쓰기·요약 표 전체), 7.2 각본 줄(`events`). 10b: 끊기·내가 받기 API(지금은 경합 #6을 저장소로 상태를 바꿔 시험) |
 | QA | 2026-12-15 QA 끝(Dev `81b6201` 기준, `origin/main` `9c54566`은 이미 들어 있음). 인수 테스트 64개 더함: `tests/acceptance/test_ac27_call_request.py` 9c 절(로컬 48 + `pg` 3), 새 `tests/acceptance/test_ac27_call_races.py`(로컬 6 + `pg` 7, 10.4 #1~#3). 9c 범위 `AC27-1`(카드)·`AC27-2`(허용·거부·만료·`CONVERSATION` 400·걸기 실패 `PLACE_FAILED` 200)·`AC27-4`(승인 때)·`AC27-8`(승인 때)와 경합 #1~#3 모두 통과. 코드 결함 0, 하네스 요청 0, spec 질문 0. `uv run pytest -q`: 2590 passed, 608 deselected. `-m pg -rs`(로컬 PostgreSQL 16): 197 passed, 건너뜀 0. CI(QA 커밋 `a87a4e7`): https://github.com/psk84/sdlc-prototype1/actions/runs/49626474852 `test`·`pg`·`ui`·`allure-report` success, `build` success. 보고서 `docs/qa/KAN-56/qa-report-9c.md` |
+| 리뷰 | 2026-12-15 리뷰 끝(`e62a4a4` 기준, main `9c54566` 그대로라 merge 없음). 결론 **merge 가능**. 차단 0, 주요 0, 경미 2(R-1 spec 16.1 행 빠짐, R-2 spec 18장 9c·10a 경계, 둘 다 리뷰 커밋에서 고침), 제안 3. Dev 해석으로 spec을 고친 수 1(R-2). 리뷰 실행: `not ui and not perf and not pg` 2590 passed, 3 skipped, 605 deselected, 커버리지 99.50%. `-m pg`(로컬 PostgreSQL 16) 197 passed, 건너뜀 0. ruff 통과. 보고서 `docs/review/KAN-56/review-9c.md`. 리뷰 커밋 CI: (push 뒤 적음) |
 
 ## 기록할 것
 
@@ -24,3 +25,8 @@
 | 2026-12-15 | spec 16.1의 기대 바뀜: `tests/api/test_approvals.py`(응답 키에 `kind`·`choices`·`call`), `tests/api/test_call_request_api.py::test_approval_list_and_messages_hold_no_number`(승인 목록의 `call.phone_number`는 5.1대로 보이는 꼴 번호, 그 밖에는 번호 없음) | ① (I-28) | spec 5.1·16.1 |
 | 2026-12-15 | 경합 깊은 길(조건부 UPDATE·한 통 색인)은 PostgreSQL만(`tests/api/test_call_approval_races_pg.py`, `pg` 표시). SQLite는 쓰기 트랜잭션이 하나라 만들 수 없음. 전송 표시 길은 `[sqlite]`·`[pg]` 둘 | ② | spec 10.4 |
 | 2026-12-15 | 9a H-1(`caller_name` 금지 낱말 미검사)은 그대로 둠 | 사람 결정(막지 않음) | 리드 지시 |
+| 2026-12-15 | 리뷰 R-1: spec 16.1에 9c가 기대를 바꾼 9b 테스트 셋(`test_approval_list_and_messages_hold_no_number`, `test_approving_before_9c_places_no_call` → 이름 바뀜, `test_run_without_approval_branch_does_not_call` → 이름 바뀜)과 생성자 준비 행을 더함 | ① (I-28) | review-9c R-1 |
+| 2026-12-15 | 리뷰 R-2: spec 18장 9c 줄 "6.2의 1~4, 6.4 `_end` 걸기 실패 최소판", 10a 줄 "6.2의 5 `advance`, `_end` 일반화" (Dev 해석 1, 동작 바뀜 없음) | ① | review-9c R-2, spec 6.2·6.4 |
+| 2026-12-15 | 걸기 실패여도 승인 `result_code = OK`·활동 기록 `APPLIED`(QA 남은 위험 1)는 9c에서 받아들임(spec 6.1의 4). 실제 어댑터 spec(7.4)에서 활동 기록 상태·표시를 다시 정할 후속 | 후속(다음 스프린트) | review-9c 4장 |
+| 2026-12-15 | 9c~10b 사이에는 `CALLING_ENABLED`를 켜지 않음: 걸린 통화를 끝낼 작업(10a)·끊기(10b)가 없어 `IN_PROGRESS`에 머물고 다음 승인은 모두 `CALL_IN_PROGRESS` | 운영 메모 | review-9c 7장 2 |
+| 2026-12-15 | 크기 ③ 예외에 대한 리뷰 판단: 커밋이 18장 단위를 따르고 안전 핵심이 약 120줄이라 크기가 리뷰를 크게 해치지 않음. 품은 두 겹 다시 하기와 테스트 양에서 듦 | ③ (리뷰 의견) | review-9c 3장 |
