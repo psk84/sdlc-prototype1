@@ -5,8 +5,8 @@
 | 항목 | 값 |
 | --- | --- |
 | 원본 repo | psk84/sdlc-ax-pipeline (`skills/`) |
-| 복사한 버전 | 0.8.2 (커밋 8a65e5e) |
-| 복사한 날짜 | 2026-12-14 |
+| 복사한 버전 | 0.8.3 (커밋 ec8e0dc) |
+| 복사한 날짜 | 2026-12-15 |
 | 복사한 skill | planner, spec-writer, developer, qa, reviewer |
 
 - 여기서 직접 고치지 않는다. 원본을 먼저 고치고 버전을 올린 뒤 다시 복사한다.
