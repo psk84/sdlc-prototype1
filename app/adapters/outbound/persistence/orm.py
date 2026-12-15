@@ -218,3 +218,24 @@ class CallRow(Base):
             postgresql_where=ACTIVE_CALL_WHERE,
         ),
     )
+
+
+class PushSubscriptionRow(Base):
+    """브라우저 푸시 등록 (KAN-54 spec 9.1, POL-66, 0010_push_subscriptions).
+
+    `endpoint`는 모든 사용자에서 하나다(W-2, `ux_push_endpoint`). 대화·사용자 FK는 없다.
+    """
+
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    endpoint: Mapped[str] = mapped_column(String(2048), nullable=False)
+    p256dh: Mapped[str] = mapped_column(String(100), nullable=False)
+    auth: Mapped[str] = mapped_column(String(40), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+
+    __table_args__ = (
+        Index("ux_push_endpoint", "endpoint", unique=True),
+        Index("ix_push_user_created", "user_id", "created_at"),
+    )

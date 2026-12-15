@@ -13,6 +13,7 @@ from app.domain.models import (
     Call,
     Conversation,
     Message,
+    PushSubscription,
     ReminderState,
     Role,
     Todo,
@@ -375,6 +376,40 @@ class CallRepository(Protocol):
         ...
 
 
+class PushEndpointTakenError(Exception):
+    """같은 브라우저 주소를 다른 트랜잭션이 먼저 저장함 (KAN-54 spec 9.3). 롤백 뒤 한 번 다시."""
+
+
+class PushSubscriptionRepository(Protocol):
+    """푸시 등록 (KAN-54 spec 9.3). `endpoint`는 모든 사용자에서 하나다 (W-2)."""
+
+    def by_endpoint(self, endpoint: str) -> PushSubscription | None:
+        """모든 사용자에서 찾는다."""
+        ...
+
+    def list(self, user_id: str) -> Sequence[PushSubscription]:
+        """`created_at`, `id` 오름차순."""
+        ...
+
+    def lock_user(self, user_id: str) -> None:
+        """그 사용자의 등록 행을 잠근다(PostgreSQL). SQLite는 쓰기 트랜잭션이 이미 잠가 둔다."""
+        ...
+
+    def add(self, sub: PushSubscription) -> None:
+        """같은 `endpoint`가 이미 있으면 `PushEndpointTakenError`."""
+        ...
+
+    def update_keys(self, subscription_id: str, p256dh: str, auth: str) -> None: ...
+
+    def delete(self, subscription_id: str, user_id: str) -> bool:
+        """지웠으면 True. 없거나 다른 사용자의 것이면 False."""
+        ...
+
+    def trim(self, user_id: str, keep: int) -> int:
+        """새것부터 `keep`개를 남기고 나머지를 지운다. 지운 수."""
+        ...
+
+
 class UnitOfWork(Protocol):
     conversations: ConversationRepository
     messages: MessageRepository
@@ -385,6 +420,7 @@ class UnitOfWork(Protocol):
     activity_reads: ActivityReadRepository
     reminders: ReminderRepository
     calls: CallRepository
+    push_subscriptions: PushSubscriptionRepository
 
     def __enter__(self) -> UnitOfWork: ...
 
