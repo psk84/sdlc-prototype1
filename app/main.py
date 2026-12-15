@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI
@@ -12,6 +13,7 @@ from app.adapters.inbound.http.errors import install_error_handlers
 from app.adapters.inbound.http.logging import request_log_middleware
 from app.adapters.inbound.http.routers import health_router, v1
 from app.adapters.inbound.http.streaming import StreamRunner
+from app.adapters.inbound.jobs.reminder_job import ReminderJob
 from app.adapters.inbound.web.mount import register_web
 from app.application.ports import Clock, LlmPort
 from app.config import Settings, get_settings
@@ -20,6 +22,21 @@ from app.container import build_container
 # SDK 로거는 DEBUG·INFO에서 요청 옵션(지시문, 메시지 본문, 생각 블록, 모델 이름)을 찍는다.
 # 루트 수준이나 ANTHROPIC_LOG와 상관없이 WARNING으로 고정한다 (POL-17·47, KAN-46 spec 9장, 리뷰 R-1)
 SDK_LOGGER = "anthropic"
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """리마인더 확인 작업을 켜고 끈다 (KAN-47 spec 6.5). 간격이 0이면 켜지 않는다."""
+    container = app.state.container
+    interval = container.settings.reminder_check_interval_seconds
+    job = ReminderJob(container.reminders, interval) if interval > 0 else None
+    if job is not None:
+        job.start()
+    try:
+        yield
+    finally:
+        if job is not None:
+            job.stop()
 
 
 def create_app(
@@ -33,7 +50,12 @@ def create_app(
     logging.getLogger("app").setLevel(settings.log_level.upper())
     logging.getLogger(SDK_LOGGER).setLevel(logging.WARNING)
 
-    app = FastAPI(title="AI 비서 API", version="0.1.0", root_path=settings.root_path.rstrip("/"))
+    app = FastAPI(
+        title="AI 비서 API",
+        version="0.1.0",
+        root_path=settings.root_path.rstrip("/"),
+        lifespan=_lifespan,
+    )
     app.state.container = build_container(settings, llm=llm, clock=clock, monotonic=monotonic)
     app.state.stream_runner = StreamRunner()  # 스트림 작업자 (KAN-46 spec 7장)
     install_error_handlers(app)

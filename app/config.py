@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     approval_pending_max: int = Field(default=20, ge=1)
     # 사용자별 보내기 전 알림 상한 (KAN-47 spec 11장, POL-50)
     reminder_pending_max: int = Field(default=50, ge=1)
+    # 리마인더 확인 간격. 0이면 확인 작업을 시작하지 않는다(테스트) (KAN-47 spec 11장, DS-4)
+    reminder_check_interval_seconds: float = Field(default=15, ge=0)
 
     @field_validator("llm_effort", "llm_refusal_fallback", mode="before")
     @classmethod

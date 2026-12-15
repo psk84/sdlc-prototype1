@@ -158,6 +158,25 @@ def test_practice_mode_is_a_failure(check_llm):
     assert "[0] 모드: practice" in out.getvalue()
 
 
+def test_default_app_turns_reminder_job_off(check_llm, no_env, monkeypatch):
+    """확인 스크립트의 앱은 메모리 SQLite(연결 하나)라 확인 작업 스레드가 같은 연결로 트랜잭션을
+    열면 요청이 500이 된다. `.env`가 간격 15초여도 끈다 (KAN-47 spec 6.5, Review R-1)."""
+    import threading
+
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setenv("REMINDER_CHECK_INTERVAL_SECONDS", "15")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", w.TEST_KEY)
+    monkeypatch.setenv("ASSISTANT_LLM_MODEL", w.TEST_MODEL)
+    app = check_llm.build_app()
+    try:
+        assert app.state.container.settings.reminder_check_interval_seconds == 0
+        with TestClient(app):
+            assert not [t for t in threading.enumerate() if t.name == "reminder-job"]
+    finally:
+        app.state.container.engine.dispose()
+
+
 def test_main_without_key_names_missing_variables_only(check_llm, no_env, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET)
     out = io.StringIO()

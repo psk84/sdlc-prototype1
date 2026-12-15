@@ -10,7 +10,7 @@ from pathlib import Path
 from sqlalchemy import Engine, and_, create_engine, delete, event, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.orm.attributes import flag_modified
+from sqlalchemy.orm.attributes import flag_modified, set_committed_value
 from sqlalchemy.pool import StaticPool
 
 from app.adapters.outbound.persistence.orm import (
@@ -22,7 +22,7 @@ from app.adapters.outbound.persistence.orm import (
     TodoRow,
 )
 from app.application.harness.activity import ActivityRecord
-from app.application.ports import ActivityView, SeqConflictError
+from app.application.ports import ActivityView, DueReminder, SeqConflictError
 from app.domain.models import (
     REMINDER_FIELDS,
     Approval,
@@ -267,6 +267,9 @@ class SqlMessageRepository:
 class SqlTodoRepository:
     def __init__(self, session: Session) -> None:
         self._s = session
+        # 읽은 행을 붙잡아 둔다. 세션은 행을 약하게 들고 있어, 놓으면 save가 다시 읽어
+        # 운영 PostgreSQL에서 그사이 확인 작업이 쓴 값과 비교하게 된다 (spec 9.2 "읽은 행", SQ-1)
+        self._read: dict[str, TodoRow] = {}
 
     def add(self, todo: Todo) -> None:
         self._s.add(
@@ -288,13 +291,17 @@ class SqlTodoRepository:
         row = self._s.scalar(
             select(TodoRow).where(TodoRow.id == todo_id, TodoRow.user_id == user_id)
         )
-        return _to_todo(row) if row else None
+        if row is None:
+            return None
+        self._read[row.id] = row
+        return _to_todo(row)
 
     def list(self, user_id: str, status: TodoStatus | None) -> Sequence[Todo]:
         stmt = select(TodoRow).where(TodoRow.user_id == user_id)
         if status is not None:
             stmt = stmt.where(TodoRow.status == status.value)
-        rows = self._s.scalars(stmt.order_by(TodoRow.created_at.asc(), TodoRow.id.asc()))
+        rows = list(self._s.scalars(stmt.order_by(TodoRow.created_at.asc(), TodoRow.id.asc())))
+        self._read.update((r.id, r) for r in rows)
         return [_to_todo(r) for r in rows]
 
     def save(self, todo: Todo) -> None:
@@ -307,6 +314,11 @@ class SqlTodoRepository:
         row.completed_at = todo.completed_at
         row.repeat_rule = to_storage(todo.repeat)
         reminder = _reminder_columns(todo)
+        cancel = ReminderState.CANCELLED.value
+        if reminder["reminder_state"] == cancel and row.reminder_state != cancel:
+            self._s.flush()  # 완료(상태·완료 시각)는 그대로 쓴다
+            self._cancel_if_scheduled(row, todo)
+            return
         if any(getattr(row, name) != reminder[name] for name in REMINDER_FIELDS):
             # 알림 칸은 한 덩어리 (KAN-47 SQ-1): 하나라도 바뀌면 넷 모두 UPDATE에 넣는다.
             # 그래야 운영 PostgreSQL에서 확인 작업이 바꾼 행에 새 시각만 쓰여
@@ -315,6 +327,27 @@ class SqlTodoRepository:
                 setattr(row, name, reminder[name])
                 flag_modified(row, name)
         self._s.flush()
+
+    def _cancel_if_scheduled(self, row: TodoRow, todo: Todo) -> None:
+        """완료의 취소는 아직 SCHEDULED일 때만 쓴다 (KAN-47 spec 17.1 SQ-1, 6.6).
+
+        CANCELLED는 완료로만 생기고 시각·대화는 그대로라 상태 칸 하나만 조건부로 쓴다.
+        운영 PostgreSQL에서 읽은 뒤 확인 작업이 SENT·MISSED를 커밋했으면 0행이라 그 값을 둔다.
+        그때는 DB 값을 다시 읽어 todo에 넣는다(응답이 DB와 같게).
+        """
+        result = self._s.execute(
+            update(TodoRow)
+            .where(TodoRow.id == row.id, TodoRow.reminder_state == ReminderState.SCHEDULED.value)
+            .values(reminder_state=ReminderState.CANCELLED.value)
+            .execution_options(synchronize_session=False)
+        )
+        if result.rowcount == 1:
+            set_committed_value(row, "reminder_state", ReminderState.CANCELLED.value)
+            return
+        self._s.refresh(row, list(REMINDER_FIELDS))
+        current = _to_todo(row)
+        for name in REMINDER_FIELDS:
+            setattr(todo, name, getattr(current, name))
 
     def delete(self, todo_id: str, user_id: str) -> bool:
         """행을 지운다 (KAN-13 spec 4.1, POL-26). 지웠으면 True."""
@@ -374,6 +407,56 @@ class SqlSendLeaseRepository:
             )
         ).scalar_one_or_none()
         return expires_at is not None and expires_at > now
+
+    def active(self, user_id: str, now: datetime) -> bool:
+        expires_at = self._s.execute(
+            select(SendLeaseRow.expires_at).where(SendLeaseRow.user_id == user_id)
+        ).scalar_one_or_none()
+        return expires_at is not None and expires_at > now
+
+
+class SqlReminderRepository:
+    """알림 보내기 (KAN-47 spec 6.1, 9.2). 잡기는 조건부 UPDATE 하나라 한 번만 간다 (AC21-2)."""
+
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def due(self, now: datetime, limit: int) -> Sequence[DueReminder]:
+        rows = self._s.execute(
+            select(TodoRow.id, TodoRow.user_id, TodoRow.remind_at, TodoRow.reminder_conversation_id)
+            .where(
+                TodoRow.reminder_state == ReminderState.SCHEDULED.value,
+                TodoRow.remind_at <= now,
+                TodoRow.status == TodoStatus.OPEN.value,
+            )
+            .order_by(TodoRow.remind_at.asc(), TodoRow.id.asc())
+            .limit(limit)
+        ).all()
+        return [DueReminder(*row) for row in rows]
+
+    def claim(
+        self, todo_id: str, remind_at: datetime, to_state: ReminderState, fired_at: datetime
+    ) -> bool:
+        result = self._s.execute(
+            update(TodoRow)
+            .where(
+                TodoRow.id == todo_id,
+                TodoRow.reminder_state == ReminderState.SCHEDULED.value,
+                TodoRow.remind_at == remind_at,
+                TodoRow.status == TodoStatus.OPEN.value,
+            )
+            .values(reminder_state=to_state.value, reminder_fired_at=fired_at)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
+    def set_conversation(self, todo_id: str, conversation_id: str) -> None:
+        self._s.execute(
+            update(TodoRow)
+            .where(TodoRow.id == todo_id)
+            .values(reminder_conversation_id=conversation_id)
+            .execution_options(synchronize_session=False)
+        )
 
 
 class SqlActivityRepository:
@@ -585,6 +668,7 @@ class SqlUnitOfWork:
         self.activities = SqlActivityRepository(self.session)
         self.approvals = SqlApprovalRepository(self.session)
         self.activity_reads = SqlActivityReadRepository(self.session)
+        self.reminders = SqlReminderRepository(self.session)
         return self
 
     def __exit__(self, *exc: object) -> None:

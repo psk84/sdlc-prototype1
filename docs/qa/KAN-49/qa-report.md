@@ -82,3 +82,81 @@ QA는 애플리케이션 코드(`app/**`)와 Dev의 단위·API 테스트(`tests
 | Dev `2772d4b` | `build`·`test`·`ui`·`allure-report` 통과 | Actions 산출물 `allure-report` |
 | QA `de41f0d` (인수 테스트·보고서) | `build`·`test`·`ui`·`allure-report` 통과. https://github.com/psk84/sdlc-prototype1/actions/runs/49402317480 (test·ui·allure-report), https://github.com/psk84/sdlc-prototype1/actions/runs/49402317484 (build) | 그 실행의 산출물 `allure-report` (`QA 인수` 층, feature `AC21-n`, Jira KAN-49) |
 | QA 이 줄을 더한 커밋 (보고서만) | 이 커밋의 CI는 PR 화면 확인 | 같음 |
+
+## PR 3b KAN-49 PR #46 (알림 보내기·확인 작업)
+
+대상 브랜치 `agent/dev-KAN-49-2`, Dev 마지막 커밋 `659c4d0e2ea11fa84e65c4149cd67a703a27589b`(CI `build`·`test`·`ui`·`allure-report` 모두 통과 확인 뒤 시작). QA 작업 트리는 Dev 작업 트리와 따로 만든 분리 HEAD 작업 트리다.
+
+이 PR이 맡는 AC(PR 본문 "QA에 넘길 것", spec 15장 3b 행): `AC21-2`(메시지 한 번, 동시 확인), `AC21-4`(완료·지운 할 일은 메시지 없음), `AC21-5`(늦은 알림·놓침·정확히 24시간은 보냄·시작 확인), `AC21-9`(정해 둔 대화가 그 사용자의 것이면 그 대화, 아니면 가장 최근 대화, 없으면 새 "새 대화", `reminder_conversation_id` 채움). 함께 본 것: W-8(전송 표시가 있는 동안 미룸), 리드 G2 위임 결정(계획서 07:52 행, spec 6.6 마지막 행, 17.1 SQ-1: 완료와 확인 작업은 서로 덮어쓰지 않는다, 취소는 조건부 UPDATE, 알림 칸을 바꾸지 않은 저장은 알림 칸을 쓰지 않는다). 이 PR에서 나눈 `GET /v1/reminders`(5.3)는 PR 3c 몫이다(아래 3절).
+
+QA는 애플리케이션 코드(`app/**`)와 Dev의 단위·API 테스트(`tests/unit/test_reminder_*.py`, `tests/api/test_reminder_startup.py`, `test_todo_repository.py` 등)를 읽지 않았다(변이 검사 대상 PR이 아님). 쓴 것: spec(이 브랜치의 `docs/specs/KAN-47/spec.md`, 6.6 마지막 행·17.1·변경 이력 2026-12-15 PR 3b 포함), 기획서·정책서, PR 본문, CLAUDE.md "가짜 어댑터 사용법" 표("알림 있는 할 일 직접 넣기", "알림 보내기 (KAN-49 3b)", "파일 SQLite", "LLM에서 막아 두기"), `tests/conftest.py`, `tests/acceptance/helpers.py`. 공개 이름은 spec·CLAUDE.md·PR 본문에 적힌 것(`container.reminders.run_due()`, `RunResult`, `ReminderService(container.uow_factory, clock)`, `uow.send_leases.acquire`, `uow.todos.get(...).reminder_conversation_id`·`reminder_fired_at`, `Settings(reminder_check_interval_seconds=, reminder_pending_max=)`)만 썼다. ①·② 사이 변경은 PR 본문이 말한 "첫 쓰기 트랜잭션 직전에 변경을 넣는 UnitOfWork 팩토리 감싸개"를 QA가 `uow_factory(write=True)` 호출 모양만 보고 따로 썼다(`BeforeFirstWrite`).
+
+### 1. 결론
+
+**이 PR이 맡는 AC 4개(`AC21-2`, `AC21-4`, `AC21-5`, `AC21-9`)와 W-8, G2 결정 모두 통과. 코드 결함 0, spec 질문 0, 하네스 요청 0.** 인수 테스트 65개(`tests/acceptance/test_ac21_reminders.py` 52개, `tests/acceptance/test_ac21_concurrency.py` 13개), 모두 API 키 없이 돈다. 건너뛰기·xfail 없음. 로컬에서 새 두 파일을 5번 거푸 돌려 65개 모두 통과(흔들림 없음).
+
+### 2. AC별 결과
+
+| AC | 테스트 | 결과 | 비고 |
+| --- | --- | --- | --- |
+| `AC21-2` | `test_ac21_2_reminder_set_in_chat_sends_one_notice_to_that_conversation` | 통과 | spec 14장 각본 그대로(AC21-1 대화로 정함 → `clock.set(2026-12-13T00:00:05Z)` → `run_due()` 2번): 첫 결과 `RunResult(sent=1)`, 둘째 빈 결과, 그 대화에 `role=notice` "알림: 보고서" 1개, `ai_generated == false`, 메시지 시각 = 판단 시각, `SENT`, `reminder_fired_at` = 판단 시각, `reminder_conversation_id` = 그 대화, LLM 호출 수 그대로 |
+| `AC21-2` | `..._notice_does_not_count_toward_daily_limit` | 통과 | POL-16: 99개 보낸 뒤 알림이 와도 100번째 201, 101번째 429 |
+| `AC21-2` | `..._notice_does_not_change_the_todo`, `..._notice_is_not_put_into_llm_context` | 통과 | POL-51 할 일 칸 그대로, W-12 다음 턴 LLM 메시지에 알림 문장 없음 |
+| `AC21-2` | `..._not_sent_before_time_and_sent_exactly_at_time`, `..._notice_uses_title_at_send_time`, `..._each_reminder_once_and_other_users_separately`, `..._new_time_after_sent_schedules_and_sends_again` | 통과 | 1초 전은 안 감, 정각 보통 알림, 보낼 때의 제목(3.2), 사용자별 자기 대화, 보낸 뒤 새 시각이면 새 `SCHEDULED`·`fired_at` 비움·그 시각에 다시 한 번 |
+| `AC21-2` (로그) | `..._logs_have_ids_but_no_titles`, `..._run_with_nothing_to_do_logs_no_summary` | 통과 | 12장·POL-17: `reminder sent/missed/deferred` 줄과 `reminder run` 요약, 제목·알림 문장 없음, 할 일이 없으면 요약 없음 |
+| `AC21-2` (동시) | `test_ac21_concurrency.py`: `test_ac21_2_two_concurrent_runs_send_one_message`, `..._separate_services_like_two_pods_send_each_reminder_once[2·4]`, `..._repeated_concurrent_rounds_never_duplicate` | 통과 | 14장 동시 행: 파일 SQLite, `Barrier` 뒤 `run_due()` 동시 → 메시지 1개, 합계 `sent == 1`. 서비스 2·4개(파드처럼)로 알림 12개 → 알림마다 1개. 15회 반복 중복 없음 |
+| `AC21-2` (①·② 사이, 6.6) | `..._race_time_changed_...`, `..._race_turned_off_...`, `..._race_title_changed_...` | 통과 | 시각 바뀜·끔 → `RunResult(skipped=1)`, 메시지 없음, 새 시각에 다시 감. 제목만 바뀜 → 새 제목으로 보냄 |
+| `AC21-2` (W-8) | `..._w8_active_send_lease_defers_until_it_ends`, `..._w8_expired_lease_does_not_defer`, `..._w8_deferred_reminder_becomes_late_notice_...`, `..._w8_over_24h_is_missed_even_while_lease_held`, `..._w8_reminder_waits_while_assistant_is_answering`, `..._w8_other_users_turn_does_not_defer` | 통과 | 표시가 살아 있으면 `deferred=1`·`SCHEDULED`·메시지 없음, 다른 사용자는 보냄, `expires_at == now`면 보냄, 미루다 5분을 넘기면 늦은 알림, 24시간 초과는 표시와 상관없이 `MISSED`(②-2가 ②-3보다 먼저). 실제 대화 턴을 LLM에서 막아 둔 동안 미루고, 턴이 끝난 뒤 보내 메시지 순서 user → assistant → notice |
+| `AC21-4` | `test_ac21_4_completed_and_deleted_todos_get_no_notice` | 통과 | 14장 각본(A `complete_todo` 각본, B `DELETE`) → `run_due()` 빈 결과, A `CANCELLED`, 알림 메시지 0개(`GET /v1/reminders` 비어 있음 확인은 PR 3c) |
+| `AC21-4` | `..._completed_reminder_never_sent_however_late[0·3·25시간]`, `..._turned_off_reminder_gets_no_notice`, `..._moved_reminder_is_not_sent_at_old_time` | 통과 | 취소된 알림은 늦은 알림·놓침 대상도 아님, 끈 알림, 옮긴 알림의 옛 시각 |
+| `AC21-4` (G2) | `..._g2_completing_after_job_keeps_sent_or_missed_and_todo_is_done[sent·missed]`, `..._g2_completing_directly_after_sent_keeps_sent`, `..._g2_completing_first_means_job_skips_and_cancelled_stays`, `..._g2_deleting_after_sent_keeps_the_notice`, `test_ac21_2_g2_editing_title_or_due_after_sent_does_not_resend` | 통과 | 계획서 07:52: 확인이 먼저면 완료 뒤에도 `SENT`·`MISSED`·`fired_at` 그대로, 할 일 `DONE`. 완료가 먼저면 확인이 건너뛰고 `CANCELLED` 그대로. 보낸 뒤 제목·기한 수정(API·대화)은 알림 칸을 되돌리지 않아 다시 보내지 않음. 보낸 뒤 지우면 메시지 남음 |
+| `AC21-4` (G2 동시) | `test_ac21_concurrency.py`: `..._g2_completed_between_read_and_write_...`, `..._race_deleted_between_read_and_write_...`, `..._g2_job_and_completion_at_the_same_time_never_overwrite`, `..._g2_complete_in_turn_while_due_defers_then_cancels_without_message` | 통과 | ①·② 사이 완료·지우기 → 건너뜀. 확인과 완료를 `Barrier`로 동시에 15회: 언제나 `DONE`이고 (메시지 1개 ⇔ `SENT`), (메시지 0개 ⇔ `CANCELLED`). 루프 중 완료하는 동안 확인은 미루고 적용 뒤에는 `CANCELLED`라 메시지 없음 |
+| `AC21-5` | `test_ac21_5_under_five_minutes_late_is_normal_notice[4m59s·정각]` | 통과 | 6.2 1행 |
+| `AC21-5` | `..._five_minutes_to_24_hours_late_is_late_notice[5m·1h·23h59m·24h 정각]` | 통과 | 14장: "늦은 알림: 보고서 (12월 13일 09:00 알림)", `SENT`, `RunResult(sent=1, late=1)`. 정확히 5분은 늦은 알림, 정확히 24시간은 보냄(W-7) |
+| `AC21-5` | `..._over_24_hours_late_is_missed_without_message[24h1s·24h1m·3d]`, `..._missed_does_not_create_a_conversation` | 통과 | 메시지 없음, `MISSED`, `fired_at` = 판단 시각, 할 일 `OPEN` 그대로, 다음 확인에도 안 감, 대화 없는 사용자에게 새 대화도 안 만듦 |
+| `AC21-5` | `..._late_notice_uses_kst_date_and_zero_padded_time`, `..._mixed_backlog_one_run`, `..._backlog_over_100_sends_rest_next_run_latest_last` | 통과 | 6.4 한국 시간(UTC와 날짜가 다른 00:05), 한 확인에 보통·늦음·놓침, 6.1 한 번에 100개·나머지 다음 확인·가장 덜 늦은 것이 남음 |
+| `AC21-5` (시작) | `..._startup_sends_late_notice_within_2s`, `..._startup_marks_over_24h_missed_without_message`, `..._interval_zero_starts_no_job` | 통과 | 14장 준비 그대로(파일 SQLite, `reminder_check_interval_seconds=3600`, 열기 전 1시간 뒤 알림 + 3시간): `TestClient`를 열면 2초 안에 "늦은 알림: 보고서 (12월 12일 13:00 알림)" 1개(새 "새 대화"에), 그 뒤 더 안 감. 시작 때 24시간 초과는 `MISSED`. 간격 0이면 작업이 돌지 않음(6.5·11장) |
+| `AC21-9` | `test_ac21_9_api_set_reminder_goes_to_most_recent_conversation` | 통과 | 14장 각본(alice 대화 2개, 뒤에 만든 것에 메시지, bob 할 일): PATCH로 정하면 대화 `null`, 보낼 때 가장 최근 대화에 메시지·`reminder_conversation_id` 채움 / PATCH `null` / bob 할 일 404 |
+| `AC21-9` | `..._most_recent_is_by_last_message_not_creation`, `..._most_recent_is_decided_at_send_time` | 통과 | 가장 최근 = 마지막 메시지 시각(먼저 만든 대화에 나중 메시지), W-9 정할 때가 아니라 보낼 때 |
+| `AC21-9` | `..._no_conversation_creates_new_conversation`, `..._second_reminder_reuses_created_conversation` | 통과 | 6.3-3: 제목 "새 대화", `created_at == last_message_at ==` 판단 시각, 메시지 1개, 다른 사용자에게는 안 생김. 같은 확인의 둘째 알림은 그 대화 |
+| `AC21-9` | `..._chat_set_reminder_goes_to_its_own_conversation`, `..._set_conversation_not_users_own_falls_back_to_most_recent[missing·other_user]`, `..._inherited_repeat_reminder_goes_to_original_conversation`, `..._notice_moves_conversation_to_top` | 통과 | 6.3-1: 대화로 정한 알림은 더 최근 대화가 있어도 그 대화, 없는 대화·남의 대화면 가장 최근 대화(남의 대화에는 안 남김), 반복 이어받은 알림은 지난 회차의 대화, W-16 알림이 대화를 목록 맨 위로(`last_message_at` = 판단 시각) |
+
+### 3. 이 PR 밖 (PR 3c `GET /v1/reminders`, 결함 아님)
+
+| 항목 | 어디서 |
+| --- | --- |
+| `AC21-1` `GET /v1/reminders`의 `upcoming`에 그 할 일 | PR 3c (5.3, D-9 분할) |
+| `AC21-4` 끝의 "`GET /v1/reminders` 비어 있음" | PR 3c |
+| `AC21-5` `fired[].late == true`, `fired`에 `state == "MISSED"` | PR 3c. 이 PR에서는 같은 사실을 할 일 목록 `reminder_state`, 저장소 `reminder_fired_at`, 메시지 문장으로 확인했다 |
+| `AC21-8` 화면 | KAN-48 화면 PR |
+
+### 4. 결함·질문·하네스 요청
+
+- 코드 결함: 없음.
+- spec 질문: 없음. 파일 이름은 spec 14장대로 `tests/acceptance/test_ac21_reminders.py`, 동시 행은 14장의 `tests/acceptance/test_ac21_concurrency.py`. 14장 시작 행의 위치 `tests/api/test_reminder_startup.py`는 Dev 파일이라 QA는 같은 준비로 인수 파일에 따로 두었다.
+- 하네스 요청: 없음. 막힌 곳 메모:
+  - `reminder_conversation_id`·`reminder_fired_at`은 API 응답에 없어(5.1은 `remind_at`·`reminder_state`만) `uow.todos.get(...)`으로 읽었다. PR 3c의 `ReminderOut.conversation_id`·`fired_at`이 오면 API로 볼 수 있다.
+  - ①·② 사이 변경용 감싸개는 CLAUDE.md 표에 없고 PR 본문이 Dev 단위 테스트(`_HookedFactory`)를 가리켰다. QA는 그 파일을 읽지 않고 `uow_factory(*args, **kwargs)`를 감싸 첫 `write=True` 호출 직전에 변경을 넣는 클래스를 따로 썼다. 다음 QA를 위해 CLAUDE.md "알림 보내기" 줄에 감싸개 모양 한 문장을 더하면 좋다(제안, 막히지는 않음).
+
+### 5. 남은 위험
+
+- G2 결정(완료와 확인 작업이 서로 덮어쓰지 않음)은 파일 SQLite에서만 재현했다. SQLite는 쓰기 트랜잭션이 직렬화되어(`BEGIN IMMEDIATE`) 운영 PostgreSQL(READ COMMITTED)의 "읽은 뒤 덮어쓰기" 틈을 그대로 만들 수 없다. 인수 테스트는 순서 두 가지(①·② 사이 완료, 확인 뒤 완료)와 동시 15회의 불변식으로 동작을 확인했고, PostgreSQL 틈 자체는 Dev 단위 테스트(같은 세션 Core UPDATE)와 리뷰에 기댄다. 상한 51개 경합은 spec 17.1 SQ-1대로 후속.
+- 시작 확인 테스트는 실제 작업 스레드를 2초 폴링으로 기다린다. 로컬 5회 반복은 흔들림이 없었다.
+- `GET /v1/reminders`가 없어 화면이 새 알림을 알 길은 아직 대화 메시지뿐이다. 중간 PR이라 사용자에게 열린 화면은 없다(spec 15장).
+
+### 6. 실행 명령과 숫자
+
+| 명령 | 결과 |
+| --- | --- |
+| `uv run pytest tests/acceptance/test_ac21_reminders.py tests/acceptance/test_ac21_concurrency.py` | 65개 통과 (`AC21-2` 24, `AC21-4` 15, `AC21-5` 16, `AC21-9` 10). 5번 거푸 돌려 모두 통과 |
+| `uv run pytest -m "not ui and not perf"` (CI 명령, QA 커밋 포함) | 1494개 통과, 3개 건너뜀(live, 기존). Dev 1429개 + QA 65개 |
+| `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
+| `-m ui` | 이 PR은 화면 변경 없음. CI `ui` 결과로 확인 |
+
+### 7. CI 실행·리포트 링크
+
+| 커밋 | CI | 리포트 |
+| --- | --- | --- |
+| Dev `659c4d0` | `build`·`test`·`ui`·`allure-report` 통과 | Actions 산출물 `allure-report` |
+| QA `6cd9e34` (인수 테스트·보고서) | `build`·`test`·`ui`·`allure-report` 통과(`test` 1494개 통과, 3개 건너뜀). https://github.com/psk84/sdlc-prototype1/actions/runs/49418842793 (test·ui·allure-report), https://github.com/psk84/sdlc-prototype1/actions/runs/49418842850 (build) | 그 실행의 산출물 `allure-report` (`QA 인수` 층, feature `AC21-n`, Jira KAN-49) |
+| QA 이 줄을 더한 커밋 (보고서만) | 이 커밋의 CI는 PR 화면 확인 | 같음 |

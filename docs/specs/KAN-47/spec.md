@@ -351,6 +351,7 @@ tests/allure_support.py               # JIRA_KEYS에 AC19 → KAN-47, AC21 → K
 | 확인과 대화 턴(루프 중 새 시각)이 겹침 | 적용이 알림 칸 4개를 함께 써서 새 `SCHEDULED` | 4.5 규칙 1 |
 | 확인과 대화 적용·승인 적용의 메시지 seq | 전송 표시가 있는 사용자는 미루므로(②-3) SQLite에서는 겹치지 않는다. 그래도 겹치면 확인 쪽이 한 번 다시 한다 | 6.1, W-8 |
 | 확인 중 할 일을 지움 | 지우기가 먼저면 `due`에 없거나 `claim` 0행. 확인이 먼저면 메시지가 남고 할 일이 지워짐(메시지는 남음) | 3.2 |
+| 확인과 완료(API·대화 적용·승인 실행)가 겹침, 운영 PostgreSQL 포함 | 완료는 취소를 `reminder_state = 'SCHEDULED'`일 때만 조건부 UPDATE로 쓴다. 확인이 먼저 `SENT`·`MISSED`를 커밋했으면 0행이라 그 값이 남고 할 일은 `DONE`. 완료가 먼저면 `claim`이 0행이라 건너뜀. `save`는 그 UnitOfWork에서 읽은 행과 비교하므로 알림 칸을 바꾸지 않은 저장(제목·기한)은 알림 칸을 쓰지 않는다(9.2) | 17.1 SQ-1 (2026-12-15 결정) |
 
 스레드 단위 테스트(`tests/unit/test_reminder_job.py`): 가짜 서비스로 `start()` 직후 1번, `stop()` 뒤 더 부르지 않음, `run_due` 예외에도 다음 간격에 다시 부름(`interval_s=0.01`).
 
@@ -568,12 +569,13 @@ QA 참고: 하네스 평가 세트(`tests/harness_eval`)에 "알림 정하기는
 | 순서 | PR | 담는 것 | 스토리 / AC | 먼저 merge될 것 | Gate |
 | --- | --- | --- | --- | --- | --- |
 | 1 | PR 3a `agent/dev-KAN-49-1` | 3장, 4장, 5.1·5.2, 9장 칼럼·마이그레이션 0007, 설정 `REMINDER_PENDING_MAX`, 14.1 기대 바뀜 | S21: `AC21-1`(목록·도구 부분), `AC21-3`, `AC21-6`, `AC21-7`, `AC21-9`(정하기·끄기·404), `AC21-4`(취소 상태) | KAN-46 PR 1(마이그레이션 0006) | 중간 PR, D-4 |
-| 2 | PR 3b `agent/dev-KAN-49-2` | 6장, 5.3, 9.2 `ReminderRepository`·`active`, 확인 작업·lifespan, `pytest_configure`, 설정 `REMINDER_CHECK_INTERVAL_SECONDS` | S21: `AC21-2`, `AC21-4`(메시지 없음), `AC21-5`, `AC21-9`(가장 최근 대화), `AC21-1`(다가오는 알림) | PR 3a | 중간 PR, D-4 |
+| 2 | PR 3b `agent/dev-KAN-49-2` | 6장, 9.2 `ReminderRepository`·`active`, 확인 작업·lifespan, `pytest_configure`, 설정 `REMINDER_CHECK_INTERVAL_SECONDS`. 5.3은 크기(D-9)로 3c에 나눔 | S21: `AC21-2`, `AC21-4`(메시지 없음), `AC21-5`(메시지·상태·시작 확인), `AC21-9`(가장 최근 대화) | PR 3a | 중간 PR, D-4 |
+| 2-1 | PR 3c | 5.3 `GET /v1/reminders`(`ReminderService.overview`, `ReminderOut`, 라우터) | S21: `AC21-1`(다가오는 알림), `AC21-4`(`GET /v1/reminders` 비어 있음), `AC21-5`(`fired[].late`, `state == "MISSED"`) | PR 3b | 중간 PR, D-4 |
 | 3 | PR 4 `agent/dev-KAN-47` | 7장, 5.4 | S19: `AC19-1`, `AC19-2`, `AC19-4` | PR 3a(`reminder_state` 사용). 3b와는 독립 | 중간 PR, D-4 |
-| 이후 | PR 5·6 (KAN-48) | 화면 | `AC19-3`, `AC21-8` | PR 3b, PR 4 | PR 6이 마지막(D-6) |
+| 이후 | PR 5·6 (KAN-48) | 화면 | `AC19-3`, `AC21-8` | PR 3b·3c, PR 4 (KAN-48 18.1 6b 행의 "PR 3b(`/v1/reminders`)"는 3c) | PR 6이 마지막(D-6) |
 
 - 각 PR은 앞 PR이 merge된 main에서 시작한다(I-5). 순서는 계획서 "G2 묶음 검토"의 표(PR 1 → 2 → 3a → 3b → 4)가 기준이다. KAN-50 PR 2와는 `container.py`·`config.py`, 3b는 `ports.py`도 겹친다.
-- 커밋 단위: (3a) 모델·reminder_rules → 저장소·0007 → TodoService → staging → 도구·프롬프트 → API·스키마 / (3b) 포트·저장소 → ReminderService·문장 → 확인 작업·lifespan → GET /v1/reminders / (4) ideas → API.
+- 커밋 단위: (3a) 모델·reminder_rules → 저장소·0007 → TodoService → staging → 도구·프롬프트 → API·스키마 / (3b) 포트·저장소 → ReminderService·문장 → 확인 작업·lifespan / (3c) GET /v1/reminders / (4) ideas → API.
 - 3a 뒤에 3b가 merge되기 전까지는 알림이 정해지기만 하고 보내지지 않는다. 중간 PR이라 사용자에게 열리는 화면이 없어 문제없다.
 
 ## 16. AC보다 넓은 동작 (G2에서 고름)
@@ -603,7 +605,7 @@ QA 참고: 하네스 평가 세트(`tests/harness_eval`)에 "알림 정하기는
 
 | ID | 질문 | 기본값 |
 | --- | --- | --- |
-| SQ-1 | 운영 PostgreSQL(R7)에서 API 수정과 확인 작업이 겹칠 때 읽은 뒤 덮어쓰기 문제(알림 칸이 "바뀌지 않음"으로 보여 UPDATE에서 빠짐)와 상한 51개 경합 | 운영 DB는 이미 PostgreSQL이다(`docs/deploy.md`, G2 검토에서 바로잡음). 그래서 PR 3a에서 `TodoService.update`·`complete` 저장도 모아 둔 변경(4.5)과 같은 규칙으로 알림 칸 4개를 한 덩어리로 늘 함께 쓴다("SENT + 새 시각"이 남지 않게). 상한 51개 경합과 `SELECT … FOR UPDATE`는 후속 티켓 |
+| SQ-1 | 운영 PostgreSQL(R7)에서 API 수정과 확인 작업이 겹칠 때 읽은 뒤 덮어쓰기 문제(알림 칸이 "바뀌지 않음"으로 보여 UPDATE에서 빠짐)와 상한 51개 경합 | 운영 DB는 이미 PostgreSQL이다(`docs/deploy.md`, G2 검토에서 바로잡음). 그래서 PR 3a에서 `TodoService.update`·`complete` 저장도 모아 둔 변경(4.5)과 같은 규칙으로 알림 칸 4개를 한 덩어리로 늘 함께 쓴다("SENT + 새 시각"이 남지 않게). 상한 51개 경합과 `SELECT … FOR UPDATE`는 후속 티켓. **2026-12-15 리드 결정(G2 위임):** 확인 작업과 완료가 서로 덮어쓰는 경쟁은 새 티켓 없이 PR 3b에서 조건부 UPDATE로 막는다(잡기 6.1, 취소 6.6 마지막 행). 상한 51개 경합은 그대로 후속 |
 | SQ-2 | 알림 메시지를 승인 알림과 다르게 보이게 할 칸(예 `notice_kind`)을 `MessageOut`에 두나? | 아니오. POL-51이 같은 종류로 정했다. 화면이 따로 보여야 하면 KAN-48 spec에서 정책 변경으로 올린다 |
 | SQ-3 | 확인 작업을 파드마다 돌리나, 한 곳만 돌리나? | 파드마다. 조건부 갱신으로 한 번만 간다 |
 | SQ-4 | 지금 시각(분)을 LLM에 알리나(마지막 사용자 메시지에 덧붙이기 등)? | 아니오. 지시문·대화 내용을 매 요청 바꾸지 않는다(KAN-46 캐시, `AC2-3`처럼 LLM이 받는 메시지를 보는 기존 테스트 4개가 바뀜). 대신 W-1과 3.3 순서 5의 메시지 |
@@ -633,3 +635,5 @@ QA 참고: 하네스 평가 세트(`tests/harness_eval`)에 "알림 정하기는
 | 2026-12-15 | Dev 질문 정리(PR 3a #43, 리드가 G2 위임으로 결정): 4.5 규칙 2는 지금 값이 `SCHEDULED`면 시각이 달라도 `CANCELLED`(3.1 지킴), 3.3 1행에 `null`과 함께 줄 때 설명 |
 | 2026-12-15 | Review 정리(R-1, PR 3a #43): 4.5 규칙 2에 "알림 칸 없이 `DONE`으로 바꾸는 변경"을 더함(루프 중 API가 새 시각을 정한 할 일을 루프가 완료해도 `DONE` + `SCHEDULED`가 남지 않게, 3.1), 6.6 표에 그 경합 행 |
 | 2026-12-15 | Review 정리(R-2, PR 3a #43): 14.1에 `test_migrations.py`의 `create_all` 준비 바뀜 행(Dev가 PR 본문에 적은 차이) |
+| 2026-12-15 | 리드 결정(G2 위임, PR 3b): 3a 리뷰 위험 1(확인 작업이 쓴 `SENT`를 완료가 `CANCELLED`로 덮음)을 PR 3b에서 처리. 완료의 취소는 아직 `SCHEDULED`일 때만 조건부 UPDATE, `save`는 읽은 행과 비교(6.6 행 하나, 17.1 SQ-1). 제품 동작 바뀜 없음 |
+| 2026-12-15 | Review 정리(R-2, PR 3b #46): 15장 분할 표에 PR 3c 행. 3b가 크기(D-9, 5.3까지 담으면 약 458줄)로 15장의 넷째 커밋 경계(5.3 `GET /v1/reminders`)에서 나뉜 것을 적고, `AC21-1`의 다가오는 알림과 `AC21-4`·`AC21-5`의 `GET /v1/reminders` 확인을 3c로 옮김. 화면 6b는 3c 뒤. 동작 변경 없음 |

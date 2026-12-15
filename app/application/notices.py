@@ -7,7 +7,10 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from app.application.harness.activity import RESULT_OK, RESULT_TARGET_MISSING
+from app.application.time_utils import KST
 
 TOOL_LABELS: dict[str, str] = {
     "add_todo": "할 일 추가",
@@ -46,3 +49,11 @@ def denied(tool_name: str, title: str | None) -> str:
     if tool_name == DELETE_TOOL:
         return f'할 일 "{title or NO_TITLE}" 지우기를 거부했어요.'
     return f"승인 요청을 거부했어요: {tool_label(tool_name)}"
+
+
+def reminder(title: str, remind_at: datetime, late: bool) -> str:
+    """리마인더 메시지 (KAN-47 spec 6.4, POL-51). 늦은 알림은 정한 시각을 한국 시간으로 붙인다."""
+    if not late:
+        return f"알림: {title}"
+    at = remind_at.astimezone(KST)
+    return f"늦은 알림: {title} ({at.month}월 {at.day}일 {at:%H:%M} 알림)"

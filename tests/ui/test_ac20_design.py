@@ -381,6 +381,7 @@ def test_ac20_5_narrow_everything_works(page: Page, live_server):
 
     # 승인 결정 (보기 바깥 승인 영역, 버튼 높이 44px 이상)
     once = approval_area(page).locator("li.approval-row [data-choice=ONCE]")
+    expect(once).to_be_visible()  # bounding_box는 그리기 전이면 None (CI 흔들림, Review R-4)
     box = once.bounding_box()
     assert box and box["height"] >= 44, box
     once.click()
