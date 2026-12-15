@@ -331,6 +331,7 @@ def test_0011_adds_call_lines_table_and_downgrade_drops_it(tmp_path):
         command.downgrade(alembic_config(conn), "0010_push_subscriptions")
     assert "call_lines" not in inspect(engine).get_table_names()
 
+
 def test_0010_adds_push_subscriptions_and_downgrade_drops_it(tmp_path):
     """0009 DB에 0010이 push_subscriptions와 인덱스 둘을 더하고, 내리면 지운다 (KAN-54 spec 9.1)."""
     engine = build_engine(f"sqlite:///{tmp_path}/a.db")

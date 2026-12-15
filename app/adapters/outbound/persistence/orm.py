@@ -234,6 +234,7 @@ class CallLineRow(Base):
     at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
     needs_user_check: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
+
 class PushSubscriptionRow(Base):
     """브라우저 푸시 등록 (KAN-54 spec 9.1, POL-66, 0010_push_subscriptions).
 
