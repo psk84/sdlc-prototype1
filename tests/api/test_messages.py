@@ -93,6 +93,7 @@ def test_llm_receives_tools_and_timeout(client, fake_llm, settings):
         "delete_todo",
         "get_briefing",
         "list_upcoming",
+        "request_call",  # 기대 바뀜: 통화 도구 (KAN-56 PR 9b)
     }
     assert 0 < call.timeout_s <= settings.llm_timeout_seconds
     assert "2026-12-12" in call.system

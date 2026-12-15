@@ -279,6 +279,11 @@ class ChatService:
                 self._recorder.finalize(records, skipped, saved_at)
             self._recorder.save(uow, prep.user_id, records, saved_at)
             for draft in drafts:  # 활동 기록(activity_id) 다음에 저장한다 (KAN-36 spec 4.4)
+                if draft.call is not None:  # 통화 행을 승인 요청보다 먼저 (KAN-56 spec 4.4)
+                    card = draft.call
+                    uow.calls.add(
+                        card.to_call(prep.user_id, prep.conversation_id, draft.id, saved_at)
+                    )
                 uow.approvals.add(
                     draft.to_approval(
                         prep.user_id, prep.conversation_id, saved_at, self._approval_ttl

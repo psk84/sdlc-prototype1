@@ -10,6 +10,7 @@ import pytest
 from app.adapters.outbound.clock import FixedClock
 from app.adapters.outbound.persistence.migrate import run_migrations
 from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
+from app.application.call_service import CallService
 from app.application.harness.activity import ActivityRecorder
 from app.application.harness.loop import ToolContext
 from app.application.harness.policy import DECISIONS, PolicyGate
@@ -24,7 +25,7 @@ from app.application.harness.registry import (
 from app.application.harness.staging import StagedUnitOfWork
 from app.application.ports import ToolCall
 from app.application.todo_service import TodoService
-from app.application.tools import todo_tools
+from app.application.tools import call_tools, todo_tools
 
 NOW = datetime(2026, 12, 12, 3, 0, tzinfo=UTC)
 
@@ -121,7 +122,10 @@ def test_policy_table_covers_every_registered_todo_tool(uow_factory):
     for definition in todo_tools.definitions(TodoService(FixedClock(NOW))):
         expected = Decision.ASK if definition.name == "delete_todo" else Decision.ALLOW
         assert gate.decide(definition, ctx) is expected  # KAN-36 Q-15: 삭제만 묻기
-    assert set(DECISIONS) == {d.name for d in todo_tools.definitions(TodoService(FixedClock(NOW)))}
+    # 기대 바뀜 (KAN-56 spec 16.1): 표 = 할 일 도구 ∪ 통화 도구
+    calls = CallService(uow_factory, FixedClock(NOW), enabled=False)
+    names = {d.name for d in todo_tools.definitions(TodoService(FixedClock(NOW)))}
+    assert set(DECISIONS) == names | {d.name for d in call_tools.definitions(calls)}
 
 
 def test_unknown_and_unlisted_tools_are_denied():

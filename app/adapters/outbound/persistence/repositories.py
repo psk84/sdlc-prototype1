@@ -27,6 +27,7 @@ from sqlalchemy.pool import StaticPool
 from app.adapters.outbound.persistence.orm import (
     ActivityRecordRow,
     ApprovalRequestRow,
+    CallRow,
     ConversationRow,
     MessageRow,
     SendLeaseRow,
@@ -35,14 +36,21 @@ from app.adapters.outbound.persistence.orm import (
 from app.application.harness.activity import ActivityRecord
 from app.application.ports import ActivityView, DueReminder, SeqConflictError
 from app.domain.models import (
+    ACTIVE_CALL_STATUSES,
     REMINDER_FIELDS,
     Approval,
     ApprovalScope,
     ApprovalStatus,
+    Call,
+    CallEndReason,
+    CallMode,
+    CallPurpose,
+    CallStatus,
     Conversation,
     Message,
     ReminderState,
     Role,
+    ShareItem,
     Todo,
     TodoStatus,
     TokenUsage,
@@ -691,6 +699,104 @@ class SqlActivityReadRepository:
         ]
 
 
+_ACTIVE_CALL_STATUSES = tuple(s.value for s in ACTIVE_CALL_STATUSES)
+
+
+def _to_call(row: CallRow) -> Call:
+    return Call(
+        id=row.id,
+        user_id=row.user_id,
+        conversation_id=row.conversation_id,
+        approval_id=row.approval_id,
+        mode=CallMode(row.mode),
+        status=CallStatus(row.status),
+        purpose=CallPurpose(row.purpose),
+        callee_number=row.callee_number,
+        callee_name=row.callee_name,
+        task=row.task,
+        share=tuple(ShareItem(i["label"], i["value"]) for i in json.loads(row.share)),
+        caller_name=row.caller_name,
+        expected_minutes=row.expected_minutes,
+        created_at=row.created_at,
+        provider_ref=row.provider_ref,
+        event_seq=row.event_seq,
+        placed_at=row.placed_at,
+        started_at=row.started_at,
+        taken_over_at=row.taken_over_at,
+        ended_at=row.ended_at,
+        end_reason=CallEndReason(row.end_reason) if row.end_reason else None,
+        summary=row.summary,
+        summary_message_id=row.summary_message_id,
+        content_deleted_at=row.content_deleted_at,
+    )
+
+
+class SqlCallRepository:
+    """통화 (KAN-56 spec 10.3). 상태를 바꾸는 메서드는 승인·진행 PR(9c·10a·10b)에서 더한다."""
+
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def add(self, call: Call) -> None:
+        share = [{"label": i.label, "value": i.value} for i in call.share]
+        self._s.add(
+            CallRow(
+                id=call.id,
+                user_id=call.user_id,
+                conversation_id=call.conversation_id,
+                approval_id=call.approval_id,
+                mode=call.mode.value,
+                status=call.status.value,
+                purpose=call.purpose.value,
+                callee_number=call.callee_number,
+                callee_name=call.callee_name,
+                task=call.task,
+                share=json.dumps(share, ensure_ascii=False),
+                caller_name=call.caller_name,
+                expected_minutes=call.expected_minutes,
+                provider_ref=call.provider_ref,
+                event_seq=call.event_seq,
+                created_at=call.created_at,
+                placed_at=call.placed_at,
+                started_at=call.started_at,
+                taken_over_at=call.taken_over_at,
+                ended_at=call.ended_at,
+                content_deleted_at=call.content_deleted_at,
+                end_reason=call.end_reason.value if call.end_reason else None,
+                summary=call.summary,
+                summary_message_id=call.summary_message_id,
+            )
+        )
+        self._s.flush()
+
+    def get(self, user_id: str, call_id: str) -> Call | None:
+        row = self._s.get(CallRow, call_id)
+        return _to_call(row) if row is not None and row.user_id == user_id else None
+
+    def get_by_approval(self, approval_id: str) -> Call | None:
+        row = self._s.scalar(select(CallRow).where(CallRow.approval_id == approval_id))
+        return _to_call(row) if row is not None else None
+
+    def active(self, user_id: str) -> Call | None:
+        row = self._s.scalar(
+            select(CallRow).where(
+                CallRow.user_id == user_id, CallRow.status.in_(_ACTIVE_CALL_STATUSES)
+            )
+        )
+        return _to_call(row) if row is not None else None
+
+    def count_placed(self, user_id: str, start: datetime, end: datetime) -> int:
+        return int(
+            self._s.scalar(
+                select(func.count())
+                .select_from(CallRow)
+                .where(CallRow.user_id == user_id, CallRow.placed_at >= start)
+                .where(CallRow.placed_at < end)
+            )
+            or 0
+        )
+
+
 class SqlUnitOfWork:
     def __init__(self, session_factory: sessionmaker[Session], write: bool = False) -> None:
         self._factory = session_factory
@@ -709,6 +815,7 @@ class SqlUnitOfWork:
         self.approvals = SqlApprovalRepository(self.session)
         self.activity_reads = SqlActivityReadRepository(self.session)
         self.reminders = SqlReminderRepository(self.session)
+        self.calls = SqlCallRepository(self.session)
         return self
 
     def __exit__(self, *exc: object) -> None:

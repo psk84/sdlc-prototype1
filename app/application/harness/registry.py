@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
+from app.application.call_rules import CALL_APPROVAL_TTL
+from app.application.call_service import CallCard
 from app.application.harness.activity import (
     RESULT_APPROVAL_LIMIT,
     RESULT_APPROVAL_PENDING,
@@ -28,7 +30,7 @@ from app.application.harness.staging import OpGroup
 from app.application.ids import new_id
 from app.application.ports import Clock, ProgressPhase, ToolCall, ToolSpec
 from app.application.todo_service import TodoValidationError
-from app.domain.errors import TodoNotFoundError
+from app.domain.errors import CallRejectedError, TodoNotFoundError
 
 if TYPE_CHECKING:
     from app.application.harness.policy import PolicyGate
@@ -72,8 +74,11 @@ class ToolDefinition:
     result_cap: int | None = None  # 목록 결과의 "items" 최대 개수 (DH-7)
     target_of: Callable[[dict[str, Any], ToolResult], str | None] | None = None
     external_content: bool = False  # 결과가 외부 자료인가 (POL-45, Q-21)
-    # 묻기일 때 실행 대신 입력을 검증하고 대상을 찾는다. 결과는 {"todo": {...}} 또는 오류.
+    # 묻기일 때 실행 대신 입력을 검증하고 대상을 찾는다. 결과는 {"todo": {...}},
+    # {"call": CallCard}(통화, KAN-56 spec 4.3) 또는 오류.
     preview: Callable[[ToolContext, dict[str, Any]], ToolResult] | None = None
+    # 사용자 없는 턴이면 거절하고, "이 대화 동안 허용"을 쓰지 않는다 (KAN-56 spec 4.2, POL-55)
+    user_turn_only: bool = False
 
     def spec(self) -> ToolSpec:
         return ToolSpec(self.name, self.description, self.input_schema)
@@ -204,6 +209,8 @@ class RegistryExecutor:
             return
         target = todo.get("id") if todo else None
         self.recorder.result(record, {"todo": todo} if todo else {}, target)
+        if result.get("kind") == "CALL":
+            record.target_title = result.get("title")  # 상대 이름, 번호는 없다 (SQ-8)
         record.result_code = RESULT_APPROVAL_PENDING
 
     def _ask(
@@ -215,23 +222,31 @@ class RegistryExecutor:
         title: str | None = None
         target: str | None = None
         todo: dict[str, Any] | None = None
+        card: CallCard | None = None
         if definition.preview is not None:
             found = self._run(definition, args, ctx, preview=True)
             if found.get("error"):
                 return found, None  # W-8: 대상이 없으면 초안 없이 오류를 LLM에 준다
-            if isinstance(found.get("todo"), dict):
+            if isinstance(found.get("call"), CallCard):
+                card = found["call"]
+                title = card.callee_name
+            elif isinstance(found.get("todo"), dict):
                 todo = found["todo"]
                 target = todo.get("id") if isinstance(todo.get("id"), str) else None
                 title = todo.get("title") if isinstance(todo.get("title"), str) else None
-        if input_too_long(args):
+        # 통화는 번호를 승인 요청에 두지 않는다. 입력은 통화 id뿐 (KAN-56 spec 4.3, POL-62)
+        tool_input = {"call_id": card.call_id} if card is not None else args
+        if input_too_long(tool_input):
             return APPROVAL_LIMIT, None  # 3. 입력 JSON이 4000자를 넘으면 1번과 같은 거절 (W-1)
         draft = ApprovalDraft(
             id=new_id(),
             activity_id=record.id if record is not None else new_id(),
             tool_name=definition.name,
-            tool_input=args,
+            tool_input=tool_input,
             target_todo_id=target,
             target_title=title,
+            ttl=CALL_APPROVAL_TTL if card is not None else None,
+            call=card,
         )
         ctx.approvals.append(draft)
         result = {
@@ -240,6 +255,8 @@ class RegistryExecutor:
             "title": title,
             "message": APPROVAL_REQUIRED_MESSAGE,
         }
+        if card is not None:
+            result["kind"] = "CALL"  # 번호는 넣지 않는다 (spec 4.3의 4)
         return result, todo
 
     @staticmethod
@@ -254,6 +271,8 @@ class RegistryExecutor:
             return {"error": exc.tool_code, "message": exc.message}
         except TodoNotFoundError as exc:
             return {"error": exc.code, "message": exc.message}
+        except CallRejectedError as exc:  # HTTP 400이 아니라 도구 결과 (KAN-56 spec 4.3, 9a S-1)
+            return {"error": exc.tool_code, "message": exc.message}
 
 
 def _phase(definition: ToolDefinition, decision: Decision) -> ProgressPhase:

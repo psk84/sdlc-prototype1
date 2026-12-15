@@ -100,3 +100,40 @@ def approval_count(container, user: str = "alice") -> int:
 def assert_record(row: dict[str, Any], **expected: Any) -> None:
     got = {k: row[k] for k in expected}
     assert got == expected, row
+
+
+# KAN-56 spec 16.2 QA 메모: 통화 요청 각본 (FakeLlm 큐에 request_call 호출 + 마무리 답)
+CALL_ARGS: dict[str, Any] = {
+    "phone_number": "010-1234-5678",
+    "callee_name": "정비소",
+    "purpose": "INQUIRY",
+    "task": "수리 끝났는지 물어보기",
+}
+
+
+def ask_call(
+    client,
+    fake_llm,
+    conv_id: str,
+    final_text: str = "승인이 필요해요.",
+    content: str = "010-1234-5678 정비소에 수리 끝났는지 물어봐 줘",
+    user: str = "alice",
+    **args: Any,
+) -> tuple[Any, dict[str, Any]]:
+    """`request_call` 각본으로 메시지를 보낸다. (HTTP 응답, 그 도구 호출의 결과 JSON).
+
+    `args`는 `CALL_ARGS`를 덮는다. 값이 `None`이면 그 키를 뺀다.
+    """
+    from tests.acceptance.helpers import chat_with_tool, tool_call
+
+    merged = {**CALL_ARGS, **args}
+    merged = {k: v for k, v in merged.items() if v is not None}
+    return chat_with_tool(
+        client,
+        fake_llm,
+        conv_id,
+        tool_call("request_call", **merged),
+        final_text=final_text,
+        content=content,
+        user=user,
+    )

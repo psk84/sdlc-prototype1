@@ -156,7 +156,7 @@ def test_ac18_1_request_shape_tool_round_trip_runs_tool_and_saves_reply():
             assert [b["type"] for b in body["system"]] == ["text", "text"]
             assert body["system"][0]["cache_control"] == {"type": "ephemeral"}
             assert "cache_control" not in body["system"][1]
-            assert len(body["tools"]) == 7
+            assert len(body["tools"]) == 8  # 기대 바뀜 7 → 8: request_call (KAN-56 spec 16.1)
             for t in body["tools"]:
                 assert {"name", "description", "input_schema"} <= set(t)
                 assert "eager_input_streaming" not in t and "strict" not in t

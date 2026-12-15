@@ -237,6 +237,11 @@ class StagedUnitOfWork:
     def reminders(self) -> Any:
         raise RuntimeError("tools must not use reminders")
 
+    @property
+    def calls(self) -> Any:
+        # 통화 미리 보기는 짧은 읽기 작업 단위를 따로 연다 (KAN-56 spec 4.3)
+        raise RuntimeError("tools must not use calls")
+
     def __enter__(self) -> StagedUnitOfWork:
         return self
 
