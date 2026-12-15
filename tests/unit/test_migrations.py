@@ -11,7 +11,7 @@ from app.adapters.outbound.persistence.migrate import alembic_config, run_migrat
 from app.adapters.outbound.persistence.orm import Base
 from app.adapters.outbound.persistence.repositories import build_engine
 
-HEAD = "0009_todo_user_reminder_index"  # 기대 바뀜: 0008 → 0009 (KAN-55 spec 8.1, I-28)
+HEAD = "0010_push_subscriptions"  # 기대 바뀜: 0009 → 0010 (KAN-54 spec 9.2·15.1, I-28)
 REMINDER_COLUMNS = {"remind_at", "reminder_state", "reminder_conversation_id", "reminder_fired_at"}
 USAGE_COLUMNS = {
     "usage_input_tokens",
@@ -308,4 +308,33 @@ def test_0009_adds_user_reminder_index_and_downgrade_drops_it(tmp_path):
         command.downgrade(alembic_config(conn), "0008_calls")
     assert "ix_todos_user_reminder" not in {i["name"] for i in inspect(engine).get_indexes("todos")}
     assert _head_revision(engine) == "0008_calls"
+    engine.dispose()
+
+
+def test_0010_adds_push_subscriptions_and_downgrade_drops_it(tmp_path):
+    """0009 DB에 0010이 push_subscriptions와 인덱스 둘을 더하고, 내리면 지운다 (KAN-54 spec 9.1)."""
+    engine = build_engine(f"sqlite:///{tmp_path}/a.db")
+    with engine.begin() as conn:
+        command.upgrade(alembic_config(conn), "0009_todo_user_reminder_index")
+        conn.execute(
+            text(
+                "INSERT INTO todos (id, user_id, title, status, created_at) "
+                "VALUES ('t1', 'alice', '보고서', 'OPEN', '2026-12-12 03:00:00')"
+            )
+        )
+    assert "push_subscriptions" not in inspect(engine).get_table_names()
+    run_migrations(engine)
+    assert _head_revision(engine) == HEAD
+    indexes = {i["name"]: i for i in inspect(engine).get_indexes("push_subscriptions")}
+    assert set(indexes) == {"ux_push_endpoint", "ix_push_user_created"}
+    assert indexes["ux_push_endpoint"]["unique"]
+    assert indexes["ux_push_endpoint"]["column_names"] == ["endpoint"]
+    assert indexes["ix_push_user_created"]["column_names"] == ["user_id", "created_at"]
+    assert _diff(engine) == []
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM todos")).scalar_one() == 1
+    with engine.begin() as conn:
+        command.downgrade(alembic_config(conn), "0009_todo_user_reminder_index")
+    assert "push_subscriptions" not in inspect(engine).get_table_names()
+    assert _head_revision(engine) == "0009_todo_user_reminder_index"
     engine.dispose()

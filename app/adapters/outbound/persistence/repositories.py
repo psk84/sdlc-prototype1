@@ -31,6 +31,7 @@ from app.adapters.outbound.persistence.orm import (
     CallRow,
     ConversationRow,
     MessageRow,
+    PushSubscriptionRow,
     SendLeaseRow,
     TodoRow,
 )
@@ -39,6 +40,7 @@ from app.application.ports import (
     ActiveCallConflictError,
     ActivityView,
     DueReminder,
+    PushEndpointTakenError,
     SeqConflictError,
 )
 from app.domain.models import (
@@ -54,6 +56,7 @@ from app.domain.models import (
     CallStatus,
     Conversation,
     Message,
+    PushSubscription,
     ReminderState,
     Role,
     ShareItem,
@@ -859,6 +862,100 @@ class SqlCallRepository:
         return result.rowcount == 1
 
 
+def _to_push(row: PushSubscriptionRow) -> PushSubscription:
+    return PushSubscription(
+        id=row.id,
+        user_id=row.user_id,
+        endpoint=row.endpoint,
+        p256dh=row.p256dh,
+        auth=row.auth,
+        created_at=row.created_at,
+    )
+
+
+class SqlPushSubscriptionRepository:
+    """푸시 등록 (KAN-54 spec 9.3). 만료 등록 지우기(`delete_ids`)는 보내기 PR(7b)에서 더한다."""
+
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def by_endpoint(self, endpoint: str) -> PushSubscription | None:
+        row = self._s.scalar(
+            select(PushSubscriptionRow).where(PushSubscriptionRow.endpoint == endpoint)
+        )
+        return _to_push(row) if row is not None else None
+
+    def list(self, user_id: str) -> Sequence[PushSubscription]:
+        rows = self._s.scalars(
+            select(PushSubscriptionRow)
+            .where(PushSubscriptionRow.user_id == user_id)
+            .order_by(PushSubscriptionRow.created_at.asc(), PushSubscriptionRow.id.asc())
+        )
+        return [_to_push(r) for r in rows]
+
+    def lock_user(self, user_id: str) -> None:
+        """PostgreSQL: 그 사용자의 등록 행을 `FOR UPDATE`로 잠근다(같은 사용자의 등록이 차례로).
+
+        행이 없으면 잠글 것이 없다(W-24). SQLite는 쓰기 트랜잭션이 이미 DB 전체를 잠가 둔다.
+        """
+        if self._s.get_bind().dialect.name != "postgresql":
+            return
+        self._s.execute(
+            select(PushSubscriptionRow.id)
+            .where(PushSubscriptionRow.user_id == user_id)
+            .with_for_update()
+        ).all()
+
+    def add(self, sub: PushSubscription) -> None:
+        self._s.add(
+            PushSubscriptionRow(
+                id=sub.id,
+                user_id=sub.user_id,
+                endpoint=sub.endpoint,
+                p256dh=sub.p256dh,
+                auth=sub.auth,
+                created_at=sub.created_at,
+            )
+        )
+        try:
+            self._s.flush()
+        except IntegrityError as exc:
+            raise PushEndpointTakenError() from exc
+
+    def update_keys(self, subscription_id: str, p256dh: str, auth: str) -> None:
+        self._s.execute(
+            update(PushSubscriptionRow)
+            .where(PushSubscriptionRow.id == subscription_id)
+            .values(p256dh=p256dh, auth=auth)
+        )
+
+    def delete(self, subscription_id: str, user_id: str) -> bool:
+        result = self._s.execute(
+            delete(PushSubscriptionRow).where(
+                PushSubscriptionRow.id == subscription_id,
+                PushSubscriptionRow.user_id == user_id,
+            )
+        )
+        return result.rowcount == 1
+
+    def trim(self, user_id: str, keep: int, protect: str | None = None) -> int:
+        newest_first = [PushSubscriptionRow.created_at.desc(), PushSubscriptionRow.id.desc()]
+        if protect is not None:  # 방금 넣은 등록은 시각이 같거나 앞서도 남긴다 (R-1)
+            newest_first.insert(0, case((PushSubscriptionRow.id == protect, 0), else_=1))
+        stale = self._s.scalars(
+            select(PushSubscriptionRow.id)
+            .where(PushSubscriptionRow.user_id == user_id)
+            .order_by(*newest_first)
+            .offset(keep)
+        ).all()
+        if not stale:
+            return 0
+        result = self._s.execute(
+            delete(PushSubscriptionRow).where(PushSubscriptionRow.id.in_(stale))
+        )
+        return int(result.rowcount or 0)
+
+
 class SqlUnitOfWork:
     def __init__(self, session_factory: sessionmaker[Session], write: bool = False) -> None:
         self._factory = session_factory
@@ -878,6 +975,7 @@ class SqlUnitOfWork:
         self.activity_reads = SqlActivityReadRepository(self.session)
         self.reminders = SqlReminderRepository(self.session)
         self.calls = SqlCallRepository(self.session)
+        self.push_subscriptions = SqlPushSubscriptionRepository(self.session)
         return self
 
     def __exit__(self, *exc: object) -> None:

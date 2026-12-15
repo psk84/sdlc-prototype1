@@ -14,6 +14,7 @@ from app.domain.models import (
     CallEndReason,
     Conversation,
     Message,
+    PushSubscription,
     ReminderState,
     Role,
     Todo,
@@ -185,6 +186,16 @@ class TelephonyPort(Protocol):
     def hang_up(self, ref: str, now: datetime) -> None: ...
 
     def take_over(self, ref: str, now: datetime) -> None: ...
+
+
+# ---- 웹 푸시 (KAN-54 spec 7.1, DS-4) ----
+
+
+class PushPort(Protocol):
+    """푸시 포트 (spec 7.1). 7a는 있음 여부와 공개 키만 쓴다. 보내기(`send`)는 PR 7b."""
+
+    available: bool  # 보낼 수 있나 (서버에 키가 있고 맞음)
+    public_key: str | None  # 화면의 applicationServerKey (base64url). available이 거짓이면 None
 
 
 # ---- 저장소 ----
@@ -405,6 +416,40 @@ class CallRepository(Protocol):
     def set_summary(self, call_id: str, summary: str, message_id: str) -> None: ...
 
 
+class PushEndpointTakenError(Exception):
+    """같은 브라우저 주소를 다른 트랜잭션이 먼저 저장함 (KAN-54 spec 9.3). 롤백 뒤 한 번 다시."""
+
+
+class PushSubscriptionRepository(Protocol):
+    """푸시 등록 (KAN-54 spec 9.3). `endpoint`는 모든 사용자에서 하나다 (W-2)."""
+
+    def by_endpoint(self, endpoint: str) -> PushSubscription | None:
+        """모든 사용자에서 찾는다."""
+        ...
+
+    def list(self, user_id: str) -> Sequence[PushSubscription]:
+        """`created_at`, `id` 오름차순."""
+        ...
+
+    def lock_user(self, user_id: str) -> None:
+        """그 사용자의 등록 행을 잠근다(PostgreSQL). SQLite는 쓰기 트랜잭션이 이미 잠가 둔다."""
+        ...
+
+    def add(self, sub: PushSubscription) -> None:
+        """같은 `endpoint`가 이미 있으면 `PushEndpointTakenError`."""
+        ...
+
+    def update_keys(self, subscription_id: str, p256dh: str, auth: str) -> None: ...
+
+    def delete(self, subscription_id: str, user_id: str) -> bool:
+        """지웠으면 True. 없거나 다른 사용자의 것이면 False."""
+        ...
+
+    def trim(self, user_id: str, keep: int, protect: str | None = None) -> int:
+        """새것부터 `keep`개를 남기고 나머지를 지운다. 지운 수. `protect` id는 늘 남긴다."""
+        ...
+
+
 class UnitOfWork(Protocol):
     conversations: ConversationRepository
     messages: MessageRepository
@@ -415,6 +460,7 @@ class UnitOfWork(Protocol):
     activity_reads: ActivityReadRepository
     reminders: ReminderRepository
     calls: CallRepository
+    push_subscriptions: PushSubscriptionRepository
 
     def __enter__(self) -> UnitOfWork: ...
 

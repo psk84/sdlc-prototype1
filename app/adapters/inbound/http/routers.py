@@ -24,6 +24,9 @@ from app.adapters.inbound.http.schemas import (
     IdeaOut,
     MessageListOut,
     MessageOut,
+    PushStatusOut,
+    PushSubscriptionIn,
+    PushSubscriptionOut,
     RemindersOut,
     SendMessageIn,
     SendMessageOut,
@@ -240,3 +243,40 @@ def decide_approval(
     result = c.approvals.decide(user_id, approval_id, body.choice)
     calls = c.calls.views(user_id, [result.approval])
     return DecisionOut.of(result, calls.get(result.approval.id))
+
+
+@v1.get("/push", response_model=PushStatusOut)
+def get_push(user_id: UserId, c: ContainerDep) -> PushStatusOut:
+    """앱 밖 알림 있음 여부·공개 키·내 등록 (KAN-54 spec 4.1, POL-66, AC24-5). 한도와 무관."""
+    return PushStatusOut.of(c.push_subscriptions.status(user_id))
+
+
+@v1.post(
+    "/push/subscriptions",
+    status_code=status.HTTP_201_CREATED,
+    response_model=PushSubscriptionOut,
+    responses={200: {"model": PushSubscriptionOut}, 409: {"model": ErrorOut}},
+)
+def register_push(
+    user_id: UserId, c: ContainerDep, body: PushSubscriptionIn, response: Response
+) -> PushSubscriptionOut:
+    """푸시 등록 (KAN-54 spec 4.2, POL-66, AC24-1·AC24-6). 새 등록 201, 같은 주소 다시 200(W-3).
+
+    몸통은 길이로도 로그에 남기지 않는다(spec 12장).
+    """
+    result = c.push_subscriptions.register(user_id, body.endpoint, body.keys.p256dh, body.keys.auth)
+    if not result.created:
+        response.status_code = status.HTTP_200_OK
+    return PushSubscriptionOut.of(result.subscription)
+
+
+@v1.delete(
+    "/push/subscriptions/{subscription_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses={404: {"model": ErrorOut}},
+)
+def delete_push(user_id: UserId, c: ContainerDep, subscription_id: str) -> Response:
+    """푸시 등록 지우기 (KAN-54 spec 4.3, POL-66, AC24-4). 키가 없어도 지울 수 있다(W-4)."""
+    c.push_subscriptions.delete(user_id, subscription_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

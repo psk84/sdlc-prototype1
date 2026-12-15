@@ -77,3 +77,19 @@ class CallRejectedError(InvalidRequestError):
     def __init__(self, tool_code: str, message: str) -> None:
         self.tool_code = tool_code
         super().__init__(message)
+
+
+class PushUnavailableError(DomainError):
+    """서버에 푸시 키가 없는데 등록함 (POL-66, KAN-54 spec 4.5)."""
+
+    code = "PUSH_UNAVAILABLE"
+    http_status = 409
+    default_message = "이 서버는 앱 밖 알림을 보낼 수 없어요."
+
+
+class PushSubscriptionNotFoundError(DomainError):
+    """푸시 등록이 없거나 다른 사용자의 것 (POL-66, KAN-54 spec 4.5). 존재를 알리지 않는다."""
+
+    code = "PUSH_SUBSCRIPTION_NOT_FOUND"
+    http_status = 404
+    default_message = "알림 등록을 찾을 수 없어요."

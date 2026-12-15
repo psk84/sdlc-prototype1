@@ -11,8 +11,17 @@ from app.application.approval_service import DecisionResult, choices_for, kind_o
 from app.application.briefing_service import Briefing, BriefingGroup, Upcoming
 from app.application.call_service import CallView
 from app.application.ideas import Idea
+from app.application.push_service import PushStatus
 from app.application.reminder_service import ReminderOverview, is_late
-from app.domain.models import Approval, Conversation, Message, Repeat, Role, Todo
+from app.domain.models import (
+    Approval,
+    Conversation,
+    Message,
+    PushSubscription,
+    Repeat,
+    Role,
+    Todo,
+)
 
 
 def _iso_utc(value: datetime) -> str:
@@ -399,6 +408,50 @@ class RemindersOut(BaseModel):
             now=o.now,
             upcoming=[ReminderOut.of(t) for t in o.upcoming],
             fired=[ReminderOut.of(t) for t in o.fired],
+        )
+
+
+class PushKeysIn(BaseModel):
+    p256dh: str
+    auth: str
+
+
+class PushSubscriptionIn(BaseModel):
+    """브라우저 `PushSubscription.toJSON()` 그대로 (KAN-54 spec 4.2).
+
+    모르는 칸(`expirationTime` 등)은 무시한다.
+    """
+
+    endpoint: str
+    keys: PushKeysIn
+
+
+class PushSubscriptionOut(BaseModel):
+    """등록 id와 처음 등록한 시각만. 브라우저 주소와 키는 내보내지 않는다 (W-23)."""
+
+    id: str
+    created_at: datetime
+
+    @field_serializer("created_at")
+    def _ser(self, v: datetime) -> str:
+        return _iso_utc(v)
+
+    @classmethod
+    def of(cls, s: PushSubscription) -> PushSubscriptionOut:
+        return cls(id=s.id, created_at=s.created_at)
+
+
+class PushStatusOut(BaseModel):
+    available: bool
+    public_key: str | None
+    subscriptions: list[PushSubscriptionOut]
+
+    @classmethod
+    def of(cls, s: PushStatus) -> PushStatusOut:
+        return cls(
+            available=s.available,
+            public_key=s.public_key,
+            subscriptions=[PushSubscriptionOut.of(x) for x in s.subscriptions],
         )
 
 

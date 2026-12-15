@@ -21,6 +21,7 @@ from fastapi import FastAPI
 
 from app.adapters.outbound.clock import FixedClock
 from app.adapters.outbound.llm.fake import FakeLlm
+from app.adapters.outbound.push.fake import FakePush
 from app.config import Settings
 from app.main import create_app
 from tests.allure_support import attach_failure_screenshot
@@ -47,6 +48,7 @@ class LiveServer:
     app: FastAPI
     fake_llm: FakeLlm
     clock: FixedClock
+    fake_push: FakePush  # KAN-54 spec 7.2
 
 
 def _free_port() -> int:
@@ -59,13 +61,14 @@ def _free_port() -> int:
 def live_server(tmp_path: Path) -> Iterator[LiveServer]:
     fake_llm = FakeLlm()
     clock = FixedClock(DEFAULT_NOW)
+    fake_push = FakePush()
     settings = Settings(
         _env_file=None,
         database_url=f"sqlite:///{tmp_path / 'ui.db'}",
         llm_provider="fake",
         log_level="WARNING",
     )
-    app = create_app(settings=settings, llm=fake_llm, clock=clock)
+    app = create_app(settings=settings, llm=fake_llm, clock=clock, push=fake_push)
     port = _free_port()
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     thread = threading.Thread(target=server.run, daemon=True)
@@ -76,7 +79,13 @@ def live_server(tmp_path: Path) -> Iterator[LiveServer]:
             raise RuntimeError("UI test server did not start")
         time.sleep(0.05)
     try:
-        yield LiveServer(url=f"http://127.0.0.1:{port}", app=app, fake_llm=fake_llm, clock=clock)
+        yield LiveServer(
+            url=f"http://127.0.0.1:{port}",
+            app=app,
+            fake_llm=fake_llm,
+            clock=clock,
+            fake_push=fake_push,
+        )
     finally:
         server.should_exit = True
         thread.join(timeout=10)

@@ -46,6 +46,10 @@ JIRA_KEYS: dict[str, str] = {
     "AC21": "KAN-49",  # 리마인더 (KAN-47 spec 2장). 없으면 규칙 ②가 KAN-21로 잇는다
     "AC22": "KAN-50",  # 진행 상태 실시간 표시 (KAN-46 spec 11.1). 없으면 규칙 ②가 KAN-22로 잇는다
     "AC23": "KAN-53",  # 쓸 수 있는 상태 (KAN-53 spec 2장). 없으면 규칙 ②가 KAN-23(하네스)로 잇는다
+    # 웹 푸시·아침 브리핑 (KAN-54 spec 15.1). 없으면 규칙 ②가 KAN-24·KAN-25로 잇는다.
+    # 같은 이름을 쓰는 예전 KAN-24·KAN-25 테스트는 아래 PATH_JIRA_KEYS가 먼저 가른다
+    "AC24": "KAN-54",
+    "AC25": "KAN-54",
     "AC26": "KAN-55",  # 품질 보강 (KAN-55 spec 11장)
     "AC27": "KAN-56",  # AI 통화 (KAN-56 spec 16장). 없으면 규칙 ②가 KAN-27로 잇는다
     "H": "KAN-23",
@@ -58,6 +62,12 @@ STORY_JIRA_KEYS: dict[str, str] = {
     "R-5": "KAN-38",
     "R-6": "KAN-38",
     "R-14": "KAN-39",
+}
+# 파일 단위 예외 (KAN-54 spec 15.1, G2 검토 G-3): story가 새 테스트와 같아 STORY_JIRA_KEYS로는
+# 가를 수 없는 예전 테스트 파일. labels_for가 jira_key보다 먼저 본다
+PATH_JIRA_KEYS: dict[str, str] = {
+    "tests/acceptance/test_ac24_perf_measurement.py": "KAN-24",
+    "tests/ui/test_kan25_polish.py": "KAN-25",
 }
 # 규칙 ②: 이 숫자 이상의 ACn은 spec이 직접 정한 AC라 KAN-{n}
 SPEC_AC_FROM = 14
@@ -110,7 +120,7 @@ def labels_for(rel_path: str, test_name: str) -> list[tuple[str, str]]:
     if found:
         feature, story = found
         labels += [("feature", feature), ("story", story)]
-        key = jira_key(feature, story)
+        key = PATH_JIRA_KEYS.get(rel_path.replace("\\", "/")) or jira_key(feature, story)
         if key:
             labels.append(("issue", key))
     return labels
