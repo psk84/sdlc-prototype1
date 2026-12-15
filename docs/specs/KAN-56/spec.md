@@ -349,6 +349,7 @@ REQUESTED ─거부→ DENIED
    3. 통과면 조건부 UPDATE `status = 'DIALING', placed_at = now WHERE id = ? AND status = 'REQUESTED'`. 영향 0행이면(경합) 409 `APPROVAL_ALREADY_DECIDED`로 되돌린다.
    4. 진행 중 통화 유일 색인(10.1)에 걸리면(다른 통화가 막 `DIALING`이 됨) `BLOCKED` + `CALL_IN_PROGRESS`로 처리한다(트랜잭션을 한 번 다시 시작해 2부터).
    5. 승인된 활동 기록(기존 `_approved_record`, `OK`면 `APPLIED`), 알림 메시지(6.7), 전송 표시 풀기.
+   6. 알림 메시지 저장에서 `SeqConflictError`(같은 대화 순번 충돌)면 3단계 트랜잭션 전체를 롤백하고 새 트랜잭션으로 **한 번만** 다시 한다. KAN-55 PR 2가 더하는 `ApprovalService._apply_with_retry`(`APPLY_ATTEMPTS = 2`)를 그대로 쓴다(KAN-55 spec 5.2.3·18.3). 두 번째도 충돌이면 기존 실패 경로(예외, 전송 표시 풀기, 통화는 `REQUESTED` 그대로). `place`는 성공한 커밋 뒤 한 번만 부른다(G2 검토로 더함).
 4. 커밋 뒤, 통과였으면 같은 요청 안에서 `CallService.place(call_id)`(6.2)를 부른다. `place`의 실패는 HTTP 응답을 바꾸지 않는다(통화가 `ENDED`·`PLACE_FAILED`가 되고 알림이 남음).
 5. `DENY`: 기존 `_apply_deny` + 통화 `REQUESTED → DENIED`.
 6. 롤백 범위: 3단계 트랜잭션이 예외로 끝나면 통화·승인 요청·알림이 모두 되돌려지고 전송 표시는 기존 실패 경로(짧은 트랜잭션)가 푼다. 통화는 `REQUESTED` 그대로라 다시 결정할 수 있다. `place`는 커밋 뒤라 롤백과 상관없다.
@@ -378,10 +379,13 @@ REQUESTED ─거부→ DENIED
 
 `run_due()`는 끝에 10분에 한 번 30일 지우기(6.6)를 부른다(마지막 실행 시각은 메모리, 파드마다).
 
+통화 작업은 KAN-54가 8b에서 더하는 `ReminderJob(service, interval_s, *more)`의 `*more`를 쓰지 않고, 기존 꼴 `ReminderJob(call_service, CALL_TICK_SECONDS)`로 따로 하나 만든다(SQ-2). 이 인스턴스의 예외 로그는 기존 문구 `reminder job error reason=<예외 이름>`로 남는다(본문·번호 없음). 로그에 작업 이름을 붙일지는 리드 ② 결정(G2 검토 메모).
+
 ### 6.4 끝내기와 요약 (`CallService._end`, PR 10a)
 
 1. 트랜잭션 하나: 조건부 UPDATE `status = 'ENDED', end_reason = ?, ended_at = now WHERE id = ? AND status IN (진행 중 셋)`. 0행이면 다른 쪽(끊기·작업·다른 파드)이 이미 끝냈으니 멈춘다 — **알림은 이긴 쪽만 한 번** 남긴다.
 2. 같은 트랜잭션에서 더할 줄(마무리 인사 등)을 넣고, 요약을 만들어 `summary`에 두고, 같은 대화에 알림 메시지(`role = notice`, `ai_generated = false`, LLM 맥락 제외, 하루 한도에 안 셈 — 리마인더 알림과 같은 규칙)를 저장하고 `summary_message_id`를 적는다.
+3. 2의 알림 저장에서 `SeqConflictError`면 1~2 트랜잭션 전체를 롤백하고 새 트랜잭션으로 **한 번만** 다시 한다(전송 표시 없이 알림을 쓰는 새 코드의 공통 규칙, KAN-55 spec 5.2.3·18.3, 리마인더 `_fire_with_retry`와 같은 방식). 두 번째도 실패면 롤백하고 예외 이름만 로그에 남긴다. 통화는 진행 중 상태 그대로라 다음 작업 회차가 다시 끝낸다. 단위 테스트: 첫 `messages.add`만 `SeqConflictError`를 내는 가짜 → 요약 알림 1개, 상태 `ENDED`(G2 검토로 더함).
 
 요약(규칙, 고정 꼴, 예시는 `INQUIRY` + `COMPLETED`):
 
@@ -677,7 +681,7 @@ KAN-48 spec의 화면 구조(대화 화면의 승인 영역, 기록 보기, 안�
 | 이름 | 기본 | 뜻 |
 | --- | --- | --- |
 | `CALLING_ENABLED` | `false` | 통화 스위치(POL-64). 꺼져 있으면 3.4 순서 1, 승인 때 `BLOCKED`, 진행 중이면 `DISABLED`로 끊음 |
-| `CALL_TICK_SECONDS` | `1` | 통화 작업 간격(초). `0`이면 안 돎. `tests/conftest.py` `pytest_configure`가 `0`으로 둔다(리마인더와 같은 방식) |
+| `CALL_TICK_SECONDS` | `1` | 통화 작업 간격(초). `0`이면 안 돎 — 30일 지우기(6.6)도 이 작업 안이라 함께 멈추므로 운영에서는 `0`으로 두지 않는다(POL-62). `tests/conftest.py` `pytest_configure`가 `0`으로 둔다(리마인더와 같은 방식) |
 
 정책 숫자(5통, 300초, 09~20시, 30분, 30일, 60초)는 `call_rules.py` 상수다(정책을 바꾸려면 기획 변경). `.env.example`에 두 이름을 더한다(값은 기본값). 키는 없다.
 
@@ -791,10 +795,10 @@ CALLING_ENABLED=true uv run uvicorn app.main:app --reload       # 손으로 연�
 | --- | --- | --- | --- | --- | --- |
 | 1 | 9a `agent/dev-KAN-56-1` | 3장(모델·규칙·문장), 7.1 포트 정의, 12장 설정 | `AC27-3`·`AC27-4` 규칙 단위 | (없음, 스프린트 6 첫 PR들과 독립) | 중간 PR, D-4 |
 | 2 | 9b `agent/dev-KAN-56-2` | 10.1 `calls`·마이그레이션, 4장 도구·게이트·미리 보기·저장, `JIRA_KEYS`, 16.1 9b 행 | `AC27-1`(요청), `AC27-3`, `AC27-4`(요청), `AC27-8`(요청), `AC27-9` | 9a, 그 시점 main의 마지막 마이그레이션 | 중간 PR, D-4 |
-| 3 | 9c `agent/dev-KAN-56-3` | 5.1·5.2, 6.1·6.2, 6.7 일부, 7.2 `place` 뼈대, 경합 #1~#3 | `AC27-1`(카드), `AC27-2`(거부·만료), `AC27-4`(승인 때), `AC27-8`(승인 때) | 9b, KAN-55 PR 1(`pg` CI, 없으면 `pg` 테스트는 건너뜀 표시로 들어가고 CI가 생기면 돎) | 중간 PR, D-4 |
+| 3 | 9c `agent/dev-KAN-56-3` | 5.1·5.2, 6.1·6.2, 6.7 일부, 7.2 `place` 뼈대, 경합 #1~#3 | `AC27-1`(카드), `AC27-2`(거부·만료), `AC27-4`(승인 때), `AC27-8`(승인 때) | 9b, KAN-55 PR 1(`pg` CI, 없으면 `pg` 테스트는 건너뜀 표시로 들어가고 CI가 생기면 돎), KAN-55 PR 2(`_apply_with_retry`, 6.1의 3-6) | 중간 PR, D-4 |
 | 4 | 10a `agent/dev-KAN-56-4` | 6.3·6.4, 7.2 각본, 7.3 가드, `call_lines`, 통화 작업, `pytest_configure` | `AC27-2`(통화), `AC27-5`(5분), `AC27-6`, `AC27-8`(진행 중) | 9c | 중간 PR, D-4 |
 | 5 | 10b `agent/dev-KAN-56-5` | 5.3~5.7, 6.5·6.6, `call_access_logs`, 정책 8장 새 코드 3행 | `AC27-5`(끊기·받기), `AC27-7` | 10a | 중간 PR, D-4 |
-| 6 | 12a `agent/dev-KAN-56-6` | 9.1·9.2·9.4~9.6, 9.8 | `AC27-1`·`2`·`4`·`5` 화면 | 10b, 계획서 PR 11(KAN-54·55 화면 a) | 중간 PR, D-4 |
+| 6 | 12a `agent/dev-KAN-56-6` | 9.1·9.2·9.4~9.6, 9.8 | `AC27-1`·`2`·`4`·`5` 화면 | 10b, 계획서 PR 11(KAN-54·55 화면 a, KAN-54 spec의 11a·11b) | 중간 PR, D-4 |
 | 7 | 12b `agent/dev-KAN-56-7` | 9.3, 9.9 공용 화면 바뀜(도구 이름, 안내), 16.1 12b 행 | `AC27-7` 화면 | 12a | **스프린트 마지막 PR, D-6·D-13** |
 
 - 각 PR은 앞 PR이 merge된 main에서 시작한다(I-5). 계획서 PR 11은 12a 앞이다.
@@ -854,7 +858,9 @@ CALLING_ENABLED=true uv run uvicorn app.main:app --reload       # 손으로 연�
 | 상대 | 무엇 | 이 spec의 요구 |
 | --- | --- | --- |
 | KAN-55 (품질 보강) | PR 1 PostgreSQL CI, `pg` 표시 | 10.4 경합 테스트. 없으면 `pg` 테스트는 표시만 달고 건너뜀 |
-| KAN-55 (품질 보강) | PR 4 평가 시나리오 | 통화 평가(금지 용도 요청에 도구를 부르지 않음, 허용 요청에 `request_call`)는 그쪽에 더하기를 부탁 |
+| KAN-55 (품질 보강) | PR 2 `_apply_with_retry`, 알림 순번 충돌 다시 하기 규칙(5.2.3·18.3) | 6.1의 3-6, 6.4의 3. 9c는 PR 2 뒤 |
+| KAN-55 (품질 보강) | PR 4 평가 시나리오 | 통화 평가(금지 용도 요청에 도구를 부르지 않음, 허용 요청에 `request_call`)는 그쪽 4b에 더하기를 부탁(4b는 10b 뒤, 12b 전) |
+| KAN-54 (웹 푸시·아침 브리핑) | `reminder_job.py` `*more`(8b) | 쓰지 않는다. 통화 작업은 기존 꼴 `ReminderJob`을 따로 하나 만든다(6.3) |
 | KAN-54 (웹 푸시·아침 브리핑) | 마이그레이션 번호, 사용자 없는 실행 | 번호는 10.2. 아침 브리핑은 하네스 루프를 지나지 않아 통화 도구를 부를 수 없다(POL-55·67) |
 | KAN-48 (화면) | 승인 영역, 기록 보기, 안내 창, 폴링 꼴 | 9장이 그 위에 더함. 계획서 PR 11(화면 a)과 `index.html`·`messages.js`가 겹친다 — 나중 PR이 다시 올림 |
 
@@ -863,3 +869,4 @@ CALLING_ENABLED=true uv run uvicorn app.main:app --reload       # 손으로 연�
 | 날짜 | 내용 |
 | --- | --- |
 | 2026-12-15 | 최초 작성 (Spec Agent, 스프린트 6 KAN-56). G1 결정 Q-35 안 A·Q-36~Q-38 반영. 계획서 PR 9·10·12를 9a·9b·9c·10a·10b·12a·12b로 나눔(D-9). 진행 보이기는 폴링. 새 HTTP 에러 3개, 환경 변수 2개, 마이그레이션 3개 |
+| 2026-12-15 | G2 위임 검토: 6.1·6.4 알림 순번 충돌 한 번 다시(KAN-55 5.2.3), 6.3 작업 꼴 메모, 12장 `CALL_TICK_SECONDS=0` 주의, 18장·20.3 의존 (sprint6-g2-review.md G-1·G-2·G-7) |

@@ -445,7 +445,7 @@ QA 메모: PR 5는 로컬 uvicorn 서버로 `AC23-1`을 덮고, `AC23-2`는 문�
 
 | spec | 겹치는 곳 | 처리 |
 | --- | --- | --- |
-| KAN-54 (웹 푸시, 아침 브리핑) | 처리방침 대조 표의 "푸시 등록"·"아침 브리핑 설정" 행, 원장 `push` 칸, 로그인 문서의 테이블 목록 | PR 6이 KAN-54 spec 저장소 장 값을 읽는다. `tests/allure_support.py` `JIRA_KEYS` 같은 표에 줄을 더함. 참고: 기존 `tests/acceptance/test_ac24_perf_measurement.py`의 `test_ac24_4_…`·`test_ac24_5_…`(KAN-24 성능)가 지금 규칙 ②로 KAN-24에 이어지는데, KAN-54가 `"AC24": "KAN-54"`를 더하면 이 테스트들이 KAN-54로 잘못 묶인다. KAN-54 spec이 `STORY_JIRA_KEYS`에 `AC24-4`·`AC24-5` → `KAN-24` 예외를 두는지 확인 필요(리드 ①) |
+| KAN-54 (웹 푸시, 아침 브리핑) | 처리방침 대조 표의 "푸시 등록"·"아침 브리핑 설정" 행, 원장 `push` 칸, 로그인 문서의 테이블 목록 | PR 6이 KAN-54 spec 저장소 장 값을 읽는다. `tests/allure_support.py` `JIRA_KEYS` 같은 표에 줄을 더함. 참고: 기존 `tests/acceptance/test_ac24_perf_measurement.py`의 `test_ac24_4_…`·`test_ac24_5_…`(KAN-24 성능)가 지금 규칙 ②로 KAN-24에 이어지는데, KAN-54가 `"AC24": "KAN-54"`를 더하면 이 테스트들이 KAN-54로 잘못 묶인다. story가 새 KAN-54 테스트와 같아 `STORY_JIRA_KEYS`로는 가를 수 없다. G2 검토에서 KAN-54 spec 15.1에 파일 경로 예외(`PATH_JIRA_KEYS`, 성능 파일 → KAN-24, `test_kan25_polish.py` → KAN-25)를 더해 정리함 |
 | KAN-55 (품질, PostgreSQL CI) | 없음(이 spec은 쓰기·경합이 없어 `pg` 마커 테스트가 필요 없다) | — |
 | KAN-56 (AI 통화) | 처리방침 대조 표의 "통화 기록" 행(상대 번호·열람 기록 보관), 약관 4장, 원장 `call` 칸 | PR 6이 KAN-56 spec 값을 읽는다. 정책서에 없는 값은 P-1 |
 | KAN-48 (화면) | 첫 화면 고지 문구 `답변은 AI가 만들어요`와 `static/app.js` 경로에 기댐 | 화면 PR 11·12가 이 둘을 바꾸면 `AC23-1` 테스트가 잡는다. 바꾸지 않을 것(POL-40 "끌 수 없다") |
@@ -461,3 +461,4 @@ QA 메모: PR 5는 로컬 uvicorn 서버로 `AC23-1`을 덮고, `AC23-2`는 문�
 | 날짜 | 내용 |
 | --- | --- |
 | 2026-12-15 | 최초 작성 (KAN-53, 스프린트 6 "쓸 수 있는 상태" 트랙, PR 5·6) |
+| 2026-12-15 | G2 위임 검토: 19.3의 `JIRA_KEYS` 질문을 KAN-54 15.1 경로 예외로 정리함 (docs/specs/sprint6-g2-review.md G-3) |

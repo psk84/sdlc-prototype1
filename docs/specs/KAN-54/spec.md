@@ -63,12 +63,12 @@ app/
   adapters/inbound/web/static/sw.js            새: 서비스 워커 (11a)
   adapters/inbound/web/static/view-notify.js   새: 알림 받기 칸 (11a 앱 밖 알림, 11b 아침 브리핑)
   adapters/inbound/web/static/index.html, messages.js, api.js, dom.js, app.js, styles.css  (11a·11b)
-  adapters/inbound/web/static/view-chat.js, view-reminders.js   KAN-55 후속 2건 (11b, 8.11)
+  adapters/inbound/web/static/view-chat.js, view-reminders.js, format.js   KAN-55 후속 2건 (11b, 8.11, `pruneSeen`은 format.js)
 scripts/make_vapid_keys.py                새: 사람이 키 한 쌍을 만드는 도구 (7b, app/ 밖)
 pyproject.toml, uv.lock                   cryptography 추가 (7a: 가짜 어댑터의 시험용 키, 7b: 실제 어댑터)
 .env.example                              WEB_PUSH_* 이름만, 값 없음 (7b)
 docs/planning/01-policy.md 8장            새 에러 코드 2줄 (7a, DS-7)
-tests/allure_support.py                   JIRA_KEYS에 "AC24": "KAN-54", "AC25": "KAN-54" (7a, I-25)
+tests/allure_support.py                   JIRA_KEYS에 "AC24": "KAN-54", "AC25": "KAN-54" + 기존 KAN-24·KAN-25 테스트 파일 예외 (7a, I-25, 15.1)
 ```
 
 의존 방향은 그대로다. `cryptography`는 `adapters/outbound/push/`에서만 import한다. `tests/unit/test_architecture.py`의 `FORBIDDEN`에 `"cryptography"`를 더해 application·domain이 쓰지 않음을 지킨다(7a).
@@ -290,7 +290,7 @@ items: list[PushItem(user_id, message: PushMessage)]
 
 - `ReminderJob(service, interval_s, *more)`: 회차마다 `service.run_due()` 다음 `more`의 각 `run_due()`를 차례로 부른다. 하나의 예외가 다른 것을 막지 않는다. 첫째의 예외 로그는 지금 그대로 `reminder job error reason=<예외 이름>`, 나머지는 `background job error runner=<클래스 이름> reason=<예외 이름>`. 시작 직후 한 번, 그 뒤 간격마다(지금과 같음).
 - `main._lifespan`: `ReminderJob(container.reminders, interval, container.morning_briefs)`. 간격은 같은 `REMINDER_CHECK_INTERVAL_SECONDS`(기본 15초, 0이면 둘 다 꺼짐). 테스트는 지금처럼 꺼져 있고 `container.morning_briefs.run_due()`를 직접 부른다.
-- KAN-56 PR 10(통화 기록 30일 지우기)도 `more`에 붙는다(19.3).
+- KAN-56은 `*more`를 쓰지 않는다. 통화 작업은 `ReminderJob`을 하나 더 만들어 `CallService`를 넣고 `CALL_TICK_SECONDS` 간격으로 돌며, 30일 지우기는 그 작업의 `run_due()` 안에서 한다(KAN-56 spec 6.3, SQ-2). 그래서 `*more`는 기존 꼴 `ReminderJob(service, interval_s)`과 그대로 맞아야 한다(더 받는 것이 없으면 지금과 같은 동작, G2 검토로 고침).
 
 ### 6.6 시스템 프롬프트 (PR 8b, W-16)
 
@@ -516,7 +516,7 @@ ES 모듈이 아닌 보통 스크립트(모든 브라우저의 서비스 워커�
 | 후속 | AC | 무엇 (요약만, 자세한 동작·테스트는 KAN-55 spec) | 파일 |
 | --- | --- | --- | --- |
 | R-7: 대화를 고른 직후 빈 `knownIds` | `AC26-7` | 메시지 목록 첫 응답 전에 보낸 메시지가 끊겨 확인 읽기가 돌 때 그 대화의 예전 같은 문장을 이번 답으로 잘못 보지 않게 한다(KAN-48 리뷰 R-7) | `view-chat.js` |
-| 본 알림 모음 정리 | `AC26-8` | `view-reminders.js`의 `rem.seen`이 끝없이 늘지 않게 더 다시 오지 않을 오래된 것을 지우고, 같은 알림을 새것으로 다시 세지 않는다(KAN-48 6b-2 리뷰 R-2) | `view-reminders.js` |
+| 본 알림 모음 정리 | `AC26-8` | `view-reminders.js`의 `rem.seen`이 끝없이 늘지 않게 더 다시 오지 않을 오래된 것을 지우고, 같은 알림을 새것으로 다시 세지 않는다(KAN-48 6b-2 리뷰 R-2) | `view-reminders.js`, `format.js`(`pruneSeen`, KAN-55 spec 6.2) |
 
 이 spec은 두 건의 크기만 17장 11b에 세고, 설계·테스트·AC 매핑은 KAN-55 spec을 따른다. 두 spec이 다르면 KAN-55를 따른다(G2 위임 검토).
 
@@ -720,7 +720,8 @@ Dev 필수 단위 테스트:
 | `tests/unit/test_web_module_wiring.py` | 그대로(검사가 새 모듈도 봄) | `view-notify.js`가 다른 보기 파일을 가져오지 않음, 새 `hooks` 이름은 `state.js`에 |
 | `tests/unit/test_guide_numbers.py` | 기대 바뀜 (11b) | 5 대조 추가 |
 | `tests/ui/test_ac21_reminder_screen.py`, `test_ac20_*` 등 "알림과 기록" 보기 테스트 | 그대로 | 선택자는 id로 찾음. 칸이 하나 위에 생겨 스크롤 위치만 달라짐(위치를 보는 테스트가 있으면 준비만 바뀜) |
-| `tests/allure_support.py` `JIRA_KEYS` | 기대 바뀜 (7a) | `"AC24": "KAN-54"`, `"AC25": "KAN-54"`(없으면 규칙 ②가 KAN-24·KAN-25로 잘못 잇는다). `tests/unit/test_allure_labels.py`에 두 줄 |
+| `tests/allure_support.py` `JIRA_KEYS` | 기대 바뀜 (7a) | `"AC24": "KAN-54"`, `"AC25": "KAN-54"`(없으면 규칙 ②가 KAN-24·KAN-25로 잘못 잇는다). **기존 테스트와 이름이 겹친다**: `tests/acceptance/test_ac24_perf_measurement.py`의 `test_ac24_4_…`·`test_ac24_5_…`(KAN-24)와 `tests/ui/test_kan25_polish.py`의 `test_ac25_1_…`~`test_ac25_8_…`(KAN-25). story(`AC24-4`, `AC25-1` 등)가 새 테스트와 같아 `STORY_JIRA_KEYS`로는 가를 수 없으므로, 파일 경로 예외 표 `PATH_JIRA_KEYS = {"tests/acceptance/test_ac24_perf_measurement.py": "KAN-24", "tests/ui/test_kan25_polish.py": "KAN-25"}`를 두고 `labels_for`가 `jira_key`보다 먼저 본다(예시, G2 검토로 더함) |
+| `tests/unit/test_allure_labels.py` | 기대 바뀜 (7a) | `test_ac33_2_…` 표의 `("test_ac25_3_x", … "KAN-25")`·`("test_ac24_5", … "KAN-24")`는 경로가 `tests/x.py`라 `KAN-54`로 바뀐다. 경로 예외 두 줄(`labels_for("tests/ui/test_kan25_polish.py", "test_ac25_3_x")` → `KAN-25`, 성능 파일 → `KAN-24`)을 더한다. `test_ac33_4_…`(성능 파일을 실제로 돌림)는 경로 예외로 `KAN-24` 그대로 |
 
 ### 15.2 `CLAUDE.md` 가짜 어댑터 표에 넣을 줄 (리드가 merge 때, 예시)
 
@@ -751,8 +752,8 @@ uv run python scripts/make_vapid_keys.py       # 사람: 키 한 쌍(표준 출�
 | 저장소·마이그레이션 (`orm`, `repositories`, `00NN`) | 15 + 65 + 30 = 110 | 0 | 15 + 65 + 30 = 110 | 0 | 0 | 0 |
 | 라우터·스키마 | 30 + 35 = 65 | 0 | 25 + 20 = 45 | 0 | 0 | 0 |
 | 조립 (`config`, `container`, `main`, `jobs`) | 0 + 8 + 4 = 12 | 15 + 25 + 0 = 40 | 0 + 6 + 0 = 6 | 0 + 4 + 3 + 15 = 22 | 0 | 0 |
-| 화면 | 0 | 0 | 0 | 0 | `sw.js` 55 + `view-notify`(푸시) 130 + `index` 12 + `messages` 20 + `api` 12 + `dom` 6 + `app` 30 + `styles` 20 = 285 | `view-notify`(브리핑) 75 + `index` 14 + `messages` 20 + `api` 8 + `dom` 6 + `app` 6 + `styles` 10 + `view-chat` 12 + `view-reminders` 18 = 169 |
-| **합계 (테스트 제외)** | **약 398** | **약 332** | **약 246** | **약 173** | **약 285** | **약 169** |
+| 화면 | 0 | 0 | 0 | 0 | `sw.js` 55 + `view-notify`(푸시) 130 + `index` 12 + `messages` 20 + `api` 12 + `dom` 6 + `app` 30 + `styles` 20 = 285 | `view-notify`(브리핑) 75 + `index` 14 + `messages` 20 + `api` 8 + `dom` 6 + `app` 6 + `styles` 10 + `view-chat` 12 + `view-reminders` 18 + `format` 12 = 181 |
+| **합계 (테스트 제외)** | **약 398** | **약 332** | **약 246** | **약 173** | **약 285** | **약 181** |
 
 `scripts/make_vapid_keys.py`(약 25줄), `pyproject.toml`, `.env.example`, 정책서 8장 두 줄은 `app/` 밖이라 세지 않는다.
 
@@ -829,7 +830,7 @@ uv run python scripts/make_vapid_keys.py       # 사람: 키 한 쌍(표준 출�
 | spec | 겹치는 것 | 정리 |
 | --- | --- | --- |
 | KAN-55 | PR 3(`reminder_service.py` 알림 조회 좁히기, 마이그레이션 0008 어림), PR 1(`pg` 마커·CI), PR 4(평가 세트의 아침 브리핑 시나리오는 8b 뒤), 화면 후속 2건(8.11) | PR 3 → 7a 순서. 9.4의 `pg` 확인은 PR 1 뒤. KAN-55 spec의 후속 2건 "PR 11"은 이 spec의 11b |
-| KAN-56 | `reminder_job.py`(통화 기록 30일 지우기를 `*more`로), `container.py`·`main.py`·`config.py`, 마이그레이션 번호, 화면 공용 파일(PR 12가 마지막) | 6.5의 `*more` 꼴을 같이 쓴다. PR 12는 11b merge 뒤 main에서 |
+| KAN-56 | `reminder_job.py`(통화 작업이 `ReminderJob`을 따로 하나 더 만듦, 30일 지우기는 그 안), `container.py`·`main.py`·`config.py`, 마이그레이션 번호, 화면 공용 파일(PR 12a·12b, 12b가 마지막) | 6.5의 `*more`는 KAN-56이 쓰지 않는다. 8b는 기존 한 서비스 꼴을 깨지 않는다. PR 12a는 11b merge 뒤 main에서(G2 검토로 고침) |
 | KAN-53 | 처리방침 초안(`AC23-4`)의 수집 항목 "푸시 등록", "아침 브리핑 설정" | 보관: 푸시 등록은 사용자가 끄거나, 푸시 서비스가 만료를 알리거나, 6번째 등록으로 밀릴 때까지. 아침 브리핑 설정은 사용자가 바꿀 때까지(지우는 기능 없음). 목적: POL-66·67 |
 | KAN-47·KAN-48 | 리마인더 보내기, "알림과 기록" 보기 | 5.4, 8.1 |
 
@@ -838,3 +839,4 @@ uv run python scripts/make_vapid_keys.py       # 사람: 키 한 쌍(표준 출�
 | 날짜 | 내용 |
 | --- | --- |
 | 2026-12-15 | 처음 작성(Spec Agent). G2 위임 검토 전 |
+| 2026-12-15 | G2 위임 검토: 6.5·19.3 통화 작업 공유를 KAN-56에 맞춤, 11b에 `format.js` 더함(약 181줄), 15.1 `JIRA_KEYS` 기존 KAN-24·KAN-25 테스트 경로 예외 (sprint6-g2-review.md G-1·G-3·G-5) |
