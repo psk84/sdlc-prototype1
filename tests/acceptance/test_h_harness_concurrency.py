@@ -44,11 +44,10 @@ WAIT_S = 5.0  # 스레드·조건 대기 상한. FakeStep 자체 상한(10초)�
 
 
 @pytest.fixture
-def settings(tmp_path) -> Settings:
+def settings(db) -> Settings:
+    # KAN-55 spec 5.1.4: 같은 테스트를 [sqlite](파일 SQLite, 이전과 같음)·[pg]로 돈다
     # PR #18 "QA에 넘길 것": 동시성 테스트는 파일 DB (spec 8장 H-1 "파일 SQLite(임시 경로)")
-    return Settings(
-        _env_file=None, database_url=f"sqlite:///{tmp_path}/app.db", llm_provider="fake"
-    )
+    return Settings(_env_file=None, database_url=db, llm_provider="fake")
 
 
 class Background:

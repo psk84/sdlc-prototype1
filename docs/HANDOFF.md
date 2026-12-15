@@ -126,7 +126,7 @@
 | GitHub wiki | `git clone https://github.com/psk84/sdlc-prototype1.wiki.git` (새로 받는다) |
 
 - 실제 코드 작업과 커밋은 prototype1 clone에서 하고 `main`·`agent/*` 브랜치로 push한다. 로컬 worktree(`-kan23`, `-kan23b`, `-kan25`, `-kan28`, `-kan28b`, `-kan33`, `-kan33dev`)는 스프린트 3에서 쓴 것이라 지워도 되지만 사람이 하라고 할 때만.
-- 테스트: `uv sync`, `uv run pytest -m "not ui and not perf" --cov`, `uv run pytest -m ui`(처음 한 번 `uv run playwright install chromium`), `uv run pytest -m perf`. 서버 `uv run uvicorn app.main:app --reload` → http://127.0.0.1:8000/. Allure는 `README.md` 참고.
+- 테스트: `uv sync`, `uv run pytest -m "not ui and not perf and not pg" --cov`(CI `test` 잡과 같음), `uv run pytest -m ui`(처음 한 번 `uv run playwright install chromium`), `uv run pytest -m perf`, PostgreSQL은 `TEST_PG_URL=postgresql+psycopg://postgres:postgres@localhost:5432/postgres uv run pytest -m pg -rs`(KAN-55, `CLAUDE.md` 6장). 서버 `uv run uvicorn app.main:app --reload` → http://127.0.0.1:8000/. Allure는 `README.md` 참고.
 - 실제 LLM은 사람이 `.env`를 채운다(`LLM_PROVIDER=anthropic`, `ASSISTANT_LLM_MODEL`, `ANTHROPIC_API_KEY`). agent는 API 키를 다루지 않고 repo에 넣지 않는다.
 - 로컬 MCP 설정(Jira·Confluence·Notion): sdlc-ax-pipeline `docs/local-claude-code.md`.
 
@@ -138,7 +138,7 @@
 2. `uv run uvicorn app.main:app` → `curl http://127.0.0.1:8000/health`가 `"llm_mode": "real"`이면 실제 모델이다. 키나 모델이 비었으면 앱이 뜨지 않고 빠진 변수 이름만 찍힌다(값은 안 찍힘).
 3. `uv run pytest -m live -rs`: `tests/unit/test_anthropic_live.py` 3개(`test_live_round_trip` 짧은 답, `test_live_tool_round_trip` 할 일 "우유 사기" 추가, `test_live_stream_events` 스트림 전송 이벤트 순서가 spec 6.5를 지키고 `done`으로 끝남). 키·모델이 없으면 빠진 이름을 이유로 적고 건너뛴다. 실제 호출이라 비용이 든다.
 4. `uv run python scripts/check_llm.py` (답 글자를 빼려면 `--quiet`): 메모리 SQLite 앱으로 (1) 할 일 추가 (2) 같은 대화로 두 번째 요청 (3) 같은 대화로 스트림 전송을 한다. 스트림 줄 아래에 이벤트 이름 순서(예: `status:thinking status:reading status:thinking status:answering text×12 done`)를 찍고 순서 규칙을 어기면 실패로 본다. 줄마다 단계, 결과(성공/에러 코드), `stop_reason`, 사용량 네 칸(`input_tokens`, `output_tokens`, `cache_read`, `cache_write`)을 찍고, 둘째 요청의 `cache_read`가 0보다 크면 "캐시 적중", 0이면 "캐시 안 맞음(SQ-3 참고)". 하나라도 실패하면 종료 코드 1. 키·모델 이름은 찍지 않으므로 `--quiet` 결과 줄은 agent에게 그대로 보여 줘도 된다.
-5. 그냥 `uv run pytest`는 `.env`에 키가 있어도 live를 빼고 돈다(`pyproject.toml` `addopts`가 `not ui and not perf and not live`). 실제 호출은 3번의 `-m live`로만 한다.
+5. 그냥 `uv run pytest`는 `.env`에 키가 있어도 live를 빼고 돈다(`pyproject.toml` `addopts`가 `not ui and not perf and not live and not pg`). 실제 호출은 3번의 `-m live`로만 한다.
 6. 서버를 띄운 채 스트림을 눈으로 보려면 `curl -N -X POST -H 'X-User-Id: alice' -H 'Content-Type: application/json' -d '{"content":"안녕"}' http://127.0.0.1:8000/v1/conversations/<id>/messages/stream`(대화 id는 `POST /v1/conversations`로 만든다). 화면도 스프린트 5부터 이 스트림 경로로 보낸다(KAN-48 6a).
 
 ## 5. 기록 위치 요약

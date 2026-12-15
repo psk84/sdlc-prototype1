@@ -41,11 +41,10 @@ LEASE_EXPIRED_S = 91  # 전송 표시 만료 90초(KAN-46 spec 8장 Q-24, SEND_L
 
 
 @pytest.fixture
-def settings(tmp_path) -> Settings:
+def settings(db) -> Settings:
+    # KAN-55 spec 5.1.4: 같은 테스트를 [sqlite](파일 SQLite, 이전과 같음)·[pg]로 돈다
     # spec 8장 R-6 "파일 SQLite"
-    return Settings(
-        _env_file=None, database_url=f"sqlite:///{tmp_path}/app.db", llm_provider="fake"
-    )
+    return Settings(_env_file=None, database_url=db, llm_provider="fake")
 
 
 class Background:
