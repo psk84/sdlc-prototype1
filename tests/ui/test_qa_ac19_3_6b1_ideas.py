@@ -98,19 +98,21 @@ def test_ac19_3_first_screen_without_conversations_shows_greeting_and_server_ide
     assert reqs.writes() == [], "빈 화면을 여는 것만으로 쓰기 요청이 나갔다"
 
 
-def test_spec_10_1_new_conversation_opens_empty_chat_and_rereads_ideas(page: Page, live_server):
-    """10.1 "새 대화 만들기 → 해볼 만한 일(빈 대화가 열림)". 첫 화면에서도, 메시지 있는
-    대화에서도."""
+def test_spec_10_1_new_conversation_opens_empty_chat_with_chips_and_rereads_ideas(
+    page: Page, live_server
+):
+    """10.1 "새 대화 만들기 → 해볼 만한 일(빈 대화가 열림)", 6.2 "보이게 될 때마다".
+
+    첫 화면(대화 없음)에서 새 대화를 만들어도 칩이 그대로 보인다. 메시지가 있어 숨은 뒤 새 대화를
+    만들면 빈 대화가 다시 보이게 되므로 다시 읽는다. 첫 화면에서 새 대화를 만들 때 다시 읽는지는
+    6.2와 10.1이 갈려 보지 않는다(SQ-6b1-2).
+    """
     reqs = Recorder(page)
     open_with_stored_id(page, live_server.url)
     _chips_shown(page)
-    first = reqs.count(IDEAS_PATH)
-
     start_new_conversation(page)
-    wait_until(lambda: reqs.count(IDEAS_PATH) > first, page, what="새 대화 뒤 해볼 만한 일 읽기")
     _chips_shown(page)
 
-    # 메시지가 생겨 숨은 뒤 새 대화를 만들면 다시 보이고 다시 읽는다
     live_server.fake_llm.queue(LlmResponse(text="네, 알겠어요"))
     input_box(page).fill("안녕")
     send_btn(page).click()
@@ -118,7 +120,7 @@ def test_spec_10_1_new_conversation_opens_empty_chat_and_rereads_ideas(page: Pag
     expect(chat_empty(page)).to_be_hidden()
     before = reqs.count(IDEAS_PATH)
     start_new_conversation(page)
-    wait_until(lambda: reqs.count(IDEAS_PATH) > before, page, what="두 번째 새 대화 뒤 읽기")
+    wait_until(lambda: reqs.count(IDEAS_PATH) > before, page, what="새 대화 뒤 다시 읽기")
     _chips_shown(page)
 
 
@@ -284,9 +286,14 @@ def test_ac19_3_failure_hides_chips_keeps_greeting_without_text(page: Page, live
         else:
             fulfill_error(route, int(failure), codes[failure])
 
+    full = api_create_conversation(live_server.url, "메시지 있음")
+    send_via_api(live_server, full, LlmResponse(text="반가워요"), content="안녕")
+    live_server.clock.advance(seconds=1)
+    empty = api_create_conversation(live_server.url, "빈 대화")
     page.route(IDEAS_GLOB, handler)
     reqs = Recorder(page)
     open_with_stored_id(page, live_server.url)
+    select_conversation(page, empty)
     wait_until(lambda: reqs.count(IDEAS_PATH) >= 1, page, what="해볼 만한 일 읽기")
     expect(greeting(page)).to_be_visible()
     page.wait_for_timeout(300)
@@ -295,7 +302,9 @@ def test_ac19_3_failure_hides_chips_keeps_greeting_without_text(page: Page, live
     expect(id_dialog(page)).to_be_hidden()
 
     page.unroute(IDEAS_GLOB)
-    start_new_conversation(page)
+    select_conversation(page, full)
+    expect(chat_empty(page)).to_be_hidden()
+    select_conversation(page, empty)
     _chips_shown(page)
     _expect_no_notice(page)
 
