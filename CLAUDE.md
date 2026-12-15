@@ -94,6 +94,8 @@ PostgreSQL 테스트(KAN-55 spec 5.1): `pg` 표시 테스트와 `db` fixture의 
 
 실제 LLM으로 실행: `.env.example`을 `.env`로 복사하고 `LLM_PROVIDER=anthropic`, `ASSISTANT_LLM_MODEL`, `ANTHROPIC_API_KEY`를 채운다. 둘 중 하나라도 비면 앱이 빠진 변수 이름만 담은 오류로 시작하지 않는다(KAN-46). 선택: `LLM_EFFORT`(`low`·`medium`·`high`·`xhigh`·`max`, 비우면 모델 기본값), `LLM_REFUSAL_FALLBACK`(`default`만, 비우면 꺼짐. 켜면 거절 때 서버가 대체 모델로 다시 돈다). 기본값은 마감 `LLM_TIMEOUT_SECONDS=60`, 전송 표시 `SEND_LEASE_SECONDS=90`, `LLM_MAX_TOKENS=4096`, 보내기 전 알림 상한 `REMINDER_PENDING_MAX=50`(KAN-49), 리마인더 확인 간격 `REMINDER_CHECK_INTERVAL_SECONDS=15`(0이면 알림을 보내지 않음, KAN-49). 지금 모드는 `curl -s localhost:8000/health` → `{"status":"ok","llm_mode":"practice"}`(실제 모델이면 `real`). 실제 API 호출 테스트는 `uv run pytest -m live -rs`(`.env`나 환경 변수에 키·모델이 둘 다 있을 때만 돌고, 없으면 빠진 이름을 이유로 건너뜀), 확인 스크립트는 `uv run python scripts/check_llm.py [--quiet]`(할 일 추가, 두 번째 요청, 스트림 전송. 줄마다 결과·`stop_reason`·사용량 네 칸, 스트림은 이벤트 이름 순서와 6.5 순서 검사, 둘째 `cache_read`로 캐시 적중, 실패하면 종료 코드 1). 스트림 전송을 직접 보려면 `curl -N -X POST -H 'X-User-Id: alice' -H 'Content-Type: application/json' -d '{"content":"안녕"}' http://127.0.0.1:8000/v1/conversations/<id>/messages/stream`(KAN-50, 성공은 200 `text/event-stream`). 자세한 순서는 `docs/HANDOFF.md` 4-1. 기본 `uv run pytest`는 `.env`에 키가 있어도 live를 빼고 돈다(`pyproject.toml` `addopts`에 `not live`, 리뷰 R-3). CI `test` 잡은 `-m "not ui and not perf and not pg"`를 써서 live 3개를 모은 뒤 키가 없어 건너뛴다.
 
+통화(KAN-56): `CALLING_ENABLED`(기본 `false`. 꺼져 있으면 통화 요청을 모두 `CALLING_DISABLED`로 거절하고, 켜도 연습 통화뿐), `CALL_TICK_SECONDS`(통화 작업 간격, 기본 `1`. `0`이면 돌지 않고 30일 지우기도 멈추므로 운영에서는 `0`으로 두지 않는다).
+
 ## 7. 코드 구조 (헥사고날)
 
 | 위치 | 역할 |
