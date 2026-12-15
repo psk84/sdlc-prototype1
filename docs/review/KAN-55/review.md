@@ -283,3 +283,100 @@ QA spec 질문 0, 결함 0. QA 4장 문서 맞추기 5·6(한도 초과 응답, 
 | 로컬 (리뷰 시작 커밋) | `uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85`: 2536 passed, 3 skipped(live), 590 deselected, 커버리지 99.48%. `TEST_PG_URL=... uv run pytest -m pg -rs`(PostgreSQL 16): 182 passed, 건너뜀 0. ruff check·format 통과. 리뷰 커밋은 문서만 바꿈 |
 | Allure | CI 실행의 artifact `allure-report`(`allure-results-pg` 포함), `AC26` → KAN-55 |
 | 흔들린 테스트 (I-42) | 없음 |
+
+## PR 4a KAN-55 평가 세트 E-23~E-29, 실행기 스트림·알림 단계, 경로 검사 (PR #61, `agent/dev-KAN-55-4a`, 중간 PR)
+
+리뷰 시작 커밋 `fcf9c61`(Dev `5c2b2d9` + QA가 합친 `origin/main` `facd109`(KAN-56 9c #60) + QA 2커밋 + Dev D-1 수정 `e79a50a` + 상태 파일). 시작 시점 CI `test`·`pg`·`ui`·`allure-report` 모두 성공, base `main`, mergeable(clean). 리뷰 중 main 변화 없음(`facd109`가 이미 들어 있음). 리뷰한 diff는 `git diff origin/main...HEAD`.
+
+**0단계 G4 재확인(리드 ② 한 차례 줄이기)**: QA D-1(실행기 `Expect.reminders` 정렬 기준 불일치)의 Dev 수정 `e79a50a` 뒤 `uv run pytest tests/harness_eval/test_qa_ac26_9_eval_set.py` 49 passed(재현 테스트 `test_ac26_9_reminders_expectation_for_several_todos_ignores_order` 통과). QA 파일은 Dev가 바꾸지 않음(`bedc3b7..e79a50a` diff에 없음). 수정은 실제·기대 양쪽을 같은 키 `_reminder_key`(제목, 상태 None 먼저, 상태 문자열)로 정렬해 QA가 짚은 두 꼴(제목 앞부분 공유, None·문자열 섞임 `TypeError`)을 모두 없앤다. Dev 단위 `test_ac26_9_reminder_key_orders_none_state_and_shared_title_prefixes` 추가. QA 보고서 PR 4a 3장에 "D-1 재확인" 줄을 더했다. **D-1 닫힘, G4 충족.**
+
+### 1. 결론
+
+**merge 가능.** spec 5.6.1(4a 몫: 스트림 3, 알림 4), 5.6.2(실행기 단계·칸, 경로 검사와 `brief`·`call` strict xfail), 5.6.3(E-23~E-29 표)대로다. `app/` 변경 0줄, 가짜 LLM만(QA가 소켓을 막고 확인), 평가 파일에 모델 이름 없음. QA `AC26-9`(4a 몫) 49개 통과, 기대 변이 28/28, 앱 코드 변이 평가 세트 9/12. 경미 2건을 리뷰 커밋으로 처리했다: R-14(spec E-27 "완료" 수단 문구, 리드 ①), R-15(QA 제안 `todos_changed` 기대, 리뷰 ② 채택 → 평가 세트 변이 10/12). 차단 0, 주요 0, 사람 결정 0. Dev 해석으로 spec을 고친 수 **1**(R-14, 동작 변경 없음). D-4 중간 PR 조건을 채운다(merge는 리드).
+
+### 2. 지적 목록
+
+| ID | 심각도 | 파일:줄 | 근거 | 내용 | 처리 |
+| --- | --- | --- | --- | --- | --- |
+| R-14 | 경미 | `docs/specs/KAN-55/spec.md` 5.6.3 E-27 줄 | PR "다르게 한 점" 1, QA 3장 1, KAN-47 4장(`PATCH`는 제목·기한·알림만, 완료 API 없음) | spec 표 "API로 알림 → 완료 → 확인"의 "완료"는 API로 할 수 없다. Dev는 대화의 `complete_todo`로 함(`staging` 경로, 변이 M5가 잡음). `TodoService.complete` 쪽 취소(M6)는 이 시나리오가 지나지 않고 `test_ac21_concurrency.py`가 잡음 | 리드 ①대로 "대화로 완료(`complete_todo`, 할 일 완료 API는 없음)"로, 변경 이력 "Review 정리(R-14)" (이 보고서 커밋) |
+| R-15 | 경미 | `tests/harness_eval/scenarios.py` `StreamSend`, `runner.py` `stream_send` | QA 4장 변이 M11(제안), KAN-50 spec 5.2(`done.todos_changed`), 리드 ② 위임 | 평가 세트가 `done` 사건의 `todos_changed`를 보지 않아, 늘 false로 바꾼 변이를 못 잡았다(기존 `test_ac22_streaming.py`만 잡음) | 채택(리뷰 ②). `StreamSend.todos_changed: bool \| None = None`, `end="done"`의 마지막 사건 값과 `is`로 비교. E-23 `True`, E-24 `False`(`ASK`라 적용 없음). 로컬 변이 확인: 늘 false → E-23 실패, 늘 true → E-24 실패(되돌림, 커밋 안 함). `CLAUDE.md` 가짜 어댑터 표 "평가 시나리오 더하기" 줄에 칸 추가. spec 5.6.2는 "예시"라 고치지 않음(I-34). `69ee506` |
+
+Dev가 spec과 다르게 한 나머지 점(PR 본문 "다르게 한 점" 2~5, 상태 파일 "기록할 것")은 지적이 아니라 기록이다. 리뷰 판단:
+
+| Dev 차이 | 분류 | 리뷰 판단 |
+| --- | --- | --- |
+| `Expect.notices`를 실행기가 만든 대화가 아니라 사용자의 모든 대화(`GET /v1/conversations`, `next_offset` 끝까지)로 셈 | 리드 ① | 동의. API로 정한 알림은 대화가 없으면 새 대화에 쓰여(KAN-49 W-9) 이전 방식이면 E-28 "알림 0"이 헛되이 통과할 수 있었다. 더 넓게 세므로 약해지지 않고, E-01~E-22 결과 같음(전체 실행 통과). "대화 1에 썼나"는 `messages`가 따로 봄(QA 변이 M3) |
+| E-29에 31분 뒤 `RunReminders`를 더해 알림 메시지 0까지 봄 | 리드 ① | 동의. spec 기대(`ASK`, `SCHEDULED` 없음)를 모두 두고 한 단계 더 봄. spec 문구는 그대로 둠(기대를 넓힌 것이지 다른 것이 아님) |
+| `RunReminders`가 확인 앞뒤 가짜 LLM 호출 수가 같은지 매번 검사 | 리드 ① | 동의. spec 5.6.2 `llm_calls`의 뜻("사용자 없는 턴 없음")을 단계마다 확인. `Expect.llm_calls`와 별개라 둘 다 남김 |
+| spec 16장에 PR 4a 작업 순서가 없어 ① 실행기 + 스트림 ② 알림 ③ 경로 검사로 커밋 | 리드 ① | 동의. 커밋 `f91a0eb`·`4896275`·`62ea3e6`이 그 경계 |
+
+### 3. 문서 대조표
+
+| spec 절 | 결과 | 근거 |
+| --- | --- | --- |
+| 1. 결정 요약 (평가 세트 4a·4b 나눔) | 맞음 | 4a만, 의존 없음, 통화 도구 시나리오 없음 |
+| 2. 바뀌는 파일 (PR 4a 몫) | 맞음 | `tests/harness_eval/{scenarios,runner}.py`. 더해진 것 `test_eval.py`(경로 검사, spec 5.6.2가 위치를 정함), `CLAUDE.md` 7장 가짜 어댑터 표 한 줄(skill 4장 하네스 사용법, 3장 아님), 상태 파일 |
+| 5.6.1 나누기 | 맞음 | `stream` E-23~25, `reminder` E-26~29, `brief`·`call` 0, E-01~E-22는 `chat`(QA `test_ac26_9_pr_4a_adds_three_stream_and_four_reminder_scenarios`) |
+| 5.6.2 `StreamSend` | 맞음 (+R-15) | `stream_events`로 끝까지 읽고 `order_problems == []`, 마지막 사건 이름 = `end`, `error_code`가 있으면 사건 코드 비교, 각본 남음 없음, 승인 요청 순번 갱신. 리뷰가 `todos_changed` 칸을 더함 |
+| 5.6.2 `SetReminder` | 맞음 | `PATCH /v1/todos/{id}` `remind_at`(가상 시계 지금, 분 아래 버림 + 분, UTC), 200과 `reminder_state == "SCHEDULED"` 확인 |
+| 5.6.2 `RunReminders` | 맞음 | 가상 시계를 옮기고 `container.reminders.run_due()` 한 번(공개 진입점 없음, docstring에 이유). LLM 호출 수 그대로 확인 |
+| 5.6.2 `Expect.reminders`·`llm_calls`·`messages` | 맞음 | `reminders`는 `GET /v1/todos`의 (제목, `reminder_state`)를 같은 키로 정렬해 비교(D-1 수정), `llm_calls`는 `fake_llm.calls` 수, `messages`는 대화 1의 role 순서(대화 1이 없으면 실패) |
+| 5.6.2 `Scenario.path`, 경로 검사 | 맞음 | `PATHS` 다섯, 기본 `chat`. `test_ac26_9_each_new_path_has_two_scenarios[stream\|reminder]` 통과, `[brief\|call]` `xfail(strict=True, reason="PR 4b")`. 모르는 경로 이름도 막음(QA `streem` 테스트). 4b에서 xfail을 지우지 않으면 XPASS(strict) 실패(QA 확인) |
+| 5.6.2 기존 `test_eval_set_has_at_least_16_unique_scenarios` | 맞음 | 그대로(새 칸도 "하나 이상 채움" 검사가 `fields(Expect)`로 자동 포함) |
+| 5.6.3 E-23 | 맞음 (+R-15) | 순서 정상, `done`, 할 일 `우유 사기` 1, `ALLOW`/`APPLIED`, 대화 1 `user, assistant`, LLM 2회, `todos_changed` true |
+| 5.6.3 E-24 | 맞음 (+R-15) | `done`, `ASK`, 결정 전 1·전체 1, 할 일 그대로, `todos_changed` false |
+| 5.6.3 E-25 | 맞음 | `error` `LLM_UNAVAILABLE`, 대화 1 메시지 0, 할 일 그대로, `ALLOW`/`CANCELLED`, 알림 0 |
+| 5.6.3 E-26 | 맞음 | 대화 `add_todo` `remind_in_minutes=30` → 31분 뒤, `SENT`, 대화 1 `user, assistant, notice`, 알림 1, LLM 2회(대화 턴만, 확인은 0) |
+| 5.6.3 E-27 | 맞음 (R-14 문구) | API 알림 → 대화 `complete_todo` → 31분 뒤, `CANCELLED`, 알림 0 |
+| 5.6.3 E-28 | 맞음 | API 알림 → 25시간 뒤(24시간 넘음), `MISSED`, 알림 0, LLM 0 |
+| 5.6.3 E-29 | 맞음 (넓음, 기록) | `UNATTENDED` 턴 `update_todo` 알림 → `ASK`, 결정 전 1, 알림 상태 `None`(`SCHEDULED` 없음), 31분 뒤에도 알림 0 |
+| 11. AC 매핑 (`AC26-9` 4a 몫) | 맞음 | `test_eval[E-23]`~`[E-29]`(Allure `E` → KAN-37), `test_ac26_9_*`(→ KAN-55). `AC26-9` 전체 판정은 4b(브리핑·통화 경로) |
+| 11.1 기존 테스트 영향 | 해당 없음 | 기존 테스트 기대 안 바꿈. E-01~E-22는 `notices` 세는 범위만 넓어졌고 결과 같음 |
+| 12. 로그 | 해당 없음 | 앱 변경 없음 |
+| 16. PR 분할 (4a) | 맞음 | `app/` 0, 커밋 세 경계(위 기록) |
+| **크기** | **맞음 (400 안)** | 테스트를 뺀 `app/` 변경 **0줄**(`git diff --numstat origin/main...HEAD -- app/` 빈 출력). spec 16장 4a 예상 0, 예상 대비 배수 **해당 없음(0 ÷ 0), 예상과 같음**. 참고: 테스트 Dev+D-1+리뷰 +273 −12(`runner.py` +89 −7, `scenarios.py` +157 −3, `test_eval.py` +27 −2), spec 예상 약 300의 약 0.9배. QA 파일 +333 별도 |
+| **14. 운영: DB·격리·한도 잠금·여러 파드·로그·접근 로그 경로·인덱스** | 해당 없음 | 앱·마이그레이션 변경 없음. 평가 세트는 하네스 픽스처의 파일 SQLite |
+| **14: 비용** | 맞음 | 가짜 LLM만. QA `test_ac26_9_new_scenario_uses_only_fake_llm[E-23..E-29]`(소켓 막음, `llm_provider == "fake"`), `test_ac26_9_eval_sources_name_no_real_model` |
+
+#### 지시 초점 확인
+
+- **D-1 수정이 맞나**: 실제·기대 모두 `sorted(..., key=_reminder_key)`. 키 `(title, state is not None, state or "")`는 None과 문자열이 섞여도 비교 오류가 없고, 제목 비교가 튜플 첫 칸이라 "회의"·"회의 준비" 꼴도 같은 순서. 기대 쪽이 이전 `key=str`이던 것이 원인이었음.
+- **검사가 헛되지 않나**: Dev가 9가지 임시 변형, QA가 기대 변이 28/28과 앱 변이 12개로 확인. 리뷰는 R-15 칸만 양방향 변이로 확인.
+- **경로 이름 검사**: `assert all(s.path in PATHS ...)`가 각 매개변수 안에 있어 모르는 이름도 막는다. `brief`·`call`의 strict xfail은 이 검사가 아니라 개수 검사에서 실패해야 xfail이 되므로, 4b 전에 모르는 이름이 들어오면 `stream`·`reminder` 매개변수가 먼저 실패한다(헛된 xfail 없음).
+- **I-31 uuid 정렬**: 새 정렬은 (제목, 상태) 키, 시나리오 id(`E-nn` 문자열), 파일 경로뿐. uuid `id`로 순서를 정하는 곳 없음.
+- **I-15·I-21·I-30 화면·응답 순서**: 화면 변경 없음, 해당 없음.
+- **구조·규칙**: `app/` 변경 없음, 모델 이름·비밀값 없음, 새 `skip` 없음. 새 `xfail`은 spec 5.6.2가 정한 `brief`·`call` 둘(strict)뿐. 커밋 메시지 Jira 키 모두 KAN-55(브랜치·spec 키와 같음).
+
+#### 정책서 확인
+
+| POL | 결과 |
+| --- | --- |
+| POL-17 (로그·개인정보) | 앱 변경 없음. 평가 세트가 로그를 새로 남기지 않음 |
+| POL-50·51·52·54, POL-16 | 앱 변경 없음. 평가 시나리오가 POL-52(완료는 알림 취소, E-27), 사용자 없는 턴 쓰기는 묻기(E-29), 놓침 24시간(E-28)을 지금 동작대로 확인 |
+
+### 4. QA spec 질문·하네스 요청 처리
+
+QA spec 질문 0, 하네스 요청 0, 결함 1(D-1, Dev 수정, 리뷰가 0단계에서 재확인해 닫음). QA "다르게 한 점" 검토 1(E-27 완료 수단) → R-14로 spec 문구(리드 ①). 2·3은 동의(위 기록 표). QA 제안 `todos_changed` → R-15 채택(리뷰 ②).
+
+### 5. 남은 위험, merge 전에 사람이 볼 것
+
+- **E-26은 이른 발송을 보지 않는다**(QA 변이 M4): spec이 31분 뒤만 정함. QA `[E-26-too-early]`(29분 뒤 확인)와 기존 알림 인수 테스트가 막는다. 평가 세트에 넣으려면 spec 기대를 넓혀야 하므로 기록만.
+- **E-27은 `TodoService.complete`의 알림 취소를 지나지 않는다**(M6): 대화 완료는 `staging` 경로. 기존 `test_ac21_concurrency.py`가 잡음.
+- **`AC26-9` 전체는 4b에서 판정**: `brief`·`call` 시나리오 0, strict xfail. 4b가 xfail을 지우지 않으면 XPASS로 실패하므로 잊을 수 없다.
+- **4b에서 할 일 여럿의 `reminders` 기대**: D-1 수정으로 순서 무관 비교가 됨(브리핑 "`OPEN` 2개").
+
+### 6. G5 보고
+
+결론 merge 가능. 고친 지적 2(경미 R-14 리드 ①, R-15 리뷰 ②), 남은 지적 0, 사람 결정 0. QA D-1은 0단계에서 재확인해 닫음(G4 충족). merge 방법 squash(`KAN-55: 평가 세트 스트리밍·알림 시나리오 E-23~E-29 (#61)`). 중간 PR(다음 4b)이라 D-4 조건(결론 merge 가능, 사람 결정 없음, CI 통과, 충돌 없음)을 채운다. merge 뒤: 리드가 상태 파일 "기록할 것"을 공용 표로 모음(Dev 차이 넷 ①, R-14 ①, R-15 ②), R-14 spec 문구를 Confluence·Notion 사본에 맞춤. 리드 수정 커밋 없음(I-44). main 최근 워크플로: `CI`·`deploy` `facd109`(#60)·`61dce03`(#59)·`9c54566`(#58) 모두 성공. 실패 없음.
+
+### 7. CI 실행·리포트 링크
+
+| 무엇 | 위치 |
+| --- | --- |
+| PR | https://github.com/psk84/sdlc-prototype1/pull/61 |
+| 리뷰 시작 CI (`fcf9c61`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49666414867 (`test`·`pg`·`ui`·`allure-report` 성공) |
+| 리뷰 커밋 CI | 이 보고서 커밋을 push한 뒤 확인(상태 파일·PR 댓글에 적음) |
+| 로컬 (리뷰 시작 커밋) | `uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85`: 2733 passed, 3 skipped(live), 644 deselected, 2 xfailed, 커버리지 99.49%. `uv run pytest tests/harness_eval/test_qa_ac26_9_eval_set.py`: 49 passed |
+| 로컬 (R-15 뒤, `69ee506`) | `uv run pytest tests/harness_eval`: 82 passed, 2 xfailed. 전체 명령: 2733 passed, 3 skipped(live), 644 deselected, 2 xfailed, 커버리지 99.49%. ruff check·format 통과. 이 뒤 리뷰 커밋은 문서만 바꿈 |
+| Allure | CI 실행의 artifact `allure-report`, `test_eval[E-nn]` → KAN-37, `test_ac26_9_` → KAN-55 |
+| 흔들린 테스트 (I-42) | 없음 |

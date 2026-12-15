@@ -341,6 +341,7 @@ QA 테스트 49개: 48 통과, 1 실패(D-1).
 ### 3. 결함·질문·하네스 요청
 
 - **D-1 (코드 결함, 경미, Dev에 되돌림)**: `tests/harness_eval/runner.py` `Run.check`의 `Expect.reminders` 비교가 `tuple(sorted(실제))`와 `tuple(sorted(기대, key=str))`로 정렬 기준이 다르다. 할 일이 둘 이상이고 한 제목이 다른 제목의 앞부분이면(예: "회의"와 "회의 준비") 맞는 기대도 실패한다(`str` 정렬은 `'` 앞에 공백이 와서 "회의 준비"가 앞). 또 같은 제목의 할 일 상태가 `None`과 문자열로 섞이면 `sorted(실제)`가 `TypeError`를 낸다. 지금 E-23~E-29는 할 일이 하나라 영향이 없지만, 헛되이 통과가 아니라 맞는 시나리오를 막는 쪽이고 4b 브리핑 시나리오("`OPEN` 2개")에서 바로 걸릴 수 있다. 고칠 곳: 두 쪽을 같은 키로 정렬(예: `key=lambda r: (r[0], r[1] or "")`). 재현: `test_ac26_9_reminders_expectation_for_several_todos_ignores_order`.
+- **D-1 재확인 (2026-12-15, Review가 G4 재확인으로 대신함, 리드 ② 한 차례 줄이기)**: Dev 수정 `e79a50a`(`runner.py` `_reminder_key`로 실제·기대를 같은 기준 정렬) 뒤 head `fcf9c61`에서 `uv run pytest tests/harness_eval/test_qa_ac26_9_eval_set.py` **49 passed**(재현 테스트 `test_ac26_9_reminders_expectation_for_several_todos_ignores_order` 통과). QA 파일은 Dev가 바꾸지 않았다(`bedc3b7..e79a50a`에 이 파일 diff 없음). 로컬 CI 명령 2733 passed·3 skipped·2 xfailed, 커버리지 99.49%, CI(`fcf9c61`) `test`·`pg`·`ui`·`allure-report` 성공. **D-1 닫힘, 열린 결함 0 → G4 충족.**
 - spec 질문: 없음. PR 본문 "spec과 다르게 한 점" 검토:
   1. E-27 완료를 대화 `complete_todo`로 함: 할 일 완료 HTTP API가 없으므로 맞다. 변이 M6(4장)처럼 `TodoService.complete` 쪽 취소는 이 시나리오가 지나지 않는다(다른 기존 테스트가 잡음). spec 5.6.3 문구 맞추기는 리드 ①(Dev 기록과 같음).
   2. `Expect.notices`를 사용자의 모든 대화로 셈: 변이 M3(알림이 늘 새 대화로)에서 `notices`는 1로 같고 `messages`(대화 1의 role 순서)가 잡는다. 두 칸이 서로 보완한다. 동의.
