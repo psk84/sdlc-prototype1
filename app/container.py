@@ -17,6 +17,7 @@ from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory,
 from app.application.activity_query import ActivityQueryService
 from app.application.approval_service import ApprovalService
 from app.application.briefing_service import BriefingService
+from app.application.call_service import CallService
 from app.application.chat_service import ChatService
 from app.application.conversation_service import ConversationService
 from app.application.harness.activity import ActivityRecorder
@@ -26,7 +27,7 @@ from app.application.ideas import IdeaService
 from app.application.ports import Clock, LlmPort, UnitOfWorkFactory
 from app.application.reminder_service import ReminderService
 from app.application.todo_service import TodoService
-from app.application.tools import todo_tools
+from app.application.tools import call_tools, todo_tools
 from app.config import Settings
 
 
@@ -45,6 +46,7 @@ class Container:
     approvals: ApprovalService
     activities: ActivityQueryService
     reminders: ReminderService
+    calls: CallService  # 통화 (KAN-56)
     llm_mode: str = "practice"  # "real"이면 실제 모델 (KAN-46 spec 4.8, POL-46)
 
 
@@ -85,7 +87,13 @@ def build_container(
     todo_service = TodoService(clock, settings.reminder_pending_max)
     briefing_service = BriefingService(clock)
     cap = settings.tool_result_cap
-    registry = ToolRegistry(todo_tools.definitions(todo_service, briefing_service, cap))
+    calls = CallService(uow_factory, clock, settings.calling_enabled)
+    registry = ToolRegistry(
+        [
+            *todo_tools.definitions(todo_service, briefing_service, cap),
+            *call_tools.definitions(calls),
+        ]
+    )
     executor = RegistryExecutor(
         registry,
         PolicyGate(),
@@ -118,5 +126,6 @@ def build_container(
         approvals=ApprovalService(uow_factory, executor, clock, settings.send_lease_seconds),
         activities=ActivityQueryService(uow_factory, clock, settings.activity_retention_days),
         reminders=ReminderService(uow_factory, clock),
+        calls=calls,
         llm_mode="real" if isinstance(llm, AnthropicLlm) else "practice",
     )

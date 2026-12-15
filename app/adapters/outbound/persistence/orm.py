@@ -4,7 +4,17 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, Index, Integer, String, Text, TypeDecorator
+from sqlalchemy import (
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    TypeDecorator,
+    text,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -154,4 +164,55 @@ class ApprovalRequestRow(Base):
         Index("ix_approvals_user_status_created", "user_id", "status", "created_at"),
         Index("ix_approvals_user_conv_tool", "user_id", "conversation_id", "tool_name"),
         Index("ux_approvals_activity", "activity_id", unique=True),
+    )
+
+
+# 진행 중 통화 상태 (KAN-56 spec 3.2). 한 사용자에 한 통만 (POL-55, ux_calls_user_active)
+ACTIVE_CALL_WHERE = text("status IN ('DIALING', 'IN_PROGRESS', 'TAKEN_OVER')")
+
+
+class CallRow(Base):
+    """통화 (KAN-56 spec 10.1, POL-55·62, 0008_calls). 상대 번호는 이 테이블에만 둔다.
+
+    대화 FK는 없다(승인 요청과 같은 이유). `share`는 `[{"label", "value"}]` JSON 문자열이다.
+    """
+
+    __tablename__ = "calls"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    conversation_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    approval_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    mode: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    purpose: Mapped[str] = mapped_column(String(16), nullable=False)
+    callee_number: Mapped[str] = mapped_column(String(20), nullable=False)
+    callee_name: Mapped[str] = mapped_column(String(50), nullable=False)
+    task: Mapped[str] = mapped_column(String(200), nullable=False)
+    share: Mapped[str] = mapped_column(Text, nullable=False, server_default="[]")
+    caller_name: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    expected_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    provider_ref: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    event_seq: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+    placed_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    taken_over_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    ended_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    content_deleted_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    end_reason: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary_message_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+    __table_args__ = (
+        Index("ux_calls_approval", "approval_id", unique=True),  # 승인 요청 하나에 통화 하나
+        Index("ix_calls_user_placed", "user_id", "placed_at"),
+        Index("ix_calls_status_ended", "status", "ended_at"),
+        Index(
+            "ux_calls_user_active",
+            "user_id",
+            unique=True,
+            sqlite_where=ACTIVE_CALL_WHERE,
+            postgresql_where=ACTIVE_CALL_WHERE,
+        ),
     )
