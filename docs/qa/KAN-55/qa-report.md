@@ -310,3 +310,105 @@ SQLite 2536 = PR 본문 2496 + QA 40. 화면 테스트(`-m ui`)는 이 PR이 화
 | 접근 로그 경로 (`ROOT_PATH` 앞붙이) | `test_ac26_5_access_log_drops_polls_behind_root_path`(실제 uvicorn `root_path`), 거르개 조건 표의 `/assistant/...` | |
 | 인덱스 만들기 (앱 시작 때 마이그레이션) | `test_ac26_6_migration_up_down_up_keeps_data_and_toggles_index[sqlite\|pg]`(자료 있는 DB에 올리기), `..._fresh_database_upgrades_to_head_with_index` | `CONCURRENTLY` 아님(spec 8.1, 지금 사용자 없음). 큰 표에서의 잠금 시간은 확인 못 함 |
 | 비용 | QA 테스트는 가짜 LLM만 씀 | 외부 호출 추가 없음 |
+
+## PR 4a KAN-55 PR #61 (평가 세트 E-23~E-29, 실행기 스트림·알림 단계, 경로 검사)
+
+대상 브랜치 `agent/dev-KAN-55-4a`, Dev 마지막 커밋 `5c2b2d9`. QA가 `origin/main` `facd109`(KAN-56 9c #60)를 합쳤다(충돌 없음, 커밋 `13914e2`). spec 11장 매핑과 5.6.1 표에서 PR 4a가 가진 AC는 **`AC26-9`의 스트리밍·알림 경로 부분**이다. 브리핑·연습 통화 경로(E-30~)는 PR 4b이고 이 PR에서는 `brief`·`call` 경로 검사가 strict xfail이다(spec 5.6.2). `AC26-7`·`AC26-8`은 PR 11(KAN-54 11b)이라 이 절의 대상이 아니다.
+
+테스트만 바꾸는 PR(`app/` 0줄)이라 I-36 변이 검사를 했다. 애플리케이션 코드는 변이를 넣을 자리를 찾느라 `reminder_service.run_due`·`_fire`·`_conversation`, `staging._fields_to_write`, `todo_service.complete`의 알림 취소 줄, `policy.PolicyGate.decide`와 판단표, `streaming.run_stream`·`SseSink.emit`, `activity.cancel`만 읽었고 기대값에는 쓰지 않았다. 평가 세트(`tests/harness_eval/scenarios.py`·`runner.py`·`test_eval.py`)는 이 PR의 산출물이라 읽었다. 기대값은 spec 5.6.2·5.6.3 표, 기획서 S26 `AC26-9`, PR 본문 "QA에 넘길 것", `CLAUDE.md` "평가 시나리오 더하기" 줄에서 정했다. 인수 테스트는 spec이 정한 위치(`tests/harness_eval/`)에 `test_qa_ac26_9_eval_set.py`로 두었다(이름 `test_ac26_9_` → Allure KAN-55).
+
+### 1. 결론
+
+**스트리밍·알림 시나리오 E-23~E-29는 spec 표대로이고 통과한다. 기대를 틀리게 바꾼 28가지가 모두 실패하고, 앱 코드 변이 12개 중 평가 세트가 9개, QA 테스트를 더하면 10개를 잡는다(남은 둘은 평가 경로 밖이거나 spec 기대 밖이며 다른 기존 테스트가 잡음). 가짜 LLM만 쓰고 네트워크 연결 0, 평가 파일에 모델 이름 없음. 코드 결함 1(D-1, 경미): 실행기의 `Expect.reminders` 비교가 할 일이 여럿일 때 맞는 기대를 틀렸다고 한다. QA 테스트 하나가 이것으로 실패하므로(건너뛰기·xfail 없이 커밋) G4 조건(열린 결함 0, CI 통과)을 채우지 못한다.** spec 질문 0, 하네스 요청 0.
+
+### 2. AC별 결과
+
+| AC | 테스트 | 결과 | 비고 |
+| --- | --- | --- | --- |
+| `AC26-9` (Dev 평가) | `tests/harness_eval/test_eval.py::test_eval[E-23]`~`[E-29]` | 통과(7) | 스트림 3, 알림 4 |
+| `AC26-9` (Dev 경로 검사) | `test_ac26_9_each_new_path_has_two_scenarios[stream\|reminder]` / `[brief\|call]` | 통과(2) / xfail(2, strict, "PR 4b") | spec 5.6.2 |
+| `AC26-9` (spec 표) | `test_qa_ac26_9_eval_set.py::test_ac26_9_new_scenario_follows_spec_table[E-23..E-29]` | 통과(7) | 경로, 각본 도구, 끝 사건(`done`/`error` `LLM_UNAVAILABLE`), 확인 시각(31분, 25시간 > 24시간), 턴 출처(E-29 `UNATTENDED`), 기대 칸(E-23 할 일 1·`APPLIED`, E-24 `ASK`·결정 전 1·할 일 그대로, E-25 메시지 0·`CANCELLED`, E-26 `SENT`·알림 1·LLM 호출 = 대화 턴 각본 수, E-27 `CANCELLED`·알림 0, E-28 `MISSED`·알림 0, E-29 `ASK`·`SCHEDULED` 없음) |
+| `AC26-9` (나누기) | `test_ac26_9_pr_4a_adds_three_stream_and_four_reminder_scenarios` | 통과 | 5.6.1: `stream` E-23~25, `reminder` E-26~29, `brief`·`call` 0, E-01~E-22는 `chat` |
+| `AC26-9` (틀린 기대는 실패) | `test_ac26_9_wrong_expectation_fails[...]` (28) | 통과(28) | 4장 표. 시나리오마다 3~5가지, 각각 의도한 검사에서 실패함을 오류 문구로 확인 |
+| `AC26-9` (빠짐 없음) | `test_ac26_9_every_new_scenario_has_wrong_expectation_cases` | 통과 | |
+| `AC26-9` (가짜 LLM만) | `test_ac26_9_new_scenario_uses_only_fake_llm[E-23..E-29]` | 통과(7) | `socket.connect`·`connect_ex`·`create_connection`을 막은 채 실행, `llm_provider == "fake"`, 가짜 LLM 호출 수 = 각본 줄 수, 각본 남음 없음 |
+| `AC26-9` (모델 이름 없음) | `test_ac26_9_eval_sources_name_no_real_model` | 통과 | `tests/harness_eval/*.py`(이 파일 제외)에 모델·공급자 이름 없음 |
+| `AC26-9` (경로 검사가 막는가) | `test_ac26_9_path_check_rejects_a_path_with_one_scenario`, `..._rejects_unknown_path_name`, `test_ac26_9_brief_and_call_are_strict_xfail_until_pr_4b` | 통과(3) | 시나리오 1개인 경로, 모르는 경로 이름(`streem`)을 막음. `brief`·`call`은 strict xfail이고 2개씩 생기면 검사가 통과하므로 4b에서 xfail을 지우지 않으면 XPASS(strict)로 실패 |
+| `AC26-9` (할 일 여럿의 알림 상태) | `test_ac26_9_reminders_expectation_for_several_todos_ignores_order` | **실패** | D-1. 실행기 비교만 바꾸면 통과함을 로컬에서 확인(되돌림, 커밋 안 함) |
+
+QA 테스트 49개: 48 통과, 1 실패(D-1).
+
+### 3. 결함·질문·하네스 요청
+
+- **D-1 (코드 결함, 경미, Dev에 되돌림)**: `tests/harness_eval/runner.py` `Run.check`의 `Expect.reminders` 비교가 `tuple(sorted(실제))`와 `tuple(sorted(기대, key=str))`로 정렬 기준이 다르다. 할 일이 둘 이상이고 한 제목이 다른 제목의 앞부분이면(예: "회의"와 "회의 준비") 맞는 기대도 실패한다(`str` 정렬은 `'` 앞에 공백이 와서 "회의 준비"가 앞). 또 같은 제목의 할 일 상태가 `None`과 문자열로 섞이면 `sorted(실제)`가 `TypeError`를 낸다. 지금 E-23~E-29는 할 일이 하나라 영향이 없지만, 헛되이 통과가 아니라 맞는 시나리오를 막는 쪽이고 4b 브리핑 시나리오("`OPEN` 2개")에서 바로 걸릴 수 있다. 고칠 곳: 두 쪽을 같은 키로 정렬(예: `key=lambda r: (r[0], r[1] or "")`). 재현: `test_ac26_9_reminders_expectation_for_several_todos_ignores_order`.
+- **D-1 재확인 (2026-12-15, Review가 G4 재확인으로 대신함, 리드 ② 한 차례 줄이기)**: Dev 수정 `e79a50a`(`runner.py` `_reminder_key`로 실제·기대를 같은 기준 정렬) 뒤 head `fcf9c61`에서 `uv run pytest tests/harness_eval/test_qa_ac26_9_eval_set.py` **49 passed**(재현 테스트 `test_ac26_9_reminders_expectation_for_several_todos_ignores_order` 통과). QA 파일은 Dev가 바꾸지 않았다(`bedc3b7..e79a50a`에 이 파일 diff 없음). 로컬 CI 명령 2733 passed·3 skipped·2 xfailed, 커버리지 99.49%, CI(`fcf9c61`) `test`·`pg`·`ui`·`allure-report` 성공. **D-1 닫힘, 열린 결함 0 → G4 충족.**
+- spec 질문: 없음. PR 본문 "spec과 다르게 한 점" 검토:
+  1. E-27 완료를 대화 `complete_todo`로 함: 할 일 완료 HTTP API가 없으므로 맞다. 변이 M6(4장)처럼 `TodoService.complete` 쪽 취소는 이 시나리오가 지나지 않는다(다른 기존 테스트가 잡음). spec 5.6.3 문구 맞추기는 리드 ①(Dev 기록과 같음).
+  2. `Expect.notices`를 사용자의 모든 대화로 셈: 변이 M3(알림이 늘 새 대화로)에서 `notices`는 1로 같고 `messages`(대화 1의 role 순서)가 잡는다. 두 칸이 서로 보완한다. 동의.
+  3. E-29에 31분 뒤 확인을 더함, `RunReminders`가 매번 LLM 호출 0을 검사: spec보다 강함. 동의.
+- 하네스 요청: 없음.
+
+### 4. 변이 검사 (I-36)
+
+**(가) 기대 변이**: 새 시나리오 7개에 기대나 단계를 하나씩 틀리게 바꾼 28가지(`WRONG` 표, QA 테스트로 남김). **잡은 변이 28 / 28.** 각 실패가 의도한 검사에서 났는지 오류 문구로 확인했다(예: E-27 완료를 빼면 다른 기대를 비우고 알림 상태 검사 하나가 `('보고서', 'SENT')`로 잡음). 단계 변이: E-23 끝 사건 `error`, E-25 끝 `done`·코드 `INTERNAL_ERROR`, E-26 29분 뒤 확인, E-27 완료 빼기, E-28 31분 뒤 확인, E-29 사용자 턴.
+
+**(나) 앱 코드 변이**: 하나씩 넣고 `tests/harness_eval/test_eval.py`와 QA 파일을 돌린 뒤 `git checkout`으로 되돌렸다(커밋 안 함, 작업 트리 깨끗함 확인).
+
+| 변이 | 평가 세트(E-23~29) | QA 테스트 | 비고 |
+| --- | --- | --- | --- |
+| M1 놓침 기준 24시간 → 26시간 | E-28 | 잡음 | |
+| M2 알림 메시지를 쓰지 않음 | E-26 | 잡음 | |
+| M3 알림을 늘 새 대화에 씀 | E-26(`messages`) | 잡음 | `notices`만으로는 못 잡음 |
+| M4 알림을 5분 일찍 보냄 | **못 잡음** | 잡음(`[E-26-too-early]`) | spec E-26은 31분 뒤만 봄. 이른 발송은 QA 29분 변이로 잡음 |
+| M5 대화 완료가 알림을 취소하지 않음(`staging`) | E-27 | 잡음 | |
+| M6 서비스 완료가 알림을 취소하지 않음(`todo_service.complete`) | **못 잡음** | 못 잡음 | 평가 경로 밖(대화 완료는 `staging`). 전체 실행에서 `test_ac21_concurrency.py::test_ac21_4_g2_completed_between_read_and_write_is_skipped_and_stays_cancelled[sqlite]`가 잡음 |
+| M7 사용자 없는 턴 쓰기를 묻지 않음 | E-29(+기존 E-13) | 잡음 | |
+| M8 `delete_todo` 허용 | E-24(+기존 14개) | 잡음 | |
+| M9 스트림 오류 코드 `INTERNAL_ERROR` | E-25 | 잡음 | |
+| M10 스트림 `seq` 2씩 | E-23·24·25 | 잡음 | `order_problems` |
+| M11 `done`의 `todos_changed` 늘 false | **못 잡음** | 못 잡음 | spec E-23 기대에 없음. 전체 실행에서 `test_ac22_streaming.py::test_ac22_2_read_write_ask_tools_stream_phases_and_done_flags`가 잡음 |
+| M12 요청 실패 활동이 `CANCELLED`가 아님 | E-25(+기존 E-18) | 잡음 | |
+
+**잡은 변이: 평가 세트 9 / 12, 평가 세트 + QA 10 / 12.** 못 잡은 둘(M6 평가 경로 밖, M11 spec 기대 밖)은 위 기존 테스트가 잡으므로 회귀 위험은 없다. 평가 세트에서도 잡게 하려면 `StreamSend`에 `todos_changed` 기대를 더할 수 있다(제안, 막지 않음).
+
+### 5. 남은 위험
+
+- D-1이 고쳐지기 전에는 할 일이 여럿인 `reminders` 기대가 순서·제목에 따라 헛되이 실패할 수 있다(4b 영향).
+- E-26은 "보내지 않아야 할 때 보내지 않음"(이른 발송)을 평가 세트에서 보지 않는다. QA 테스트와 기존 알림 인수 테스트가 막는다.
+- `brief`·`call` 경로는 4b까지 시나리오 0이다(spec 5.6.1대로). `AC26-9` 전체 통과는 4b QA에서 판정한다.
+
+### 6. 실행 명령과 숫자
+
+로컬(`13914e2` = Dev `5c2b2d9` + `origin/main` `facd109`, + QA 파일):
+
+```bash
+uv run pytest -q tests/harness_eval                                         # 80 passed, 1 failed (D-1), 2 xfailed
+uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85  # 2731 passed, 1 failed (D-1), 3 skipped (live), 644 deselected, 2 xfailed, 커버리지 99.49%
+TEST_PG_URL=postgresql+psycopg://postgres:postgres@localhost:5432/postgres \
+  uv run pytest -m pg                                                         # 236 passed (PostgreSQL 16, main의 KAN-56 9c 포함)
+uv run ruff check . && uv run ruff format --check .                          # 통과
+```
+
+화면 테스트는 이 PR이 화면을 바꾸지 않아 CI `ui` 결과로 본다.
+
+### 7. CI 실행·리포트 링크
+
+| 무엇 | 위치 |
+| --- | --- |
+| PR | https://github.com/psk84/sdlc-prototype1/pull/61 |
+| CI (Dev head `ba289fd`, PR 본문) | `test` 2545 passed·3 skipped·2 xfailed, `pg` 182 passed, `ui` 407 passed, `allure-report` success |
+| CI (QA 커밋 `4e5d50e`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49655196664 : `test` **failure**(2731 passed, **1 failed** = D-1 `test_ac26_9_reminders_expectation_for_several_todos_ignores_order`, 3 skipped live, 2 xfailed), `pg` success(236 passed), `ui` success(407 passed), `allure-report` success. 이 줄을 더한 보고서 커밋에서도 같은 결과를 기대(D-1이 고쳐질 때까지 `test` 실패) |
+| Allure | CI artifact `allure-report`. `test_eval[E-nn]`은 KAN-37, `test_ac26_9_`는 `AC26` → KAN-55 |
+
+### 8. 운영 환경 점검 (spec 14장)
+
+| 항목 | 이 PR에서 | 비고 |
+| --- | --- | --- |
+| DB | 해당 없음 | 평가 세트는 파일 SQLite(하네스 픽스처). 앱 변경 없음 |
+| 트랜잭션 격리 | 해당 없음 | 앱 변경 없음 |
+| 한도 잠금 | 해당 없음 | 앱 변경 없음 |
+| 여러 파드 | 해당 없음 | 앱 변경 없음 |
+| 로그 | 해당 없음 | 앱 변경 없음 |
+| 접근 로그 경로 | 해당 없음 | 앱 변경 없음 |
+| 인덱스 만들기 | 해당 없음 | 마이그레이션 없음 |
+| 비용 | `test_ac26_9_new_scenario_uses_only_fake_llm[E-23..E-29]`, `test_ac26_9_eval_sources_name_no_real_model` | 기본·CI 실행에서 유료 호출 없음(네트워크 막고 통과) |

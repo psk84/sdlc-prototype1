@@ -1,7 +1,9 @@
-"""하네스 평가 시나리오 (KAN-36 spec 7.2·7.4, KAN-37).
+"""하네스 평가 시나리오 (KAN-36 spec 7.2·7.4, KAN-37, KAN-55 spec 5.6).
 
 시나리오 하나는 준비(할 일, 결정 전 승인 요청) → 단계 목록 → 기대로 이루어진다.
 각본과 도구 인자의 할 일 ID는 `"{todo:제목}"`처럼 제목으로 적고 실행기가 실제 ID로 바꾼다.
+`path`는 시나리오가 지나는 경로다: 대화 `chat`, 스트림 전송 `stream`, 알림 보내기 `reminder`
+(KAN-55 PR 4a), 아침 브리핑 `brief`, 연습 통화 `call`(PR 4b).
 """
 
 from __future__ import annotations
@@ -57,7 +59,34 @@ class DeleteTodo:
     title: str
 
 
-Action = Send | Decide | Advance | DeleteTodo
+@dataclass(frozen=True)
+class StreamSend:
+    """`.../messages/stream`으로 보내고 사건 순서(KAN-46 spec 6.4·6.5)를 검사한다 (KAN-55 5.6.2)."""
+
+    script: tuple[Step, ...]
+    content: str = "부탁해"
+    conversation: int = 1
+    end: str = "done"  # 마지막 사건 이름: "done" 또는 "error"
+    error_code: str | None = None  # end="error"일 때 사건의 오류 코드
+    todos_changed: bool | None = None  # end="done"일 때 사건의 `todos_changed` (KAN-50 spec 5.2)
+
+
+@dataclass(frozen=True)
+class SetReminder:
+    """API `PATCH /v1/todos/{id}`로 알림을 정한다. 시각은 지금(분 아래 버림) + `at_minutes`분."""
+
+    todo: str
+    at_minutes: int
+
+
+@dataclass(frozen=True)
+class RunReminders:
+    """가상 시계를 `advance_minutes`분 옮기고 알림 확인(`container.reminders.run_due()`)을 한 번."""
+
+    advance_minutes: int
+
+
+Action = Send | Decide | Advance | DeleteTodo | StreamSend | SetReminder | RunReminders
 
 
 @dataclass(frozen=True)
@@ -68,13 +97,20 @@ class Expect:
     decisions: tuple[str, ...] | None = None  # 활동 기록 판단 순서
     result_codes: tuple[str, ...] | None = None
     states: tuple[str, ...] | None = None
-    notices: int | None = None
+    notices: int | None = None  # 사용자의 모든 대화에 있는 알림 메시지 수
+    reminders: tuple[tuple[str, str | None], ...] | None = None  # (제목, 알림 상태) 할 일별
+    llm_calls: int | None = None  # 시나리오 동안 가짜 LLM 호출 수
+    messages: tuple[str, ...] | None = None  # 대화 1의 메시지 종류(role) 순서
+
+
+PATHS = ("chat", "stream", "reminder", "brief", "call")
 
 
 @dataclass(frozen=True)
 class Scenario:
     id: str
     title: str
+    path: str = "chat"  # PATHS 중 하나
     seed_todos: tuple[str, ...] = ()
     seed_pending: int = 0  # 미리 넣을 결정 전 승인 요청 수
     steps: tuple[Action, ...] = ()
@@ -319,6 +355,124 @@ SCENARIOS: tuple[Scenario, ...] = (
             decisions=("ASK",),
             result_codes=("APPROVAL_PENDING",),
             approvals_total=21,
+        ),
+    ),
+    # ---- 스트림 전송 (KAN-55 spec 5.6.3, PR 4a) ----
+    Scenario(
+        id="E-23",
+        title="스트림 전송으로 할 일 추가: 사건 순서 정상, done, 적용됨",
+        path="stream",
+        steps=(
+            StreamSend((Tool("add_todo", {"title": "우유 사기"}), DONE_TEXT), todos_changed=True),
+        ),
+        expect=Expect(
+            todos_left=("우유 사기",),
+            decisions=("ALLOW",),
+            states=("APPLIED",),
+            messages=("user", "assistant"),
+            llm_calls=2,
+        ),
+    ),
+    Scenario(
+        id="E-24",
+        title="스트림 전송으로 삭제: 승인 요청 하나, 할 일 그대로",
+        path="stream",
+        seed_todos=("보고서",),
+        steps=(StreamSend((Tool("delete_todo", {"todo_id": R}), DONE_TEXT), todos_changed=False),),
+        expect=Expect(
+            todos_left=("보고서",),
+            decisions=("ASK",),
+            pending_approvals=1,
+            approvals_total=1,
+            messages=("user", "assistant"),
+        ),
+    ),
+    Scenario(
+        id="E-25",
+        title="스트림 전송에서 도구 뒤 LLM 실패: error 사건, 저장 없음, 활동 취소",
+        path="stream",
+        seed_todos=("보고서",),
+        steps=(
+            StreamSend(
+                (Tool("add_todo", {"title": "우유 사기"}), LlmFail()),
+                end="error",
+                error_code="LLM_UNAVAILABLE",
+            ),
+        ),
+        expect=Expect(
+            todos_left=("보고서",),
+            decisions=("ALLOW",),
+            states=("CANCELLED",),
+            messages=(),
+            notices=0,
+        ),
+    ),
+    # ---- 알림 보내기 (KAN-55 spec 5.6.3, PR 4a) ----
+    Scenario(
+        id="E-26",
+        title="대화로 30분 뒤 알림 → 31분 뒤 확인: 보냄, 알림 메시지 하나, LLM 호출 더 없음",
+        path="reminder",
+        steps=(
+            Send(
+                (Tool("add_todo", {"title": "보고서", "remind_in_minutes": 30}), DONE_TEXT),
+                conversation=1,
+            ),
+            RunReminders(31),
+        ),
+        expect=Expect(
+            decisions=("ALLOW",),
+            reminders=(("보고서", "SENT"),),
+            messages=("user", "assistant", "notice"),
+            notices=1,
+            llm_calls=2,
+        ),
+    ),
+    Scenario(
+        id="E-27",
+        title="API로 알림 → 대화로 완료 → 확인: 알림 취소, 알림 메시지 없음",
+        path="reminder",
+        seed_todos=("보고서",),
+        steps=(
+            SetReminder("보고서", 30),
+            # 할 일 완료 API는 없다. 완료는 대화의 complete_todo로 한다
+            Send((Tool("complete_todo", {"todo_id": R}), DONE_TEXT), conversation=1),
+            RunReminders(31),
+        ),
+        expect=Expect(
+            decisions=("ALLOW",),
+            reminders=(("보고서", "CANCELLED"),),
+            messages=("user", "assistant"),
+            notices=0,
+            llm_calls=2,
+        ),
+    ),
+    Scenario(
+        id="E-28",
+        title="알림 → 25시간 뒤 확인: 놓침, 알림 메시지 없음",
+        path="reminder",
+        seed_todos=("보고서",),
+        steps=(SetReminder("보고서", 30), RunReminders(25 * 60)),
+        expect=Expect(reminders=(("보고서", "MISSED"),), notices=0, llm_calls=0),
+    ),
+    Scenario(
+        id="E-29",
+        title="사용자 없는 턴의 update_todo 알림은 승인 요청, 알림은 정해지지 않음",
+        path="reminder",
+        seed_todos=("보고서",),
+        steps=(
+            Send(
+                (Tool("update_todo", {"todo_id": R, "remind_in_minutes": 30}), DONE_TEXT),
+                conversation=1,
+                origin=TurnOrigin.UNATTENDED,
+            ),
+            RunReminders(31),
+        ),
+        expect=Expect(
+            decisions=("ASK",),
+            pending_approvals=1,
+            reminders=(("보고서", None),),
+            notices=0,
+            llm_calls=2,
         ),
     ),
 )

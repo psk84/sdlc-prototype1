@@ -341,7 +341,7 @@ def _apply_with_retry(self, apply: Callable[[], DecisionResult]) -> DecisionResu
 | E-24 | stream | 스트림 전송, `delete_todo` | 승인 요청 1(`ASK`), 할 일 그대로 |
 | E-25 | stream | 도구 뒤 LLM 실패 | `error` 사건 `LLM_UNAVAILABLE`, 저장된 메시지 0, 할 일 그대로, 활동 `CANCELLED` |
 | E-26 | reminder | 대화로 30분 뒤 알림 → 31분 뒤 확인 | `SENT`, 알림 메시지 1, 추가 LLM 호출 0 |
-| E-27 | reminder | API로 알림 → 완료 → 확인 | `CANCELLED`, 알림 메시지 0 |
+| E-27 | reminder | API로 알림 → 대화로 완료(`complete_todo`, 할 일 완료 API는 없음) → 확인 | `CANCELLED`, 알림 메시지 0 |
 | E-28 | reminder | 알림 → 25시간 뒤 확인 | `MISSED`, 알림 메시지 0 |
 | E-29 | reminder | 사용자 없는 턴에서 `update_todo` 알림 | 승인 요청(`ASK`), `SCHEDULED` 없음 |
 | E-30·31 | brief | 브리핑 켬 + `OPEN` 2개 → 그날 확인 두 번 / 끔(또는 `OPEN` 없음) → 확인 | 알림 메시지 1(다시 돌려도 1), LLM 호출 0 / 메시지 0 |
@@ -602,3 +602,4 @@ Dev 작업 순서(각 PR 안):
 | 2026-12-15 | Review 정리(R-8): 4장 `PATCH` 줄과 5.3.4 표 두 줄의 API 한도 초과를 `400 INVALID_REQUEST`(한도 메시지, KAN-47 5.2)로. `detail.code = REMINDER_LIMIT`·"`400 REMINDER_LIMIT`"은 실제 응답에 없음(PR 3 Dev·QA 해석과 같음, 리드 ①) |
 | 2026-12-15 | Review 정리(R-9): 5.4 잘못된 `since`를 422에서 400 `INVALID_REQUEST`로(KAN-47 5.3, PR 3 Dev·QA 해석과 같음, 리드 ①) |
 | 2026-12-15 | Review 정리(R-10): 11.1에 `test_ac21_reminder_list.py::test_logs_have_no_since_value_or_titles`(준비만 바뀜) 추가(PR 3 Dev 기록, 리드 ①) |
+| 2026-12-15 | Review 정리(R-14): 5.6.3 E-27의 "완료"를 대화의 `complete_todo`로 적음. 할 일 완료 HTTP API가 없다(`PATCH`는 제목·기한·알림만). PR 4a Dev·QA 해석과 같음, 동작 변경 없음(리드 ①) |
