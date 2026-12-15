@@ -1,9 +1,9 @@
-# agent/dev-KAN-53-1 (KAN-53, PR 5)
+# agent/dev-KAN-53-1 (KAN-53, PR #54)
 
 | 항목 | 값 |
 | --- | --- |
-| 단계 | Dev 끝, CI 확인 뒤 QA(G3) 대기, 2026-12-15 |
-| 테스트 | `uv run pytest -m "not ui and not perf"`: 1829 passed, 3 skipped (새 단위 테스트 `tests/unit/test_check_deploy.py` 44 passed). 화면 테스트 영향 없음(화면 파일 변경 없음), CI `ui` 결과는 PR 본문 |
+| 단계 | Dev 끝, PR #54 CI 통과(test·ui·allure-report, b78f2aa), QA 대기, 2026-12-15 |
+| 테스트 | `uv run pytest -m "not ui and not perf"`: 1829 passed, 3 skipped (새 단위 테스트 `tests/unit/test_check_deploy.py` 44 passed). 화면 테스트 영향 없음(화면 파일 변경 없음), CI `ui` 통과 |
 | 남은 일 | QA가 `tests/acceptance/test_ac23_deploy_check.py`(`AC23-1`·`AC23-2`)를 더한다. 사람이 맥북에서 `docs/deploy.md` "배포 확인 (KAN-53)" 절대로 배포 확인과 실제 모델 확인을 돌려 결과 줄을 붙여 넣는다 |
 | 보고서 | QA·리뷰 보고서는 아직 없음 |
 
