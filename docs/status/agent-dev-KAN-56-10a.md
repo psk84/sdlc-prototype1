@@ -9,6 +9,7 @@
 | 크기 | `app/` 453줄 추가, 26줄 삭제 (spec 예상 약 365, 1.24배, 400 넘음). 커밋 경계: 줄 저장 128 / 각본 103 / 작업·끝·요약 220 / S-1 2 |
 | 마이그레이션 | `0012_call_lines` (리드 배정 번호). PR을 올릴 때 main의 head가 `0009_todo_user_reminder_index`라 `down_revision = "0009_todo_user_reminder_index"`. 0010(7a #62)·0011(8a)이 먼저 merge되면 리드가 merge 때 사슬을 고친다(그때 `test_migrations.py`의 0012 테스트가 내리는 곳 `0009…`도 바뀐다) |
 | 남은 일 | 10b: 끊기·내가 받기 API(경합 #4의 끊기·받기 쪽), 기록 목록·한 건(`GET /v1/calls/{id}`로 줄·요약 보기, 열람 기록), 30일 지우기(`run_due` 끝 10분마다) |
+| QA | 2026-12-15 QA 끝(Dev `4b28cb5` 기준, `origin/main` `facd109`은 이미 들어 있음). 인수 테스트 54개 더함: 새 `tests/acceptance/test_ac27_call_run.py`(로컬 48 + `pg` 6). 10a 범위 `AC27-2`(첫 문장·끝·요약·각본)·`AC27-5`(5분)·`AC27-6`(허용 정보·가드)·`AC27-8`(진행 중 스위치), 끝난 까닭 7개(`COMPLETED`·`CALLEE_DECLINED_AI`·`TIME_LIMIT`·`DISABLED`·`POLICY_STOP`·`DIAL_TIMEOUT`·`ADAPTER_ERROR`), 경합 10.4 #4(작업끼리)·#5, 9c 리뷰 S-1 모두 통과. 코드 결함 0, 하네스 요청 0, QA spec 질문 0. `uv run pytest -q`: 2774 passed, 689 deselected. `-m pg -rs`(로컬 PostgreSQL 16): 278 passed, 건너뜀 0. CI(QA 커밋): (push 뒤 채움). 보고서 `docs/qa/KAN-56/qa-report-10a.md` |
 
 ## 기록할 것
 
