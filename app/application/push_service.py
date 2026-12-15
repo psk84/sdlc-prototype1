@@ -75,7 +75,8 @@ class PushService:
                 created_at=self._clock.now(),
             )
             repo.add(new)
-            repo.trim(user_id, PUSH_MAX_PER_USER)  # 6번째면 가장 오래된 것을 지운다 (AC24-6)
+            # 6번째면 가장 오래된 것을 지운다 (AC24-6). 시각이 같아도 새 등록은 남긴다 (R-1)
+            repo.trim(user_id, PUSH_MAX_PER_USER, protect=new.id)
             uow.commit()
         return Registered(new, True)
 

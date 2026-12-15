@@ -114,6 +114,18 @@ def test_sixth_registration_drops_the_oldest(service, clock):
     assert endpoint(1) not in {s.endpoint for s in listed}
 
 
+def test_sixth_registration_is_kept_when_times_are_equal(factory):
+    """시계가 같은 값을 주어도 6번째(201로 알린 등록)는 남고 앞의 것 하나만 지운다 (R-1, AC24-6)."""
+    service = PushService(factory, FixedClock(NOW), FakePush())
+    for i in range(10):  # 시각이 같으면 uuid 순서가 우연히 정해지므로 사용자 열 명으로
+        user = f"u-{i}"
+        for n in range(1, 7):
+            last = register(service, user, 100 * i + n)
+        listed = service.status(user).subscriptions
+        assert len(listed) == 5
+        assert last.subscription.id in {s.id for s in listed}
+
+
 def test_moving_an_endpoint_does_not_count_against_old_owner(service, clock):
     for n in range(1, 6):
         register(service, "alice", n)

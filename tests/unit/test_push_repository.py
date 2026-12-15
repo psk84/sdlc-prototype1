@@ -116,6 +116,16 @@ def test_trim_tie_on_created_at_drops_smallest_id(uow_factory):
         assert [s.id for s in uow.push_subscriptions.list("alice")] == ["id-2", "id-3"]
 
 
+def test_trim_never_drops_the_protected_row(uow_factory):
+    """시각이 같거나(같은 시계 값) 앞서도(파드 시계 차이) 방금 넣은 등록은 남는다 (R-1, AC24-6)."""
+    add_all(uow_factory, *(sub(n, id=f"id-{n}", seconds=1) for n in range(2, 4)), sub(1, id="id-1"))
+    with uow_factory(write=True) as uow:
+        assert uow.push_subscriptions.trim("alice", 2, protect="id-1") == 1
+        uow.commit()
+    with uow_factory() as uow:
+        assert [s.id for s in uow.push_subscriptions.list("alice")] == ["id-1", "id-3"]
+
+
 def test_lock_user_runs_inside_write_transaction(uow_factory):
     add_all(uow_factory, sub(1))
     with uow_factory(write=True) as uow:

@@ -938,11 +938,14 @@ class SqlPushSubscriptionRepository:
         )
         return result.rowcount == 1
 
-    def trim(self, user_id: str, keep: int) -> int:
+    def trim(self, user_id: str, keep: int, protect: str | None = None) -> int:
+        newest_first = [PushSubscriptionRow.created_at.desc(), PushSubscriptionRow.id.desc()]
+        if protect is not None:  # 방금 넣은 등록은 시각이 같거나 앞서도 남긴다 (R-1)
+            newest_first.insert(0, case((PushSubscriptionRow.id == protect, 0), else_=1))
         stale = self._s.scalars(
             select(PushSubscriptionRow.id)
             .where(PushSubscriptionRow.user_id == user_id)
-            .order_by(PushSubscriptionRow.created_at.desc(), PushSubscriptionRow.id.desc())
+            .order_by(*newest_first)
             .offset(keep)
         ).all()
         if not stale:

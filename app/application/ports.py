@@ -445,8 +445,8 @@ class PushSubscriptionRepository(Protocol):
         """지웠으면 True. 없거나 다른 사용자의 것이면 False."""
         ...
 
-    def trim(self, user_id: str, keep: int) -> int:
-        """새것부터 `keep`개를 남기고 나머지를 지운다. 지운 수."""
+    def trim(self, user_id: str, keep: int, protect: str | None = None) -> int:
+        """새것부터 `keep`개를 남기고 나머지를 지운다. 지운 수. `protect` id는 늘 남긴다."""
         ...
 
 
