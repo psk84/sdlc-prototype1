@@ -91,5 +91,5 @@ uv run ruff check . && uv run ruff format --check .           # 통과
 | 무엇 | 링크 |
 | --- | --- |
 | CI (Dev 커밋 `a949927`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49544044418 (`test`, `ui`, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49544044373 (`build` success) |
-| CI (QA 커밋) | push 뒤 채움 |
+| CI (QA 커밋 `8c76855`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49549064221 (`test`, `ui`, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49549064493 (`build` success). 이 줄을 더한 보고서 커밋에서도 CI를 다시 확인 |
 | 테스트 리포트 | CI `allure-report` 잡 산출물 |

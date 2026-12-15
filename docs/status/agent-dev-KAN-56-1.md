@@ -7,7 +7,7 @@
 | 테스트 | `uv run pytest -q`: 1917 passed, 411 deselected (main 1784 → +133). 커버리지 99%, `call_rules.py` 100%. 화면 바뀜 없음(CI `ui`로 확인) |
 | 크기 | `app/` 407줄 추가(spec 예상 약 260). `call_rules.py` 234줄 중 문장 139개(spec 예상 140), 나머지는 설명·빈 줄 |
 | 남은 일 | 9b(저장·도구, `calls` 마이그레이션)부터. 9b는 이 PR merge 뒤 main에서 시작 |
-| QA | 2026-12-15 QA 끝(Dev `a949927` 기준). 인수 테스트 `tests/acceptance/test_qa_ac27_9a_rules.py` 269 passed. 9a 범위 `AC27-3`·`AC27-4` 규칙 단위(+ `AC27-2` 첫 문장, `AC27-8` 설정, `AC27-9` 포트) 모두 통과. 코드 결함 0, spec 질문 0, 하네스 요청 0. `uv run pytest -q`: 2186 passed, 411 deselected. CI: QA 커밋 push 뒤 확인 |
+| QA | 2026-12-15 QA 끝(Dev `a949927` 기준). 인수 테스트 `tests/acceptance/test_qa_ac27_9a_rules.py` 269 passed. 9a 범위 `AC27-3`·`AC27-4` 규칙 단위(+ `AC27-2` 첫 문장, `AC27-8` 설정, `AC27-9` 포트) 모두 통과. 코드 결함 0, spec 질문 0, 하네스 요청 0. `uv run pytest -q`: 2186 passed, 411 deselected. CI(QA 커밋 `8c76855`): `test`·`ui`·`allure-report`·`build` success |
 | 보고서 | `docs/qa/KAN-56/qa-report-9a.md` |
 
 ## 기록할 것
