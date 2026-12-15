@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     reminder_pending_max: int = Field(default=50, ge=1)
     # 리마인더 확인 간격. 0이면 확인 작업을 시작하지 않는다(테스트) (KAN-47 spec 11장, DS-4)
     reminder_check_interval_seconds: float = Field(default=15, ge=0)
+    # 통화 스위치, 기본 꺼짐 (KAN-56 spec 12장, POL-64)
+    calling_enabled: bool = False
+    # 통화 작업 간격. 0이면 돌지 않는다(30일 지우기도 멈추므로 운영에서는 0으로 두지 않음)
+    call_tick_seconds: float = Field(default=1, ge=0)
 
     @field_validator("llm_effort", "llm_refusal_fallback", mode="before")
     @classmethod

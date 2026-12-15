@@ -38,6 +38,8 @@ def _story_labels(test_name: str) -> dict[str, str]:
         ("test_ac18_4_retry", {"feature": "AC18", "story": "AC18-4", "issue": "KAN-46"}),
         # 같은 이유로 AC22는 KAN-22가 아니라 KAN-50 (KAN-50, spec 11.1)
         ("test_ac22_1_stream", {"feature": "AC22", "story": "AC22-1", "issue": "KAN-50"}),
+        # AC23은 KAN-23(하네스)이 아니라 KAN-53 쓸 수 있는 상태 준비 (KAN-53 spec 2장)
+        ("test_ac23_1_local_server", {"feature": "AC23", "story": "AC23-1", "issue": "KAN-53"}),
         # AC19는 KAN-19가 아니라 KAN-47 해볼 만한 일 (KAN-47 spec 2장)
         ("test_ac19_1_overdue_first", {"feature": "AC19", "story": "AC19-1", "issue": "KAN-47"}),
         # AC21은 KAN-21(하네스 에픽)이 아니라 KAN-49 리마인더 (KAN-47 spec 2장)
@@ -48,6 +50,8 @@ def _story_labels(test_name: str) -> dict[str, str]:
             {"feature": "AC26", "story": "AC26-1", "issue": "KAN-55"},
         ),
         ("test_ac26_2_other_user[pg]", {"feature": "AC26", "story": "AC26-2", "issue": "KAN-55"}),
+        # AC27은 KAN-27이 아니라 KAN-56 AI 통화 (KAN-56 spec 16장)
+        ("test_ac27_3_emergency", {"feature": "AC27", "story": "AC27-3", "issue": "KAN-56"}),
         ("test_ac14_5", {"feature": "AC14", "story": "AC14-5", "issue": "KAN-43"}),
         ("test_h11", {"feature": "H", "story": "H-11", "issue": "KAN-23"}),
         ("test_r5_x", {"feature": "R", "story": "R-5", "issue": "KAN-38"}),

@@ -69,3 +69,11 @@ class ApprovalAlreadyDecidedError(DomainError):
     code = "APPROVAL_ALREADY_DECIDED"
     http_status = 409
     default_message = "이미 처리했거나 시간이 지난 승인 요청이에요."
+
+
+class CallRejectedError(InvalidRequestError):
+    """통화 요청 검사 실패 (KAN-56 spec 3.4). HTTP 에러가 아니라 도구 결과 코드로 쓴다."""
+
+    def __init__(self, tool_code: str, message: str) -> None:
+        self.tool_code = tool_code
+        super().__init__(message)

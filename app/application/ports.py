@@ -129,6 +129,62 @@ class Clock(Protocol):
         ...
 
 
+# ---- 통화 (KAN-56 spec 7.1, DS-1) ----
+
+
+class TelephonyError(Exception):
+    """포트 호출 실패. 메시지에 번호·본문을 넣지 않는다."""
+
+
+@dataclass(frozen=True)
+class CallBrief:
+    """어댑터에 넘기는 통화 내용. 허용 정보(share)만 담는다 (POL-58)."""
+
+    call_id: str
+    number: str
+    callee_name: str
+    purpose: str
+    task: str
+    share: tuple[tuple[str, str], ...]  # (label, value)
+    opening: str
+    max_seconds: int  # 300
+
+
+@dataclass(frozen=True)
+class CallEvent:
+    seq: int  # 1부터, 통화 안에서 늘어남
+    kind: Literal["line", "ended"]
+    at: datetime
+    speaker: Literal["AI", "CALLEE", "SYSTEM"] | None = None
+    text: str | None = None
+    disclosed: tuple[str, ...] = ()  # AI 줄이 말한 share label
+    needs_user_check: str | None = None
+    end_reason: str | None = None  # kind == "ended"
+    outcome: str | None = None  # kind == "ended", 요약 "상대 답"
+
+
+class TelephonyPort(Protocol):
+    """통화 포트 하나 (DS-1). 응용 계층은 이것만 안다. 발신번호는 받지 않는다 (POL-63)."""
+
+    mode: str  # "PRACTICE"
+
+    def estimate_cost_won(self, minutes: int) -> int: ...
+
+    def place(self, brief: CallBrief, now: datetime) -> str:
+        """걸기 시작. provider_ref를 돌려준다. 실패는 TelephonyError."""
+        ...
+
+    def events(
+        self, ref: str, brief: CallBrief, started_at: datetime, after_seq: int, now: datetime
+    ) -> list[CallEvent]:
+        """after_seq 뒤, at <= now인 사건만 seq 순으로. 같은 입력이면 같은 사건."""
+        ...
+
+    def hang_up(self, ref: str, now: datetime) -> None: ...
+
+    def take_over(self, ref: str, now: datetime) -> None: ...
+
+
 # ---- 저장소 ----
 
 

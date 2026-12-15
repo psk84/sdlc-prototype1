@@ -147,3 +147,108 @@ class Approval:
     expires_at: datetime
     decided_at: datetime | None = None
     result_code: str | None = None  # 허용 실행 결과: OK, TARGET_MISSING, 도구 오류 코드
+
+
+# ---- 통화 (KAN-56 spec 3장, POL-55~65) ----
+
+
+class CallMode(StrEnum):
+    PRACTICE = "PRACTICE"  # 이번엔 늘 연습 통화 (POL-65)
+
+
+class CallStatus(StrEnum):
+    """통화 상태 (KAN-56 spec 3.2)."""
+
+    REQUESTED = "REQUESTED"
+    DENIED = "DENIED"
+    BLOCKED = "BLOCKED"
+    DIALING = "DIALING"
+    IN_PROGRESS = "IN_PROGRESS"
+    TAKEN_OVER = "TAKEN_OVER"
+    ENDED = "ENDED"
+
+
+# 한 통 규칙(POL-55)에 세는 진행 중 상태. 하루 5통은 placed_at으로 센다 (spec 3.2 표)
+ACTIVE_CALL_STATUSES = frozenset(
+    {CallStatus.DIALING, CallStatus.IN_PROGRESS, CallStatus.TAKEN_OVER}
+)
+
+
+class CallPurpose(StrEnum):
+    """허용 용도 (POL-59): 문의, 예약·예약 변경, 확인."""
+
+    INQUIRY = "INQUIRY"
+    RESERVATION = "RESERVATION"
+    CONFIRMATION = "CONFIRMATION"
+
+
+class CallEndReason(StrEnum):
+    COMPLETED = "COMPLETED"
+    CALLEE_DECLINED_AI = "CALLEE_DECLINED_AI"
+    TIME_LIMIT = "TIME_LIMIT"
+    HUNG_UP = "HUNG_UP"
+    PLACE_FAILED = "PLACE_FAILED"
+    DIAL_TIMEOUT = "DIAL_TIMEOUT"
+    POLICY_STOP = "POLICY_STOP"
+    DISABLED = "DISABLED"
+    ADAPTER_ERROR = "ADAPTER_ERROR"
+
+
+class CallSpeaker(StrEnum):
+    AI = "AI"
+    CALLEE = "CALLEE"
+    SYSTEM = "SYSTEM"
+
+
+@dataclass(frozen=True)
+class ShareItem:
+    """상대에게 말해도 되는 정보 하나 (POL-58)."""
+
+    label: str
+    value: str
+
+
+@dataclass
+class Call:
+    """통화 한 건 (spec 3.1). 상대 번호는 이 칸(callee_number)에만 둔다 (POL-62)."""
+
+    id: str
+    user_id: str
+    conversation_id: str
+    approval_id: str
+    mode: CallMode
+    status: CallStatus
+    purpose: CallPurpose
+    callee_number: str  # 정리된 번호, 숫자만 (spec 3.3)
+    callee_name: str
+    task: str
+    share: tuple[ShareItem, ...]
+    caller_name: str | None  # 없으면 "고객님" (Q-38)
+    expected_minutes: int
+    created_at: datetime
+    provider_ref: str | None = None
+    event_seq: int = 0
+    placed_at: datetime | None = None  # 하루 5통은 이 칸으로 센다
+    started_at: datetime | None = None
+    taken_over_at: datetime | None = None
+    ended_at: datetime | None = None
+    end_reason: CallEndReason | None = None
+    summary: str | None = None
+    summary_message_id: str | None = None
+    content_deleted_at: datetime | None = None
+
+    @property
+    def is_active(self) -> bool:
+        return self.status in ACTIVE_CALL_STATUSES
+
+
+@dataclass(frozen=True)
+class CallLine:
+    """받아쓰기 한 줄 (spec 3.1)."""
+
+    call_id: str
+    seq: int  # 1부터
+    speaker: CallSpeaker
+    text: str  # 최대 500자
+    at: datetime
+    needs_user_check: str | None = None
