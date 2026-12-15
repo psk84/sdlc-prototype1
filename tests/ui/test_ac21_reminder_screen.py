@@ -81,6 +81,28 @@ def test_clear_from_todo_row_failure_keeps_row(page: Page, live_server):
     expect(row.locator('[data-action="clear-reminder"]')).to_be_enabled()
 
 
+def test_clear_from_todo_row_failure_returns_focus_to_clear(page: Page, live_server):
+    """3.8(Review R-1): 404가 아닌 실패면 줄과 "끄기"가 남으므로 초점은 그 "끄기"로 돌아온다
+    (요청 중 잠긴 버튼에서 빠진 초점을 되돌림, KAN-25 2.3 "실패"와 같은 꼴)."""
+    todo_id = seed_reminder(live_server, "약 먹기", "2026-12-12T15:00:00+09:00")
+    page.route(
+        f"**/v1/todos/{todo_id}",
+        lambda route: route.fulfill(
+            status=500,
+            content_type="application/json",
+            body='{"error": {"code": "INTERNAL_ERROR", "message": "x"}}',
+        ),
+    )
+    open_with_stored_id(page, live_server.url)
+    show_view(page, "할 일")
+    clear = todo_row(page, todo_id).get_by_role("button", name="약 먹기 알림 끄기", exact=True)
+    clear.focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#todo-notice")).to_have_text(TEXT_INTERNAL)
+    expect(clear).to_be_enabled()
+    expect(clear).to_be_focused()
+
+
 def test_clear_from_todo_row_not_found_focus_follows_delete_rule(page: Page, live_server):
     """3.8(SQ-6b1-1): 끄기가 404면 그 줄이 없어지므로 KAN-25 2.3 "지운 뒤" 규칙대로
     다음 줄 고치기로 초점."""
