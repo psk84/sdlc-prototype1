@@ -313,7 +313,13 @@ def test_ac16_10_late_list_of_previous_user_is_not_shown(page: Page, live_server
     wait_until(lambda: len(held) == 1, page, what="alice 승인 목록 요청")
 
     change_user(page, "bob")
-    with page.expect_response(lambda r: r.request.headers.get("x-user-id") == USER_ID):
+    # KAN-48 6b(spec 14.1): 10초 폴링 응답이 걸리지 않게 URL 경로도 본다.
+    with page.expect_response(
+        lambda r: (
+            APPROVAL_LIST_URL.search(r.url) is not None
+            and r.request.headers.get("x-user-id") == USER_ID
+        )
+    ):
         held[0].continue_()
     page.wait_for_timeout(300)
 
