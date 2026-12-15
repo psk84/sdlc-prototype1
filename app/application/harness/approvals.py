@@ -9,9 +9,12 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from app.domain.models import Approval, ApprovalStatus
+
+if TYPE_CHECKING:
+    from app.application.call_service import CallCard
 
 TOOL_INPUT_MAX = 4000  # 저장할 도구 입력 JSON 최대 글자 수 (W-1)
 DEFAULT_TTL_HOURS = 24  # POL-43, 설정 APPROVAL_TTL_HOURS
@@ -26,6 +29,8 @@ class ApprovalDraft:
     tool_input: dict[str, Any]
     target_todo_id: str | None = None
     target_title: str | None = None
+    ttl: timedelta | None = None  # 종류별 만료. 통화는 30분, 그 밖은 설정 값 (KAN-56 spec 4.3)
+    call: CallCard | None = None  # 통화 요청이면 적용 때 calls 행으로 저장 (spec 4.4)
 
     def to_approval(
         self, user_id: str, conversation_id: str, created_at: datetime, ttl: timedelta
@@ -42,7 +47,7 @@ class ApprovalDraft:
             status=ApprovalStatus.PENDING,
             scope=None,
             created_at=created_at,
-            expires_at=created_at + ttl,
+            expires_at=created_at + (self.ttl or ttl),
         )
 
 

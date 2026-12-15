@@ -29,9 +29,11 @@ class PolicyGate:
         self._decisions = dict(DECISIONS if decisions is None else decisions)
 
     def decide(self, definition: ToolDefinition | None, ctx: ToolContext) -> Decision:
-        """판단 2차 순서 1~5 (KAN-36 spec 4.2)."""
+        """판단 2차 순서 1~5 (KAN-36 spec 4.2), 규칙 0은 1 다음 (KAN-56 spec 4.2)."""
         if definition is None or definition.name not in self._decisions:
             return Decision.DENY  # 1
+        if definition.user_turn_only and ctx.origin is TurnOrigin.UNATTENDED:
+            return Decision.DENY  # 0: 사용자가 직접 요청한 턴만 (POL-55). 승인 요청도 없다
         base = self._decisions[definition.name]
         writes = definition.risk in _WRITE_RISKS
         if base is not Decision.DENY and writes and ctx.origin is TurnOrigin.UNATTENDED:
@@ -40,6 +42,7 @@ class PolicyGate:
             return Decision.ASK  # 3
         if (
             base is Decision.ASK
+            and not definition.user_turn_only  # 통화는 늘 묻는다 (KAN-56 spec 4.2)
             and definition.name in ctx.grants
             and ctx.origin is TurnOrigin.USER
             and not ctx.tainted
