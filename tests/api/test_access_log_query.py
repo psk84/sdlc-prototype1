@@ -11,7 +11,11 @@ import logging
 
 import pytest
 
-from app.adapters.inbound.http.logging import DropQueryString, install_access_log_filter
+from app.adapters.inbound.http.logging import (
+    DropQueryString,
+    QuietReminderPolls,
+    install_access_log_filter,
+)
 
 ACCESS_FORMAT = '%s - "%s %s HTTP/%s" %d'  # uvicorn h11_impl·httptools_impl과 같은 인자 5개
 
@@ -23,23 +27,25 @@ def _log_access(path: str) -> None:
 
 
 def test_create_app_drops_since_from_uvicorn_access_log(app, caplog):
+    # 준비 바뀜: 성공한 알림 확인 줄은 이제 버려져(KAN-55 spec 5.4) 다른 경로로 같은 검사
     with caplog.at_level(logging.INFO, logger="uvicorn.access"):
-        _log_access("/v1/reminders?since=2026-12-15T00:00:00Z")
+        _log_access("/v1/activities?cursor=abc")
     (record,) = [r for r in caplog.records if r.name == "uvicorn.access"]
-    assert record.getMessage() == '127.0.0.1:5000 - "GET /v1/reminders HTTP/1.1" 200'
-    assert "since" not in caplog.text and "2026-12-15" not in caplog.text
+    assert record.getMessage() == '127.0.0.1:5000 - "GET /v1/activities HTTP/1.1" 200'
+    assert "cursor" not in caplog.text and "abc" not in caplog.text
 
 
 def test_filter_is_added_once_per_process(app):
     install_access_log_filter()  # create_app을 여러 번 불러도(테스트마다) 하나만
     access = logging.getLogger("uvicorn.access")
     assert sum(isinstance(f, DropQueryString) for f in access.filters) == 1
+    assert sum(isinstance(f, QuietReminderPolls) for f in access.filters) == 1  # KAN-55
 
 
 @pytest.mark.parametrize(
     "args",
     [
-        ("127.0.0.1:5000", "GET", "/v1/reminders", "1.1", 200),  # 질의 없음: 그대로
+        ("127.0.0.1:5000", "GET", "/v1/todos", "1.1", 200),  # 질의 없음: 그대로
         ("다른 모양",),  # uvicorn 접근 줄이 아닌 기록: 그대로
     ],
 )
