@@ -1,0 +1,22 @@
+# agent/dev-KAN-53-1 (KAN-53, PR 5)
+
+| 항목 | 값 |
+| --- | --- |
+| 단계 | Dev 끝, CI 확인 뒤 QA(G3) 대기, 2026-12-15 |
+| 테스트 | `uv run pytest -m "not ui and not perf"`: 1829 passed, 3 skipped (새 단위 테스트 `tests/unit/test_check_deploy.py` 44 passed). 화면 테스트 영향 없음(화면 파일 변경 없음), CI `ui` 결과는 PR 본문 |
+| 남은 일 | QA가 `tests/acceptance/test_ac23_deploy_check.py`(`AC23-1`·`AC23-2`)를 더한다. 사람이 맥북에서 `docs/deploy.md` "배포 확인 (KAN-53)" 절대로 배포 확인과 실제 모델 확인을 돌려 결과 줄을 붙여 넣는다 |
+| 보고서 | QA·리뷰 보고서는 아직 없음 |
+
+만든 것: `scripts/check_deploy.py`(표준 라이브러리만, 읽기 GET 다섯 개, 종료 코드 0·1·2), `docs/deploy.md` "배포 확인 (KAN-53)" 절, `tests/unit/test_check_deploy.py`, `tests/allure_support.py` `JIRA_KEYS`의 `"AC23": "KAN-53"`(+ `test_allure_labels.py` 한 줄). `app/` 변경 0줄, 마이그레이션 없음.
+
+## 기록할 것
+
+| 시각 | 무엇 | 분류 (사람 결정 / 리드 ① 문서·코드 맞추기 ② 기술 결정 ③ 크기 예외) | 근거 |
+| --- | --- | --- | --- |
+| 2026-12-15 | spec 5.3에 꼴이 없는 실패 이유 다섯 개를 보수적으로 정함: [1] `status가 ok 아님`, [2] `HTML 아님`(Content-Type이 `text/html`이 아님), [3] `javascript 아님`·`본문 없음`, [5] 401인데 본문이 JSON이 아니면 `JSON 아님`. 모두 응답 값을 옮기지 않는 고정 문장 | 리드 ② (spec 질문, 보수적 해석) | spec 5.2 성공 조건에는 있으나 5.3 표에 실패 문장이 없음 |
+| 2026-12-15 | 사용법 오류 중 5.1에 문장이 없는 둘을 고정 문장으로 정함: `--timeout` 범위 밖 `사용법 오류: --timeout은 1~60 사이 정수여야 해요.`, 그 밖 argparse 오류(모르는 옵션, 인자 둘 등) `사용법 오류: python3 scripts/check_deploy.py [URL] [--expect-mode practice\|real] [--timeout 10]`. argparse 기본 문장은 받은 값을 되풀이해(사용자 정보가 든 주소가 찍힐 수 있음) 쓰지 않음 | 리드 ② | spec 5.1 "문장에 받은 주소를 되풀이하지 않는다" |
+| 2026-12-15 | 연결 실패는 `OSError`(URLError·TimeoutError·ConnectionError·ssl.SSLError를 모두 포함)와 `http.client.HTTPException`으로 받는다. 괄호 안 이름은 `URLError`가 감싼 원인 예외의 클래스 이름(예: `ConnectionRefusedError`, `TimeoutError`) | 리드 ② | spec 5.2 목록과 같은 범위, Python 3.9의 `socket.timeout`도 포함 |
+| 2026-12-15 | `docs/deploy.md` "결과 읽기" 표에 spec 6장 일곱 줄 외에 3xx `다른 곳으로 보냄` 한 줄과 "두 번 돌려 같은지"(spec 15장 여러 파드), TLS 줄을 더함 | 리드 ① | spec 5.2 W-6, 15장 |
+| 2026-12-15 | 크기: `app/` 0줄(예상 0). 그 밖은 `scripts/check_deploy.py` 301줄(예상 약 170, 문서 문자열·고정 문장 상수·검사별 판정 함수), 단위 테스트 460줄(예상 약 200, 매개변수 경우·읽기 시간 초과·문서 예시 대조 테스트 포함), 문서 +83줄(예상 약 70). D-9는 `app/`만 세므로 예외 아님 | 리드 ③ (참고) | spec 2장·17장 |
+| 2026-12-15 | Python 3.9.25에서 스크립트를 가짜 서버와 닫힌 포트로 직접 돌려 동작을 확인함(자동 테스트는 CI의 3.12). `datetime.UTC` 대신 `timezone.utc`를 쓰고 ruff UP017을 그 줄만 끔 | 리드 ② | spec 13장 "Python 3.9에서 돌 것" |
+| (사람 결과 대기) | 배포 확인·실제 모델 확인 결과 원문 줄을 여기에 붙인다(spec 6장 기록 규칙, `AC23-2`) | 사람 결과 → 리드 기록 | `docs/deploy.md` "기록" |
