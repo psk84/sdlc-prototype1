@@ -62,6 +62,8 @@ QA는 애플리케이션 코드(`app/**`)와 Dev 테스트(`tests/api/test_push_
 
 D-1은 실패하는 테스트를 그대로 커밋했다(건너뛰기·xfail 없음). 고친 뒤 같은 테스트를 다시 돌린다.
 
+**D-1 재확인** (2026-12-15, Review가 G4 재확인을 맡음, 리드 ② 한 번 왕복을 줄이려고): Dev 고침 `cf9e03c` 위에서 QA 테스트를 손대지 않고 다시 돌렸다. `uv run pytest -q tests/acceptance/test_ac24_push.py tests/acceptance/test_qa_ac24_push_storage.py` → 108 passed, 7 deselected(실패 0). D-1 네 꼴(`[bad_ipv6_bracket]`, `[stray_bracket]`, `[nfkc_userinfo_trick]`, `[nfkc_fullwidth_at]`)만 따로 → 4 passed, 모두 400 `INVALID_REQUEST`. `TEST_PG_URL=… uv run pytest -q -m pg tests/acceptance/test_qa_ac24_push_storage.py` → 7 passed(로컬 PostgreSQL 16). CI(`cf9e03c`) https://github.com/psk84/sdlc-prototype1/actions/runs/49663868039: `test`·`pg`·`ui`·`allure-report` 모두 success. **D-1 닫힘, 열린 코드 결함 0 → G4 통과.** 6장의 `ui` 실패 1개(`test_qa_ac15_activity.py::test_ac15_4_conversation_scope_shows_scope_prefix`)도 이 CI에서 통과해 흔들림으로 본다.
+
 - 하네스 요청: 없음. PR 본문 "QA에 넘길 것"으로 모두 재현했다. 키 없음과 키 있음을 같은 DB로 보는 것은 같은 파일 SQLite를 쓰는 앱 둘로 했다.
 - spec 질문: 없음.
 - 남은 위험 (결함 아님):
