@@ -223,7 +223,9 @@ def list_approvals(
     """
     if status_filter != "PENDING":
         raise InvalidRequestError("status는 PENDING만 쓸 수 있어요.")
-    return ApprovalListOut(items=[ApprovalOut.of(a) for a in c.approvals.list_pending(user_id)])
+    items = c.approvals.list_pending(user_id)
+    calls = c.calls.views(user_id, items)  # 통화 승인의 call 칸 (KAN-56 spec 5.1)
+    return ApprovalListOut(items=[ApprovalOut.of(a, calls.get(a.id)) for a in items])
 
 
 @v1.post(
@@ -234,8 +236,13 @@ def list_approvals(
 def decide_approval(
     user_id: UserId, c: ContainerDep, approval_id: str, body: DecisionIn
 ) -> DecisionOut:
-    """승인 결정 (KAN-36 spec 5.2, POL-43·44). LLM을 부르지 않고 하루 메시지 한도와 무관."""
-    return DecisionOut.of(c.approvals.decide(user_id, approval_id, body.choice))
+    """승인 결정 (KAN-36 spec 5.2, POL-43·44). LLM을 부르지 않고 하루 메시지 한도와 무관.
+
+    통화 승인이면 결정 뒤(걸기까지 끝난 뒤) 통화 칸을 다시 읽어 붙인다 (KAN-56 spec 5.2).
+    """
+    result = c.approvals.decide(user_id, approval_id, body.choice)
+    calls = c.calls.views(user_id, [result.approval])
+    return DecisionOut.of(result, calls.get(result.approval.id))
 
 
 @v1.get("/push", response_model=PushStatusOut)

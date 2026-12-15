@@ -9,6 +9,7 @@ import pytest
 from app.adapters.outbound.clock import FixedClock
 from app.adapters.outbound.persistence.migrate import run_migrations
 from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
+from app.adapters.outbound.telephony.practice import PracticeTelephony
 from app.application.call_service import CallService
 from app.application.harness.activity import ActivityRecorder
 from app.application.harness.loop import ToolContext
@@ -30,7 +31,9 @@ def uow_factory():
 
 
 def _definition(uow_factory, enabled=True):
-    (definition,) = call_tools.definitions(CallService(uow_factory, FixedClock(NOW), enabled))
+    (definition,) = call_tools.definitions(
+        CallService(uow_factory, FixedClock(NOW), enabled, PracticeTelephony())
+    )
     return definition
 
 
@@ -76,12 +79,10 @@ def test_preview_returns_card_or_rejection(uow_factory):
     assert info.value.tool_code == "CALLING_DISABLED"
 
 
-def test_run_without_approval_branch_does_not_call(uow_factory):
-    """9c 전에는 승인으로 실행돼도 걸지 않고 결과 코드만 낸다."""
+def test_run_is_never_a_way_to_place_a_call(uow_factory):
+    """9c: 허용은 승인 서비스의 통화 분기가 한다. 실행기로 오면 예외 (9b 임시 결과 코드 없음)."""
     executor = RegistryExecutor(
         ToolRegistry([_definition(uow_factory)]), PolicyGate(), ActivityRecorder(), FixedClock(NOW)
     )
-    result, _group, _target = executor.execute_approved(
-        "request_call", {"call_id": "c1"}, _ctx(uow_factory)
-    )
-    assert result["error"] == "CALLING_DISABLED"
+    with pytest.raises(RuntimeError):
+        executor.execute_approved("request_call", {"call_id": "c1"}, _ctx(uow_factory))

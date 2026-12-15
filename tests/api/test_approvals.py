@@ -54,7 +54,15 @@ def test_send_with_delete_creates_pending_approval(client, container, fake_llm, 
         "status",
         "created_at",
         "expires_at",
-    }  # 도구 입력은 주지 않는다 (W-7)
+        "kind",
+        "choices",
+        "call",
+    }  # 도구 입력은 주지 않는다 (W-7). 종류 칸 셋은 KAN-56 spec 5.1 (기대 바뀜 16.1)
+    assert (item["kind"], item["choices"], item["call"]) == (
+        "TOOL",
+        ["ONCE", "CONVERSATION", "DENY"],
+        None,
+    )
     assert (item["conversation_id"], item["tool_name"], item["target_title"], item["status"]) == (
         cid,
         "delete_todo",

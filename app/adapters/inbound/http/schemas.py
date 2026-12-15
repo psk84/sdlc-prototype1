@@ -7,8 +7,9 @@ from datetime import UTC, date, datetime
 from pydantic import BaseModel, ConfigDict, field_serializer
 
 from app.application.activity_query import ActivityItem
-from app.application.approval_service import DecisionResult
+from app.application.approval_service import DecisionResult, choices_for, kind_of
 from app.application.briefing_service import Briefing, BriefingGroup, Upcoming
+from app.application.call_service import CallView
 from app.application.ideas import Idea
 from app.application.push_service import PushStatus
 from app.application.reminder_service import ReminderOverview, is_late
@@ -99,8 +100,50 @@ class SendMessageOut(BaseModel):
     assistant_message: MessageOut
 
 
+class ShareOut(BaseModel):
+    label: str
+    value: str
+
+
+class CallCardOut(BaseModel):
+    """통화 승인의 `call` 칸 (KAN-56 spec 5.1). 본인 목록에만 실린다 (POL-62)."""
+
+    id: str
+    practice: bool
+    phone_number: str
+    callee_name: str
+    purpose: str
+    task: str
+    share: list[ShareOut]
+    caller_name: str | None
+    opening: str
+    expected_minutes: int
+    estimated_cost_won: int
+    status: str
+
+    @classmethod
+    def of(cls, v: CallView) -> CallCardOut:
+        return cls(
+            id=v.id,
+            practice=v.practice,
+            phone_number=v.phone_number,
+            callee_name=v.callee_name,
+            purpose=v.purpose.value,
+            task=v.task,
+            share=[ShareOut(label=i.label, value=i.value) for i in v.share],
+            caller_name=v.caller_name,
+            opening=v.opening,
+            expected_minutes=v.expected_minutes,
+            estimated_cost_won=v.estimated_cost_won,
+            status=v.status.value,
+        )
+
+
 class ApprovalOut(BaseModel):
-    """승인 요청 (KAN-36 spec 5.1). 도구 입력은 넣지 않는다 (W-7)."""
+    """승인 요청 (KAN-36 spec 5.1, KAN-56 spec 5.1). 도구 입력은 넣지 않는다 (W-7).
+
+    `kind`가 `CALL`이면 `choices`는 `ONCE`·`DENY`이고 `call`에 통화 칸이 있다.
+    """
 
     id: str
     conversation_id: str
@@ -109,13 +152,17 @@ class ApprovalOut(BaseModel):
     status: str
     created_at: datetime
     expires_at: datetime
+    kind: str
+    choices: list[str]
+    call: CallCardOut | None
 
     @field_serializer("created_at", "expires_at")
     def _ser(self, v: datetime) -> str:
         return _iso_utc(v)
 
     @classmethod
-    def of(cls, a: Approval) -> ApprovalOut:
+    def of(cls, a: Approval, call: CallView | None = None) -> ApprovalOut:
+        kind = kind_of(a)
         return cls(
             id=a.id,
             conversation_id=a.conversation_id,
@@ -124,6 +171,9 @@ class ApprovalOut(BaseModel):
             status=a.status.value,
             created_at=a.created_at,
             expires_at=a.expires_at,
+            kind=kind,
+            choices=list(choices_for(a)),
+            call=CallCardOut.of(call) if kind == "CALL" and call is not None else None,
         )
 
 
@@ -179,9 +229,9 @@ class DecidedApprovalOut(ApprovalOut):
         return None if v is None else _iso_utc(v)
 
     @classmethod
-    def of(cls, a: Approval) -> DecidedApprovalOut:
+    def of(cls, a: Approval, call: CallView | None = None) -> DecidedApprovalOut:
         return cls(
-            **ApprovalOut.of(a).model_dump(),
+            **dict(ApprovalOut.of(a, call)),
             scope=a.scope.value if a.scope else None,
             decided_at=a.decided_at,
             result_code=a.result_code,
@@ -198,9 +248,9 @@ class DecisionOut(BaseModel):
     notice_message: MessageOut
 
     @classmethod
-    def of(cls, r: DecisionResult) -> DecisionOut:
+    def of(cls, r: DecisionResult, call: CallView | None = None) -> DecisionOut:
         return cls(
-            approval=DecidedApprovalOut.of(r.approval),
+            approval=DecidedApprovalOut.of(r.approval, call),
             notice_message=MessageOut.of(r.notice_message),
         )
 
