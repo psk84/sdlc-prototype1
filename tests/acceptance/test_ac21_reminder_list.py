@@ -497,6 +497,7 @@ def test_ac21_5_sent_entry_shows_conversation_the_message_went_to(client, contai
     # 5.3 conversation_id: SENT면 메시지를 남긴 대화(API로 정함 → 보낼 때의 가장 최근 대화)
     create_conversation(client)
     recent = create_conversation(client)
+    clock.advance(seconds=10)  # 마지막 메시지 시각이 같으면 순서가 정해지지 않으므로 띄운다
     assert send(client, recent, "최근").status_code == 201
     todo_id = seed(container, "보고서", remind_at=REMIND_KST)
     (entry,) = reminders(client)["upcoming"]

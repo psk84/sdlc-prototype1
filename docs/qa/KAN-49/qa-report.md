@@ -171,7 +171,7 @@ QA는 애플리케이션 코드(`app/**`)와 Dev의 단위·API 테스트(`tests
 
 ### 1. 결론
 
-**이 PR이 맡는 AC 3개(`AC21-1`, `AC21-4`, `AC21-5`의 `GET /v1/reminders` 부분)와 5.3 전 행, W-11·W-13, 12장 모두 통과. 코드 결함 0, spec 질문 0, 하네스 요청 0.** 인수 테스트 59개(새 파일 `tests/acceptance/test_ac21_reminder_list.py`), 모두 API 키 없이 돈다. 건너뛰기·xfail 없음. 로컬에서 3번 거푸 돌려 59개 모두 통과(흔들림 없음).
+**이 PR이 맡는 AC 3개(`AC21-1`, `AC21-4`, `AC21-5`의 `GET /v1/reminders` 부분)와 5.3 전 행, W-11·W-13, 12장 모두 통과. 코드 결함 0, spec 질문 0, 하네스 요청 0.** 인수 테스트 59개(새 파일 `tests/acceptance/test_ac21_reminder_list.py`), 모두 API 키 없이 돈다. 건너뛰기·xfail 없음. 로컬에서 15번 거푸 돌려 59개 모두 통과(첫 커밋의 준비 실수 하나는 아래 4절, 고침).
 
 ### 2. AC별 결과
 
@@ -208,6 +208,7 @@ QA는 애플리케이션 코드(`app/**`)와 Dev의 단위·API 테스트(`tests
 
 - 코드 결함: 없음.
 - spec 질문: 없음. 14장은 `AC21-1`·`AC21-4`·`AC21-5`의 파일을 `tests/acceptance/test_ac21_reminders.py`로 적었지만, 그 파일은 PR 3b QA가 알림 보내기로 채웠으므로(52개) 이 PR의 `GET /v1/reminders` 확인은 리드 지시대로 새 파일 `tests/acceptance/test_ac21_reminder_list.py`에 두었다. 테스트 이름에 AC ID가 있어 Allure `AC21 → KAN-49`로 모인다.
+- 테스트 결함(QA가 고침): 첫 QA 커밋 `2c557ab`의 CI `test`에서 `test_ac21_5_sent_entry_shows_conversation_the_message_went_to`가 한 번 실패했다. 대화 둘의 마지막 메시지 시각이 같은 순간(FixedClock)이라 "가장 최근 대화"가 정해지지 않는 준비였다(QA 실수, 코드 결함 아님). 메시지 전에 `clock.advance(seconds=10)`를 두어 고치고, 로컬에서 15번 거푸 돌려 59개 모두 통과.
 - 하네스 요청: 없음. CLAUDE.md "알림 목록 읽기 (KAN-49 3c)" 줄만으로 막힘 없이 썼다. 메모: 로그 검사에서 테스트 클라이언트(httpx)의 요청 줄은 질의 문자열을 그대로 남기므로, 앱 로그만 보려면 `caplog.records`를 로거 이름 `app`으로 거른다(서버 로그가 아님).
 
 ### 5. 남은 위험
@@ -220,7 +221,7 @@ QA는 애플리케이션 코드(`app/**`)와 Dev의 단위·API 테스트(`tests
 
 | 명령 | 결과 |
 | --- | --- |
-| `uv run pytest tests/acceptance/test_ac21_reminder_list.py` | 59개 통과 (`AC21-1` 15, `AC21-4` 7, `AC21-5` 11, W-13 6, `since` 19, 로그 1). 3번 거푸 돌려 모두 통과 |
+| `uv run pytest tests/acceptance/test_ac21_reminder_list.py` | 59개 통과 (`AC21-1` 15, `AC21-4` 7, `AC21-5` 11, W-13 6, `since` 19, 로그 1). 고친 뒤 15번 거푸 돌려 모두 통과 |
 | `uv run pytest -m "not ui and not perf"` (CI 명령, QA 커밋 포함) | 1741개 통과, 3개 건너뜀(live, 기존). Dev 1682개 + QA 59개 |
 | `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
 | `-m ui` | 이 PR은 화면 변경 없음. CI `ui` 결과로 확인 |
@@ -230,4 +231,5 @@ QA는 애플리케이션 코드(`app/**`)와 Dev의 단위·API 테스트(`tests
 | 커밋 | CI | 리포트 |
 | --- | --- | --- |
 | Dev `59d7ed6` | `build`·`test`·`ui`·`allure-report` 통과. https://github.com/psk84/sdlc-prototype1/actions/runs/49429475357 , https://github.com/psk84/sdlc-prototype1/actions/runs/49429475417 (build) | Actions 산출물 `allure-report` |
-| QA (인수 테스트·보고서) | 아래 커밋에서 채움 | 그 실행의 산출물 `allure-report` (`QA 인수` 층, feature `AC21-n`, Jira KAN-49) |
+| QA `2c557ab` (인수 테스트·보고서) | `build`·`ui`·`allure-report` 통과, `test` 실패 1개(1740개 통과, 4절 테스트 결함). https://github.com/psk84/sdlc-prototype1/actions/runs/49431570889 | 같은 실행의 `allure-report` |
+| QA 테스트 준비를 고친 커밋 (이 줄을 더한 커밋) | 이 커밋의 CI는 PR 화면 확인 | 그 실행의 산출물 `allure-report` (`QA 인수` 층, feature `AC21-n`, Jira KAN-49) |
