@@ -293,6 +293,10 @@ def test_race_b_late_list_keeps_streamed_answer(page: Page, live_server):
     page.route(f"**/v1/conversations/{conv}/messages", hold)
     open_with_stored_id(page, live_server.url)
     expect(page.locator("#chat-title")).to_have_text("열린 대화")
+    # 대화를 고를 때의 메시지 목록 응답(빈 목록)을 받은 뒤에 붙잡기를 켠다.
+    # 제목은 그 요청 전에 보이므로 제목만 보고 켜면 첫 요청이 붙잡혀
+    # 알림이 든 목록이 먼저 그려질 수 있다 (Review R-5, CI 흔들림).
+    expect(page.locator("#chat-empty")).to_be_visible()
     wait_until(lambda: len(reqs.requests) >= 1 and reqs.settled(), page, what="첫 알림 읽기")
     live_server.clock.advance(minutes=6)
     assert send_due(live_server).sent == 1
