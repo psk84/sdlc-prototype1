@@ -1,7 +1,9 @@
 """KAN-48 spec 10.2 경합. 6a 몫: W-22 초안 묶임, (라) done이 대화를 바꾼 뒤 도착.
 6b-1 몫: 해볼 만한 일 (가) 응답 역순(`ideaSeq`), (라) 대화를 바꾼 뒤 도착.
-6b-2 몫: (가) 알림 폴링(`reminderSeq`)과 대화 목록(`conversationSeq`) 응답 역순, (나) 늦게 온 메시지
-목록이 붙인 답을 덮지 않음, (다) 고치는 중 새 알림, 보내는 중 새 알림은 보내기 뒤 한 번 읽음(7.4-4).
+6b-2 몫: (가) 알림 폴링(`reminderSeq`)과 대화 목록(`conversationSeq`) 응답 역순,
+대화 목록 새로 읽기가 "더 보기"를 이김(`conversationMoreSeq`),
+(나) 늦게 온 메시지 목록이 붙인 답을 덮지 않음, (다) 고치는 중 새 알림,
+보내는 중 새 알림은 보내기 뒤 한 번 읽음(7.4-4).
 Dev가 쓴 화면 테스트, CI `ui`에서만 돈다.
 """
 
@@ -226,6 +228,47 @@ def test_race_a_conversations_out_of_order(page: Page, live_server):
     route.fulfill(response=stale)
     page.wait_for_timeout(300)
     expect(conversations(page)).to_have_count(1)
+
+
+def test_race_a_fresh_conversation_list_wins_over_more(page: Page, live_server):
+    """(가) 새로 읽기가 기다리는 중에 "더 보기"를 눌러도 새로 읽기 응답을 그린다 (6b-1 Review R-3).
+
+    더 보기는 `conversationMoreSeq`만 늘리므로 새로 읽기 응답을 버리지 않는다.
+    """
+    for i in range(21):
+        live_server.clock.advance(minutes=1)
+        api_create_conversation(live_server.url, f"대화 {i:02d}")
+    held = []
+    arm = {"on": False}
+
+    def hold_fresh(route) -> None:
+        if arm["on"] and "offset=0" in route.request.url and not held:
+            held.append(route)  # 놓을 때 서버의 그때 목록을 받는다
+        else:
+            route.continue_()
+
+    page.route(re.compile(r"/v1/conversations\?"), hold_fresh)
+    open_with_stored_id(page, live_server.url)
+    expect(conversations(page)).to_have_count(20)
+    more = page.get_by_role("button", name="더 보기", exact=True)
+    expect(more).to_be_visible()
+
+    arm["on"] = True
+    live_server.fake_llm.queue("답")
+    type_and_send(page, "안녕")  # done 뒤 대화 목록을 새로 읽는다
+    expect(messages(page)).to_have_count(2)
+    wait_until(lambda: len(held) == 1, page, what="새로 읽기 대화 목록 요청")
+    live_server.clock.advance(minutes=5)
+    api_create_conversation(live_server.url, "새로 만든 대화")
+
+    with page.expect_response(lambda r: "offset=20" in r.url):
+        more.click()  # 새로 읽기가 시작된 뒤 보낸 더 보기
+    expect(conversations(page)).to_have_count(22)  # 더 보기 응답은 그때의 목록에 붙는다
+
+    held[0].continue_()
+    expect(conversations(page).first.locator(".title")).to_have_text("새로 만든 대화")
+    expect(conversations(page)).to_have_count(20)
+    expect(more).to_be_visible()
 
 
 def test_race_b_late_list_keeps_streamed_answer(page: Page, live_server):

@@ -83,12 +83,16 @@ export function setRailOpen(open) {
 }
 
 // ---- 대화 ----
+// 새로 읽기(reset)는 늘 이긴다(spec 10.2 가, 6b-1 Review R-3): 더 보기는 conversationMoreSeq만 늘려
+// 새로 읽기 응답을 버리게 하지 않고, 보낸 뒤 새로 읽기가 시작됐으면 더 보기 응답을 버린다.
 export async function loadConversations({ reset }) {
-  const seq = ++state.conversationSeq;
+  const seq = reset ? ++state.conversationSeq : state.conversationSeq;
+  const moreSeq = ++state.conversationMoreSeq;
   await guarded(async (current) => {
     const offset = reset ? 0 : (state.nextOffset ?? 0);
     const page = await api.listConversations(offset, PAGE_SIZE);
     if (!current() || seq !== state.conversationSeq) return;
+    if (!reset && moreSeq !== state.conversationMoreSeq) return;
     state.conversationsLoaded = true;
     state.conversations = reset ? page.items : [...state.conversations, ...page.items];
     state.nextOffset = page.next_offset;
