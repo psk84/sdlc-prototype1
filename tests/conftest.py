@@ -15,6 +15,12 @@ from app.adapters.outbound.llm.fake import FakeLlm
 from app.config import Settings
 from app.main import create_app
 from tests.allure_support import labels_for
+from tests.pg import (  # pg_admin·pg_url: PostgreSQL fixture (KAN-55 spec 5.1.3)
+    admin_url,
+    pg_admin,  # noqa: F401
+    pg_url,  # noqa: F401
+    skips_fail_pg_run,
+)
 
 # 2026-12-12 12:00 KST
 DEFAULT_NOW = datetime(2026, 12, 12, 3, 0, tzinfo=UTC)
@@ -35,6 +41,28 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
                 item.add_marker(allure.issue(value, name=value))
             else:
                 item.add_marker(allure.label(name, value))
+
+
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    """`TEST_PG_URL`이 있는 `-m pg` 실행은 건너뜀이 있으면 실패한다 (spec 5.1.2, 리뷰 R-1)."""
+    reporter = session.config.pluginmanager.get_plugin("terminalreporter")
+    skipped = len(reporter.stats.get("skipped", [])) if reporter else 0
+    if skips_fail_pg_run(session.config.option.markexpr, admin_url(), skipped):
+        if reporter:
+            reporter.write_line(f"pg 실행 건너뜀 {skipped}개: 0이어야 한다 (KAN-55 spec 5.1.2)")
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
+
+@pytest.fixture(params=["sqlite", pytest.param("pg", marks=pytest.mark.pg)])
+def db(request: pytest.FixtureRequest, tmp_path) -> str:
+    """DB URL. sqlite는 tmp_path 파일, pg는 테스트마다 새 데이터베이스 (KAN-55 spec 5.1.3).
+
+    이 fixture를 쓰는 테스트는 `[sqlite]`·`[pg]` 둘로 돈다. `[pg]`는 `pg` 표시라 기본 실행에서
+    빠지고 CI `pg` 잡(`-m pg`)에서 돈다.
+    """
+    if request.param == "sqlite":
+        return f"sqlite:///{tmp_path}/app.db"
+    return request.getfixturevalue("pg_url")
 
 
 @pytest.fixture

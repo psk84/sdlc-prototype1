@@ -44,11 +44,12 @@ NORMAL_TEXT = "알림: 보고서"
 
 
 @pytest.fixture
-def settings(tmp_path) -> Settings:
+def settings(db) -> Settings:
+    # KAN-55 spec 5.1.4: 같은 테스트를 [sqlite](파일 SQLite, 이전과 같음)·[pg]로 돈다
     # 메모리 SQLite는 연결 하나를 같이 써서 동시 확인을 재현하지 못한다
     return Settings(
         _env_file=None,
-        database_url=f"sqlite:///{tmp_path}/app.db",
+        database_url=db,
         llm_provider="fake",
         reminder_pending_max=200,
     )
