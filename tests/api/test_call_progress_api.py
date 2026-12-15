@@ -82,7 +82,8 @@ def test_ended_call_frees_the_one_call_rule(client, fake_llm, container, clock):
 
 
 def _job_threads() -> list[threading.Thread]:
-    return [t for t in threading.enumerate() if t.name == "reminder-job" and t.is_alive()]
+    # 통화 작업은 리마인더와 다른 스레드 이름 (G2 G-8 리드 결정)
+    return [t for t in threading.enumerate() if t.name == "call-job" and t.is_alive()]
 
 
 def _app(tmp_path, clock, fake_llm, tick: float):
