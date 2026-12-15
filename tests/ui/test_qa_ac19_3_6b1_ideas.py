@@ -103,9 +103,8 @@ def test_spec_10_1_new_conversation_opens_empty_chat_with_chips_and_rereads_idea
 ):
     """10.1 "새 대화 만들기 → 해볼 만한 일(빈 대화가 열림)", 6.2 "보이게 될 때마다".
 
-    첫 화면(대화 없음)에서 새 대화를 만들어도 칩이 그대로 보인다. 메시지가 있어 숨은 뒤 새 대화를
-    만들면 빈 대화가 다시 보이게 되므로 다시 읽는다. 첫 화면에서 새 대화를 만들 때 다시 읽는지는
-    6.2와 10.1이 갈려 보지 않는다(SQ-6b1-2).
+    첫 화면(대화 없음)에서 새 대화를 만들어도 칩이 보인다. 메시지가 있어 숨은 뒤 새 대화를 만들면
+    빈 대화가 다시 보이게 되므로 다시 읽는다. 첫 화면에서의 다시 읽기는 아래 따로 본다.
     """
     reqs = Recorder(page)
     open_with_stored_id(page, live_server.url)
@@ -121,6 +120,21 @@ def test_spec_10_1_new_conversation_opens_empty_chat_with_chips_and_rereads_idea
     before = reqs.count(IDEAS_PATH)
     start_new_conversation(page)
     wait_until(lambda: reqs.count(IDEAS_PATH) > before, page, what="새 대화 뒤 다시 읽기")
+    _chips_shown(page)
+
+
+def test_spec_10_1_new_conversation_from_first_screen_rereads_ideas(page: Page, live_server):
+    """10.1 "새 대화 만들기 → 해볼 만한 일(빈 대화가 열림)": 대화가 없는 첫 화면에서 만들어도
+    읽는다.
+
+    결함 D-6b1-1: 첫 화면에서 이미 빈 대화 화면이 보여서 다시 읽지 않는다.
+    """
+    reqs = Recorder(page)
+    open_with_stored_id(page, live_server.url)
+    _chips_shown(page)
+    first = reqs.count(IDEAS_PATH)
+    start_new_conversation(page)
+    wait_until(lambda: reqs.count(IDEAS_PATH) > first, page, what="새 대화 뒤 해볼 만한 일 읽기")
     _chips_shown(page)
 
 
@@ -359,6 +373,7 @@ def test_spec_5_7_empty_chat_hidden_while_sending_and_back_with_reread_after_err
     page.add_init_script(FETCH_STUB)
     reqs = Recorder(page)
     open_with_stored_id(page, live_server.url)
+    _chips_shown(page)  # 첫 화면 응답을 받은 뒤 새 대화를 연다(D-6b1-1 경합을 피함)
     start_new_conversation(page)
     _chips_shown(page)
     s = HeldStream(page)
