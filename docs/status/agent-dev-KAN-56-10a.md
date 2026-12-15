@@ -1,8 +1,8 @@
-# agent/dev-KAN-56-10a (KAN-56, PR 10a)
+# agent/dev-KAN-56-10a (KAN-56, PR #63, PR 10a)
 
 | 항목 | 값 |
 | --- | --- |
-| 단계 | Dev 끝 (2026-12-15), PR 열림. CI 확인 뒤 G3 |
+| 단계 | Dev 끝 (2026-12-15), PR #63 열림 (https://github.com/psk84/sdlc-prototype1/pull/63). CI 확인 뒤 G3 |
 | 담은 것 | spec 6.2의 5(걸기 끝에 `advance` 한 번, 9c에서 넘어옴), 6.3 통화 작업 한 번(`CallService.run_due`·`advance`: 스위치 꺼짐 `DISABLED`, 연결 표식 없이 60초 `DIAL_TIMEOUT`, 내가 받은 통화는 사건을 읽지 않음, 사건 읽기 3번 이어 실패 `ADAPTER_ERROR`, 조건부 `event_seq` 옮기기, 끝 사건, 5분 `TIME_LIMIT`), 6.4 `_end` 일반화(마무리 줄, 받아쓰기로 만든 요약 표 전체, 이긴 쪽만 알림 한 번, 순번 충돌 한 번 다시), 7.2 각본 다섯(`answer`·`counter_offer`·`asks_private`·`declines_ai`·`long_talk`), 7.3 서비스 가드, 10.1 `call_lines`, 통화 작업 lifespan(`ReminderJob(call_service, CALL_TICK_SECONDS)`), `tests/conftest.py` `CALL_TICK_SECONDS=0`, 10.4 #4(작업끼리)·#5. 9c 리뷰 이월 S-1(`call.approval_id == approval.id` 대조), S-3(연습 어댑터 호출 기록 최근 100개, 모든 기록을 잠금 안에서) |
 | 커밋 | 줄 저장 `555ebb5` → 각본 `8ef93e7` → 작업·끝·요약 `7743a49` → S-1 `8fa2927` → 가장자리 테스트·상태 파일 (spec 18장 커밋 단위) |
 | 테스트 | `uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85`: 2726 passed, 3 skipped(실제 API 키 없는 live 3개, 원래부터), 680 deselected, 커버리지 99.51%. `-m pg -rs`(로컬 PostgreSQL 16, `TEST_PG_URL`): 272 passed, 건너뜀 0. 새 테스트 파일: `tests/unit/test_call_progress.py`, `tests/api/test_call_progress_api.py`. 늘린 파일: `test_call_repository.py`, `test_practice_telephony.py`, `test_approval_service_calls.py`, `test_migrations.py` |
