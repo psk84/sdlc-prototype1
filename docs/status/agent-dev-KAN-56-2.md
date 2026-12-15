@@ -8,6 +8,7 @@
 | 크기 | `app/` 496줄 추가, 13줄 삭제 (spec 예상 약 370, 1.34배, 400 넘음). 커밋 경계: 저장소·마이그레이션 263 / 게이트·레지스트리 85 / 도구·미리 보기 131 / 대화 저장·프롬프트 17 |
 | 남은 일 | 9c(승인 분기·걸기). 9c 전에는 통화 승인을 허용해도 걸지 않고 결과 코드 `CALLING_DISABLED`(스위치 기본 꺼짐이라 배포 영향 없음) |
 | QA | 2026-12-15 QA 끝(Dev `63a30d7` 기준, `origin/main` `f4d28bb` merge). 인수 테스트 `tests/acceptance/test_ac27_call_request.py` 97개(로컬 83 + `pg` 14, 로컬 PostgreSQL 16 통과). 9b 범위 `AC27-1`(요청)·`AC27-3`·`AC27-4`(요청)·`AC27-8`(요청)·`AC27-9` 모두 통과. 코드 결함 0, 하네스 요청 0, spec 질문 1(SQ-9b-1, 막지 않음 제안). `uv run pytest -q`: 2432 passed, 536 deselected. `-m pg`: 125 passed. CI(QA 커밋 `2b90f35`): `test`·`pg`·`ui`·`allure-report`·`build` success. 보고서 `docs/qa/KAN-56/qa-report-9b.md` |
+| 리뷰 | 2026-12-15 리뷰 끝: **merge 가능**(차단 0, 주요 0, 경미 1 R-1 문서 고침). `origin/main` `062790e`(KAN-55 PR 2) 충돌 없이 merge. spec 정리 `caddc85`(SQ-9b-1 18장 "9c~12a", 16.1 `test_messages.py` 행). `uv run pytest -q`: 2452 passed, 554 deselected. `-m pg`: 143 passed. Dev 해석으로 spec을 고친 수 0. 보고서 `docs/review/KAN-56/review-9b.md`. 리뷰 커밋 CI: push 뒤 적음 |
 
 ## 기록할 것
 
@@ -22,3 +23,5 @@
 | 2026-12-15 | 9a 리뷰 S-1: `CallRejectedError`(InvalidRequestError, 400)를 레지스트리 `_run`이 미리 보기·실행 모두에서 도구 결과 `{"error": 코드, "message"}`로 바꿈. 단위·API 테스트로 확인 | ① | review-9a S-1 |
 | 2026-12-15 | 9a H-1(`caller_name` 금지 낱말 미검사)은 그대로 둠 | 사람 결정(막지 않음) | 리드 지시 |
 | 2026-12-15 | QA SQ-9b-1: spec 18장 "9b~12a 사이 '이 대화 동안 허용'은 400"과 5.2 표 "(PR 9c)"가 다름. 9b는 통화 승인에 `CONVERSATION`·`ONCE` 모두 200·`CALLING_DISABLED`·통화 `REQUESTED`(걸지 않음, 대화 범위 허용은 다음 요청에 안 쓰임). 18장 문장을 "9c~12a 사이"로 맞추기 제안(막지 않음) | ① | `docs/qa/KAN-56/qa-report-9b.md` 4장 |
+| 2026-12-15 | 리뷰 R-1: spec 16.1에 `tests/api/test_messages.py` 행(9b 기대 바뀜)을 더함 | ① (I-28) | `docs/review/KAN-56/review-9b.md` 2장, `caddc85` |
+| 2026-12-15 | SQ-9b-1 결정: spec 18장 "9b~12a" → "9c~12a", 9b 동작 한 문장(두 허용 모두 200·걸지 않음). wiki 사본은 merge 뒤 리드가 고침 | ① (리드 결정) | `caddc85`, 리뷰 4장 |
