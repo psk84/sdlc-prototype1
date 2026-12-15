@@ -1,0 +1,18 @@
+# agent/dev-KAN-55-1 (KAN-55, PR #56)
+
+| 항목 | 값 |
+| --- | --- |
+| 단계 | Dev, 2026-12-15. KAN-55 PR 1(PostgreSQL CI). G3 확인 대기 |
+| 테스트 | 로컬 CI 명령(`-m "not ui and not perf and not pg" --cov`): 1794 passed, 3 skipped(live), 커버리지 99.43%. `-m pg -rs`(로컬 PostgreSQL 16.15): 77 passed, 건너뜀 0. CI 결과는 PR #56 |
+| 남은 일 | CI `pg` 잡 통과·건너뜀 0 확인. 다음은 KAN-55 PR 2(재현, 승인 결정 다시 하기)·PR 3(한도 잠금, 0008) |
+| 보고서 | 없음(QA 전) |
+
+## 기록할 것
+
+| 시각 | 무엇 | 분류 (사람 결정 / 리드 ① 문서·코드 맞추기 ② 기술 결정 ③ 크기 예외) | 근거 |
+| --- | --- | --- | --- |
+| 2026-12-15 | `pyproject.toml`(`pg` 표시·addopts)을 작업 순서 ⑤가 아니라 ①에서 바꿈. 커밋마다 전체 통과 규칙 때문 | 리드 ① | PR #56 "다르게 한 점" 1 |
+| 2026-12-15 | 저장소 경합 2개(`test_insert_race_...`, `test_takeover_race_...`)는 한 세션 재현이라 PostgreSQL에서 그대로 통과. SQLite 전용으로 나누지 않고 두 세션 스레드 판 `pg` 테스트 2개를 더함 | 리드 ① | PR #56 "다르게 한 점" 2 |
+| 2026-12-15 | `tests/unit/test_pg_helpers.py` 추가(spec 5.1.4 표 밖, 테스트만) | 리드 ① | PR #56 "다르게 한 점" 3 |
+| 2026-12-15 | 운영 PostgreSQL 주 버전 확인(SQ-1, CI는 16), `pg` 잡 필수 검사 설정(SQ-5) | 사람 확인(막지 않음) | spec 18.1 |
+| 2026-12-15 | `docs/HANDOFF.md` 테스트 명령 줄(129·141행)에 `not pg`가 없음. merge 때 맞출지 | 리드 ① | 이 PR은 HANDOFF를 고치지 않음 |
