@@ -447,3 +447,14 @@ def test_imports_standard_library_only():
     assert names, "import가 하나도 없음"
     assert names <= set(sys.stdlib_module_names), names - set(sys.stdlib_module_names)
     assert "app" not in names
+
+
+def test_deploy_doc_example_matches_script(check_deploy):
+    """`docs/deploy.md` 배포 확인 절의 예시 줄이 스크립트의 검사 이름·순서·옵션과 맞는다."""
+    doc = (REPO / "docs" / "deploy.md").read_text(encoding="utf-8")
+    section = doc.split("## 배포 확인 (KAN-53)", 1)[1]
+    names = [name for name, _, _, _ in check_deploy._checks(None)]
+    shown = re.findall(r"^\[(\d)\] ([^:]+): 성공 ", section, flags=re.MULTILINE)
+    assert shown == [(str(n), name) for n, name in enumerate(names, start=1)]
+    for word in ("DEPLOY_CHECK_URL", "--expect-mode real", "--timeout", 'echo "exit=$?"'):
+        assert word in section
