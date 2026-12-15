@@ -2,10 +2,10 @@
 
 | 항목 | 값 |
 | --- | --- |
-| 단계 | Dev 끝, PR #54 CI 통과(test·ui·allure-report, b78f2aa), QA 대기, 2026-12-15 |
-| 테스트 | `uv run pytest -m "not ui and not perf"`: 1829 passed, 3 skipped (새 단위 테스트 `tests/unit/test_check_deploy.py` 44 passed). 화면 테스트 영향 없음(화면 파일 변경 없음), CI `ui` 통과 |
-| 남은 일 | QA가 `tests/acceptance/test_ac23_deploy_check.py`(`AC23-1`·`AC23-2`)를 더한다. 사람이 맥북에서 `docs/deploy.md` "배포 확인 (KAN-53)" 절대로 배포 확인과 실제 모델 확인을 돌려 결과 줄을 붙여 넣는다 |
-| 보고서 | QA·리뷰 보고서는 아직 없음 |
+| 단계 | Dev 끝(CI 통과, b78f2aa). QA 끝(`AC23-1` 통과, `AC23-2` 문서 통과·실제 기록은 사람 확인 대기, 결함 0, spec 질문 0), 리뷰 대기, 2026-12-15 |
+| 테스트 | `uv run pytest -m "not ui and not perf"`: 1829 passed, 3 skipped (새 단위 테스트 `tests/unit/test_check_deploy.py` 44 passed). 화면 테스트 영향 없음(화면 파일 변경 없음), CI `ui` 통과. QA: `tests/acceptance/test_ac23_deploy_check.py` 14 passed, 전체 `-m "not ui and not perf"` 1843 passed, 3 skipped |
+| 남은 일 | 리뷰. 사람이 맥북에서 `docs/deploy.md` "배포 확인 (KAN-53)" 절대로 배포 확인과 실제 모델 확인을 돌려 결과 줄을 붙여 넣는다(`AC23-2`, 리드 기록) |
+| 보고서 | QA `docs/qa/KAN-53/qa-report-pr5.md`. 리뷰 보고서는 아직 없음 |
 
 만든 것: `scripts/check_deploy.py`(표준 라이브러리만, 읽기 GET 다섯 개, 종료 코드 0·1·2), `docs/deploy.md` "배포 확인 (KAN-53)" 절, `tests/unit/test_check_deploy.py`, `tests/allure_support.py` `JIRA_KEYS`의 `"AC23": "KAN-53"`(+ `test_allure_labels.py` 한 줄). `app/` 변경 0줄, 마이그레이션 없음.
 
