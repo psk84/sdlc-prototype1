@@ -39,6 +39,16 @@ export const el = {
   // KAN-48 spec 3.6: 보기 탭과 보기.
   viewNav: $("view-nav"),
   viewTabs: document.querySelectorAll("#view-nav [role=tab]"),
+  recordsBadge: $("records-badge"),
+  recordsBadgeLabel: $("records-badge-label"),
+  // KAN-48 spec 7.3: 알림과 기록 보기의 알림 칸.
+  reminderNotice: $("reminder-notice"),
+  upcomingTitle: $("upcoming-title"),
+  upcomingReminders: $("upcoming-reminders"),
+  remindersEmpty: $("reminders-empty"),
+  recentTitle: $("recent-title"),
+  recentReminders: $("recent-reminders"),
+  recentRemindersEmpty: $("recent-reminders-empty"),
   // KAN-42 spec 5장: 이용 안내, 활동 기록(KAN-48 5c부터 "알림과 기록" 보기 안). KAN-36: 승인 영역.
   openGuide: $("open-guide"),
   openGuideFromIntro: $("open-guide-from-intro"),

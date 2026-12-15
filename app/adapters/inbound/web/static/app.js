@@ -12,6 +12,7 @@ import {
   loadConversations,
   renderComposer,
   renderConversations,
+  reloadOpenConversation,
   renderMessages,
   selectConversation,
   sendMessage,
@@ -22,10 +23,18 @@ import { closeGuide, openGuide, renderGuide } from "./view-guide.js";
 import { loadIdeas, renderIdeaTexts } from "./view-ideas.js";
 import { bindViewNav, renderViewTabs, showView } from "./view-nav.js";
 import {
+  bindReminders,
+  loadReminders,
+  remindersViewChanged,
+  resetReminders,
+  startReminderPolling,
+} from "./view-reminders.js";
+import {
   cancelTodoMode,
   loadTodos,
   onTodoAction,
   refreshTodoArea,
+  refreshTodoAreaWhenFree,
   renderSummary,
   renderTodos,
   saveTodo,
@@ -69,6 +78,7 @@ function clearScreen() {
   state.todos = [];
   state.todoEdit = null;
   state.todoBusy = false;
+  state.todoStale = false;
   state.summary = { overdue: 0, due_today: 0, rest: 0 };
   state.today = null;
   state.summarySeq += 1;
@@ -86,6 +96,7 @@ function clearScreen() {
   setRailOpen(false);
   closeActivity();
   closeGuide();
+  resetReminders(); // 폴링을 멈추고 알림 칸·배지를 비운다. start()가 새 사용자로 다시 시작한다 (7.4)
   render();
 }
 
@@ -98,6 +109,7 @@ function resetUser(errorText) {
 
 async function start() {
   render();
+  startReminderPolling();
   await Promise.all([loadConversations({ reset: true }), refreshTodoArea(), loadApprovals()]);
   if (state.selectedId === null && state.conversations.length > 0) {
     await selectConversation(state.conversations[0].id);
@@ -115,16 +127,28 @@ function useUserId(userId) {
 Object.assign(hooks, {
   resetUser,
   render,
-  // view-chat.js의 sendMessage가 보낸 뒤 부른다.
-  afterSend: () => Promise.all([loadConversations({ reset: true }), refreshTodoArea(), loadApprovals()]),
+  // view-chat.js의 sendMessage가 보낸 뒤 부른다. 다가오는 알림도 늘 다시 읽는다 (KAN-48 spec 10.1, W-7).
+  afterSend: () =>
+    Promise.all([loadConversations({ reset: true }), refreshTodoArea(), loadApprovals(), loadReminders()]),
   refreshTodoArea,
+  refreshTodoAreaWhenFree,
   appendNoticeMessage,
   // view-chat.js가 빈 대화 화면을 보이게 될 때 부른다 (KAN-48 spec 6.2, W-11).
   loadIdeas,
+  // 할 일 동작·승인 결정 뒤 다가오는 알림 (spec 10.1).
+  loadReminders,
+  // 폴링 응답에 새 알림: 대화 목록, 열린 대화가 그 알림의 대화면 메시지 목록, 할 일 영역 (spec 7.4).
+  remindersFired: (conversationIds) =>
+    Promise.all([
+      loadConversations({ reset: true }),
+      reloadOpenConversation(conversationIds),
+      refreshTodoAreaWhenFree(),
+    ]),
   // view-nav.js가 보기를 바꾼 뒤 부른다. "알림과 기록"에 들어가면 활동 기록을 처음부터 읽는다 (W-3).
   viewChanged: (previous, next) => {
     if (previous === "records") closeActivity();
     if (next === "records") openActivity();
+    remindersViewChanged(previous, next);
   },
 });
 
@@ -267,6 +291,7 @@ el.skipToInput.addEventListener("click", (event) => {
 renderViewTabs();
 renderGuide();
 renderIdeaTexts();
+bindReminders();
 
 // 연습 모드 표시 (KAN-48 spec 8장, W-18). 사용자 ID와 상관없이 페이지를 열 때 한 번 읽는다.
 // /v1이 아니고 X-User-Id도 붙이지 않는다(AC6-1). practice가 아니거나 실패하면 숨긴 채로 둔다.

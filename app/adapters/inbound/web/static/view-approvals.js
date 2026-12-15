@@ -104,6 +104,6 @@ export async function decideApproval(approvalId, choice) {
   }
   const work = [];
   if (reload) work.push(loadApprovals());
-  if (decided) work.push(hooks.refreshTodoArea());
+  if (decided) work.push(hooks.refreshTodoArea(), hooks.loadReminders()); // + 다가오는 알림 (KAN-48 spec 10.1)
   await Promise.all(work);
 }

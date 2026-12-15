@@ -89,6 +89,7 @@ USED_TEXT_PAIRS = [
     ("danger-text", "surface"),  # 할 일 지우기 확인 글자
     ("text", "danger-bg"),  # 기한 지난 할 일 제목
     ("text-muted", "danger-bg"),  # 기한 지난 할 일 줄의 알림 표시 (6b)
+    ("text", "success-bg"),  # 최근 알림의 새 알림 줄 제목 (6b-2)
 ]
 USED_COMPONENT_PAIRS = [
     ("border-strong", "surface-muted"),  # 입력 영역 안 입력창 테두리

@@ -32,6 +32,8 @@ export const state = {
   todoEdit: null,
   // 고치기·지우기 요청이 진행 중이면 true. 그동안 할 일 버튼과 탭을 막는다 (KAN-25 R-9).
   todoBusy: false,
+  // 새 알림이 할 일 영역 다시 읽기를 불렀는데 고치는 중이라 미뤘으면 true (KAN-48 spec 10.2 다).
+  todoStale: false,
   // 결정 전 승인 요청 (KAN-36 spec 5.1). 승인 영역에 보인다.
   approvals: [],
   approvalSeq: 0, // 승인 목록 요청 순번. 늦게 온 이전 응답은 버린다.
@@ -53,9 +55,12 @@ export const hooks = {
   render: null,
   afterSend: null,
   refreshTodoArea: null,
+  refreshTodoAreaWhenFree: null,
   appendNoticeMessage: null,
   viewChanged: null,
   loadIdeas: null,
+  loadReminders: null,
+  remindersFired: null,
 };
 
 // ---- 에러 처리 ----

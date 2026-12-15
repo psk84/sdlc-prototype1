@@ -4,6 +4,7 @@ spec `docs/specs/KAN-48/spec.md` 3.4부터 3.6까지, 3.8, 3.10, 4장, 14장 `AC
 W-3(알림과 기록에 들어갈 때만 활동 기록을 다시 읽음), W-4(사용자를 바꾸면 대화 보기),
 W-21(화살표로 바로 바뀜).
 알림·해볼 만한 일은 6b 몫이라 여기서 보지 않는다. 6a는 아바타 상태(`AC20-3`)를 끝에 더했다.
+6b-2는 `AC20-5` 두 테스트에 다가오는 알림 끄기를 더했다.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from tests.ui.kan42_helpers import (
     send_via_api,
     wait_until,
 )
+from tests.ui.kan48_6b_helpers import seed_reminder, upcoming_rows
 from tests.ui.stream_helpers import READ_AVATAR, RECORD_AVATAR, STREAM_URL, done, fulfill_sse, sse
 
 pytestmark = pytest.mark.ui
@@ -364,11 +366,12 @@ def test_ac20_4_no_external_requests(page: Page, live_server):
     assert outside == []
 
 
-# ---- AC20-5: 좁은 화면에서 모든 기능 (5c 몫. 알림 끄기는 6b) ----
+# ---- AC20-5: 좁은 화면에서 모든 기능 (5c 몫, 6b-2에서 알림 끄기를 더함) ----
 
 
 def test_ac20_5_narrow_everything_works(page: Page, live_server):
     todo_id = seed_todo(live_server, "고칠 일")
+    seed_reminder(live_server, "알림 끌 일", "2026-12-12T15:00:00+09:00")
     ask_delete(live_server, "보고서")
     page.set_viewport_size(NARROW)
     open_with_stored_id(page, live_server.url)
@@ -396,13 +399,21 @@ def test_ac20_5_narrow_everything_works(page: Page, live_server):
     expect(row).to_contain_text("고친 일")
     assert _no_horizontal_scroll(page)
 
-    # 알림과 기록
+    # 알림과 기록: 다가오는 알림 끄기 (6b-2)
     show_view(page, "알림과 기록")
     expect(page.locator("#activity-section li.activity-row").first).to_be_visible()
+    clear = upcoming_rows(page).get_by_role("button", name="알림 끌 일 알림 끄기", exact=True)
+    expect(clear).to_be_visible()
+    box = clear.bounding_box()
+    assert box and box["height"] >= 44, box  # --tap-min
+    assert _no_horizontal_scroll(page)
+    clear.click()
+    expect(upcoming_rows(page)).to_have_count(0)
+    expect(page.locator("[data-testid=reminders-empty]")).to_be_visible()
     assert _no_horizontal_scroll(page)
 
 
-# ---- AC20-5: 키보드만으로 (5c 몫: 건너뛰기, 보기 탭, 보내기, 승인) ----
+# ---- AC20-5: 키보드만으로 (5c 몫: 건너뛰기, 보기 탭, 보내기, 승인. 6b-2: 알림 끄기) ----
 
 
 def _tab_until(page: Page, selector: str, limit: int = 60) -> None:
@@ -417,6 +428,7 @@ def _tab_until(page: Page, selector: str, limit: int = 60) -> None:
 
 def test_ac20_5_keyboard_only(page: Page, live_server):
     seed_todo(live_server, "키보드 할 일")
+    seed_reminder(live_server, "키보드 알림", "2026-12-12T15:00:00+09:00")
     ask_delete(live_server, "보고서")
     open_with_stored_id(page, live_server.url)
     expect(approval_area(page)).to_be_visible()
@@ -453,6 +465,15 @@ def test_ac20_5_keyboard_only(page: Page, live_server):
     _tab_until(page, "[data-choice=ONCE]", limit=1)
     page.keyboard.press("Enter")
     expect(approval_area(page)).to_be_hidden()
+
+    # 알림과 기록: End로 마지막 탭, Tab으로 다가오는 알림 "끄기"에 가서 Enter (6b-2)
+    page.locator("#tab-chat").focus()
+    page.keyboard.press("End")
+    _expect_selected(page, "tab-records")
+    _tab_until(page, "#upcoming-reminders li.reminder-row button", limit=3)
+    page.keyboard.press("Enter")
+    expect(upcoming_rows(page)).to_have_count(0)
+    expect(page.locator("#upcoming-title")).to_be_focused()  # 줄이 없으면 목록 제목 (3.8)
 
 
 # ---- AC20-3 아바타 상태 (6a) ----

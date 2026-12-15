@@ -85,6 +85,10 @@ export function createApi(getUserId) {
     listIdeas() {
       return request("GET", "v1/ideas");
     },
+    // KAN-47 spec 5.3. { now, upcoming, fired }. since의 "+"는 질의에서 공백이 되므로 늘 인코딩한다.
+    listReminders(since) {
+      return request("GET", since ? `v1/reminders?since=${encodeURIComponent(since)}` : "v1/reminders");
+    },
     // KAN-42 spec 4장. { items, next_cursor } (최근 것부터). cursor는 앞 응답의 next_cursor.
     listActivities(cursor, limit = 20) {
       const query = cursor ? `&cursor=${encodeURIComponent(cursor)}` : "";
