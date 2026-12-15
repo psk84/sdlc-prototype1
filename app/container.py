@@ -14,6 +14,7 @@ from app.adapters.outbound.llm.anthropic_llm import AnthropicLlm, LlmConfigError
 from app.adapters.outbound.llm.fake import FakeLlm
 from app.adapters.outbound.persistence.migrate import run_migrations
 from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
+from app.adapters.outbound.push.disabled import DisabledPush
 from app.adapters.outbound.telephony.practice import PracticeTelephony
 from app.application.activity_query import ActivityQueryService
 from app.application.approval_service import ApprovalService
@@ -25,7 +26,8 @@ from app.application.harness.activity import ActivityRecorder
 from app.application.harness.policy import PolicyGate
 from app.application.harness.registry import RegistryExecutor, ToolRegistry
 from app.application.ideas import IdeaService
-from app.application.ports import Clock, LlmPort, UnitOfWorkFactory
+from app.application.ports import Clock, LlmPort, PushPort, UnitOfWorkFactory
+from app.application.push_service import PushService
 from app.application.reminder_service import ReminderService
 from app.application.todo_service import TodoService
 from app.application.tools import call_tools, todo_tools
@@ -48,6 +50,8 @@ class Container:
     activities: ActivityQueryService
     reminders: ReminderService
     calls: CallService  # 통화 (KAN-56)
+    push: PushPort  # 웹 푸시 (KAN-54 spec 7장)
+    push_subscriptions: PushService
     telephony: PracticeTelephony  # 연습 통화 어댑터 (KAN-56 spec 7.2, POL-65)
     llm_mode: str = "practice"  # "real"이면 실제 모델 (KAN-46 spec 4.8, POL-46)
 
@@ -79,9 +83,14 @@ def build_container(
     llm: LlmPort | None = None,
     clock: Clock | None = None,
     monotonic: Callable[[], float] | None = None,
+    push: PushPort | None = None,
 ) -> Container:
-    """monotonic은 LLM 총 마감(spec 5장)을 재는 단조 시계. 테스트는 VirtualMonotonic을 넘긴다."""
+    """monotonic은 LLM 총 마감(spec 5장)을 재는 단조 시계. 테스트는 VirtualMonotonic을 넘긴다.
+
+    push를 안 넘기면 꺼진 푸시다(KAN-54 spec 7.3). 키 설정과 실제 어댑터는 PR 7b.
+    """
     clock = clock or SystemClock()
+    push = push or DisabledPush()
     llm = llm or build_llm(settings)
     engine = build_engine(settings.database_url)
     run_migrations(engine)
@@ -133,6 +142,8 @@ def build_container(
         activities=ActivityQueryService(uow_factory, clock, settings.activity_retention_days),
         reminders=ReminderService(uow_factory, clock),
         calls=calls,
+        push=push,
+        push_subscriptions=PushService(uow_factory, clock, push),
         telephony=telephony,
         llm_mode="real" if isinstance(llm, AnthropicLlm) else "practice",
     )

@@ -11,7 +11,7 @@ from app.adapters.outbound.persistence.migrate import alembic_config, run_migrat
 from app.adapters.outbound.persistence.orm import Base
 from app.adapters.outbound.persistence.repositories import build_engine
 
-HEAD = "0012_call_lines"  # 기대 바뀜: 0009 → 0012 (KAN-56 spec 10.2, 리드 번호 배정, I-28)
+HEAD = "0011_call_lines"  # 기대 바뀜: 0009 → 0010_push_subscriptions(KAN-54 7a) → 0011_call_lines(KAN-56 10a), I-28
 REMINDER_COLUMNS = {"remind_at", "reminder_state", "reminder_conversation_id", "reminder_fired_at"}
 USAGE_COLUMNS = {
     "usage_input_tokens",
@@ -311,11 +311,11 @@ def test_0009_adds_user_reminder_index_and_downgrade_drops_it(tmp_path):
     engine.dispose()
 
 
-def test_0012_adds_call_lines_table_and_downgrade_drops_it(tmp_path):
-    """0009 DB에 0012가 call_lines(기본 키 call_id·seq)를 더하고, 내리면 지운다 (spec 10.1)."""
+def test_0011_adds_call_lines_table_and_downgrade_drops_it(tmp_path):
+    """0010 DB에 0011이 call_lines(기본 키 call_id·seq)를 더하고, 내리면 지운다 (spec 10.1)."""
     engine = build_engine(f"sqlite:///{tmp_path}/a.db")
     with engine.begin() as conn:
-        command.upgrade(alembic_config(conn), "0009_todo_user_reminder_index")
+        command.upgrade(alembic_config(conn), "0010_push_subscriptions")
     assert "call_lines" not in inspect(engine).get_table_names()
     run_migrations(engine)
     assert _head_revision(engine) == HEAD
@@ -327,7 +327,33 @@ def test_0012_adds_call_lines_table_and_downgrade_drops_it(tmp_path):
     assert (fk["referred_table"], fk["options"].get("ondelete")) == ("calls", "CASCADE")
     assert _diff(engine) == []
     with engine.begin() as conn:
-        command.downgrade(alembic_config(conn), "0009_todo_user_reminder_index")
+        command.downgrade(alembic_config(conn), "0010_push_subscriptions")
     assert "call_lines" not in inspect(engine).get_table_names()
+
+def test_0010_adds_push_subscriptions_and_downgrade_drops_it(tmp_path):
+    """0009 DB에 0010이 push_subscriptions와 인덱스 둘을 더하고, 내리면 지운다 (KAN-54 spec 9.1)."""
+    engine = build_engine(f"sqlite:///{tmp_path}/a.db")
+    with engine.begin() as conn:
+        command.upgrade(alembic_config(conn), "0009_todo_user_reminder_index")
+        conn.execute(
+            text(
+                "INSERT INTO todos (id, user_id, title, status, created_at) "
+                "VALUES ('t1', 'alice', '보고서', 'OPEN', '2026-12-12 03:00:00')"
+            )
+        )
+    assert "push_subscriptions" not in inspect(engine).get_table_names()
+    run_migrations(engine)
+    assert _head_revision(engine) == HEAD
+    indexes = {i["name"]: i for i in inspect(engine).get_indexes("push_subscriptions")}
+    assert set(indexes) == {"ux_push_endpoint", "ix_push_user_created"}
+    assert indexes["ux_push_endpoint"]["unique"]
+    assert indexes["ux_push_endpoint"]["column_names"] == ["endpoint"]
+    assert indexes["ix_push_user_created"]["column_names"] == ["user_id", "created_at"]
+    assert _diff(engine) == []
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM todos")).scalar_one() == 1
+    with engine.begin() as conn:
+        command.downgrade(alembic_config(conn), "0009_todo_user_reminder_index")
+    assert "push_subscriptions" not in inspect(engine).get_table_names()
     assert _head_revision(engine) == "0009_todo_user_reminder_index"
     engine.dispose()

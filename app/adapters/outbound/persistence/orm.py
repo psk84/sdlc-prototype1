@@ -221,7 +221,7 @@ class CallRow(Base):
 
 
 class CallLineRow(Base):
-    """받아쓰기 한 줄 (KAN-56 spec 3.1·10.1, 0012_call_lines). 줄 번호는 통화 안에서 1부터."""
+    """받아쓰기 한 줄 (KAN-56 spec 3.1·10.1, 0011_call_lines). 줄 번호는 통화 안에서 1부터."""
 
     __tablename__ = "call_lines"
 
@@ -233,3 +233,23 @@ class CallLineRow(Base):
     text: Mapped[str] = mapped_column(String(500), nullable=False)
     at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
     needs_user_check: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+class PushSubscriptionRow(Base):
+    """브라우저 푸시 등록 (KAN-54 spec 9.1, POL-66, 0010_push_subscriptions).
+
+    `endpoint`는 모든 사용자에서 하나다(W-2, `ux_push_endpoint`). 대화·사용자 FK는 없다.
+    """
+
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    endpoint: Mapped[str] = mapped_column(String(2048), nullable=False)
+    p256dh: Mapped[str] = mapped_column(String(100), nullable=False)
+    auth: Mapped[str] = mapped_column(String(40), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+
+    __table_args__ = (
+        Index("ux_push_endpoint", "endpoint", unique=True),
+        Index("ix_push_user_created", "user_id", "created_at"),
+    )

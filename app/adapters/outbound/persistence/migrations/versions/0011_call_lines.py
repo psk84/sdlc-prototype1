@@ -1,10 +1,10 @@
 """통화 받아쓰기 줄 테이블 (KAN-56 spec 10.1·10.2, PR 10a).
 
-번호는 미리 정한 0012다(리드 배정). PR을 올릴 때 main의 head가 0009라 down_revision을 0009로 둔다.
-0010·0011이 먼저 merge되면 리드가 merge 때 사슬을 고친다.
+처음 배정은 0012였다. 7a(0010_push_subscriptions)가 먼저 merge되어 리드가 merge 때 0011로 바꾸고
+0010 뒤에 이었다. 8a는 0012, 10b는 0013을 쓴다.
 
-Revision ID: 0012_call_lines
-Revises: 0009_todo_user_reminder_index
+Revision ID: 0011_call_lines
+Revises: 0010_push_subscriptions
 """
 
 from __future__ import annotations
@@ -12,8 +12,8 @@ from __future__ import annotations
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0012_call_lines"
-down_revision = "0009_todo_user_reminder_index"
+revision = "0011_call_lines"
+down_revision = "0010_push_subscriptions"
 branch_labels = None
 depends_on = None
 

@@ -252,3 +252,22 @@ class CallLine:
     text: str  # 최대 500자
     at: datetime
     needs_user_check: str | None = None
+
+
+# 사용자당 푸시 등록 상한 (POL-66, KAN-54 spec 3.1). 넘으면 가장 오래된 것부터 지운다
+PUSH_MAX_PER_USER = 5
+
+
+@dataclass(frozen=True)
+class PushSubscription:
+    """브라우저 푸시 등록 (KAN-54 spec 3.1). `endpoint`·키는 응답과 로그에 내보내지 않는다(W-23).
+
+    `p256dh`·`auth`는 끝 `=` 없는 base64url이다. "가장 오래된"은 `created_at`, 같으면 `id` 순.
+    """
+
+    id: str
+    user_id: str
+    endpoint: str
+    p256dh: str
+    auth: str
+    created_at: datetime
