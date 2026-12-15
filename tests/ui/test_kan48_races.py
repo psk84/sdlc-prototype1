@@ -17,6 +17,7 @@ from tests.ui.ac6_helpers import (
     conversations,
     message_input,
     messages,
+    notice,
     open_with_stored_id,
     type_and_send,
 )
@@ -134,3 +135,31 @@ def test_race_a_ideas_out_of_order(page: Page, live_server):
         held[0].continue_()
     page.wait_for_timeout(300)
     expect(idea_chips(page)).to_have_text(["나중 응답"])
+
+
+def test_race_a_ideas_same_conversation_only_last_response(page: Page, live_server):
+    """(가) 같은 빈 대화에서 요청 둘(보내기 실패로 빈 대화가 다시 보여 다시 읽음)의 응답이 거꾸로
+    와도 마지막 요청의 응답만 그린다. 대화가 같아 그릴 때의 대화 비교로는 걸러지지 않으므로
+    `ideaSeq`만 이 경우를 막는다 (6.2, Review R-2)."""
+    api_create_conversation(live_server.url, "빈 대화")
+    page.route(
+        "**/v1/conversations/*/messages/stream",
+        fulfill_json({"error": {"code": "DAILY_LIMIT_EXCEEDED", "message": "x"}}, 429),
+    )
+    held = []
+    page.route(IDEAS_URL, lambda route: held.append(route))
+    open_with_stored_id(page, live_server.url)
+    expect(page.locator("#chat-title")).to_have_text("빈 대화")
+    wait_until(lambda: len(held) == 1, page, what="첫 해볼 만한 일 요청")
+    type_and_send(page, "보낼 문장")
+    expect(notice(page)).to_be_visible()
+    wait_until(lambda: len(held) == 2, page, what="둘째 해볼 만한 일 요청")
+    first, last = held
+    earlier = {"items": [{"id": "today", "title": "먼저 요청", "prompt": "오늘 할 일 알려줘"}]}
+    later = {"items": [{"id": "review", "title": "나중 요청", "prompt": "남은 할 일 뭐 있어?"}]}
+    fulfill_json(later)(last)
+    expect(idea_chips(page)).to_have_text(["나중 요청"])
+    with page.expect_response(lambda r: "/v1/ideas" in r.url):
+        fulfill_json(earlier)(first)
+    page.wait_for_timeout(300)
+    expect(idea_chips(page)).to_have_text(["나중 요청"])
