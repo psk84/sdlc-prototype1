@@ -3,7 +3,7 @@
 | 항목 | 값 |
 | --- | --- |
 | 단계 | Dev 끝(CI 통과, b78f2aa). QA 끝(`AC23-1` 통과, `AC23-2` 문서 통과·실제 기록은 사람 확인 대기, 결함 0, spec 질문 0), 리뷰 끝: **merge 가능**(경미 3 고침 R-1~R-3, 차단·주요 0, 사람 결정 없음, Dev 해석으로 spec을 고친 수 0). D-4 중간 PR, merge는 리드. 2026-12-15 |
-| 테스트 | `uv run pytest -m "not ui and not perf"`: 1829 passed, 3 skipped (새 단위 테스트 `tests/unit/test_check_deploy.py` 44 passed). 화면 테스트 영향 없음(화면 파일 변경 없음), CI `ui` 통과. QA: `tests/acceptance/test_ac23_deploy_check.py` 14 passed, 전체 `-m "not ui and not perf"` 1843 passed, 3 skipped. 리뷰: 단위 47 passed(+3), 전체 1846 passed, 3 skipped |
+| 테스트 | `uv run pytest -m "not ui and not perf"`: 1829 passed, 3 skipped (새 단위 테스트 `tests/unit/test_check_deploy.py` 44 passed). 화면 테스트 영향 없음(화면 파일 변경 없음), CI `ui` 통과. QA: `tests/acceptance/test_ac23_deploy_check.py` 14 passed, 전체 `-m "not ui and not perf"` 1843 passed, 3 skipped. 리뷰: 단위 47 passed(+3), 전체 1846 passed, 3 skipped, CI 성공(`55a0b8e`, run 49555305469) |
 | 남은 일 | 리드 merge(PR 6 #53과 같은 `JIRA_KEYS` `AC23` 줄은 merge 때 한 줄로). 사람이 맥북에서 `docs/deploy.md` "배포 확인 (KAN-53)" 절대로 배포 확인과 실제 모델 확인을 돌려 결과 줄을 붙여 넣는다(`AC23-2`, 리드 기록) |
 | 보고서 | QA `docs/qa/KAN-53/qa-report-pr5.md`. 리뷰 `docs/review/KAN-53/review-pr5.md` |
 

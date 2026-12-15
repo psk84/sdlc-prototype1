@@ -118,5 +118,5 @@ python3.9 -I scripts/check_deploy.py …                       # 3.9.25: 정상 
 | --- | --- |
 | PR | https://github.com/psk84/sdlc-prototype1/pull/54 |
 | CI (QA 커밋 `7b86779`, 리뷰 전 head) | `test`, `ui`, `allure-report` 성공 |
-| CI (리뷰 커밋) | 이 보고서 커밋을 push한 뒤 확인해 상태 파일 리뷰 칸에 적는다 |
+| CI (리뷰 커밋 `55a0b8e`, `25c0424` 포함) | https://github.com/psk84/sdlc-prototype1/actions/runs/49555305469 (`test`, `ui`, `allure-report` 성공). 이 줄을 더한 커밋의 CI도 다시 확인 |
 | Allure | 위 실행의 artifact `allure-report`, `AC23` → KAN-53 |
