@@ -9,6 +9,7 @@
 | 마이그레이션 | `0010_push_subscriptions`(down_revision `0009_todo_user_reminder_index`). 사슬 0007 → 0008 → 0009 → 0010 |
 | 크기 | `app/` +569 −6(15개 파일, spec 예상 약 398의 1.44배, 400 넘음). 커밋 경계: 모델·규칙 131 / 저장소·마이그레이션 196 / 서비스·어댑터 131 / API·조립 117 |
 | 남은 일 | 7b(보내기, 실제 어댑터, 키 설정·`build_push`, `.env.example`, 키 스크립트). 7b 전에는 운영에서 `GET /v1/push`가 `available: false`(꺼진 푸시) |
+| QA | 2026-12-15 QA 끝, **G4 못 채움(코드 결함 D-1)**. Dev `a010e7a`에 `origin/main` `facd109`(KAN-56 9c)를 merge(`8927e46`, 충돌 셋 `routers.py`·`repositories.py`·`container.py`는 양쪽 살림). 인수 테스트 115개 더함: `tests/acceptance/test_ac24_push.py`(로컬 101), 새 `tests/acceptance/test_qa_ac24_push_storage.py`(로컬 7 + `pg` 7, 마이그레이션·유일 인덱스·동시 등록). `AC24-4`(API)·`AC24-5`(API)·`AC24-6` 통과, `AC24-1`(API) 실패: D-1(중간) 주소 `urlsplit`의 `ValueError`(짝 없는 대괄호, NFKC로 `#`·`@`가 되는 전각 글자) 4꼴이 400 대신 500 `INTERNAL_ERROR`(저장 없음, 로그에 값 없음). 하네스 요청 0, spec 질문 0. `not ui and not perf and not pg`: 2885 passed, 4 failed(D-1), 3 skipped, 663 deselected. `-m pg -rs`(로컬 PostgreSQL 16): 255 passed, 건너뜀 0. 보고서 `docs/qa/KAN-54/qa-report-7a.md` |
 
 ## 기록할 것
 
@@ -25,3 +26,4 @@
 | 2026-12-15 | 조립: `create_app`·`build_container`의 `push`(안 넘기면 `DisabledPush`), 컨테이너 칸 `container.push`(포트)·`container.push_subscriptions`(`PushService`). `build_push(settings)`와 `WEB_PUSH_*` 설정은 7b | 리드 ① | spec 7.2·7.3·17장 |
 | 2026-12-15 | 두 새 에러의 API 메시지는 spec에 없어 정함: `이 서버는 앱 밖 알림을 보낼 수 없어요.`(409), `알림 등록을 찾을 수 없어요.`(404). 화면 문구 칸은 spec 4.5대로 `(`로 시작 | 리드 ① | spec 4.5 |
 | 2026-12-15 | `CLAUDE.md` 가짜 어댑터 표의 푸시 줄(spec 15.2)은 spec대로 리드가 merge 때 넣음 | 리드 ① | spec 15.2, I-39 |
+| 2026-12-15 | QA가 `origin/main` `facd109`(KAN-56 9c)를 merge하며 충돌 셋을 양쪽 모두 살려 풂(승인 결정 경로는 main의 통화 칸 붙이기, 그 뒤 푸시 경로 셋. import `PushEndpointTakenError`·`ActiveCallConflictError`, 컨테이너 칸 `push`·`push_subscriptions`·`telephony`). 앱 동작 바뀜 없음, 전체 테스트 통과(D-1 제외) | 리드 ① | QA 지시 |
