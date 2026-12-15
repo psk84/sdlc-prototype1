@@ -2,10 +2,11 @@
 
 | 항목 | 값 |
 | --- | --- |
-| 단계 | Dev, 2026-12-15. KAN-55 PR 1(PostgreSQL CI). G3 확인 대기 |
+| 단계 | QA, 2026-12-15. KAN-55 PR 1(PostgreSQL CI). `AC26-1` 통과, 결함 0, spec 질문 0, 하네스 요청 0. G4 확인 대기(CI) |
 | 테스트 | 로컬 CI 명령(`-m "not ui and not perf and not pg" --cov`): 1794 passed, 3 skipped(live), 커버리지 99.43%. `-m pg -rs`(로컬 PostgreSQL 16.15): 77 passed, 건너뜀 0. CI 결과는 PR #56 |
-| 남은 일 | CI `pg` 잡 통과·건너뜀 0 확인. 다음은 KAN-55 PR 2(재현, 승인 결정 다시 하기)·PR 3(한도 잠금, 0008) |
-| 보고서 | 없음(QA 전) |
+| QA 테스트 | `tests/acceptance/test_qa_ac26_1_pg_ci.py` 15개(SQLite 잡 10, `pg` 5). 로컬 CI 명령: 1804 passed, 3 skipped(live), 커버리지 99.43%. `-m pg -rs`(로컬 PostgreSQL 16.15): 82 passed, 건너뜀 0. CI는 PR #56 |
+| 남은 일 | QA 커밋 CI 확인 뒤 리뷰. 사람 확인: SQ-1(운영 주 버전), SQ-5(`pg` 필수 검사). 다음은 KAN-55 PR 2·PR 3 |
+| 보고서 | `docs/qa/KAN-55/qa-report.md` "PR 1" 절 |
 
 ## 기록할 것
 
@@ -16,3 +17,4 @@
 | 2026-12-15 | `tests/unit/test_pg_helpers.py` 추가(spec 5.1.4 표 밖, 테스트만) | 리드 ① | PR #56 "다르게 한 점" 3 |
 | 2026-12-15 | 운영 PostgreSQL 주 버전 확인(SQ-1, CI는 16), `pg` 잡 필수 검사 설정(SQ-5) | 사람 확인(막지 않음) | spec 18.1 |
 | 2026-12-15 | `docs/HANDOFF.md` 테스트 명령 줄(129·141행)에 `not pg`가 없음. merge 때 맞출지 | 리드 ① | 이 PR은 HANDOFF를 고치지 않음 |
+| 2026-12-15 | QA: 브랜치 보호(필수 검사) 설정을 QA 권한으로 읽지 못함(403). `AC26-1` "통과해야 merge"의 강제는 SQ-5 사람 설정에 달림 | 사람 확인(막지 않음) | `docs/qa/KAN-55/qa-report.md` PR 1 5장 |
