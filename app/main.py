@@ -15,7 +15,7 @@ from app.adapters.inbound.http.routers import health_router, v1
 from app.adapters.inbound.http.streaming import StreamRunner
 from app.adapters.inbound.jobs.reminder_job import ReminderJob
 from app.adapters.inbound.web.mount import register_web
-from app.application.ports import Clock, LlmPort
+from app.application.ports import Clock, LlmPort, PushPort
 from app.config import Settings, get_settings
 from app.container import build_container
 
@@ -44,6 +44,7 @@ def create_app(
     llm: LlmPort | None = None,
     clock: Clock | None = None,
     monotonic: Callable[[], float] | None = None,
+    push: PushPort | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s %(message)s")
@@ -57,7 +58,9 @@ def create_app(
         root_path=settings.root_path.rstrip("/"),
         lifespan=_lifespan,
     )
-    app.state.container = build_container(settings, llm=llm, clock=clock, monotonic=monotonic)
+    app.state.container = build_container(
+        settings, llm=llm, clock=clock, monotonic=monotonic, push=push
+    )
     app.state.stream_runner = StreamRunner()  # 스트림 작업자 (KAN-46 spec 7장)
     install_error_handlers(app)
     app.middleware("http")(request_log_middleware)

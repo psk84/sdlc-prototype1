@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from app.adapters.outbound.clock import FixedClock, VirtualMonotonic
 from app.adapters.outbound.llm.fake import FakeLlm
+from app.adapters.outbound.push.fake import FakePush
 from app.config import Settings
 from app.main import create_app
 from tests.allure_support import labels_for
@@ -87,8 +88,25 @@ def fake_llm(monotonic: VirtualMonotonic) -> FakeLlm:
 
 
 @pytest.fixture
-def app(settings: Settings, fake_llm: FakeLlm, clock: FixedClock, monotonic: VirtualMonotonic):
-    application = create_app(settings=settings, llm=fake_llm, clock=clock, monotonic=monotonic)
+def fake_push() -> FakePush:
+    """켜진 가짜 푸시 (KAN-54 spec 7.2).
+
+    키 없음은 `create_app(..., push=FakePush(available=False))`.
+    """
+    return FakePush()
+
+
+@pytest.fixture
+def app(
+    settings: Settings,
+    fake_llm: FakeLlm,
+    clock: FixedClock,
+    monotonic: VirtualMonotonic,
+    fake_push: FakePush,
+):
+    application = create_app(
+        settings=settings, llm=fake_llm, clock=clock, monotonic=monotonic, push=fake_push
+    )
     yield application
     application.state.container.engine.dispose()
 

@@ -22,7 +22,8 @@ def _story_labels(test_name: str) -> dict[str, str]:
 @pytest.mark.parametrize(
     ("test_name", "expected"),
     [
-        ("test_ac25_3_x", {"feature": "AC25", "story": "AC25-3", "issue": "KAN-25"}),
+        # 기대 바뀜 (KAN-54 spec 15.1): AC24·AC25는 KAN-54. 예전 테스트는 파일 경로 예외로 가른다
+        ("test_ac25_3_x", {"feature": "AC25", "story": "AC25-3", "issue": "KAN-54"}),
         ("test_h2_x", {"feature": "H", "story": "H-2", "issue": "KAN-23"}),
         ("test_ac1_5_x", {"feature": "AC1", "story": "AC1-5", "issue": "KAN-11"}),
         ("test_ac1_4_x", {"feature": "AC1", "story": "AC1-4", "issue": "KAN-5"}),
@@ -31,7 +32,7 @@ def _story_labels(test_name: str) -> dict[str, str]:
         ("test_ac33_1_x", {"feature": "AC33", "story": "AC33-1", "issue": "KAN-33"}),
         ("test_ac6_1_x[chromium]", {"feature": "AC6", "story": "AC6-1", "issue": "KAN-10"}),
         ("test_ac99_1_x", {"feature": "AC99", "story": "AC99-1", "issue": "KAN-99"}),
-        ("test_ac24_5", {"feature": "AC24", "story": "AC24-5", "issue": "KAN-24"}),
+        ("test_ac24_5", {"feature": "AC24", "story": "AC24-5", "issue": "KAN-54"}),
         ("test_ac16_2_x", {"feature": "AC16", "story": "AC16-2", "issue": "KAN-36"}),
         ("test_ac17_1", {"feature": "AC17", "story": "AC17-1", "issue": "KAN-36"}),
         # KAN-46 spec 11.1: 표가 없으면 규칙 ②가 KAN-18로 잘못 잇는다
@@ -69,6 +70,25 @@ def _story_labels(test_name: str) -> dict[str, str]:
 )
 def test_ac33_2_name_to_story_and_issue(test_name, expected):
     assert _story_labels(test_name) == expected
+
+
+@pytest.mark.parametrize(
+    ("rel_path", "test_name", "issue"),
+    [
+        ("tests/ui/test_kan25_polish.py", "test_ac25_3_x", "KAN-25"),
+        ("tests/ui/test_kan25_polish.py", "test_ac25_8_x[chromium]", "KAN-25"),
+        ("tests/acceptance/test_ac24_perf_measurement.py", "test_ac24_5_x", "KAN-24"),
+        ("tests/acceptance/test_ac24_perf_measurement.py", "test_ac24_4_x", "KAN-24"),
+        ("tests/acceptance/test_ac24_push.py", "test_ac24_5_x", "KAN-54"),
+        ("tests/api/test_push_api.py", "test_ac24_1_x", "KAN-54"),
+        ("tests\\ui\\test_kan25_polish.py", "test_ac25_1_x", "KAN-25"),
+    ],
+)
+def test_path_exceptions_keep_old_kan24_kan25_tests(rel_path, test_name, issue):
+    """KAN-54 spec 15.1: 경로 예외 표가 이름 규칙보다 먼저다. 이름이 없으면 링크도 없다."""
+    labels = dict(labels_for(rel_path, test_name))
+    assert labels["issue"] == issue
+    assert "issue" not in dict(labels_for("tests/ui/test_kan25_polish.py", "test_hello"))
 
 
 def test_ac33_2_leading_zero_is_kept():
