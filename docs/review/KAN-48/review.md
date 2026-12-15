@@ -613,14 +613,14 @@ uuid `id` 정렬(I-31): 앱 코드·새 테스트·도우미에 정렬 없음(`s
 
 ## PR 6b-2 알림과 기록 보기의 알림 칸과 폴링 (PR #49)
 
-기준 브랜치 `agent/dev-KAN-48-6b-2`(main `252527d` 위, #47 3c·#48 6b-1 merge 뒤 main을 합침 `6fd7899`). 리뷰 시작 head `c9caa36`(CI 성공: `test` 1764 passed 3 skipped, `ui` 359 passed, mergeable `clean`). 스프린트 5 분할 계획의 **마지막 PR**(18.2, D-10). QA가 같은 브랜치에서 함께 일한다. 리뷰는 새 작업 트리에서 했고 push 전마다 브랜치를 받아 그 위에 올렸다.
+기준 브랜치 `agent/dev-KAN-48-6b-2`(main `252527d` 위, #47 3c·#48 6b-1 merge 뒤 main을 합침 `6fd7899`). 리뷰 시작 head `c9caa36`(CI 성공: `test` 1764 passed 3 skipped, `ui` 359 passed, mergeable `clean`). 스프린트 5 분할 계획의 **마지막 PR**(18.2, D-10). QA가 같은 브랜치에서 함께 일한다. 리뷰는 새 작업 트리에서 했고 push 전마다 브랜치를 받아 그 위에 올렸다. QA 커밋 `53d3126`·`3c4b163`·`fcdef8a`(인수·화면 테스트, R-1 초점 확인)가 리뷰 커밋 사이에 들어왔다. 충돌 없음.
 
 ### 1. 결론
 
 **merge 가능.** 6b-2가 맡은 spec 2.1 정적 파일 표(`view-reminders.js`), 3.6 배지, 3.8 다가오는 알림 "끄기" 초점, 4.3 배치, 7.3 알림 칸, 7.4 폴링·`since`·새 알림·배지·`.is-new`·visibilitychange, 9장 해당 행, 10.1 다시 읽기(W-7 포함), 10.2 (가)(나)(다)(라)의 6b-2 몫과 (가) `conversationMoreSeq`(6b-1 Review R-3, 리드 결정), 11장 문구, 12.3 선택자, 14장 6b-2 행, KAN-47 spec 5.3 호출 계약이 코드와 테스트에 있다. 차단·주요 0.
 
 - Dev 해석으로 spec을 고친 수: **1** (Dev 질문 5 → 리드 결정을 7.4-5에 적음, R-1. Dev 질문 1~4는 spec 글자 안의 해석이라 spec을 고치지 않음)
-- 고친 지적 1(R-1 경미, 코드 4줄 + 화면 테스트 1 + spec 한 문장), 기록만 한 제안 3(R-2~R-4). 사람 결정 없음.
+- 고친 지적 2(R-1 경미, 코드 5줄 + 화면 테스트 1 + spec 한 문장. R-5 경미·테스트 흔들림), 기록만 한 제안 3(R-2~R-4). 사람 결정 없음.
 - 마지막 PR이므로 merge는 D-6에 따라 분석 Agent 판단 뒤 리드가 한다.
 
 ### 2. 지적
@@ -630,6 +630,7 @@ uuid `id` 정렬(I-31): 앱 코드·새 테스트·도우미에 정렬 없음(`s
 | R-1 | 경미 | `static/view-todos.js` `runTodoAction` `finally` | spec 7.4-5, 10.2 (다), 3.8, Dev 질문 5와 리드 결정(G2 위임, 계획서 기록 11:55) | 할 일 동작(예: 할 일 줄 "끄기") 중 새 알림이 오면 할 일 영역 다시 읽기를 `todoStale`로 미룬다. 동작이 성공·404면 `refreshTodosAfterAction`이 읽어 풀리지만, 그 밖의 실패로 끝나고 고치는 줄이 없으면 다음 고치기 끝·다음 동작·다음 새 알림까지 지난 알림 표시가 남았다 | 고침 `2d9a682`(Dev 역할, spec·계획서 `0a291fe`): `finally`에서 `todoStale`이고 고치는 줄이 없으면 버튼을 풀기 전에 `refreshTodoArea()`(성공 중 새 알림도 같이 덮음). 다시 읽어 그 줄 "끄기"가 없어지면(알림이 보내져 `SENT`) 초점은 같은 줄 "고치기", 줄도 없으면 KAN-25 2.3 "지운 뒤" 규칙(`focusAfterTodoAction`). 화면 테스트 `test_kan48_races.py::test_race_c_deferred_reread_runs_when_failed_action_ends`(끄기 요청을 붙잡고 새 알림 → 500 → "알림 보냄", "끄기" 없음, 실패 문구 남음, "고치기"에 초점). spec 7.4-5 한 문장과 변경 이력 "Review 정리(R-1)", 계획서 기록 11:55. QA가 같은 결정의 테스트를 따로 쓰는 중 |
 | R-2 | 제안 | `static/view-reminders.js` `rem.seen` | spec 7.4(이미 본 알림 거르기), W-16(메모리에만) | 본 알림 키(`todo_id fired_at`)를 지우지 않는다. 서버는 `fired_at > since`만 보내므로 `since`보다 오래된 키는 다시 오지 않아 지워도 되지만, 커짐은 탭을 연 동안 실제로 보낸 알림 수(사용자 한 명의 할 일 알림)에 묶여 작다. 지울 때는 서버의 마이크로초와 브라우저의 밀리초 차이로 같은 알림을 새것으로 다시 세지 않게 여유(예: `now − 120초`)를 둘 것 | 기록만 |
 | R-3 | 제안 | `docs/specs/KAN-48/spec.md` 7.4-3 | spec 10.2 (가) | "대화 목록 읽기에 순번 `conversationSeq`를 더한다(지금은 없음)"의 "(지금은 없음)"은 6b-1에서 더해져 지난 말이다. 동작과는 상관없음 | 기록만(merge 뒤 문서 정리 때) |
+| R-5 | 경미(테스트) | `tests/ui/test_kan48_races.py::test_race_b_late_list_keeps_streamed_answer` | 체크리스트 I-21(경합 테스트가 참으로 통과), 리뷰 커밋 `6c5d714`의 CI `ui` 실패 | 대화 제목은 메시지 목록 요청 **전에** 그려진다(`selectConversation`). 테스트는 제목만 보고 붙잡기를 켜서, 처음 고를 때의 목록 요청이 붙잡기를 켠 뒤에 처리되면 그 요청이 붙잡히고 새 알림 뒤 다시 읽기가 그대로 지나가 알림이 든 목록이 먼저 그려졌다(메시지 1개 → 3개, 기대 2개). 문서만 바꾼 커밋에서 실패해 앱 결함이 아님을 확인 | 고침 `9c7f648`: 붙잡기 전에 `#chat-empty`가 보일 때까지(첫 목록 응답 0개를 받음) 기다림. 기대는 그대로 |
 | R-4 | 제안 | `static/app.js` `hooks.remindersFired` → `view-chat.js` `loadConversations` | spec 7.3("폴링 실패는 조용히"), 7.4-3 | 새 알림이 부른 대화 목록 다시 읽기가 실패하면 `guarded` 기본값으로 대화 알림 줄(`#notice`)에 문구가 뜬다. 열린 대화 다시 읽기(7.4-4)는 조용히 넘긴다. spec은 알림 읽기 실패만 조용히라고 정해 어긋남은 아니고, 폴링이 부른 다시 읽기라 드물다 | 기록만 |
 
 ### 3. Dev PR 질문 판단
@@ -693,12 +694,12 @@ uuid `id` 정렬(I-31): 새 앱 코드·테스트·도우미에 정렬 없음(�
 
 ### 6. QA spec 질문 처리
 
-리뷰 시점에 QA 보고서에 6b-2 절과 spec 질문이 없다(QA가 같은 브랜치에서 진행 중). Dev 질문 5는 리드가 G2 위임으로 정했고 R-1로 반영했다(사람 결정 아님). QA가 새 spec 질문을 올리면 리드 판단 몫이다.
+리뷰 시점에 QA 보고서에 6b-2 절과 spec 질문이 없다(QA가 같은 브랜치에서 진행 중, 테스트 커밋 3개는 들어옴: `tests/acceptance/test_qa_kan48_6b2_static.py`, 화면 `test_qa_ac21_6b2_polling.py`·`test_qa_ac21_6b2_reminder_section.py`·`test_qa_kan48_6b2_rereads_races.py`, 도우미 `qa_kan48_6b2_helpers.py`). QA의 R-1 테스트(`test_lead_decision_deferred_todo_reread_runs_when_todo_action_ends` 4꼴)는 spec 7.4-5 문장과 같은 초점 자리를 기대하고 통과한다. Dev 질문 5는 리드가 G2 위임으로 정했고 R-1로 반영했다(사람 결정 아님). QA가 새 spec 질문을 올리면 리드 판단 몫이다.
 
 ### 7. 남은 위험, merge 전에 사람이 볼 것
 
 - 화면 테스트는 로컬에 브라우저가 없어 CI `ui`에서만 돌았다. R-1 테스트가 고치기 전 코드로 실패하는지는 로컬에서 보지 못했다(고치기 전에는 500 뒤 다시 읽기가 없어 "알림 12월 12일 12:05"가 남으므로 첫 기대에서 실패해야 함).
-- QA가 같은 결정(R-1)의 테스트를 따로 쓰고 있다. QA 테스트가 다른 초점 자리를 기대하면 spec 7.4-5 문장(같은 줄 "고치기", 줄이 없으면 "지운 뒤")을 기준으로 맞출 것.
+- QA 보고서 6b-2 절(결함·spec 질문)은 리뷰 뒤에 들어온다. 결함이 나오면 분석 Agent·리드 판단 몫.
 - 실제 시간으로 기다리는 화면 테스트는 `test_ac21_8_new_reminder_within_30s` 하나(SQ-7). 폴링 응답이 사용자 헤더만 보는 `expect_response`에 걸리는 흔들림은 이 PR이 두 곳 고쳤고, 새 테스트는 URL 경로를 보라(PR 본문).
 - spec 고침(R-1, 6b-2 리드 결정 두 줄)의 Confluence·Notion 사본 반영은 merge 뒤.
 - merge 뒤: squash 권장(`KAN-48: … (#49)`), Jira 완료 전환과 브랜치 정리는 리드·사람.
@@ -712,7 +713,9 @@ uuid `id` 정렬(I-31): 새 앱 코드·테스트·도우미에 정렬 없음(�
 | JS 문법 | `node --check`(바꾼 `view-todos.js`) | 통과 |
 | 화면 제외(CI `test`, 리뷰 시작 `c9caa36`) | `uv run pytest -m "not ui and not perf" --cov` | 1764 passed, 3 skipped |
 | 화면(CI `ui`, `c9caa36`) | `uv run pytest -m ui` | 359 passed |
-| CI(R-1 커밋 `0a291fe`) | 같음 | 아래 9장 |
+| CI `test`(마지막 head `fcdef8a`, QA 인수 테스트 포함) | `uv run pytest -m "not ui and not perf" --cov` | 1784 passed, 3 skipped, perf 1 passed |
+| CI `ui`(R-1 커밋 `0a291fe`) | `uv run pytest -m ui` | success(Dev 359 + R-1 1) |
+| CI `ui`(마지막 head `fcdef8a`) | 같음 | **407 passed**, 실패 0 |
 
 ### 9. CI 실행·리포트 링크
 
@@ -720,5 +723,9 @@ uuid `id` 정렬(I-31): 새 앱 코드·테스트·도우미에 정렬 없음(�
 | --- | --- |
 | PR | https://github.com/psk84/sdlc-prototype1/pull/49 |
 | CI (리뷰 시작 head `c9caa36`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49448876904 (success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49448876800 (success) |
-| CI (R-1 커밋 `0a291fe`) | 결과를 확인한 뒤 PR 리뷰 코멘트와 G5 보고에 적음 |
+| CI (R-1 커밋 `0a291fe`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49451032796 (success) |
+| CI (보고서 커밋 `6c5d714`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49451242245 (`ui` 실패 1: R-5 흔들림, 문서만 바뀐 커밋) |
+| CI (QA `53d3126`·`3c4b163`, R-5 `9c7f648`) | `ui` 실패 1: QA 테스트 `test_qa_kan48_6b2_rereads_races.py::test_w7_todo_actions_reread_upcoming[edit]`가 가짜 알림 응답을 써서 고친 제목을 볼 수 없었음(테스트 쪽, 앱 결함 아님). QA가 `fcdef8a`에서 실제 응답을 읽게 고침 |
+| CI (QA `fcdef8a`, 리뷰 코드 모두 포함) | https://github.com/psk84/sdlc-prototype1/actions/runs/49452963973 (`test` 1784 passed 3 skipped, `ui` 407 passed, `allure-report` success, build success) |
+| CI (이 보고서 고침 커밋) | 문서만 바뀜. 결과는 PR 리뷰 코멘트와 G5 보고에 적음 |
 | 테스트 리포트 | CI `allure-report` 작업 산출물 |
