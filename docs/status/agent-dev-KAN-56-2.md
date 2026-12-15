@@ -7,7 +7,7 @@
 | 테스트 | `uv run pytest -q`: 2341 passed, 522 deselected (main 2282 → +59). 커버리지 99%(`call_service.py`·`call_tools.py`·`registry.py`·`policy.py` 100%). `-m pg`(로컬 PostgreSQL 16): 111 passed. 화면 바뀜 없음(CI `ui`로 확인, 세션에 브라우저 설치 실패) |
 | 크기 | `app/` 496줄 추가, 13줄 삭제 (spec 예상 약 370, 1.34배, 400 넘음). 커밋 경계: 저장소·마이그레이션 263 / 게이트·레지스트리 85 / 도구·미리 보기 131 / 대화 저장·프롬프트 17 |
 | 남은 일 | 9c(승인 분기·걸기). 9c 전에는 통화 승인을 허용해도 걸지 않고 결과 코드 `CALLING_DISABLED`(스위치 기본 꺼짐이라 배포 영향 없음) |
-| QA | 2026-12-15 QA 끝(Dev `63a30d7` 기준, `origin/main` `f4d28bb` merge). 인수 테스트 `tests/acceptance/test_ac27_call_request.py` 97개(로컬 83 + `pg` 14, 로컬 PostgreSQL 16 통과). 9b 범위 `AC27-1`(요청)·`AC27-3`·`AC27-4`(요청)·`AC27-8`(요청)·`AC27-9` 모두 통과. 코드 결함 0, 하네스 요청 0, spec 질문 1(SQ-9b-1, 막지 않음 제안). `uv run pytest -q`: 2432 passed, 536 deselected. `-m pg`: 125 passed. 보고서 `docs/qa/KAN-56/qa-report-9b.md` |
+| QA | 2026-12-15 QA 끝(Dev `63a30d7` 기준, `origin/main` `f4d28bb` merge). 인수 테스트 `tests/acceptance/test_ac27_call_request.py` 97개(로컬 83 + `pg` 14, 로컬 PostgreSQL 16 통과). 9b 범위 `AC27-1`(요청)·`AC27-3`·`AC27-4`(요청)·`AC27-8`(요청)·`AC27-9` 모두 통과. 코드 결함 0, 하네스 요청 0, spec 질문 1(SQ-9b-1, 막지 않음 제안). `uv run pytest -q`: 2432 passed, 536 deselected. `-m pg`: 125 passed. CI(QA 커밋 `2b90f35`): `test`·`pg`·`ui`·`allure-report`·`build` success. 보고서 `docs/qa/KAN-56/qa-report-9b.md` |
 
 ## 기록할 것
 
