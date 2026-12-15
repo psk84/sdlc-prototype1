@@ -4,11 +4,12 @@
 | --- | --- |
 | 단계 | Dev, 2026-12-15. PR 3(알림 한도 경쟁 막기, 알림 목록 읽기 로그 줄이기, 알림 색인) 구현 끝 |
 | 테스트 | 로컬 CI 명령(`-m "not ui and not perf and not pg" --cov`): 2496 passed, 3 skipped, 564 deselected, 커버리지 99.48%. `-m pg -rs`(로컬 PostgreSQL 16): 156 passed, 0 skipped |
+| QA 테스트 | `tests/acceptance/test_qa_ac26_4_reminder_limit_race.py`·`test_qa_ac26_5_reminder_poll_log.py`·`test_qa_ac26_6_reminder_overview_query.py` 66개(SQLite 잡 40, `pg` 26). `AC26-4`·`AC26-5`·`AC26-6` 통과, 코드 결함 0. 로컬 CI 명령: 2536 passed, 3 skipped(live), 커버리지 99.48%. `-m pg -rs`(PostgreSQL 16.15): 182 passed, 건너뜀 0. 이 PR 전 코드(`origin/main` `9c54566`)에서는 QA 테스트 SQLite 15·`pg` 14개 실패(재현). CI: (push 뒤 채움) |
 | 새 테스트 | `tests/acceptance/test_ac26_reminder_limit_race.py`(경쟁 6종, `[sqlite]`·`[pg]`), `tests/unit/test_staging_reminder_limit.py`, `tests/unit/test_reminder_quota_lock.py`, `tests/api/test_ac26_reminder_poll_log.py`, `tests/unit/test_ac26_reminder_overview_query.py`, 저장소·마이그레이션 단위 테스트 추가 |
 | 마이그레이션 | `0009_todo_user_reminder_index`(down_revision `0008_calls`, KAN-56 PR 9b #58 다음). 사슬 0007 → 0008 → 0009 |
 | `app/` 변경 | +254 −27(합 281, 12개 파일) (spec 예상 약 160) |
 | 남은 일 | CI 확인, QA(G3), 리뷰 |
-| 보고서 | 아직 없음 |
+| 보고서 | `docs/qa/KAN-55/qa-report.md` "PR 3" 절 |
 
 ## 기록할 것
 
@@ -26,3 +27,6 @@
 | 2026-12-15 | QA 테스트 `test_ac21_reminder_list.py::test_logs_have_no_since_value_or_titles`가 INFO 200 줄을 기대해 준비 코드(`app.request` DEBUG 잡기)만 고침. spec 11.1 목록에 없던 기존 테스트 | 리드 ① | 커밋 ⑤ |
 | 2026-12-15 | 반복 이어받기 경쟁 테스트는 끝내는 회차의 알림을 SENT로 둠(세지 않게). 그래야 API로 한도를 채운 상태에서 이어받기 알림이 떨어지는 경우가 생김 | 리드 ① | `test_ac26_4_repeat_carry_drops_reminder_at_apply` |
 | 2026-12-15 | `test_ac26_4_api_then_chat_apply`는 "API가 잠금(트랜잭션)을 쥔 채 대화 적용이 시작됨"으로 읽음 | 리드 ① | 경쟁 테스트 |
+| 2026-12-15 | QA: spec 4장·5.3.4 "`400 REMINDER_LIMIT`(`detail.code`)"와 5.4 "잘못된 `since` 422"는 KAN-47 5.2·5.5(400 `INVALID_REQUEST`)에 맞춰 문구만 고치면 됨. QA 기대값은 KAN-47로 정함(막지 않음) | 리드 ① | QA 보고서 PR 3 4장 |
+| 2026-12-15 | QA: `test_ac23_deploy_check.py`의 uvicorn 기본 로그 설정이 `uvicorn.access` 수준을 WARNING으로 남겨, 뒤에 도는 접근 로그 테스트가 줄을 못 받아 "버림" 검사가 헛되이 통과할 수 있음. QA 파일은 수준·전파를 되돌림. CLAUDE.md 가짜 어댑터 표에 한 줄 더할지 | 리드 ① (막지 않음) | QA 보고서 PR 3 4장 |
+| 2026-12-15 | QA: 사용자 하나뿐인 DB에서는 `ANALYZE` 뒤 플래너가 기존 `ix_todos_reminder_due`를 고름. 사용자 여럿이면 새 색인. 결함 아님(남은 위험) | 리드 ② (정보) | QA 보고서 PR 3 5장 |
