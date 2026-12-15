@@ -128,7 +128,7 @@ QA 테스트를 손대지 않고 `cf9e03c` 위에서 다시 돌렸다.
 | 무엇 | 링크 |
 | --- | --- |
 | Dev D-1 고침 `cf9e03c` | https://github.com/psk84/sdlc-prototype1/actions/runs/49663868039 (`test`·`pg`·`ui`·`allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49663868037 |
-| 리뷰 커밋 | (push 뒤 아래 줄에 적음) |
+| 리뷰 커밋 `b7e4e12`(R-1)·`50bf0ee`(문서) | https://github.com/psk84/sdlc-prototype1/actions/runs/49671121825 (`test`·`pg`·`ui`·`allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49671121933 (`build` success) |
 | 테스트 리포트 | CI `allure-report` 잡 산출물 |
 
 로컬(리뷰 커밋): `uv run pytest -m "not ui and not perf and not pg" -q` → 2901 passed, 3 skipped, 664 deselected. `TEST_PG_URL=… uv run pytest -m pg -q -rs` → 256 passed, 건너뜀 0. `ruff check`·`ruff format --check` 통과.
