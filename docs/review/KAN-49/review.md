@@ -211,7 +211,7 @@ POL-16(알림 메시지는 `role = notice`라 하루 한도에 세지 않음, QA
 
 ### 1. 결론
 
-**merge 가능.** 5.3 계약(`now`, `upcoming` 전부·정렬, `fired` 창·정렬·20개, `ReminderOut` 일곱 칸, `late`)과 5.5, 9.2("새 SQL 없이 `uow.todos.list`")대로다. 주요 2건을 이 PR에서 고쳤다: R-1(`since`·알림 시각이 UTC로 바꿀 때 날짜 범위를 넘으면 400이 아니라 500, 알림 시각 쪽은 3a부터 있던 결함이고 대화 턴 전체가 500이 됨), R-2(배포 이미지의 uvicorn 접근 로그가 `?since=…`를 그대로 남김, spec 12장). 경미 1건(R-3 spec 문장 정리), 제안 1건(R-4 기록만). 차단 0, 사람 결정 없음. 크기 136줄(400 안). D-4 중간 PR 조건을 채운다(merge는 리드).
+**merge 가능.** 5.3 계약(`now`, `upcoming` 전부·정렬, `fired` 창·정렬·20개, `ReminderOut` 일곱 칸, `late`)과 5.5, 9.2("새 SQL 없이 `uow.todos.list`")대로다. 주요 2건을 이 PR에서 고쳤다: R-1(`since`·알림 시각이 UTC로 바꿀 때 날짜 범위를 넘으면 400이 아니라 500, 알림 시각 쪽은 3a부터 있던 결함이고 대화 턴 전체가 500이 됨), R-2(배포 이미지의 uvicorn 접근 로그가 `?since=…`를 그대로 남김, spec 12장). 경미 2건(R-3 spec 문장 정리, R-5 리뷰 커밋 CI에서 다시 흔들린 기존 화면 테스트), 제안 1건(R-4 기록만). 차단 0, 사람 결정 없음. 크기 136줄(400 안). D-4 중간 PR 조건을 채운다(merge는 리드).
 
 **Dev 해석으로 spec을 고친 수: 3.** Dev의 해석 4개 중 1(날것 `+`는 400), 2(`since` 모양은 3.3과 같은 꼴, 초 허용), 4(지난 `SCHEDULED`는 확인 작업 전까지 `upcoming`)를 R-3으로 5.3에 적었다. 3(`>` 엄격, `max`)은 5.3 문장 그대로라 고치지 않았다. Dev가 이 PR에서 고친 spec은 KAN-48 18.1 6b 행 하나(리드 결정, 아래 대조표)다.
 
@@ -223,6 +223,7 @@ POL-16(알림 메시지는 `role = notice`라 하루 한도에 세지 않음, QA
 | R-2 | 주요 | `Dockerfile`(uvicorn 기본 접근 로그), `app/adapters/inbound/http/logging.py`, `app/main.py` | spec 12장 "`since` 값도 남기지 않는다", POL-17(로그는 ID·글자 수·소요 시간·결과 코드) | 앱 요청 로그(`app.request`)는 경로 틀만 남겨 Dev·QA 테스트는 통과하지만, 배포 이미지는 `uvicorn app.main:app`을 기본 설정으로 띄워 `uvicorn.access`가 요청마다 `"GET /v1/reminders?since=2026-12-15T00:00:00Z HTTP/1.1" 200`을 남긴다(리뷰 재현). 화면(KAN-48 6b)이 15초마다 부르므로 사용자마다 줄이 쌓인다 | 고침 `839b297`: `DropQueryString` 거르개가 uvicorn 접근 줄의 경로 인자에서 `?` 뒤를 뺀다(인자 5개 모양일 때만, 그 밖의 기록은 그대로). `create_app`이 `uvicorn.access` 로거에 한 번만 단다. 테스트 `tests/api/test_access_log_query.py` 4개(고치기 전 실패 확인). 실제 uvicorn으로 다시 띄워 `"GET /v1/reminders HTTP/1.1" 200`만 남는 것을 확인. 다른 경로의 질의(`cursor`, `status`)도 함께 빠진다. 접근 줄의 클라이언트 주소는 그대로(기존, 아래 남은 위험) |
 | R-3 | 경미 | `docs/specs/KAN-47/spec.md` 3.3·5.3·12·15장 | 리뷰 skill 5장(애매한 문구는 기획서·정책서 기준으로 고침), I-34 | 5.3은 "시간대가 붙은 ISO-8601"만 적어 화면(6b)이 기댈 받는 모양·`+` 인코딩·지난 `SCHEDULED`의 자리가 PR 본문에만 있었다. 15장 3c 행에 브랜치가 없고, 14장 파일 이름과 QA가 쓴 파일이 다르며(QA 보고서 4절), "이후" 행은 KAN-48 18.1을 3c로 "읽으라"고 했는데 이 PR이 고쳤다 | 고침(리뷰 문서 커밋): 5.3 `since` 모양·`%2B`·UTC 범위, `upcoming` 행, 3.3 순서 2, 12장 접근 로그, 15장 3c 행(브랜치, `tests/acceptance/test_ac21_reminder_list.py`)·"이후" 행, 변경 이력 "Review 정리(R-1·R-2·R-3)". Dev 해석 3 |
 | R-4 | 제안 | `app/application/reminder_service.py` `overview` | spec 9.2(사용자당 할 일 수가 작다), 13장(p95 200ms, 할 일 수십 개 기준) | `overview`는 그 사용자의 할 일 **전부**(완료한 것 포함, 끝이 없음)를 읽어 파이썬에서 거른다. 9.2가 고른 방식이고 `fired`는 보낸 뒤 완료한 할 일도 담아야 해 `status` 조건을 쓸 수 없다. 리뷰가 로컬 PostgreSQL 16에서 쟀다(아래). 할 일 수천 개부터는 화면 폴링(15초)마다 수십~백수십 ms가 든다 | 기록만. 필요해지면 `reminder_state IS NOT NULL`(또는 `IN ('SCHEDULED','SENT','MISSED')`) 조건과 (`user_id`, `reminder_state`) 인덱스로 좁히는 후속(spec 9.2 변경) |
+| R-5 | 경미 | `tests/ui/test_ac20_design.py::test_ac20_5_narrow_everything_works` | 리뷰 skill 4장 7번(push마다 CI 확인, 실패하면 고침) | 리뷰 수정 커밋 `839b297`의 CI `ui`에서 이 기존 화면 테스트(KAN-48 5c)가 `once.bounding_box()`가 `None`이라 실패했다(264 passed, 1 failed). 3b 리뷰 R-4가 `expect(once).to_be_visible()`을 더했지만, 승인 목록은 다시 읽을 때 `replaceChildren`(`view-approvals.js`)으로 바뀌어 보인 뒤에 잡은 버튼이 떨어질 수 있다. 이 PR은 화면을 바꾸지 않는다(R-2는 서버 로그 거르개) | 고침 `ea804bf`: `bounding_box`가 `None`이면 0.1초 뒤 다시 잡아 잼(최대 2초). 단언(높이 44px 이상)은 그대로. 로컬에는 브라우저가 없어 CI로 확인. PR #48은 이 파일을 고치지 않는다 |
 
 #### 운영 PostgreSQL 질의 비용 (지시 초점, 리뷰 확인, 저장소에 넣지 않음)
 
@@ -277,7 +278,7 @@ POL-1(`X-User-Id`, 없으면 401), POL-16(한도 밖, 읽기만), POL-17(로그:
 
 ### 5. 남은 위험, merge 전에 사람이 볼 것
 
-1. **PR #48(KAN-48 6b-1)은 이 브랜치의 `59d7ed6` 위에 있다.** 리뷰 커밋은 `app/application/reminder_rules.py`·`reminder_service.py`(R-1, 각 1~3줄), `app/adapters/inbound/http/logging.py`·`app/main.py`(R-2), 새 테스트 파일 2개, `docs/specs/KAN-47/spec.md`, `docs/review/KAN-49/review.md`, `CLAUDE.md`·`README.md`(상태표)만 고쳤다. #48은 앞의 넷과 KAN-47 spec을 고치지 않으므로 이 PR을 squash merge한 뒤 #48에 main을 합치면 겹치는 것은 `CLAUDE.md`·`README.md` 상태표뿐일 것이다.
+1. **PR #48(KAN-48 6b-1)은 이 브랜치의 `59d7ed6` 위에 있다.** 리뷰 커밋은 `app/application/reminder_rules.py`·`reminder_service.py`(R-1, 각 1~3줄), `app/adapters/inbound/http/logging.py`·`app/main.py`(R-2), 새 테스트 파일 2개, `tests/ui/test_ac20_design.py`(R-5, 기다림만), `docs/specs/KAN-47/spec.md`, `docs/review/KAN-49/review.md`, `CLAUDE.md`·`README.md`(상태표)만 고쳤다. #48은 앞의 넷과 KAN-47 spec을 고치지 않으므로 이 PR을 squash merge한 뒤 #48에 main을 합치면 겹치는 것은 `CLAUDE.md`·`README.md` 상태표뿐일 것이다.
 2. R-4(완료한 할 일이 많은 사용자의 폴링 비용). 지금 데이터로는 문제없다.
 3. uvicorn 접근 로그 줄에 클라이언트 주소가 남는 것은 기존 동작이다(POL-17이 남길 것으로 적지 않은 값). 이번 PR은 spec 12장이 짚은 질의만 뺐다. 접근 로그를 아예 끌지(`--no-access-log`)는 운영 결정이라 리드에게 남긴다(사람 결정은 아님: 제품 동작 아님).
 4. 화면 6b가 `since`를 서버 `now`가 아닌 브라우저 시각·`+09:00` 모양으로 만들면 400이 된다(QA 남은 위험 1과 같음). 5.3에 적었으니 6b 리뷰에서 실제 폴링 요청이 200인지 본다.
@@ -285,7 +286,7 @@ POL-1(`X-User-Id`, 없으면 401), POL-16(한도 밖, 읽기만), POL-17(로그:
 
 ### 6. G5 보고
 
-- 결론: merge 가능. 고친 지적 3(R-1·R-2 주요, R-3 경미), 남은 지적 0(R-4 제안 기록만), 사람 결정 없음.
+- 결론: merge 가능. 고친 지적 4(R-1·R-2 주요, R-3·R-5 경미), 남은 지적 0(R-4 제안 기록만), 사람 결정 없음.
 - merge: 중간 PR(D-4), 리드가 squash merge. 제목 `KAN-49: Reminders overview endpoint GET /v1/reminders (PR 3c) (#47)`.
 - merge 뒤: Jira KAN-49 완료 전환(3a·3b·3c 끝), PR #48에 main을 합치고 CI 확인, spec 사본 맞추기.
 
@@ -295,7 +296,7 @@ POL-1(`X-User-Id`, 없으면 401), POL-16(한도 밖, 읽기만), POL-17(로그:
 | --- | --- |
 | PR | https://github.com/psk84/sdlc-prototype1/pull/47 |
 | 리뷰 전 CI (QA 커밋 `2c13a82`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49432837193 (`test`, `ui`, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49432837212 (`build` success) |
-| 리뷰 수정 커밋 CI (`839b297`) | RUN_FIX |
+| 리뷰 수정 커밋 CI (`839b297`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49436398960: `test` success, `allure-report` success, `ui` **1 failed**·264 passed(R-5), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49436398893 (`build` success) |
 | 마지막 커밋 CI | G5 보고(리드에게 보내는 마지막 메시지)에 적는다 |
 | 테스트 리포트 | 위 실행의 artifact `allure-report`(14일), PR 요약 댓글. `AC21` → KAN-49 |
 
