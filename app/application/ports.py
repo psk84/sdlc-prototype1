@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Literal, Protocol
 from app.domain.models import (
     Approval,
     Call,
+    CallEndReason,
     Conversation,
     Message,
     ReminderState,
@@ -357,6 +358,10 @@ class ApprovalRepository(Protocol):
         ...
 
 
+class ActiveCallConflictError(Exception):
+    """진행 중 통화 유일 색인 위반 (spec 10.1 `ux_calls_user_active`). 승인이 한 번 더 검사한다."""
+
+
 class CallRepository(Protocol):
     """통화 (KAN-56 spec 10.3). 상대 번호는 이 저장소에만 있다 (POL-62)."""
 
@@ -373,6 +378,31 @@ class CallRepository(Protocol):
     def count_placed(self, user_id: str, start: datetime, end: datetime) -> int:
         """`start <= placed_at < end`인 통화 수 (하루 5통, spec 3.4 순서 7)."""
         ...
+
+    def claim(self, call_id: str, now: datetime) -> bool:
+        """`REQUESTED`일 때만 `DIALING`·`placed_at = now`로 (spec 6.1 3-3). 바꿨으면 True.
+
+        다른 통화가 막 진행 중이 되어 한 통 색인에 걸리면 `ActiveCallConflictError`.
+        """
+        ...
+
+    def block(self, call_id: str) -> bool:
+        """`REQUESTED`일 때만 `BLOCKED`로 (승인 때 다시 검사 실패, spec 6.1 3-2)."""
+        ...
+
+    def deny(self, call_id: str) -> bool:
+        """`REQUESTED`일 때만 `DENIED`로 (spec 6.1의 5)."""
+        ...
+
+    def set_placed(self, call_id: str, ref: str, now: datetime) -> None:
+        """걸기 성공 (spec 6.2의 3): 표식, `started_at`(처음만), `DIALING`이면 `IN_PROGRESS`."""
+        ...
+
+    def end(self, call_id: str, reason: CallEndReason, now: datetime) -> bool:
+        """진행 중(`DIALING`·`IN_PROGRESS`·`TAKEN_OVER`)일 때만 `ENDED`로 (spec 6.4의 1)."""
+        ...
+
+    def set_summary(self, call_id: str, summary: str, message_id: str) -> None: ...
 
 
 class UnitOfWork(Protocol):

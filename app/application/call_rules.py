@@ -17,6 +17,8 @@ from app.application.time_utils import KST, kst_day_bounds_utc
 from app.domain.errors import CallRejectedError
 from app.domain.models import Call, CallPurpose, ShareItem
 
+CALL_TOOL = "request_call"  # 이 도구의 승인 요청이 통화 승인(종류 CALL, spec 5.1)
+
 # 정책 숫자 (POL-56·60·62). 바꾸려면 기획 변경
 DAILY_CALL_LIMIT = 5
 CALL_MAX_SECONDS = 300

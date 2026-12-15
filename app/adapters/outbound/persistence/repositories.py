@@ -10,6 +10,7 @@ from pathlib import Path
 from sqlalchemy import (
     Engine,
     and_,
+    case,
     create_engine,
     delete,
     event,
@@ -34,7 +35,12 @@ from app.adapters.outbound.persistence.orm import (
     TodoRow,
 )
 from app.application.harness.activity import ActivityRecord
-from app.application.ports import ActivityView, DueReminder, SeqConflictError
+from app.application.ports import (
+    ActiveCallConflictError,
+    ActivityView,
+    DueReminder,
+    SeqConflictError,
+)
 from app.domain.models import (
     ACTIVE_CALL_STATUSES,
     REMINDER_FIELDS,
@@ -795,6 +801,62 @@ class SqlCallRepository:
             )
             or 0
         )
+
+    def claim(self, call_id: str, now: datetime) -> bool:
+        try:
+            return self._move(call_id, CallStatus.DIALING, placed_at=now)
+        except IntegrityError as exc:  # 바꾸는 칸 중 유일 색인은 한 통 색인뿐
+            raise ActiveCallConflictError() from exc
+
+    def block(self, call_id: str) -> bool:
+        return self._move(call_id, CallStatus.BLOCKED)
+
+    def deny(self, call_id: str) -> bool:
+        return self._move(call_id, CallStatus.DENIED)
+
+    def set_placed(self, call_id: str, ref: str, now: datetime) -> None:
+        # UPDATE 한 번 (spec 6.2의 3): 그 사이 끊겼으면(ENDED) 상태는 그대로 둔다 (10.4 #6)
+        dialing = CallStatus.DIALING.value
+        self._s.execute(
+            update(CallRow)
+            .where(CallRow.id == call_id)
+            .values(
+                provider_ref=ref,
+                started_at=func.coalesce(CallRow.started_at, now),
+                status=case(
+                    (CallRow.status == dialing, CallStatus.IN_PROGRESS.value),
+                    else_=CallRow.status,
+                ),
+            )
+            .execution_options(synchronize_session=False)
+        )
+
+    def end(self, call_id: str, reason: CallEndReason, now: datetime) -> bool:
+        result = self._s.execute(
+            update(CallRow)
+            .where(CallRow.id == call_id, CallRow.status.in_(_ACTIVE_CALL_STATUSES))
+            .values(status=CallStatus.ENDED.value, end_reason=reason.value, ended_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
+    def set_summary(self, call_id: str, summary: str, message_id: str) -> None:
+        self._s.execute(
+            update(CallRow)
+            .where(CallRow.id == call_id)
+            .values(summary=summary, summary_message_id=message_id)
+            .execution_options(synchronize_session=False)
+        )
+
+    def _move(self, call_id: str, to: CallStatus, **values: object) -> bool:
+        """`REQUESTED`일 때만 바꾸는 조건부 UPDATE. 영향 1행이면 True."""
+        result = self._s.execute(
+            update(CallRow)
+            .where(CallRow.id == call_id, CallRow.status == CallStatus.REQUESTED.value)
+            .values(status=to.value, **values)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
 
 
 class SqlUnitOfWork:

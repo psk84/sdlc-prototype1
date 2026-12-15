@@ -10,6 +10,7 @@ import pytest
 from app.adapters.outbound.clock import FixedClock
 from app.adapters.outbound.persistence.migrate import run_migrations
 from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
+from app.adapters.outbound.telephony.practice import PracticeTelephony
 from app.application.call_service import CallService
 from app.application.harness.activity import ActivityRecorder
 from app.application.harness.loop import ToolContext
@@ -123,7 +124,7 @@ def test_policy_table_covers_every_registered_todo_tool(uow_factory):
         expected = Decision.ASK if definition.name == "delete_todo" else Decision.ALLOW
         assert gate.decide(definition, ctx) is expected  # KAN-36 Q-15: 삭제만 묻기
     # 기대 바뀜 (KAN-56 spec 16.1): 표 = 할 일 도구 ∪ 통화 도구
-    calls = CallService(uow_factory, FixedClock(NOW), enabled=False)
+    calls = CallService(uow_factory, FixedClock(NOW), False, PracticeTelephony())
     names = {d.name for d in todo_tools.definitions(TodoService(FixedClock(NOW)))}
     assert set(DECISIONS) == names | {d.name for d in call_tools.definitions(calls)}
 

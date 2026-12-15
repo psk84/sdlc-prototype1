@@ -9,6 +9,7 @@ import pytest
 
 from app.adapters.outbound.clock import FixedClock
 from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory
+from app.adapters.outbound.telephony.practice import PracticeTelephony
 from app.application.call_service import CallService
 from app.domain.errors import CallRejectedError
 from app.domain.models import CallPurpose, CallStatus, ShareItem
@@ -35,7 +36,7 @@ def uow_factory(db):
 
 
 def _service(uow_factory, enabled: bool = True) -> CallService:
-    return CallService(uow_factory, FixedClock(NOW), enabled)
+    return CallService(uow_factory, FixedClock(NOW), enabled, PracticeTelephony())
 
 
 def _seed(uow_factory, *calls) -> None:
@@ -122,3 +123,50 @@ def test_call_hours_kst(uow_factory, kst, ok):
         service.check_request("alice", ARGS, now)
     else:
         assert _code(service, now=now) == "CALL_OUTSIDE_HOURS"
+
+
+# ---- 9c: 승인 때 다시 검사 (spec 6.1 3-2, 3.4의 1·3~8) ----
+
+
+def _recheck(service: CallService, uow_factory, call, now=NOW) -> str:
+    with uow_factory() as uow:
+        return service.recheck(uow, call, now)
+
+
+def test_recheck_passes_saved_request(uow_factory):
+    call = make_call(1)
+    _seed(uow_factory, call)
+    assert _recheck(_service(uow_factory), uow_factory, call) == "OK"
+
+
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        ({"callee_number": "112"}, "CALL_EMERGENCY_NUMBER"),
+        ({"callee_number": "0601234567"}, "CALL_INVALID_NUMBER"),
+        ({"task": "광고 전화 돌리기"}, "CALL_FORBIDDEN_PURPOSE"),
+        ({"share": (ShareItem("계좌", "123"),)}, "CALL_FORBIDDEN_PURPOSE"),
+    ],
+)
+def test_recheck_runs_static_checks_on_the_saved_call(uow_factory, change, code):
+    call = replace(make_call(1), **change)
+    assert _recheck(_service(uow_factory), uow_factory, call) == code
+
+
+def test_recheck_switch_off_comes_first(uow_factory):
+    call = replace(make_call(1), callee_number="112")
+    service = _service(uow_factory, enabled=False)
+    assert _recheck(service, uow_factory, call) == "CALLING_DISABLED"
+
+
+def test_recheck_state_checks_use_current_store_and_time(uow_factory):
+    call = make_call(1)
+    service = _service(uow_factory)
+    _seed(uow_factory, call)
+    late = datetime(2026, 12, 12, 11, 0, tzinfo=UTC)  # 20:00 KST
+    assert _recheck(service, uow_factory, call, late) == "CALL_OUTSIDE_HOURS"
+    placed = [make_call(n, status=CallStatus.ENDED, placed_at=NOW) for n in range(2, 7)]
+    _seed(uow_factory, *placed)
+    assert _recheck(service, uow_factory, call) == "CALL_DAILY_LIMIT"
+    _seed(uow_factory, make_call(9, status=CallStatus.DIALING, placed_at=NOW))
+    assert _recheck(service, uow_factory, call) == "CALL_IN_PROGRESS"

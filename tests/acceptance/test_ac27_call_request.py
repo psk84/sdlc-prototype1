@@ -1,4 +1,4 @@
-"""KAN-56 PR 9b 인수 테스트: 비서 도구 `request_call`로 통화 승인 요청 만들기.
+"""KAN-56 PR 9b·9c 인수 테스트: 비서 도구 `request_call`로 통화 승인 요청 만들기와 승인·걸기.
 
 기준: 기획서 S27 `AC27-1`(요청), `AC27-3`, `AC27-4`(요청 때), `AC27-8`(요청 때), `AC27-9`,
 정책서 POL-55·56·59·60·62·63·64, spec `docs/specs/KAN-56/spec.md` 3.2~3.4, 4장(4.1~4.6),
@@ -36,6 +36,7 @@ from tests.acceptance.approval_helpers import (
     approval_count,
     approval_row,
     ask_call,
+    assert_record,
     decide,
     pending,
 )
@@ -991,3 +992,695 @@ def test_ac27_3_one_rejected_and_one_valid_call_in_the_same_turn(client, fake_ll
     (row,) = calls(container)
     assert row["approval_id"] == results[good.id]["approval_id"]
     assert approval_count(container) == 1
+
+
+# =====================================================================================
+# KAN-56 PR 9c: 승인 카드, 거부·만료, 승인 때 다시 검사, 같은 요청 안에서 연습 통화 걸기.
+# 기준: spec 5.1·5.2, 6.1·6.2, 6.7, 7.2(place), 9.8 끝난 까닭 문구, 16장 9c 행.
+# 하네스: CLAUDE.md "가짜 어댑터 사용법"의 "통화 승인·걸기 (KAN-56 9c)" 줄
+# (`container.telephony.queue`·`place_should_fail`·`calls`, `container.calls.place`).
+# 9c 경합(10.4 #1~#3)은 `tests/acceptance/test_ac27_call_races.py`.
+# =====================================================================================
+
+DISPLAY_NUMBER = "010-1234-5678"
+OPENING_DEFAULT = "안녕하세요, 고객님을 대신해 전화드린 AI 비서예요."  # spec 3.5
+CARD_KEYS = {  # spec 5.1 `call` 칸
+    "id",
+    "practice",
+    "phone_number",
+    "callee_name",
+    "purpose",
+    "task",
+    "share",
+    "caller_name",
+    "opening",
+    "expected_minutes",
+    "estimated_cost_won",
+    "status",
+}
+# spec 6.7 알림 문장
+NOTICE_PLACED = "연습 통화를 걸었어요: {name}"
+NOTICE_CALL_DENIED = "통화 요청을 거부했어요: {name}"
+NOTICE_BLOCKED = {
+    "CALLING_DISABLED": "지금은 통화 기능이 꺼져 있어 걸지 않았어요: {name}",
+    "CALL_IN_PROGRESS": "진행 중인 통화가 있어 걸지 않았어요: {name}",
+    "CALL_DAILY_LIMIT": "오늘 통화 5통을 모두 써서 걸지 않았어요: {name}",
+    "CALL_OUTSIDE_HOURS": "통화 가능 시간(오전 9시~오후 8시)이 아니라 걸지 않았어요: {name}",
+    "CALL_EMERGENCY_NUMBER": "걸 수 없는 통화라 걸지 않았어요: {name}",
+    "CALL_INVALID_NUMBER": "걸 수 없는 통화라 걸지 않았어요: {name}",
+    "CALL_FORBIDDEN_PURPOSE": "걸 수 없는 통화라 걸지 않았어요: {name}",
+}
+# spec 6.4 요약 꼴 + 9.8 PLACE_FAILED 문구
+PLACE_FAILED_SUMMARY = (
+    "[연습 통화] 정비소 · 문의\n"
+    "결과: 연습 통화를 걸지 못했어요.\n"
+    "상대 답: 없음\n"
+    "사용자 확인 필요: 없음"
+)
+
+
+def kst(hour: int, minute: int = 0, second: int = 0) -> datetime:
+    """2026-12-12 한국 시간 → UTC (spec 11장)."""
+    return datetime(2026, 12, 12, hour, minute, second, tzinfo=UTC) - timedelta(hours=9)
+
+
+def requested_call(client, fake_llm, container, user: str = "alice", **args: Any):
+    """요청을 하나 만든다. (대화 id, 승인 요청 id, 통화 id)."""
+    conv_id = create_conversation(client, user=user)
+    _, result = ask_call(client, fake_llm, conv_id, user=user, **args)
+    assert result.get("approval_required") is True, result
+    approval_id = result["approval_id"]
+    (call,) = [c for c in calls(container, user) if c["approval_id"] == approval_id]
+    return conv_id, approval_id, call["id"]
+
+
+def call_row(container, call_id: str) -> dict[str, Any]:
+    with container.engine.connect() as conn:
+        return dict(
+            conn.execute(text("SELECT * FROM calls WHERE id = :id"), {"id": call_id})
+            .mappings()
+            .one()
+        )
+
+
+def places(container) -> list[str]:
+    """연습 어댑터의 `place` 호출(통화 id 목록, CLAUDE.md 9c 줄)."""
+    return [c[1] for c in container.telephony.calls if c[0] == "place"]
+
+
+def notices(client, conv_id: str, user: str = "alice") -> list[str]:
+    return [m["content"] for m in history(client, conv_id, user) if m["role"] == "notice"]
+
+
+def as_utc(value: Any) -> datetime:
+    if isinstance(value, str):
+        value = datetime.fromisoformat(value)
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+def assert_blocked(client, container, conv_id, approval_id, call_id, code, name="정비소"):
+    """spec 5.2 "ONCE + 다시 검사 실패": 200, 승인 ALLOWED + result_code, 통화 BLOCKED,
+    알림, 걸지 않음."""
+    before = len(places(container))
+    resp = decide(client, approval_id, "ONCE")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["approval"]["status"] == "ALLOWED", body
+    assert body["approval"]["result_code"] == code, body
+    assert body["approval"]["call"]["status"] == "BLOCKED", body
+    assert body["notice_message"]["content"] == NOTICE_BLOCKED[code].format(name=name), body
+    assert body["notice_message"]["role"] == "notice"
+    row = call_row(container, call_id)
+    assert row["status"] == "BLOCKED", row
+    for col in ("placed_at", "started_at", "ended_at", "end_reason", "provider_ref"):
+        assert row[col] is None, (col, row)  # spec 3.2: BLOCKED는 end_reason 없음
+    assert approval_row(container, approval_id)["result_code"] == code
+    assert len(places(container)) == before, container.telephony.calls  # 걸지 않음
+    assert notices(client, conv_id)[-1] == NOTICE_BLOCKED[code].format(name=name)
+    # 다시 결정할 수 없다
+    assert_error_code(decide(client, approval_id, "ONCE"), 409, "APPROVAL_ALREADY_DECIDED")
+    assert len(places(container)) == before
+    return body
+
+
+def assert_error_code(resp, status: int, code: str) -> None:
+    assert resp.status_code == status, resp.text
+    assert resp.json()["error"]["code"] == code, resp.text
+
+
+# --- AC27-1 (9c) 승인 카드 칸 -----------------------------------------------------
+
+
+def test_ac27_1_approval_list_shows_the_call_card(client, fake_llm, container):
+    # spec 5.1: kind CALL, 선택지 둘, call 칸(표시 번호, 이름, 용건, 정보, 첫 문장, 분, 비용 0)
+    _, approval_id, call_id = requested_call(client, fake_llm, container)
+    (item,) = pending(client)
+    assert item["id"] == approval_id
+    assert item["kind"] == "CALL"
+    assert item["choices"] == ["ONCE", "DENY"]
+    card = item["call"]
+    assert set(card) == CARD_KEYS, card
+    assert card == {
+        "id": call_id,
+        "practice": True,
+        "phone_number": DISPLAY_NUMBER,
+        "callee_name": "정비소",
+        "purpose": "INQUIRY",
+        "task": "수리 끝났는지 물어보기",
+        "share": [],
+        "caller_name": None,
+        "opening": OPENING_DEFAULT,
+        "expected_minutes": 3,
+        "estimated_cost_won": 0,
+        "status": "REQUESTED",
+    }
+    # 카드가 떠도 걸지 않았다 (AC27-1 "place 0번")
+    assert places(container) == []
+    assert call_row(container, call_id)["placed_at"] is None
+
+
+def test_ac27_1_call_card_carries_share_caller_name_and_minutes(client, fake_llm, container):
+    # spec 3.5: caller_name이 있으면 "{caller_name} 님을 대신해"
+    share = [{"label": "차량 번호", "value": "12가3456"}, {"label": "예약자", "value": "김민수"}]
+    requested_call(
+        client,
+        fake_llm,
+        container,
+        purpose="RESERVATION",
+        task="다음 주 화요일 예약 변경",
+        share=share,
+        caller_name="민수",
+        expected_minutes=5,
+    )
+    (item,) = pending(client)
+    card = item["call"]
+    assert card["purpose"] == "RESERVATION"
+    assert card["share"] == share
+    assert card["caller_name"] == "민수"
+    assert card["opening"] == "안녕하세요, 민수 님을 대신해 전화드린 AI 비서예요."
+    assert card["expected_minutes"] == 5
+    assert card["estimated_cost_won"] == 0
+    assert card["practice"] is True
+
+
+@pytest.mark.parametrize(
+    ("given", "shown"),
+    [
+        ("01012345678", "010-1234-5678"),
+        ("+82 10-1234-5678", "010-1234-5678"),
+        ("021234567", "02-123-4567"),
+        ("02-1234-5678", "02-1234-5678"),
+        ("0311234567", "031-123-4567"),
+        ("031 1234 5678", "031-1234-5678"),
+        ("07012345678", "070-1234-5678"),
+        ("15881234", "1588-1234"),
+    ],
+)
+def test_ac27_1_call_card_number_is_in_display_form(client, fake_llm, container, given, shown):
+    # spec 3.3 표시 형식
+    requested_call(client, fake_llm, container, phone_number=given)
+    (item,) = pending(client)
+    assert item["call"]["phone_number"] == shown
+
+
+def test_ac27_1_tool_approval_keeps_three_choices_and_no_call(client, fake_llm, container, clock):
+    # spec 5.1: TOOL 종류는 기존 세 선택지, call은 null
+    from tests.acceptance.approval_helpers import seed_todo
+    from tests.acceptance.helpers import chat_with_tool
+
+    todo = seed_todo(client, container, clock, "보고서")
+    conv_id = create_conversation(client)
+    chat_with_tool(client, fake_llm, conv_id, tool_call("delete_todo", todo_id=todo["id"]))
+    requested_call(client, fake_llm, container)
+    kinds = {i["kind"]: i for i in pending(client)}
+    assert set(kinds) == {"TOOL", "CALL"}
+    assert kinds["TOOL"]["choices"] == ["ONCE", "CONVERSATION", "DENY"]
+    assert kinds["TOOL"]["call"] is None
+    assert kinds["CALL"]["choices"] == ["ONCE", "DENY"]
+
+
+def test_ac27_1_approval_list_shows_only_the_display_number(client, fake_llm, container):
+    # POL-62·spec 5.1: 승인 목록의 번호는 call.phone_number(보이는 꼴) 한 곳뿐.
+    # 정리된 숫자(01012345678)나 다른 꼴은 목록·결정 응답 어디에도 없다
+    _, approval_id, _ = requested_call(client, fake_llm, container)
+    (item,) = pending(client)
+    blob = text_of(item)
+    assert blob.count(DISPLAY_NUMBER) == 1, blob
+    assert "01012345678" not in blob
+    stripped = {**item, "call": {**item["call"], "phone_number": None}}
+    assert not has_number(text_of(stripped)), stripped
+
+    resp = decide(client, approval_id, "ONCE")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert "01012345678" not in text_of(body)
+    assert body["approval"]["call"]["phone_number"] == DISPLAY_NUMBER
+    stripped = {
+        **body,
+        "approval": {
+            **body["approval"],
+            "call": {**body["approval"]["call"], "phone_number": None},
+        },
+    }
+    assert not has_number(text_of(stripped)), stripped
+
+
+def test_ac27_1_other_user_cannot_see_or_decide_the_call(client, fake_llm, container):
+    # 본인 것만: bob의 목록에 없고, bob의 결정은 404, 걸리지 않음
+    _, approval_id, call_id = requested_call(client, fake_llm, container)
+    assert pending(client, "bob") == []
+    for choice in ("ONCE", "DENY"):
+        assert_error_code(decide(client, approval_id, choice, "bob"), 404, "APPROVAL_NOT_FOUND")
+    assert places(container) == []
+    assert call_row(container, call_id)["status"] == "REQUESTED"
+    assert approval_row(container, approval_id)["status"] == "PENDING"
+
+
+# --- AC27-2 (9c) 한 번 허용 → 걸기, 거부, 만료, CONVERSATION -------------------------
+
+
+def test_ac27_2_once_places_one_practice_call_in_the_same_request(
+    client, fake_llm, container, clock
+):
+    # spec 5.2 "ONCE + 통과", 6.1·6.2: 응답 전에 place, 승인 ALLOWED+OK, 통화 IN_PROGRESS, 알림
+    conv_id, approval_id, call_id = requested_call(client, fake_llm, container)
+    llm_calls = len(fake_llm.calls)
+    resp = decide(client, approval_id, "ONCE")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    approval = body["approval"]
+    assert approval["status"] == "ALLOWED"
+    assert approval["scope"] == "ONCE"
+    assert approval["result_code"] == "OK"
+    assert approval["kind"] == "CALL"
+    assert approval["call"]["status"] in ("DIALING", "IN_PROGRESS")  # 화면이 통화 창을 여는 값
+    assert body["notice_message"]["role"] == "notice"
+    assert body["notice_message"]["content"] == NOTICE_PLACED.format(name="정비소")
+
+    # 포트 place는 정확히 한 번, 이 통화로 (응답 전에)
+    assert places(container) == [call_id]
+    row = call_row(container, call_id)
+    assert row["status"] == "IN_PROGRESS", row
+    assert as_utc(row["placed_at"]) == clock.now()
+    assert as_utc(row["started_at"]) == clock.now()
+    assert row["provider_ref"] == f"practice:answer:{call_id}"  # 7.2: INQUIRY → answer
+    assert row["end_reason"] is None and row["ended_at"] is None
+    assert row["mode"] == "PRACTICE"
+
+    # 승인 행·대기 목록·대화 알림
+    assert approval_row(container, approval_id)["status"] == "ALLOWED"
+    assert pending(client) == []
+    assert notices(client, conv_id) == [NOTICE_PLACED.format(name="정비소")]
+    # 연습 상대역은 LLM을 부르지 않는다 (DS-1)
+    assert len(fake_llm.calls) == llm_calls
+    # 활동 기록: 승인된 기록 APPROVED / OK / APPLIED (KAN-36 4.5, spec 6.1 3-5)
+    approved = [r for r in activity_rows(container) if r["decision"] == "APPROVED"]
+    assert len(approved) == 1, activity_rows(container)
+    assert_record(
+        approved[0],
+        tool_name="request_call",
+        result_code="OK",
+        state="APPLIED",
+        request_id=approval_id,
+        target_title="정비소",
+    )
+
+
+@pytest.mark.parametrize(
+    ("purpose", "script"),
+    [("RESERVATION", "counter_offer"), ("CONFIRMATION", "asks_private")],
+)
+def test_ac27_2_practice_script_follows_purpose(client, fake_llm, container, purpose, script):
+    # spec 7.2: 큐가 비면 용건으로 각본, 표식 practice:{각본}:{call_id}
+    _, approval_id, call_id = requested_call(
+        client, fake_llm, container, purpose=purpose, task="예약 확인"
+    )
+    assert decide(client, approval_id, "ONCE").status_code == 200
+    assert call_row(container, call_id)["provider_ref"] == f"practice:{script}:{call_id}"
+
+
+def test_ac27_2_queued_script_is_used_for_the_next_place(client, fake_llm, container):
+    _, approval_id, call_id = requested_call(client, fake_llm, container)
+    container.telephony.queue("long_talk")
+    assert decide(client, approval_id, "ONCE").status_code == 200
+    assert call_row(container, call_id)["provider_ref"] == f"practice:long_talk:{call_id}"
+
+
+def test_ac27_2_deny_marks_call_denied_without_placing(client, fake_llm, container):
+    # spec 5.2 DENY: 200, 승인 DENIED, 통화 DENIED, 알림, place 0번
+    conv_id, approval_id, call_id = requested_call(client, fake_llm, container)
+    resp = decide(client, approval_id, "DENY")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["approval"]["status"] == "DENIED"
+    assert body["approval"]["kind"] == "CALL"
+    assert body["approval"]["call"]["status"] == "DENIED"
+    assert body["notice_message"]["content"] == NOTICE_CALL_DENIED.format(name="정비소")
+    assert notices(client, conv_id) == [NOTICE_CALL_DENIED.format(name="정비소")]
+    row = call_row(container, call_id)
+    assert row["status"] == "DENIED", row
+    assert row["placed_at"] is None and row["provider_ref"] is None
+    assert approval_row(container, approval_id)["status"] == "DENIED"
+    assert places(container) == []
+    assert pending(client) == []
+    # 거부 뒤에는 허용할 수 없다
+    assert_error_code(decide(client, approval_id, "ONCE"), 409, "APPROVAL_ALREADY_DECIDED")
+    assert places(container) == []
+    assert call_row(container, call_id)["status"] == "DENIED"
+
+
+@pytest.mark.parametrize("choice", ["ONCE", "DENY"])
+def test_ac27_2_after_30_minutes_the_decision_is_409_and_nothing_is_placed(
+    client, fake_llm, container, clock, choice
+):
+    # POL-56 30분 만료: +30분이면 409 APPROVAL_ALREADY_DECIDED, 통화 REQUESTED 그대로 (3.2)
+    conv_id, approval_id, call_id = requested_call(client, fake_llm, container)
+    clock.advance(minutes=30)
+    assert pending(client) == []  # 만료된 카드는 목록에 없다 (3.2 "승인 목록·결정 때")
+    assert_error_code(decide(client, approval_id, choice), 409, "APPROVAL_ALREADY_DECIDED")
+    assert approval_row(container, approval_id)["status"] == "EXPIRED"
+    row = call_row(container, call_id)
+    assert row["status"] == "REQUESTED" and row["placed_at"] is None, row
+    assert places(container) == []
+    assert notices(client, conv_id) == []
+    # 다른 선택지로 다시 눌러도 그대로
+    other = "DENY" if choice == "ONCE" else "ONCE"
+    assert_error_code(decide(client, approval_id, other), 409, "APPROVAL_ALREADY_DECIDED")
+    assert places(container) == []
+
+
+@pytest.mark.parametrize("choice", ["ONCE", "DENY"])
+def test_ac27_2_at_29_minutes_59_seconds_the_decision_still_works(
+    client, fake_llm, container, clock, choice
+):
+    _, approval_id, call_id = requested_call(client, fake_llm, container)
+    clock.advance(minutes=29, seconds=59)
+    resp = decide(client, approval_id, choice)
+    assert resp.status_code == 200, resp.text
+    expected = {"ONCE": "IN_PROGRESS", "DENY": "DENIED"}[choice]
+    assert call_row(container, call_id)["status"] == expected
+    assert places(container) == ([call_id] if choice == "ONCE" else [])
+
+
+@pytest.mark.parametrize("choice", ["CONVERSATION", "ALWAYS", "once", ""])
+def test_ac27_2_choices_other_than_once_and_deny_are_400_and_change_nothing(
+    client, fake_llm, container, choice
+):
+    # spec 5.2: ONCE·DENY 밖(CONVERSATION 포함)은 400 INVALID_REQUEST
+    conv_id, approval_id, call_id = requested_call(client, fake_llm, container)
+    assert_error_code(decide(client, approval_id, choice), 400, "INVALID_REQUEST")
+    assert approval_row(container, approval_id)["status"] == "PENDING"
+    row = call_row(container, call_id)
+    assert row["status"] == "REQUESTED" and row["placed_at"] is None, row
+    assert places(container) == []
+    assert notices(client, conv_id) == []
+    assert [i["id"] for i in pending(client)] == [approval_id]
+    # 400 뒤에도 정상 결정은 된다 (전송 표시를 붙잡아 두지 않음)
+    assert decide(client, approval_id, "ONCE").status_code == 200
+    assert places(container) == [call_id]
+
+
+def test_ac27_2_approving_twice_places_once(client, fake_llm, container):
+    # 같은 승인을 두 번: 둘째는 409, place는 한 번 (경합 없는 순서, 10.4 #1의 순차 꼴)
+    _, approval_id, call_id = requested_call(client, fake_llm, container)
+    assert decide(client, approval_id, "ONCE").status_code == 200
+    assert_error_code(decide(client, approval_id, "ONCE"), 409, "APPROVAL_ALREADY_DECIDED")
+    assert_error_code(decide(client, approval_id, "DENY"), 409, "APPROVAL_ALREADY_DECIDED")
+    assert places(container) == [call_id]
+    assert call_row(container, call_id)["status"] == "IN_PROGRESS"
+
+
+def test_ac27_2_place_failure_ends_call_with_place_failed_and_200(
+    client, fake_llm, container, clock
+):
+    # spec 5.2·6.1의 4·6.2의 2: place 실패는 HTTP 응답을 바꾸지 않는다 (200),
+    # 통화 ENDED·PLACE_FAILED, 요약 알림 "결과: 연습 통화를 걸지 못했어요."
+    conv_id, approval_id, call_id = requested_call(client, fake_llm, container)
+    container.telephony.place_should_fail(True)
+    resp = decide(client, approval_id, "ONCE")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["approval"]["status"] == "ALLOWED"
+    assert body["approval"]["result_code"] == "OK"
+    row = call_row(container, call_id)
+    assert row["status"] == "ENDED", row
+    assert row["end_reason"] == "PLACE_FAILED"
+    assert as_utc(row["placed_at"]) == clock.now()  # 걸기 시작은 했다 → 하루 5통에 셈 (W-4)
+    assert row["ended_at"] is not None
+    assert row["provider_ref"] is None
+    # 알림: 걸었어요(3단계 커밋) 뒤에 걸기 실패 요약
+    assert notices(client, conv_id) == [NOTICE_PLACED.format(name="정비소"), PLACE_FAILED_SUMMARY]
+    assert row["summary"] == PLACE_FAILED_SUMMARY
+    summary_msg = [m for m in history(client, conv_id) if m["role"] == "notice"][-1]
+    assert row["summary_message_id"] == summary_msg["id"]
+    assert summary_msg["ai_generated"] is False
+    # 끝났으니 진행 중이 아니다: 다음 통화는 걸 수 있다
+    container.telephony.place_should_fail(False)
+    _, second_id, second_call = requested_call(client, fake_llm, container, callee_name="세탁소")
+    assert decide(client, second_id, "ONCE").status_code == 200
+    assert call_row(container, second_call)["status"] == "IN_PROGRESS"
+
+
+def test_ac27_2_failed_place_counts_toward_the_daily_limit(client, fake_llm, container, clock):
+    # spec 3.2 표·W-4: placed_at이 있는 ENDED(PLACE_FAILED 포함)는 하루 5통에 센다
+    for _ in range(4):
+        seed_call(container, clock, CallStatus.ENDED, placed_at=clock.now())
+    _, first_id, _ = requested_call(client, fake_llm, container)
+    conv_id, second_id, second_call = requested_call(
+        client, fake_llm, container, callee_name="세탁소"
+    )
+    container.telephony.place_should_fail(True)
+    assert decide(client, first_id, "ONCE").status_code == 200  # 5통째, 걸기 실패
+    container.telephony.place_should_fail(False)
+    assert_blocked(
+        client, container, conv_id, second_id, second_call, "CALL_DAILY_LIMIT", name="세탁소"
+    )
+
+
+# --- AC27-4 (9c) 승인 때 다시 검사 --------------------------------------------------
+
+
+def test_ac27_4_request_at_1950_approved_at_2000_is_blocked(client, fake_llm, container, clock):
+    # spec 16장 9c: 요청은 19:50에, 시계를 20:00으로 옮겨 허용 → BLOCKED, CALL_OUTSIDE_HOURS
+    clock.set(kst(19, 50))
+    conv_id, approval_id, call_id = requested_call(client, fake_llm, container)
+    clock.set(kst(20, 0))
+    assert_blocked(client, container, conv_id, approval_id, call_id, "CALL_OUTSIDE_HOURS")
+    assert pending(client) == []
+
+
+def test_ac27_4_request_at_1950_approved_at_195959_is_placed(client, fake_llm, container, clock):
+    clock.set(kst(19, 50))
+    _, approval_id, call_id = requested_call(client, fake_llm, container)
+    clock.set(kst(19, 59, 59))
+    assert decide(client, approval_id, "ONCE").status_code == 200
+    assert places(container) == [call_id]
+
+
+def test_ac27_4_daily_limit_reached_after_request_blocks_approval(
+    client, fake_llm, container, clock
+):
+    # 요청 때는 4통, 허용 때는 5통 → BLOCKED, CALL_DAILY_LIMIT
+    for _ in range(4):
+        seed_call(container, clock, CallStatus.ENDED, placed_at=clock.now())
+    conv_id, approval_id, call_id = requested_call(client, fake_llm, container)
+    seed_call(container, clock, CallStatus.ENDED, placed_at=clock.now())
+    assert_blocked(client, container, conv_id, approval_id, call_id, "CALL_DAILY_LIMIT")
+
+
+def test_ac27_4_sixth_call_of_the_day_is_never_placed(client, fake_llm, container, clock):
+    # 오늘 4통 + 요청 셋: 첫 허용이 5통째, 끝난 뒤 둘째 허용은 CALL_DAILY_LIMIT
+    for _ in range(4):
+        seed_call(container, clock, CallStatus.ENDED, placed_at=clock.now())
+    _, a_id, a_call = requested_call(client, fake_llm, container)
+    conv_b, b_id, b_call = requested_call(client, fake_llm, container, callee_name="세탁소")
+    assert decide(client, a_id, "ONCE").status_code == 200
+    with container.engine.begin() as conn:  # 통화를 끝낸다 (끝내기 API는 10b)
+        conn.execute(text("UPDATE calls SET status = 'ENDED' WHERE id = :id"), {"id": a_call})
+    assert_blocked(client, container, conv_b, b_id, b_call, "CALL_DAILY_LIMIT", name="세탁소")
+    with container.engine.connect() as conn:
+        placed = conn.execute(
+            text("SELECT COUNT(*) FROM calls WHERE placed_at IS NOT NULL AND user_id = 'alice'")
+        ).scalar_one()
+    assert placed == 5
+    assert places(container) == [a_call]
+
+
+@pytest.mark.parametrize("status", ACTIVE)
+def test_ac27_4_active_call_after_request_blocks_approval(
+    client, fake_llm, container, clock, status
+):
+    # 요청 뒤 진행 중 통화가 생기면 허용은 BLOCKED + CALL_IN_PROGRESS (W-5, 10.4 #8)
+    conv_id, approval_id, call_id = requested_call(client, fake_llm, container)
+    seed_call(container, clock, status, placed_at=clock.now())
+    assert_blocked(client, container, conv_id, approval_id, call_id, "CALL_IN_PROGRESS")
+
+
+def test_ac27_4_approving_a_second_request_while_first_is_in_progress_is_blocked(
+    client, fake_llm, container
+):
+    # 공개 API만: 두 요청, 첫째 허용(진행 중) → 둘째 허용은 BLOCKED + CALL_IN_PROGRESS
+    _, a_id, a_call = requested_call(client, fake_llm, container)
+    conv_b, b_id, b_call = requested_call(client, fake_llm, container, callee_name="세탁소")
+    assert decide(client, a_id, "ONCE").status_code == 200
+    assert_blocked(client, container, conv_b, b_id, b_call, "CALL_IN_PROGRESS", name="세탁소")
+    assert places(container) == [a_call]
+    assert call_row(container, a_call)["status"] == "IN_PROGRESS"
+
+
+def test_ac27_4_other_users_active_call_does_not_block_approval(client, fake_llm, container, clock):
+    _, approval_id, call_id = requested_call(client, fake_llm, container)
+    seed_call(container, clock, CallStatus.IN_PROGRESS, user="bob", placed_at=clock.now())
+    assert decide(client, approval_id, "ONCE").status_code == 200
+    assert places(container) == [call_id]
+
+
+def test_ac27_4_approval_recheck_runs_in_spec_order(client, fake_llm, container, clock):
+    # 3.4 순서 6 → 7 → 8: 진행 중 + 5통 + 20:00 이면 CALL_IN_PROGRESS
+    clock.set(kst(19, 50))
+    conv_id, approval_id, call_id = requested_call(client, fake_llm, container)
+    for _ in range(5):
+        seed_call(container, clock, CallStatus.ENDED, placed_at=clock.now())
+    seed_call(container, clock, CallStatus.IN_PROGRESS, placed_at=clock.now())
+    clock.set(kst(20, 10))  # 만료(30분) 전
+    assert_blocked(client, container, conv_id, approval_id, call_id, "CALL_IN_PROGRESS")
+
+
+@pytest.mark.parametrize(
+    ("column", "value", "code"),
+    [
+        ("callee_number", "119", "CALL_EMERGENCY_NUMBER"),
+        ("callee_number", "0601234567", "CALL_INVALID_NUMBER"),
+        ("task", "계좌 송금 확인", "CALL_FORBIDDEN_PURPOSE"),
+    ],
+)
+def test_ac27_4_approval_rechecks_number_and_purpose_from_the_stored_call(
+    client, fake_llm, container, column, value, code
+):
+    # spec 6.1 3-2: 저장된 통화 행으로 3.4의 1, 3~8을 다시 돈다 (행을 직접 바꿔 재현)
+    conv_id, approval_id, call_id = requested_call(client, fake_llm, container)
+    with container.engine.begin() as conn:
+        conn.execute(
+            text(f"UPDATE calls SET {column} = :v WHERE id = :id"),  # noqa: S608 (고정 칼럼)
+            {"v": value, "id": call_id},
+        )
+    assert_blocked(client, container, conv_id, approval_id, call_id, code)
+
+
+def test_ac27_4_blocked_approval_activity_record_keeps_the_rule_code(
+    client, fake_llm, container, clock
+):
+    clock.set(kst(19, 50))
+    _, approval_id, _ = requested_call(client, fake_llm, container)
+    clock.set(kst(20, 0))
+    assert decide(client, approval_id, "ONCE").status_code == 200
+    approved = [r for r in activity_rows(container) if r["request_id"] == approval_id]
+    assert approved, activity_rows(container)
+    assert approved[-1]["tool_name"] == "request_call"
+    assert approved[-1]["result_code"] == "CALL_OUTSIDE_HOURS"
+    assert approved[-1]["state"] != "APPLIED"
+
+
+# --- AC27-8 (9c) 요청과 승인 사이에 스위치를 끔 ----------------------------------------
+
+
+@pytest.fixture
+def two_apps(db, fake_llm, clock):
+    """같은 DB를 쓰는 앱 둘: 스위치 켬(요청)과 끔(허용). spec 16장 9c "끈 설정의 서비스로 허용"."""
+    from fastapi.testclient import TestClient
+
+    apps = {}
+    for name, enabled in (("on", True), ("off", False)):
+        s = Settings(_env_file=None, database_url=db, llm_provider="fake", calling_enabled=enabled)
+        apps[name] = create_app(settings=s, llm=fake_llm, clock=clock)
+    with TestClient(apps["on"]) as on, TestClient(apps["off"]) as off:
+        yield (on, apps["on"].state.container), (off, apps["off"].state.container)
+    for a in apps.values():
+        a.state.container.engine.dispose()
+
+
+def test_ac27_8_switch_turned_off_between_request_and_approval_blocks_placing(two_apps, fake_llm):
+    (on, on_c), (off, off_c) = two_apps
+    conv_id, approval_id, call_id = requested_call(on, fake_llm, on_c)
+    # 끈 서비스에서도 카드는 보인다 (요청은 이미 있다)
+    (item,) = pending(off)
+    assert item["kind"] == "CALL" and item["call"]["status"] == "REQUESTED"
+    assert_blocked(off, off_c, conv_id, approval_id, call_id, "CALLING_DISABLED")
+    assert places(on_c) == [] and places(off_c) == []
+
+
+def test_ac27_8_switch_off_is_checked_first_at_approval(two_apps, fake_llm, clock):
+    # 3.4 순서 1이 먼저: 꺼짐 + 진행 중 + 20:00 → CALLING_DISABLED
+    (on, on_c), (off, off_c) = two_apps
+    clock.set(kst(19, 50))
+    conv_id, approval_id, call_id = requested_call(on, fake_llm, on_c)
+    seed_call(on_c, clock, CallStatus.IN_PROGRESS, placed_at=clock.now())
+    clock.set(kst(20, 10))
+    assert_blocked(off, off_c, conv_id, approval_id, call_id, "CALLING_DISABLED")
+    assert places(on_c) == [] and places(off_c) == []
+
+
+def test_ac27_8_switch_on_service_places_the_same_kind_of_request(two_apps, fake_llm):
+    # 대조: 켠 서비스로 허용하면 걸린다
+    (on, on_c), _ = two_apps
+    _, approval_id, call_id = requested_call(on, fake_llm, on_c)
+    assert decide(on, approval_id, "ONCE").status_code == 200
+    assert places(on_c) == [call_id]
+
+
+# --- 걸기는 사용자의 "한 번 허용" 뒤에만, 번호는 모델·기록에 가지 않음 ---------------------
+
+
+def test_ac27_1_nothing_is_placed_without_a_once_approval(client, fake_llm, container, clock):
+    # 요청, CONVERSATION, 남의 결정, 거부, 만료, 사용자 없는 턴, 서비스 직접 place 모두 0번
+    _, a_id, a_call = requested_call(client, fake_llm, container)  # 요청만
+    decide(client, a_id, "CONVERSATION")
+    decide(client, a_id, "ONCE", "bob")
+    _, b_id, b_call = requested_call(client, fake_llm, container, callee_name="세탁소")
+    decide(client, b_id, "DENY")
+    _, c_id, c_call = requested_call(client, fake_llm, container, callee_name="꽃집")
+    conv_id = create_conversation(client)
+    fake_llm.queue(tool_response(tool_call("request_call", **CALL_ARGS)), "못 걸어요.")
+    container.chat.send("alice", conv_id, "전화해 줘", origin=TurnOrigin.UNATTENDED)
+    # 6.2의 1: DIALING이 아니면 place는 아무것도 하지 않는다
+    for call_id in (a_call, b_call, c_call):
+        container.calls.place("alice", call_id)
+    clock.advance(minutes=30)
+    decide(client, c_id, "ONCE")
+    assert places(container) == []
+    assert container.telephony.calls == []
+    assert all(c["placed_at"] is None for c in calls(container))
+    assert {c["status"] for c in calls(container)} <= {"REQUESTED", "DENIED"}
+    # 마지막으로 남은 a를 사용자가 한 번 허용하면 그때 한 번
+    clock.advance(minutes=-30)
+    assert decide(client, a_id, "ONCE").status_code == 200
+    assert places(container) == [a_call]
+
+
+def test_ac27_1_number_never_reaches_model_notices_activity_or_logs_after_placing(
+    client, fake_llm, container, clock, caplog
+):
+    # POL-62: 번호는 통화 기록에만. 결정·걸기·걸기 실패·막힘을 거친 뒤에도
+    # LLM 입력 전체, 대화 메시지(알림), 승인 요청 행, 활동 기록(행·API), 로그에 번호가 없다
+    caplog.set_level(logging.DEBUG)
+    word = "정비소에 전화해 줘"  # 사용자 말에는 번호를 넣지 않아 LLM 입력 전체를 볼 수 있게
+    conv_a, a_id, a_call = requested_call(client, fake_llm, container, content=word)
+    conv_b, b_id, _ = requested_call(client, fake_llm, container, content=word)
+    conv_c, c_id, _ = requested_call(client, fake_llm, container, content=word)
+    conv_d, d_id, _ = requested_call(client, fake_llm, container, content=word)
+    assert decide(client, a_id, "ONCE").status_code == 200  # 걸림
+    assert decide(client, b_id, "ONCE").status_code == 200  # 진행 중이라 막힘
+    with container.engine.begin() as conn:
+        conn.execute(text("UPDATE calls SET status = 'ENDED' WHERE id = :id"), {"id": a_call})
+    container.telephony.place_should_fail(True)
+    assert decide(client, c_id, "ONCE").status_code == 200  # 걸기 실패 요약
+    assert decide(client, d_id, "DENY").status_code == 200
+    # 결정 뒤 같은 대화에서 한 턴 더 (알림이 맥락에 들어가도 번호는 없어야 함)
+    fake_llm.queue("알겠어요.")
+    assert (
+        client.post(
+            f"/v1/conversations/{conv_c}/messages", json={"content": "어떻게 됐어?"}, headers=h()
+        ).status_code
+        == 201
+    )
+
+    for i, call in enumerate(fake_llm.calls):
+        # 모델이 직접 쓴 도구 인자(assistant tool_calls)만 빼고: 사용자 말, 도구 결과, 비서 글, 알림
+        seen = [(m.role, m.content) for m in call.messages]
+        assert not has_number(text_of(seen)), (i, seen)
+        assert not has_number(call.system), i
+    for conv in (conv_a, conv_b, conv_c, conv_d):
+        assert not has_number(text_of(history(client, conv))), conv
+    with container.engine.connect() as conn:
+        rows = conn.execute(text("SELECT * FROM approval_requests")).mappings().all()
+    assert not has_number(text_of([dict(r) for r in rows]))
+    assert not has_number(text_of(activity_rows(container)))
+    resp = client.get("/v1/activities", headers=h())
+    assert resp.status_code == 200, resp.text
+    assert not has_number(resp.text)
+    logs = "\n".join(r.getMessage() for r in caplog.records)
+    assert not has_number(logs), logs
+    for secret in ("정비소", CALL_ARGS["task"]):  # spec 13장: 상대 이름·용건도 로그에 없다
+        assert secret not in logs, (secret, logs)
+    # 통화 행에는 정리된 번호가 있다 (유일한 곳)
+    assert {c["callee_number"] for c in calls(container)} == {"01012345678"}
