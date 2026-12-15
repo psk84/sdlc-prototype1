@@ -227,7 +227,7 @@ def _apply_with_retry(self, apply: Callable[[], DecisionResult]) -> DecisionResu
 - 2단계(도구 실행)는 다시 하지 않는다.
 - 실패(두 번째 충돌, 그 밖의 예외)는 지금처럼 `decide`의 바깥 처리가 표시를 풀고 올린다.
 
-테스트(`tests/acceptance/test_ac26_analysis_high.py`, `pg`만): `test_ac26_3_decision_retries_held_seq_allow`, `..._deny`. 준비: 승인 요청 하나 → `hold_message_insert`로 그 대화의 다음 순번을 잡음 → 다른 스레드에서 결정 → `wait_for_lock_wait` → 잡은 쪽 커밋. 기대: 결정 `200`, 알림 메시지 순번 = 잡은 순번 + 1, 승인 상태 `ALLOWED`/`DENIED` 하나, 활동 기록 하나(두 번 쓰지 않음). **고치기 전 코드에서는 500**이 나는지 PR 2 첫 커밋에서 확인하고 PR 본문에 적는다(Q-44 "재현").
+테스트(`tests/acceptance/test_ac26_analysis_high.py`, `pg`만): `test_ac26_3_decision_retries_held_seq_allow`, `..._deny`. 준비: 승인 요청 하나 → `hold_message_insert`로 그 대화의 다음 순번을 잡음 → 다른 스레드에서 결정 → `wait_for_lock_wait` → 잡은 쪽 커밋. 기대: 결정 `200`, 알림 메시지 순번 = 잡은 순번 + 1, 승인 상태 `ALLOWED`/`DENIED` 하나, 활동 기록은 허용 1개·거부 0개(두 번 쓰지 않음. 거부는 기록을 쓰지 않는다, KAN-36 spec 4.5). **고치기 전 코드에서는 500**이 나는지 PR 2 첫 커밋에서 확인하고 PR 본문에 적는다(Q-44 "재현").
 
 단위 테스트(SQLite, `test_approval_service_retry.py`): 3단계에서 첫 `messages.add`만 `SeqConflictError`를 내는 가짜 저장소 → 결과 정상, 로그 한 줄. 두 번 내면 `SeqConflictError`가 올라가고 표시가 풀림.
 
@@ -597,3 +597,4 @@ Dev 작업 순서(각 PR 안):
 | --- | --- |
 | 2026-12-15 | 처음 작성 (Spec Agent) |
 | 2026-12-15 | G2 위임 검토: 4b 의존을 KAN-54 8b·KAN-56 10b·12b 이름으로, 저장소 단위 테스트 3개 파일 (sprint6-g2-review.md G-4·G-6) |
+| 2026-12-15 | Review 정리(R-5): 5.2.3 테스트 기대 "활동 기록 하나"를 "허용 1개·거부 0개"로(KAN-36 spec 4.5 거부 경로, PR 2 Dev·QA 해석과 같음) |

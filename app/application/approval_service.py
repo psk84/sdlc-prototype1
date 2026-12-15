@@ -7,13 +7,14 @@
 1. 잡기(짧은 쓰기 트랜잭션): 요청 확인·만료 처리, 사용자 전송 표시 잡기
 2. 실행(트랜잭션 없음, 허용만): `StagedUnitOfWork`에 모아 둔다
 3. 적용(짧은 쓰기 트랜잭션): 표시 소유·요청 상태 다시 확인, 변경 적용, 기록·알림 저장, 표시 풀기
+   알림 순번이 충돌하면(`SeqConflictError`) 새 트랜잭션으로 3단계만 한 번 다시 한다(KAN-55 5.2.3).
 2·3에서 실패하면 표시만 풀고 요청은 `PENDING`으로 남긴다(W-4).
 """
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -30,7 +31,7 @@ from app.application.harness.loop import ToolContext, TurnOrigin
 from app.application.harness.registry import Decision, RegistryExecutor, ToolResult
 from app.application.harness.staging import OpGroup, StagedUnitOfWork, apply_groups
 from app.application.ids import new_id
-from app.application.ports import Clock, UnitOfWork, UnitOfWorkFactory
+from app.application.ports import Clock, SeqConflictError, UnitOfWork, UnitOfWorkFactory
 from app.application.time_utils import kst_today
 from app.domain.errors import (
     ApprovalAlreadyDecidedError,
@@ -44,6 +45,7 @@ from app.domain.models import Approval, ApprovalScope, ApprovalStatus, Message, 
 logger = logging.getLogger("app.approval")
 
 CHOICES = ("ONCE", "CONVERSATION", "DENY")
+APPLY_ATTEMPTS = 2  # chat_service와 같은 값 (KAN-23 spec 4.4 W-3, KAN-55 spec 5.2.3)
 _NOT_FOUND = "TODO_NOT_FOUND"
 
 
@@ -128,7 +130,25 @@ class ApprovalService:
             raise ApprovalAlreadyDecidedError()
         return _Held(approval, lease_id)
 
+    def _apply_with_retry(self, apply: Callable[[], DecisionResult]) -> DecisionResult:
+        """3단계를 부른다. 알림 순번 충돌이면 새 트랜잭션으로 한 번만 다시 한다(5.2.3).
+
+        롤백됐으므로 다시 할 때도 `_check_still_held`부터 다시 하고, 모아 둔 변경을 다시 적용한다.
+        두 번째 충돌과 그 밖의 예외는 그대로 올린다(`decide`가 표시를 푼다).
+        """
+        for attempt in range(1, APPLY_ATTEMPTS + 1):
+            try:
+                return apply()
+            except SeqConflictError:
+                if attempt == APPLY_ATTEMPTS:
+                    raise
+                logger.info("apply retry reason=seq_conflict")
+        raise AssertionError("unreachable")  # pragma: no cover
+
     def _apply_deny(self, held: _Held) -> DecisionResult:
+        return self._apply_with_retry(lambda: self._commit_deny(held))
+
+    def _commit_deny(self, held: _Held) -> DecisionResult:
         approval = held.approval
         with self._uow(write=True) as uow:
             now = self._check_still_held(uow, held)
@@ -157,7 +177,21 @@ class ApprovalService:
         result, group, _target = self._tools.execute_approved(
             approval.tool_name, approval.tool_input, ctx
         )
-        # 3단계
+        return self._apply_with_retry(
+            lambda: self._commit_allow(held, scope, result, group, staged, started)
+        )
+
+    def _commit_allow(
+        self,
+        held: _Held,
+        scope: ApprovalScope,
+        result: ToolResult,
+        group: OpGroup | None,
+        staged: StagedUnitOfWork,
+        started: datetime,
+    ) -> DecisionResult:
+        """3단계(허용). 2단계 실행 결과를 받아 적용만 한다. 다시 불러도 2단계는 다시 하지 않는다."""
+        approval = held.approval
         with self._uow(write=True) as uow:
             now = self._check_still_held(uow, held)
             skipped = apply_groups(uow.todos, staged.groups)
