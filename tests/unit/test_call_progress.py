@@ -506,3 +506,41 @@ def test_pg_two_pods_tick_the_same_call_once(pg_url, script, seconds):
     assert len(_notices(factory)) == 1
     assert _get(factory).status is CallStatus.ENDED
     engine.dispose()
+
+
+def test_unexpected_advance_error_is_logged_and_skipped(uow_factory, clock, caplog, monkeypatch):
+    service, _ = _placed(uow_factory, clock)
+
+    def boom(call):
+        raise KeyError("bug")
+
+    monkeypatch.setattr(service, "advance", boom)
+    assert service.run_due() == TickResult(active=1, advanced=0, ended=0)
+    assert "call advance error type=KeyError" in caplog.text
+
+
+def test_in_progress_without_ref_only_waits_for_five_minutes(uow_factory, clock):
+    port = PracticeTelephony()
+    started = {"placed_at": NOW, "started_at": NOW}
+    _seed(uow_factory, make_call(1, status=CallStatus.IN_PROGRESS, **started))
+    service = CallService(uow_factory, clock, True, port)
+    clock.advance(seconds=30)
+    assert service.run_due() == TickResult(active=1, advanced=0, ended=0)
+    clock.advance(seconds=270)
+    assert service.run_due().ended == 1
+    assert _get(uow_factory).end_reason is CallEndReason.TIME_LIMIT
+    assert port.calls == []  # 표식이 없으면 포트에 알릴 것이 없다
+
+
+def test_failed_hang_up_still_ends_the_call(uow_factory, clock, caplog):
+    class _NoHangUp(PracticeTelephony):
+        def hang_up(self, ref, now):
+            raise TelephonyError("down")
+
+    port = _NoHangUp()
+    port.queue("long_talk")
+    service, _ = _placed(uow_factory, clock, port)
+    clock.advance(seconds=300)
+    assert service.run_due().ended == 1
+    assert _get(uow_factory).end_reason is CallEndReason.TIME_LIMIT
+    assert "call adapter error type=TelephonyError" in caplog.text
