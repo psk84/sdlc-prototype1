@@ -39,7 +39,13 @@ from app.application.harness.loop import (
     TurnOrigin,
 )
 from app.application.harness.registry import RegistryExecutor
-from app.application.harness.staging import OpGroup, StagedUnitOfWork, apply_groups
+from app.application.harness.staging import (
+    OpGroup,
+    Skipped,
+    StagedUnitOfWork,
+    apply_groups,
+    sets_scheduled,
+)
 from app.application.ids import new_id
 from app.application.ports import (
     Clock,
@@ -105,8 +111,10 @@ class ChatService:
         monotonic: Callable[[], float] = time.monotonic,
         lease_seconds: float = 60.0,
         approval_ttl: timedelta = timedelta(hours=DEFAULT_TTL_HOURS),
+        reminder_max: int | None = None,
     ) -> None:
         self._uow = uow_factory
+        self._reminder_max = reminder_max  # 적용 단계 알림 한도 다시 세기 (KAN-55 spec 5.3.3)
         self._clock = clock
         self._daily_limit = daily_limit
         self._lease = timedelta(seconds=lease_seconds)
@@ -234,7 +242,7 @@ class ChatService:
                 raise LlmUnavailableError()
             self._check_daily_limit(uow, prep.user_id, saved_at)  # 준비 뒤 다른 전송 (P-2)
             # 거절이면 모아 둔 할 일 변경을 적용하지 않는다 (KAN-46 spec 5.1)
-            skipped = [] if outcome.refused else apply_groups(uow.todos, groups)
+            skipped = [] if outcome.refused else self._apply_groups(uow, prep.user_id, groups)
             for item in skipped:
                 logger.info(
                     "tool group skipped reason=%s tool=%s",
@@ -290,6 +298,14 @@ class ChatService:
             todos_changed=applied,
             approvals_created=len(drafts),
         )
+
+    def _apply_groups(self, uow: UnitOfWork, user_id: str, groups: list[OpGroup]) -> list[Skipped]:
+        """알림을 새로 만들 수 있는 묶음이 있으면 할 일을 쓰기 전에 한도 잠금을 잡는다 (5.3.2)."""
+        if self._reminder_max is not None and any(
+            sets_scheduled(op) for group in groups for op in group.ops
+        ):
+            uow.todos.lock_reminder_quota(user_id)
+        return apply_groups(uow.todos, groups, self._reminder_max)
 
     def abandon(self, prep: PreparedSend) -> None:
         """전송 표시만 푼다. `prepare` 뒤 `run`을 부르지 못하고 끝날 때도 쓴다(작업자 시작 실패).
