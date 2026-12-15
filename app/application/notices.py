@@ -100,6 +100,11 @@ CALL_END_RESULTS: dict[str, str] = {
     "DISABLED": "통화 기능이 꺼져 끊었어요.",
     "ADAPTER_ERROR": "통화 연결에 문제가 생겨 끊었어요.",
 }
+# 서비스가 더하는 받아쓰기 줄 (spec 6.3, 고정 문장)
+CALL_LINE_DISABLED = "통화 기능이 꺼져 통화를 마칠게요. 감사합니다."
+CALL_LINE_POLICY_STOP = "안전 규칙에 맞지 않아 통화를 끊었어요."
+CALL_LINE_TIME_LIMIT = "통화 시간 5분이 다 되어 이만 끊을게요. 감사합니다."
+CALL_LINE_TIME_LIMIT_TAKEN_OVER = "통화 시간 5분이 다 되어 연습 통화를 마쳤어요."
 CALL_ANSWER_MAX = 200
 CALL_CHECKS_MAX = 3
 

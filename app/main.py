@@ -26,16 +26,23 @@ SDK_LOGGER = "anthropic"
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """리마인더 확인 작업을 켜고 끈다 (KAN-47 spec 6.5). 간격이 0이면 켜지 않는다."""
+    """리마인더 확인 작업(KAN-47 spec 6.5)과 통화 작업(KAN-56 spec 6.3)을 켜고 끈다.
+
+    간격이 0이면 그 작업은 켜지 않는다. 통화 작업은 같은 `ReminderJob` 꼴로 따로 하나 돈다(SQ-2).
+    """
     container = app.state.container
-    interval = container.settings.reminder_check_interval_seconds
-    job = ReminderJob(container.reminders, interval) if interval > 0 else None
-    if job is not None:
+    settings = container.settings
+    plan = [
+        (container.reminders, settings.reminder_check_interval_seconds),
+        (container.calls, settings.call_tick_seconds),
+    ]
+    jobs = [ReminderJob(service, interval) for service, interval in plan if interval > 0]
+    for job in jobs:
         job.start()
     try:
         yield
     finally:
-        if job is not None:
+        for job in jobs:
             job.stop()
 
 
