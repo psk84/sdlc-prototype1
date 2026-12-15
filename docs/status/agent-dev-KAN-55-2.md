@@ -2,9 +2,9 @@
 
 | 항목 | 값 |
 | --- | --- |
-| 단계 | QA, 2026-12-15. `AC26-2`·`AC26-3` 통과, 코드 결함 0, spec 질문 0, 하네스 요청 0. G4 조건은 CI 통과 확인 뒤. 다음은 Review |
+| 단계 | QA, 2026-12-15. `AC26-2`·`AC26-3` 통과, 코드 결함 0, spec 질문 0, 하네스 요청 0. QA 커밋 CI 모두 통과. G4 조건 충족, 다음은 Review |
 | 테스트 | 로컬 CI 명령(`-m "not ui and not perf and not pg" --cov`): 1815 passed, 3 skipped(live), 커버리지 99.43%. `-m pg -rs`(로컬 PostgreSQL 16.15): 89 passed, 건너뜀 0 |
-| QA 테스트 | `tests/acceptance/test_qa_ac26_2_3_analysis_high.py` 16개(SQLite 잡 5, `pg` 11). main(KAN-53 PR 5, KAN-56 9a) 합친 뒤 로컬 CI 명령: 2297 passed, 3 skipped(live), 커버리지 99.47%. `-m pg -rs`(PostgreSQL 16.15): 100 passed, 건너뜀 0. 고치기 전 `approval_service.py`로는 승인 결정 `held_seq` 2개가 500으로 실패함을 확인(재현). CI는 PR #57 |
+| QA 테스트 | `tests/acceptance/test_qa_ac26_2_3_analysis_high.py` 16개(SQLite 잡 5, `pg` 11). main(KAN-53 PR 5, KAN-56 9a) 합친 뒤 로컬 CI 명령: 2297 passed, 3 skipped(live), 커버리지 99.47%. `-m pg -rs`(PostgreSQL 16.15): 100 passed, 건너뜀 0. 고치기 전 `approval_service.py`로는 승인 결정 `held_seq` 2개가 500으로 실패함을 확인(재현). CI(`5e87603`): `test` 2297 passed·3 skipped, `pg` 100 passed·건너뜀 0, `ui` 407 passed, `allure-report`·`build` success |
 | 새 테스트 | `tests/acceptance/test_ac26_analysis_high.py` 11개(`[sqlite]` 4, `[pg]` 7), `tests/unit/test_approval_service_retry.py` 6개 |
 | 재현 결과(고치기 전) | `AC26-2`·`AC26-3` 전송 쪽은 SQLite·PostgreSQL 모두 통과(이미 막힘). 승인 결정 `held_seq` 허용·거부 2개는 PostgreSQL에서 500(`unhandled error type=SeqConflictError`) → 고친 뒤 200 |
 | `app/` 변경 | `approval_service.py` +37 −3 (spec 예상 약 30) |

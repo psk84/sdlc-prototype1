@@ -103,7 +103,7 @@ QA는 애플리케이션 코드(`app/**`)와 Dev의 테스트(`tests/acceptance/
 
 ### 1. 결론
 
-**`AC26-2`·`AC26-3` 통과(QA 인수 테스트 16개: SQLite 잡 5, `pg` 잡 11). 코드 결함 0, spec 질문 0, 하네스 요청 0.** QA 테스트는 고치기 전 승인 결정 코드에서 승인 결정 `held_seq` 2개가 실패(500)하고 고친 코드에서 통과한다(Q-44 재현을 QA 쪽에서도 확인). CI 결과는 7장.
+**`AC26-2`·`AC26-3` 통과(QA 인수 테스트 16개: SQLite 잡 5, `pg` 잡 11). 코드 결함 0, spec 질문 0, 하네스 요청 0.** QA 테스트는 고치기 전 승인 결정 코드에서 승인 결정 `held_seq` 2개가 실패(500)하고 고친 코드에서 통과한다(Q-44 재현을 QA 쪽에서도 확인). QA 커밋 `5e87603`의 CI는 `test`·`pg`(건너뜀 0)·`ui`·`allure-report`·`build` 모두 통과(7장).
 
 ### 2. AC별 결과
 
@@ -171,7 +171,7 @@ uv run ruff check . && uv run ruff format --check .                             
 | 무엇 | 위치 |
 | --- | --- |
 | PR | https://github.com/psk84/sdlc-prototype1/pull/57 |
-| CI (QA 커밋) | (push 뒤 채움) |
+| CI (QA 커밋 `5e87603`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49568964614 : `test` success(2297 passed, 3 skipped live, 커버리지 99.47%, perf 1 passed), `pg` success(100 passed, 건너뜀 0), `ui` success(407 passed), `allure-report` success. 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49568964620 (`build` success). 이 줄을 더한 보고서 커밋에서도 CI를 다시 확인 |
 | Allure | 위 실행의 artifact `allure-report`. `test_ac26_` 이름은 `AC26` → KAN-55(`tests/allure_support.py`), `pg` 잡 결과는 `allure-results-pg`로 합쳐짐 |
 
 ### 8. 운영 환경 점검 (spec 14장)
