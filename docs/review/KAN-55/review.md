@@ -88,3 +88,95 @@ QA spec 질문 0, 하네스 요청 0. QA가 적은 막힌 곳(로컬 PostgreSQL�
 | 로컬 (리뷰 수정 뒤) | `uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85`: 1805 passed, 3 skipped(live), 490 deselected, 커버리지 99.43%. `TEST_PG_URL=... uv run pytest -m pg -rs`(PostgreSQL 16.15): 82 passed, 건너뜀 0. `uv run pytest`: 1805 passed. ruff 통과 |
 | Allure | 위 실행의 artifact `allure-report`(`allure-results-pg` 포함), `AC26` → KAN-55 |
 | 흔들린 테스트 (I-42) | 없음. 이 브랜치의 CI 실행 모두 1회차 성공 |
+
+## PR 2 KAN-55 분석 리포트 높음 2건 재현, 승인 결정 순번 충돌 한 번 다시 (PR #57, `agent/dev-KAN-55-2`, 중간 PR)
+
+리뷰 시작 커밋 `d0f2cc0`(Dev `09e04f2` + QA 3커밋). 시작 시점 CI `test`·`pg`·`ui`·`allure-report`·`build` 모두 성공, base `main`. 리뷰 전에 `origin/main`(KAN-53 PR 6 #53)을 합쳤다(`690e3d0`, 충돌 없음, `JIRA_KEYS`의 `AC23`·`AC26`·`AC27` 줄 모두 남음. 그 앞의 KAN-53 PR 5 #54, KAN-56 9a #55는 QA가 이미 합침). 리뷰한 diff는 `git diff origin/main...HEAD`.
+
+### 1. 결론
+
+**merge 가능.** spec 5.2(5.2.1 `AC26-2`, 5.2.2 `AC26-3`, 5.2.3 승인 결정 3단계 다시 하기)대로다. 앱 변경은 `approval_service.py` 하나: 3단계를 `_commit_deny`·`_commit_allow`로 빼고 `_apply_with_retry`가 `SeqConflictError`일 때만 새 트랜잭션으로 한 번 다시 한다. 다시 할 때 `_check_still_held`(표시 소유, 요청 `PENDING`)부터 다시 하고, 2단계 도구 실행은 다시 하지 않으며, 두 번째 충돌과 그 밖의 예외는 그대로 올라가 `decide`가 표시를 푼다. 고치기 전 코드에서 승인 결정 `held_seq` 2개가 500이었음을 Dev·QA가 각각 확인했다(Q-44 재현). 경미 3건은 리뷰 커밋으로 처리했다: R-4(다시 하기 재확인·도구 한 번의 단위 테스트가 없었음), R-5(spec 5.2.3 문구), R-6(CLAUDE.md 하네스 줄). 차단 0, 주요 0, 사람 결정 0. Dev 해석으로 spec을 고친 수 **1**(R-5, KAN-36 spec 4.5에 맞춘 문구 정리, 동작 변경 없음). D-4 중간 PR 조건을 채운다(merge는 리드).
+
+### 2. 지적 목록
+
+| ID | 심각도 | 파일:줄 | 근거 | 내용 | 처리 |
+| --- | --- | --- | --- | --- | --- |
+| R-4 | 경미 | `tests/unit/test_approval_service_retry.py` (없던 테스트) | spec 5.2.3 "다시 할 때도 `_check_still_held`부터", "2단계(도구 실행)는 다시 하지 않는다", 4장 "AC 밖 spec 동작의 테스트" | 두 문장을 직접 보는 테스트가 없었다. 기존 단위 테스트는 결과(할 일 삭제, 알림 하나)만 봐서, 롤백 뒤 도구를 다시 실행해도 같은 결과라 잡지 못한다. QA도 "다시 하기 전 재확인은 공개 인터페이스로 끼어들 틈이 없어 단위 범위"로 남은 위험에 올렸다 | 테스트 5개 추가(`eda83a9`): `test_ac26_3_retry_does_not_rerun_the_tool`(`execute_approved` 호출 1회), `test_ac26_3_retry_rechecks_lease_and_status_before_applying`(첫 충돌과 다시 하기 사이에 표시를 잃음 → `LlmUnavailableError`, 요청이 만료됨 → `ApprovalAlreadyDecidedError`, 허용·거부 각각. 알림·활동 기록·할 일 변경 없음, 표시 0, 다시 하기 줄 1). 가짜 팩토리에 "n번째 쓰기 트랜잭션 전" 훅을 더함. 변이 확인(커밋 안 함): 3단계의 `_check_still_held`를 시계 읽기로 바꾸면 4개 실패, 도구 실행을 다시 하기 안으로 옮기면 1개 실패 |
+| R-5 | 경미 | `docs/specs/KAN-55/spec.md:230` | KAN-36 spec 4.5(거부는 실행·기록하지 않음), PR "다르게 한 점" 2, QA 4장 2 | 5.2.3 테스트 기대 "활동 기록 하나(두 번 쓰지 않음)"가 거부 경로와 맞지 않았다. Dev·QA 테스트는 허용 1·거부 0으로 확인 | 문구를 "허용 1개·거부 0개(두 번 쓰지 않음. 거부는 기록을 쓰지 않는다, KAN-36 spec 4.5)"로 고치고 변경 이력에 "Review 정리(R-5)"(`71a5b2f`). Confluence·Notion spec 사본은 리드가 맞춘다 |
+| R-6 | 경미 | `CLAUDE.md:134` (가짜 어댑터 표) | QA 보고서 PR 2 4장 하네스 메모(리드 ①) | 하루 한도 직전 준비(오늘 사용자 메시지 n개 넣기)가 표에 없어 QA가 시각 형식에서 헤맸다 | "오늘 사용자 메시지 넣기 (하루 한도, KAN-55)" 줄: 저장소로 넣는 법, 날 SQL이면 `bindparam("at", type_=DateTime())`로 묶기(안 묶으면 SQLite에 `+00:00` 붙은 다른 형식, DeprecationWarning), 세는 법, 두 예 파일(`feccceb`) |
+| R-7 | 제안 | `app/application/approval_service.py:145`, `chat_service.py:218` | 없음(둘 다 각 spec대로: KAN-55 12장 INFO, KAN-23 4.4 WARNING) | 같은 문장 `apply retry reason=seq_conflict`가 승인은 INFO, 대화 전송은 WARNING이다. 운영에서 한쪽만 경보에 걸린다 | 기록. 맞추려면 spec 결정이 필요 |
+
+### 3. 문서 대조표
+
+| spec 절 | 결과 | 근거 |
+| --- | --- | --- |
+| 1. 결정 요약 (분석 높음 1·2) | 맞음 | 높음 1·2-a·2-b는 재현 테스트만, 승인 결정 알림 저장만 고침. PR 본문 재현 표(고치기 전 승인 결정 2개만 500)와 QA 3장이 같다 |
+| 2. 바뀌는 파일 (PR 2 몫) | 맞음 | `app/application/approval_service.py`만. 테스트 `tests/acceptance/test_ac26_analysis_high.py`, `tests/unit/test_approval_service_retry.py` |
+| 5.2 지금 코드 확인 표 | 맞음 | `chat_service._apply_with_retry`(기존), 리마인더 확인 작업 `SeqConflictError` 다시 하기(기존), 승인 3단계만 열려 있었음 |
+| 5.2.1 `AC26-2` | 맞음 | `test_ac26_2_other_user_not_blocked_while_llm_waits[sqlite\|pg]`: alice가 도구 실행 뒤 두 번째 LLM 호출에서 기다리는 동안 bob `PATCH` 200·전송 201, 각각 2초 안, `database is locked` 없음, ERROR 로그 없음, 문을 연 뒤 alice 201. QA 2개 더 |
+| 5.2.2 `AC26-3` 표 1·2행 | 맞음 | 99개를 저장소로 넣고 같은 대화·다른 대화 두 번째 409, 첫 201, 세 번째 429, 정확히 100개 |
+| 5.2.2 표 3행 (Barrier 20회) | 맞음 | 회마다 새 사용자, 201 정확히 하나, 나머지 409/429, 100개 |
+| 5.2.2 표 4행 (`pg`만) | 맞음 | `test_ac26_3_apply_retries_held_seq[pg]`: 순번 연속, 다시 하기 줄 하나 |
+| 5.2.3 코드 | 맞음 | `APPLY_ATTEMPTS = 2`(대화 전송과 같은 값, 단위 테스트가 확인), `_apply_with_retry`는 spec 예시와 같음(`SeqConflictError`만 잡음, 두 번째는 올림, 로그 INFO). 3단계를 함수로 뺌. 다시 할 때 새 `with self._uow(write=True)`라 롤백 뒤 새 트랜잭션이고 `_check_still_held`부터(R-4 테스트로 고정). 2단계(`execute_approved`)는 `_apply_allow`에서 한 번만, 람다는 결과만 넘김(R-4). `staged.groups`는 롤백 뒤 같은 묶음으로 다시 적용(대화 전송과 같은 성질). `held.approval`을 첫 시도에서 메모리로 바꾼 값은 다시 하기에서 같은 값으로 다시 쓰고, `_check_still_held`는 DB에서 새로 읽으므로 영향 없음 |
+| 5.2.3 실패 처리 | 맞음 | 두 번째 충돌·그 밖 예외 → `decide`의 `except`가 `_release` 후 올림. 단위 테스트: 표시 0, 요청 `PENDING`, 다시 결정 가능. 충돌 아닌 예외는 다시 안 함 |
+| 5.2.3 테스트 (`pg`) | 맞음 (R-5 문구) | `test_ac26_3_decision_retries_held_seq_allow\|_deny[pg]`: 200, 알림 순번 = 잡은 순번 + 1, 상태 하나, 활동 기록 허용 +1·거부 +0, 다시 하기 줄 하나, 표시 0. QA는 되돌림 대조(다시 하기 0)와 리마인더 확인 작업과의 실제 경합 10회를 더함 |
+| 5.2.3 단위 테스트 | 맞음 (R-4 보강) | 첫 충돌 다시 하기(허용·거부), 두 번 충돌은 올리고 표시 풂, 충돌 아닌 예외는 다시 안 함, 값 일치 + 리뷰 5개 |
+| 8.2 경합 표 (1~4행) | 맞음 | 행마다 이름 있는 SQLite·PostgreSQL 테스트. 순번 행은 SQLite에서 안 생기는 꼴이라 단위(가짜 충돌)와 `[pg]` |
+| 10. 환경 변수 | 해당 없음 | 추가 없음 |
+| 11. AC 매핑 (`AC26-2`·`AC26-3`) | 맞음 | 이름이 `test_ac26_2_`·`test_ac26_3_`로 시작(Allure `AC26` → KAN-55). QA `test_qa_ac26_2_3_analysis_high.py` 16개 |
+| 12. 로그 | 맞음 | 새 줄 `apply retry reason=seq_conflict` INFO, 칸 없음(내용·제목·id 없음). `decide`의 기존 줄 그대로 |
+| 16. PR 분할 (PR 2) | 맞음 | 작업 순서 ① 재현(실패 2개를 `xfail(strict=True)`) → ② 고침(xfail 지움) → ③ 단위. 지금 브랜치에 `xfail`·`skip` 0개(저장소 전체 `grep`), strict가 아닌 xfail 없음 |
+| 17. W-5 | 맞음 | 승인 결정도 한 번 다시 |
+| 18.3 다른 spec | 맞음 | KAN-56 9c가 이 `_apply_with_retry`를 쓴다(G2 검토 G-2). 메서드로 둬 재사용 가능 |
+| **크기** | **맞음 (400 안)** | 테스트를 뺀 `app/` 변경 **+37 −3 = 40줄**(`git diff --numstat origin/main...HEAD -- app/`). spec 16장 PR 2 예상 약 30줄, 예상 대비 배수 **1.3배**(40 ÷ 30). D-9 400 안. 참고: 테스트 약 1,010줄(Dev 416, QA 513, 리뷰 +84 −2, spec 예상 약 300의 약 3.1배, D-9 기준 밖) |
+| **14. 운영: DB** | 사람 확인 | `[pg]` 테스트는 로컬 16.15, CI `postgres:16`. 운영 RDS 주 버전 미확인(SQ-1) |
+| **14: 트랜잭션 격리** | 맞음 | READ COMMITTED 순번 충돌을 `hold_message_insert`로 매번 만든다(전송 2개, 승인 2개, QA 4개). SQLite에서는 안 생기는 꼴 |
+| **14: 한도 잠금** | 해당 없음 | PR 3 |
+| **14: 여러 파드** | 맞음 | 순번 유일 인덱스는 DB 하나에서 걸림. 두 연결 재현이 두 파드와 같은 꼴 |
+| **14: 로그** | 맞음 | 다시 하기 줄 INFO(QA가 수준까지 확인). 폴링 로그는 PR 3 |
+| **14: 접근 로그 경로, 인덱스 만들기** | 해당 없음 | PR 3 |
+| **14: 비용** | 맞음 | 가짜 LLM만, 외부 호출 추가 없음 |
+
+#### 지시 초점 확인
+
+- **다시 하기는 3단계만, 표시 소유를 다시 확인**: `_apply_with_retry`가 부르는 것은 `_commit_*`(새 쓰기 트랜잭션 → `_check_still_held` → 적용 → 기록·알림 → 표시 풂 → 커밋)뿐. R-4 테스트가 다시 하기 직전에 표시를 지우거나 요청을 만료시켜, 적용 없이 503/409 도메인 오류로 끝남을 확인한다.
+- **도구를 다시 실행하지 않음**: `execute_approved`는 `_apply_allow`에서 람다 밖에서 한 번. R-4 호출 횟수 테스트.
+- **두 번째 충돌은 올리고 표시를 풂**: Dev 단위 테스트 `test_ac26_3_second_seq_conflict_raises_and_releases_lease[ONCE|DENY]`(로그 1줄, 요청 `PENDING`, 메시지·기록 0, 표시 0, 다시 결정 가능).
+- **strict가 아닌 xfail 없음**: 저장소 `tests`·`app`에 `xfail` 0개. ①의 `xfail(strict=True)` 2개는 ②에서 지워짐.
+- **`pg` 실행 건너뜀 0**: 로컬 `-m pg -rs` 100 passed, 건너뜀 0(PR 1 R-1 훅이 건너뜀을 실패로 만든다). CI `pg`도 건너뜀 0.
+- **구조·규칙**: 응용 계층이 `ports.SeqConflictError`만 import(어댑터 의존 없음). 모델 이름·비밀값 없음. 새 로그에 본문·개인 정보 없음. I-31: 새 코드·테스트에 uuid `id` 정렬 없음(`ORDER BY seq`, 제목 `sorted`만). I-15·I-21·I-30: 화면 변경 없음.
+
+#### 정책서 확인
+
+| POL | 결과 |
+| --- | --- |
+| POL-16 (하루 100개) | `AC26-3` 테스트가 마지막 한 개 경합에서 100을 넘지 않음을 SQLite·PostgreSQL에서 확인 |
+| POL-17 (로그·개인정보) | 새 로그 한 줄, 칸 없음 |
+| POL-39 (`SEND_IN_PROGRESS`) | 두 번째 전송 409 |
+| POL-50·51·52·54 | 이 PR 범위 밖(PR 3·4) |
+
+### 4. QA spec 질문·하네스 요청 처리
+
+QA spec 질문 0. QA "다르게 한 점" 2(활동 기록 허용 1·거부 0)는 KAN-36 spec 4.5에서 답을 찾을 수 있어 R-5로 spec 문구를 고쳤다(동작 변경 없음, 사람 결정 아님). QA 하네스 메모 (1) 하루 한도 준비 → R-6. (2) 순번을 읽는 공개 API가 없음 → 테스트가 `messages.seq`를 SQL로 읽는 것은 이미 두 테스트 파일의 도우미로 있어 그대로 둠(API 변경은 범위 밖). QA 남은 위험 "다시 하기 때 `_check_still_held`부터"는 R-4로 단위 테스트가 생김.
+
+### 5. 남은 위험, merge 전에 사람이 볼 것
+
+- **두 번 연달아 충돌하면 여전히 500**(spec 5.2.3 "운영에서 드묾"). 단위 테스트로 표시가 풀리고 다시 결정할 수 있음은 확인.
+- 다시 하기 중 표시를 잃으면 사용자는 503 `LLM_UNAVAILABLE`을 받는다(KAN-36 4.5의 기존 의미 그대로, R-4가 고정). 표시 60초 안에 3단계가 두 번 도는 일이라 실제로는 드묾.
+- 전송 표시 만료 뒤 두 전송이 함께 준비를 통과하는 꼴은 AC 밖(QA 5장). LLM 마감이 표시 만료보다 짧아 503으로 먼저 끝난다.
+- SQ-1(운영 주 버전), SQ-5(`pg` 필수 검사)는 PR 1 절 그대로 사람 확인(막지 않음).
+
+### 6. G5 보고
+
+결론 merge 가능. 고친 지적 3(경미 R-4·R-5·R-6), 남은 지적 0(제안 R-7 기록), 사람 결정 0. merge 방법 squash(`KAN-55: 분석 리포트 높음 2건 재현과 승인 결정 순번 충돌 한 번 다시 (#57)`). 중간 PR이라 D-4 조건(결론 merge 가능, 사람 결정 없음, CI 통과, 충돌 없음)을 채운다. merge 뒤: 리드가 상태 파일 "기록할 것"을 공용 표로 모음, R-5의 spec 문구를 Confluence·Notion 사본에 맞춤, KAN-56 9c가 `_apply_with_retry`를 쓴다(G-2). 리드 수정 커밋 없음(I-44). main 최근 워크플로: `CI`·`deploy` `f4d28bb`(#53) 성공, 그 앞 `578f307` 성공. 실패 없음.
+
+### 7. CI 실행·리포트 링크
+
+| 무엇 | 위치 |
+| --- | --- |
+| PR | https://github.com/psk84/sdlc-prototype1/pull/57 |
+| 리뷰 시작 CI (`d0f2cc0`) | `test`·`pg`·`ui`·`allure-report`·`build` 성공 (QA 보고서 7장의 `5e87603` 실행과 같은 결과) |
+| 리뷰 수정 CI (`feccceb`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49577774964 : `test` 성공(2310 passed, 3 skipped live, perf 1 passed), `pg` 성공(100 passed, 건너뜀 0), `ui` 성공(407 passed), `allure-report` 성공. `image-build` https://github.com/psk84/sdlc-prototype1/actions/runs/49577774962 성공. 이 보고서 커밋의 CI도 다시 확인 |
+| 로컬 (리뷰 수정 뒤, main 합침 포함) | `uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85`: 2310 passed, 3 skipped(live), 508 deselected, 커버리지 99.47%. `TEST_PG_URL=... uv run pytest -m pg -rs`(PostgreSQL 16.15): 100 passed, 건너뜀 0. ruff check·format 통과 |
+| Allure | 위 실행의 artifact `allure-report`(`allure-results-pg` 포함), `AC26` → KAN-55 |
+| 흔들린 테스트 (I-42) | 없음 |
