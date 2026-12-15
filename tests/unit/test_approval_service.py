@@ -10,7 +10,7 @@ from app.adapters.outbound.persistence.orm import SendLeaseRow
 from app.application import notices
 from app.application.approval_service import _result_code
 from app.application.harness.approvals import ApprovalDraft, input_too_long, is_expired
-from app.application.harness.staging import OpGroup
+from app.application.harness.staging import OpGroup, Skipped
 from app.domain.errors import (
     ApprovalAlreadyDecidedError,
     ApprovalNotFoundError,
@@ -71,7 +71,9 @@ def test_expiry_and_draft():
 def test_result_code():
     group = OpGroup("c1")
     assert _result_code({"deleted": {}}, group, []) == "OK"
-    assert _result_code({"deleted": {}}, group, [group]) == "TARGET_MISSING"
+    assert _result_code({"deleted": {}}, group, [Skipped(group, "TARGET_MISSING")]) == (
+        "TARGET_MISSING"
+    )
     assert _result_code({"error": "TODO_NOT_FOUND"}, None, []) == "TARGET_MISSING"
     assert _result_code({"error": "UNKNOWN_TOOL"}, None, []) == "UNKNOWN_TOOL"
 

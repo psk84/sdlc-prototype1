@@ -122,6 +122,7 @@ def build_container(
             monotonic=monotonic or time.monotonic,
             lease_seconds=settings.send_lease_seconds,
             approval_ttl=timedelta(hours=settings.approval_ttl_hours),
+            reminder_max=settings.reminder_pending_max,
         ),
         todo_service=todo_service,
         briefing_service=briefing_service,

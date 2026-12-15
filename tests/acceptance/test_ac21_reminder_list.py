@@ -714,6 +714,8 @@ def test_since_bad_format_is_400_invalid_request(client, container, query):
 def test_logs_have_no_since_value_or_titles(client, container, clock, caplog):
     # 12장·POL-17: 새 경로는 기존 요청 로그 그대로(경로·상태 코드), since 값·제목은 남기지 않음
     caplog.set_level(logging.DEBUG)
+    # 준비 바뀜(KAN-55 spec 5.4, `AC26-5`): 성공한 확인 줄은 DEBUG로 내려가 그 수준도 모은다
+    caplog.set_level(logging.DEBUG, logger="app.request")
     sent_one_at(container, clock, "비밀 보고서", NOW0 + timedelta(hours=1))
     seed(container, "비밀 회의록", remind_at="2026-12-20T09:00:00+09:00")
     clock.set(NOW0 + timedelta(hours=2))
