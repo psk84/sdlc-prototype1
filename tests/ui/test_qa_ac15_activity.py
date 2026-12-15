@@ -249,7 +249,13 @@ def test_ac15_4_late_response_of_previous_user_is_not_shown(page: Page, live_ser
     change_user(page, "bob")
     expect(activity_dialog(page)).to_be_hidden()  # W-5
 
-    with page.expect_response(lambda r: r.request.headers.get("x-user-id") == USER_ID):
+    # KAN-48 6b(spec 14.1): 10초 폴링 응답이 걸리지 않게 URL 경로도 본다.
+    with page.expect_response(
+        lambda r: (
+            ACTIVITIES_URL.search(r.url) is not None
+            and r.request.headers.get("x-user-id") == USER_ID
+        )
+    ):
         held[0].continue_()
     page.wait_for_timeout(300)
 

@@ -134,13 +134,26 @@ async function loadSummary() {
 
 // 요약과 지금 보기의 목록을 함께 다시 읽는다 (spec 6.4, AC13-4).
 export async function refreshTodoArea() {
+  state.todoStale = false;
   await Promise.all([loadSummary(), loadTodos()]);
+}
+
+// 새 알림이 부르는 다시 읽기 (KAN-48 spec 7.4-5, 10.2 다). 줄을 고치는 중이거나 할 일 동작이 진행 중이면
+// 다시 그리지 않고 표시만 해 두었다가 고치기를 끝내면(setTodoMode "view") 읽는다. 입력값을 지킨다 (POL-28).
+export async function refreshTodoAreaWhenFree() {
+  if (state.todoEdit || state.todoBusy) state.todoStale = true;
+  else await refreshTodoArea();
 }
 
 function setTodoMode(id, mode) {
   clearTodoNotice();
   state.todoEdit = mode === "view" ? null : { id, mode };
   renderTodos();
+  if (mode !== "view" || !state.todoStale) return;
+  // 미뤄 둔 다시 읽기. 다시 그려 잃은 초점은 그 줄 고치기 버튼으로 돌린다 (KAN-25 R-10).
+  refreshTodoArea().then(() => {
+    if (document.activeElement === document.body) todoRowControl(id, 'button[data-action="edit"]')?.focus();
+  });
 }
 
 // 할 일 줄 안의 요소. 줄이 없으면 null.
@@ -186,7 +199,7 @@ function setTodoBusy(busy) {
 async function refreshTodosAfterAction(generation, goneId) {
   state.todoEdit = null;
   if (goneId) state.todos = state.todos.filter((t) => t.id !== goneId);
-  await refreshTodoArea();
+  await Promise.all([refreshTodoArea(), hooks.loadReminders()]); // + 다가오는 알림 (KAN-48 spec 10.1)
   if (generation === state.generation) renderTodos();
 }
 
@@ -219,10 +232,13 @@ async function runTodoAction(row, work, { deletes = false, retry = null } = {}) 
     }
     // 그 밖의 실패는 고치기·확인 상태와 입력값을 그대로 둔다 (AC9-3).
   } finally {
+    // 새 알림으로 미뤄 둔 다시 읽기는 동작이 끝날 때 고치는 줄이 없으면 바로 한다 (spec 7.4-5, Review R-1).
+    if (generation === state.generation && state.todoStale && !state.todoEdit) await refreshTodoArea();
     // 다시 그리지 않고 버튼만 푼다. 실패로 남은 고치기 줄의 입력값을 지키기 위해서다.
     if (generation === state.generation) {
       setTodoBusy(false);
-      if (rowGone) focusAfterTodoAction(todoId, fallbackIds);
+      // 다시 읽어 그 "끄기"가 없어졌으면 같은 줄 고치기, 줄도 없으면 지운 뒤 규칙 (spec 3.8, R-1).
+      if (rowGone || (retry && !todoRowControl(todoId, retry))) focusAfterTodoAction(todoId, fallbackIds);
       else focusFailedTodoRow(todoId, retry);
     }
   }

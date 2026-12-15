@@ -458,3 +458,98 @@ CI 실행·리포트 링크(다시 확인):
 | CI (마지막 QA 테스트 커밋 `824304a`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49445412188 (`test` 1,760 passed 3 skipped, perf 1 passed, `ui` **336 passed**, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49445412228 |
 | CI (이 보고서 커밋) | 문서만 바뀜. 결과는 Jira 코멘트와 G4 보고에 적음 |
 | 테스트 리포트 | CI `allure-report` 작업 산출물 |
+
+## PR 6b-2 알림과 기록 보기의 알림 칸과 폴링 (PR #49, 스프린트 5 마지막 PR)
+
+### 1. 결론
+
+**G4 통과. 6b-2 몫 AC 4/4(`AC21-1` 화면, `AC21-8` 다가오는 알림 끄기·새 알림 30초 안, `AC20-5` 알림 끄기, `AC6-1` ID 전 요청 없음) 통과, 열린 코드 결함 0, 열린 spec 질문 0, 하네스 요청 0, CI 모든 작업 성공(head `fcdef8a`).**
+
+인수 테스트 67개를 더했다. 화면(CI `ui`) 47개: `tests/ui/test_qa_ac21_6b2_reminder_section.py` 14개, `tests/ui/test_qa_ac21_6b2_polling.py` 12개, `tests/ui/test_qa_kan48_6b2_rereads_races.py` 21개, 공통 도우미 `tests/ui/qa_kan48_6b2_helpers.py`(응답을 정하거나 붙잡는 `ReminderFeed`, 요청 기록 `Requests`). 로컬 20개: `tests/acceptance/test_qa_kan48_6b2_static.py`(spec 2.1 표를 spec 파일에서 직접 읽어 정적 파일 목록과 같음을 봄). 범위는 리드 지시대로 6b-2가 바꾼 동작만이다. main에 이미 있는 6b-1(#48)·KAN-49 3c(#47)는 다시 보지 않았고, 6b-1 QA가 넘긴 위험(할 일 줄 끄기 → 다가오는 알림 다시 읽기)만 이 PR에서 봤다.
+
+QA가 테스트를 더하는 사이 리뷰가 같은 브랜치에 Review 정리 R-1(리드 결정, Dev 질문 5: 할 일 동작이 끝나면 미룬 할 일 영역 다시 읽기를 바로 함, `view-todos.js`와 spec 7.4-5 한 문장, `2d9a682`·`0a291fe`)과 R-5(Dev 경합 테스트 준비, `9c7f648`)를 올렸다. QA 첫 push는 R-1 뒤라 그 규칙의 테스트는 처음부터 고친 코드에서 돌았다.
+
+### 2. AC 표
+
+| AC / 항목 | 테스트 (`tests/ui/`, CI `ui`) | 결과 | 비고 |
+| --- | --- | --- | --- |
+| 4.3 배치, 7.3·12.3 제목 | `test_qa_ac21_6b2_reminder_section.py::test_spec_4_3_reminder_section_above_activity_with_headings` | 통과 | `#reminder-section`(`h2` "알림")이 같은 보기 안 `#activity-section`보다 DOM·화면 모두 위. `h3` "다가오는 알림"(`#upcoming-title`, `tabindex=-1`), "최근 알림"(`#recent-title`), `#reminder-notice` `role=alert` |
+| 7.3 빈 글자 | `::test_spec_7_3_empty_texts_when_no_reminders` | 통과 | "다가오는 알림이 없어요", "지난 하루 동안 보낸 알림이 없어요", 오류 문구 없음 |
+| `AC21-1` 화면(다가오는 알림) | `::test_ac21_1_upcoming_shows_title_and_kst_time_in_server_order`, `::test_ac21_1_reminder_set_in_chat_shows_in_upcoming_without_reload` | 통과 | 브라우저 시간대 `America/Los_Angeles`에서도 한국 시간 `M월 D일 HH:mm`(UTC 날짜·해 경계, 연도 없음), 줄 순서 = API `upcoming[]` 순서, "끄기" 이름 "{제목} 알림 끄기", 제목은 글자로만(POL-22). 대화에서 `update_todo{remind_at}` 뒤 폴링 회차 없이(W-7) 다가오는 알림에 "12월 13일 09:00" |
+| 7.3 최근 알림 상태 글자·시각 | `::test_spec_7_3_recent_labels_and_times_from_real_server`, `::test_spec_7_3_recent_time_falls_back_to_remind_at_and_title_is_plain_text` | 통과 | 실제 확인 작업으로 만든 `SENT`·`late` "늦은 알림"(W-25), `SENT` "보냄", `MISSED` "놓침", 서버 순서, 시각은 `fired_at`(한국 시간), 없으면 `remind_at`. "끄기" 없음 |
+| `AC21-8` 다가오는 알림 "끄기"·3.8 초점·10.1 | `::test_ac21_8_clear_from_upcoming_patches_null_rereads_and_moves_focus` | 통과 | 확인 없이 `PATCH v1/todos/{id}` `{"remind_at": null}` 한 번, 다가오는 알림·할 일 목록·오늘 요약 다시 읽기, 서버 `remind_at` null, 할 일 줄 알림 표시도 사라짐. 초점: 가운데 줄 → 다음 줄 "끄기", 마지막 줄(Enter) → 앞 줄 "끄기", 하나뿐인 줄 → `#upcoming-title` |
+| 7.3·10.1 끄기 404, 그 밖 실패 | `::test_spec_7_3_clear_404_shows_text_and_rereads_upcoming_and_todos`, `::test_spec_7_3_clear_other_failure_shows_text_and_keeps_row[500,network]` | 통과 | 404: `#reminder-notice` 정책서 `TODO_NOT_FOUND` 문구, 다가오는 알림·할 일 목록·오늘 요약 다시 읽어 그 줄 없어짐. 500·네트워크: `INTERNAL_ERROR` 문구, 줄과 "끄기" 그대로, 서버 값 그대로 |
+| 7.3 폴링 실패는 조용히 | `::test_spec_7_3_poll_failure_is_silent_and_next_round_reads_again` | 통과 | 10초 회차 500 → 문구 없음, 줄 그대로. 다음 회차에 다시 읽어 그림 |
+| `AC20-5` 390px 키보드만 알림 끄기, 16장 | `::test_ac20_5_narrow_keyboard_only_clears_upcoming_with_visible_focus`, `::test_spec_16_narrow_reminder_rows_tap_size_and_no_horizontal_scroll` | 통과 | Tab·화살표(W-21)로 "알림과 기록", Tab으로 "끄기", Enter로 꺼짐, 정지점마다 `outline-style` 실선, 끈 뒤 초점은 다음 줄 "끄기". 긴 제목에도 가로 스크롤 없음, "끄기" 높이 44px 이상 |
+| 3.3 대비, "색만으로 알리지 않음" | `::test_spec_3_3_reminder_texts_contrast_including_new_highlight` | 통과 | `.is-new` 줄의 "새 알림"·상태 글자, 보통 줄 상태 글자, 다가오는 알림 제목·시각·"끄기" 글자 대비 4.5 이상(계산된 색). 새 알림 줄에 글자 "새 알림" |
+| 7.4 `since`·URL 인코딩 | `test_qa_ac21_6b2_polling.py::test_spec_7_4_first_read_without_since_then_accepted_now_minus_60s_url_encoded` | 통과 | 실제 서버: 첫 읽기 `since` 없음, 다음부터 앞 응답 `now` − 60초, 질의에 날것 `+` 없음, 서버 200(KAN-47 5.3) |
+| 7.4 10초, 응답 뒤 `setTimeout`, 겹치지 않음 | `::test_spec_7_4_next_poll_10s_after_response_and_never_overlaps` | 통과 | 9초에는 요청 없음, 10초에 하나. 응답을 붙잡은 동안 35초가 지나도 다음 요청 없음, 놓은 뒤 10초에 다음 |
+| 7.4 첫 읽기 `fired`는 새 알림 아님 | `::test_spec_7_4_first_read_fired_is_drawn_but_not_new` | 통과 | 최근 알림 3줄은 그리고 `.is-new`·"새 알림"·배지 없음 |
+| 7.4 새 알림 = 모르는 `todo_id`+`fired_at` | `::test_spec_7_4_new_is_unknown_todo_id_and_fired_at_and_never_counted_twice` | 통과 | `since` 창이 겹쳐 같은 알림이 다시 와도 한 번만 셈. 같은 할 일이 다른 `fired_at`으로 오면 새것(Dev 질문 3) |
+| 3.6 배지 | `::test_spec_3_6_badge_counts_new_in_other_views_with_sr_label_and_tab_name` | 통과 | 대화·할 일 보기에서 숫자만(`aria-hidden=true`), `#records-badge-label` "새 알림 n개", 탭 이름 "알림과 기록 … 새 알림 n개", 늘어남 |
+| W-16 배지·강조 생애 | `::test_w16_badge_zero_on_enter_highlight_cleared_on_leave_and_gone_after_reload` | 통과 | 들어가면 배지 숨음, 보기 안에서 온 새 알림은 배지를 늘리지 않고 `.is-new`만, 떠나면 `.is-new`·"새 알림" 없음, 새로 고치면 둘 다 없음 |
+| W-17(리드 결정) | `::test_w17_recent_list_new_on_top_keeps_at_most_20_and_never_drops_by_age` | 통과 | 20줄 위에 새 알림 2개 → 새것이 위, 20줄, 가장 오래된 2줄 빠짐. 서버 `now`가 이틀 뒤여도 줄 그대로 |
+| W-15 숨음·보임 | `::test_w15_hidden_tab_stops_polling_and_visible_reads_at_once_then_continues` | 통과 | 숨은 40초 동안 요청 없음, 보이자마자 한 번(`since` 있음), 그 뒤 10초 간격 |
+| 7.4·10.1 사용자 바꾸기 | `::test_spec_7_4_user_switch_restarts_for_new_user_and_drops_old_users_late_response` | 통과 | 새 사용자 첫 읽기는 `since` 없음, 배지 초기화, 이전 사용자의 늦은 폴링 응답은 그리지 않음, 그 뒤 요청은 모두 새 사용자 |
+| `AC6-1` | `::test_ac6_1_no_reminder_request_before_user_id` | 통과 | ID 대화 상자 동안 `GET /v1/reminders` 0, ID 뒤 첫 읽기 `since` 없음 |
+| `AC21-8` 새 알림(정해진 회차, 실제 서버) | `::test_ac21_8_real_reminder_becomes_new_after_next_poll` | 통과 | 확인 작업 뒤 다음 회차에 배지 1, 최근 알림 "보냄"·`.is-new`, 다가오는 알림에서 빠짐 |
+| `AC21-8` 30초 안(실제 시간, SQ-7) | `::test_ac21_8_new_reminder_shows_in_open_conversation_and_badge_within_30s` | 통과 | 열린 대화에 "알림: 약 먹기", 배지 1이 30초 안, 최근 알림 `.is-new` |
+| 7.4-3·5 새 알림 뒤 대화 목록·할 일 영역 | `test_qa_kan48_6b2_rereads_races.py::test_spec_7_4_3_and_5_new_reminder_rereads_conversations_and_todo_area_only_when_new` | 통과 | 새 알림 없는 회차는 다시 읽지 않음. 새 알림이면 대화 목록(처음부터)·할 일 목록·오늘 요약 |
+| 7.4-4 열린 대화만 | `::test_spec_7_4_4_messages_reread_only_for_open_conversation[open,other]`, `::test_spec_7_4_4_open_conversation_shows_real_notice_after_new_reminder` | 통과 | 열린 대화의 알림이면 메시지 목록 한 번, 다른 대화면 0. 실제 확인 작업의 "알림: 물 마시기"가 다음 회차 뒤 보임 |
+| 7.4-4 보내는 중 미룸 | `::test_spec_7_4_4_reread_deferred_while_sending_then_once_after` | 통과 | 스트림을 붙잡은 동안 0, `done` 뒤 정확히 한 번, 붙인 메시지 남음(서버는 보내는 중 알림을 미루므로 `route.fulfill`) |
+| 10.2 (다) 편집 중 | `::test_race_c_edit_survives_new_reminder_and_todo_area_reads_after_edit_ends[escape,save]` | 통과 | 고치는 중 새 알림 → 할 일 목록 읽기 0, 입력값 그대로. Escape·저장 뒤 읽음 |
+| 7.4-5 R-1(리드 결정) | `::test_lead_decision_deferred_todo_reread_runs_when_todo_action_ends[failure,success,failure_cleared_elsewhere,failure_deleted_elsewhere]` | 통과 | 할 일 줄 끄기를 붙잡은 동안 새 알림 → 읽기 0. 끝나면(성공·실패) 바로 할 일 목록·요약. 초점: 실패로 "끄기"가 남으면 그 "끄기"(3.8 R-1), 다시 읽기로 "끄기"가 없어지면 그 줄 "고치기", 줄이 없어지면 다음 줄 "고치기"(3.8 "지운 뒤") |
+| 10.1 W-7 | `::test_w7_send_done_rereads_upcoming_and_send_error_does_not`, `::test_w7_todo_actions_reread_upcoming[edit,delete,clear]`, `::test_w7_approval_decision_rereads_upcoming` | 통과 | 보내기 `done`·할 일 고치기·지우기·할 일 줄 끄기·승인 결정 뒤 다가오는 알림 다시 읽기(실제 서버 값: 고친 제목, 지운·끈 줄 빠짐). 보내기 `error` 뒤에는 읽지 않음. 6b-1 QA가 넘긴 위험(할 일 줄 끄기 → 다가오는 알림) 닫힘 |
+| 10.2 (가) 폴링 응답 역순 | `::test_race_a_stale_poll_response_dropped_and_its_now_not_used_for_since` | 통과 | 폴링을 붙잡고 W-7 다시 읽기가 먼저 끝난 뒤 옛 응답을 놓으면 옛 응답(다가오는 알림·새 알림 모두) 버림, 다음 `since`는 나중 응답 `now` − 60초 |
+| 10.2 (가) 대화 목록 새로 읽기가 이김(리드 결정, R-3) | `::test_race_a_fresh_conversation_list_always_wins_over_more[fresh,more]` | 통과 | 새로 읽기를 붙잡고 "더 보기"를 눌러도 새 목록이 그려짐. "더 보기"를 붙잡고 새로 읽기가 끝난 뒤 놓으면 "더 보기" 응답은 버림(20줄 그대로) |
+| 10.2 (나) | `::test_race_b_late_message_list_keeps_streamed_messages` | 통과 | 새 알림이 부른 메시지 목록 응답(보내기 전 상태)이 `done` 뒤 와도 붙인 두 메시지 남음 |
+| 10.2 (라) | `::test_race_d_message_reread_after_switch_is_not_drawn` | 통과 | 다른 대화로 옮긴 뒤 온 옛 대화 메시지 목록은 그리지 않음 |
+| `AC20-4` 정적 파일(로컬) | `tests/acceptance/test_qa_kan48_6b2_static.py` 20개 | 통과 | 6b 뒤 정적 파일 목록 = spec 2.1 표(19개), 하위 폴더 없음, 표의 자산 18개를 `GET /static/…`로 받음 |
+
+`AC20-5`의 다른 몫(보내기·승인·보기 탭 키보드, 대비 토큰)과 `AC21-8`의 할 일 줄 몫은 앞 PR(5b·5c·6a·6b-1) QA가 통과로 확인했다. Dev `test_ac20_design.py` `AC20-5` 두 테스트에 더한 알림 끄기 단계는 Dev 몫이라 대조하지 않았고 CI에서 통과했다.
+
+### 3. 결함
+
+없음. QA 첫 push(`3c4b163`)의 화면 실패 1개(`test_w7_todo_actions_reread_upcoming[edit]`)는 테스트 결함이었다: 알림 응답을 테스트가 정하는 준비(`ReminderFeed`)를 써서 실제 서버의 고친 제목이 보일 수 없었다. 실제 서버를 읽도록 고쳤다(`fcdef8a`). 같은 테스트의 `delete`·`clear`도 그 고침으로 실제 값을 본다.
+
+### 4. Dev PR 질문 판단
+
+| # | Dev 질문 | 판단 |
+| --- | --- | --- |
+| 1 | 첫 읽기·동작 뒤 읽기 실패는 문구, 10초 회차·보임 뒤 읽기 실패는 조용히 | 7.3("다가오는 알림 읽기 실패 문구", "폴링 실패는 조용히")과 맞음. QA는 회차 실패가 조용함과 끄기 실패 문구를 봄 |
+| 2 | 다가오는 알림 끄기 성공 뒤 할 일 영역 다시 읽기는 고치는 중이면 미룸 | 10.2 (다)와 같은 규칙이라 맞음 |
+| 3 | 같은 할 일이 다시 알리면 최근 알림에 두 줄 | 7.4 "`todo_id`와 `fired_at`으로 구분"과 맞음. QA 테스트가 이 동작을 고정함 |
+| 4 | R-7은 다음 스프린트 | 리드 결정, 범위 밖 |
+| 5 | 할 일 동작이 404가 아닌 실패로 끝나면 미룬 다시 읽기가 남음 | 리드 결정으로 리뷰가 고침(R-1, spec 7.4-5 한 문장). QA 테스트 4개로 확인 |
+
+### 5. spec 질문
+
+없음.
+
+### 6. 남은 위험
+
+- 폴링 회차는 브라우저 시계를 멈추고 10초씩 움직여 본다(Dev 하네스). 실제 시간으로 기다리는 것은 30초 테스트 하나(SQ-7)라, 실제 시간에서 타이머가 겹치는 경우는 그 하나와 Dev 테스트에만 기댄다.
+- 대비는 계산된 글자색과 조상 바탕색을 겹쳐 봤다. 그라데이션 바탕은 세지 않는다(알림 칸에는 없음).
+- 7.4-5 R-1 테스트는 리뷰 고침(`2d9a682`) 뒤 코드에서만 돌았다. 고치기 전 코드에서 실패했는지는 보지 않았다(리드 지시대로 결함으로 세지 않음).
+- 폴링 요청 로그(spec 20.2)와 R-7은 다음 스프린트.
+
+### 7. 실행 명령과 숫자
+
+| 무엇 | 명령 | 결과 |
+| --- | --- | --- |
+| 화면 제외 전체(로컬·CI, `fcdef8a`) | `uv run pytest -q -m "not ui and not perf"` | 1,784 passed, 3 skipped(Dev 1,764 + QA 로컬 20) |
+| QA 화면 테스트 수집 | `uv run pytest -m ui --collect-only tests/ui/test_qa_ac21_6b2_polling.py tests/ui/test_qa_ac21_6b2_reminder_section.py tests/ui/test_qa_kan48_6b2_rereads_races.py` | 47개(12 + 14 + 21) |
+| 화면(CI `ui`) | `uv run pytest -m ui` | Dev `c9caa36`: 359 passed. QA `3c4b163`: 406 passed 1 failed(테스트 결함). **`fcdef8a`: 407 passed, 0 failed**(Dev·리뷰 360 + QA 47) |
+| 린트 | `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
+
+애플리케이션 코드(`app/**`, 화면 HTML·JS·CSS)와 Dev·리뷰의 화면 테스트(`test_ac21_reminder_screen.py`, `test_kan48_races.py`, `test_ac20_design.py`)는 읽지 않았다. 리뷰 커밋은 spec 문장(7.4-5)과 변경 이력만 읽었다. 하네스로는 `tests/ui/kan48_6b_helpers.py`, `tests/ui/conftest.py`, 기존 QA 도우미, CLAUDE.md "가짜 어댑터 사용법"(알림 있는 할 일, 알림 보내기, 알림 목록 읽기)만 읽었다. 응답 모양은 KAN-47 spec 5.3, 대화 목록 20개·`offset`은 KAN-4·KAN-10 spec, 할 일 줄 버튼은 KAN-25 spec, 문구는 정책서 8장에서 가져왔다.
+
+### 8. CI 실행·리포트 링크
+
+| 무엇 | 위치 |
+| --- | --- |
+| PR | https://github.com/psk84/sdlc-prototype1/pull/49 |
+| CI (QA 첫 push `3c4b163`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49451877427 (`test` success, `ui` 406 passed 1 failed) |
+| CI (마지막 QA 테스트 커밋 `fcdef8a`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49452963973 (`test` 1,784 passed 3 skipped, perf 1 passed, `ui` **407 passed**, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49452964002 |
+| CI (이 보고서 커밋) | 문서만 바뀜. 결과는 Jira 코멘트와 G4 보고에 적음 |
+| 테스트 리포트 | CI `allure-report` 작업 산출물 |

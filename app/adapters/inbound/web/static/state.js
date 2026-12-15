@@ -12,7 +12,8 @@ export const state = {
   generation: 0, // ID가 바뀌면 늘린다. 이전 ID로 보낸 요청의 응답은 버린다.
   conversations: [],
   conversationsLoaded: false, // 대화 목록 첫 응답을 받았으면 true (KAN-48 spec 6.1)
-  conversationSeq: 0, // 대화 목록 요청 순번. 늦게 온 이전 응답은 버린다 (spec 10.2 가)
+  conversationSeq: 0, // 대화 목록 새로 읽기 순번. 늦게 온 이전 응답은 버린다 (spec 10.2 가)
+  conversationMoreSeq: 0, // 대화 목록 읽기(새로 읽기·더 보기) 순번. 더 보기 응답만 이것으로 버린다 (R-3)
   nextOffset: null,
   selectedId: null,
   messages: [],
@@ -32,6 +33,8 @@ export const state = {
   todoEdit: null,
   // 고치기·지우기 요청이 진행 중이면 true. 그동안 할 일 버튼과 탭을 막는다 (KAN-25 R-9).
   todoBusy: false,
+  // 새 알림이 할 일 영역 다시 읽기를 불렀는데 고치는 중이라 미뤘으면 true (KAN-48 spec 10.2 다).
+  todoStale: false,
   // 결정 전 승인 요청 (KAN-36 spec 5.1). 승인 영역에 보인다.
   approvals: [],
   approvalSeq: 0, // 승인 목록 요청 순번. 늦게 온 이전 응답은 버린다.
@@ -53,9 +56,12 @@ export const hooks = {
   render: null,
   afterSend: null,
   refreshTodoArea: null,
+  refreshTodoAreaWhenFree: null,
   appendNoticeMessage: null,
   viewChanged: null,
   loadIdeas: null,
+  loadReminders: null,
+  remindersFired: null,
 };
 
 // ---- 에러 처리 ----

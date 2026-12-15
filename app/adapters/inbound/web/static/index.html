@@ -49,7 +49,7 @@
   <nav id="view-nav" class="view-nav" role="tablist" aria-label="보기">
     <button type="button" role="tab" id="tab-chat" data-view="chat" aria-controls="view-chat" aria-selected="true" tabindex="0"></button>
     <button type="button" role="tab" id="tab-todos" data-view="todos" aria-controls="view-todos" aria-selected="false" tabindex="-1"></button>
-    <button type="button" role="tab" id="tab-records" data-view="records" aria-controls="view-records" aria-selected="false" tabindex="-1"><span id="records-badge" class="records-badge" data-testid="records-badge" hidden></span></button>
+    <button type="button" role="tab" id="tab-records" data-view="records" aria-controls="view-records" aria-selected="false" tabindex="-1"><span id="records-badge" class="records-badge" data-testid="records-badge" aria-hidden="true" hidden></span><span id="records-badge-label" class="sr-only"></span></button>
   </nav>
 
   <section id="approval-area" class="approvals" aria-labelledby="approval-title" hidden>
@@ -112,6 +112,16 @@
     </section>
 
     <section id="view-records" class="view view-single" role="tabpanel" aria-labelledby="tab-records" hidden>
+      <section id="reminder-section" class="panel reminders" aria-labelledby="reminder-title">
+        <h2 id="reminder-title">알림</h2>
+        <p id="reminder-notice" class="notice" role="alert" hidden></p>
+        <h3 id="upcoming-title" tabindex="-1"></h3>
+        <ul id="upcoming-reminders" class="list"></ul>
+        <p id="reminders-empty" class="empty" data-testid="reminders-empty" hidden></p>
+        <h3 id="recent-title"></h3>
+        <ul id="recent-reminders" class="list"></ul>
+        <p id="recent-reminders-empty" class="empty" data-testid="recent-reminders-empty" hidden></p>
+      </section>
       <section id="activity-section" class="panel activity" aria-labelledby="activity-title">
         <h2 id="activity-title">활동 기록</h2>
         <p id="activity-notice" class="notice" role="alert" hidden></p>

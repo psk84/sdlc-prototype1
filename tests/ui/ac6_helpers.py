@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import re
+
 import httpx
 from playwright.sync_api import Locator, Page, expect
 
@@ -93,7 +95,9 @@ def type_and_send(page: Page, text: str) -> None:
 
 def show_view(page: Page, name: str) -> None:
     """보기 탭 이름("대화", "할 일", "알림과 기록")으로 보기를 고른다 (KAN-48 spec 3.6, SQ-9)."""
-    tab = page.locator("#view-nav").get_by_role("tab", name=name, exact=True)
+    # 6b-2부터 "알림과 기록" 탭 이름 뒤에 배지 글자("새 알림 n개")가 붙을 수 있어
+    # 앞부분만 맞춘다 (spec 3.6).
+    tab = page.locator("#view-nav").get_by_role("tab", name=re.compile(rf"^{re.escape(name)}( |$)"))
     tab.click()
     expect(tab).to_have_attribute("aria-selected", "true")
 

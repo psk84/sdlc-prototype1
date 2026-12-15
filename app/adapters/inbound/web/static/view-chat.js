@@ -83,12 +83,16 @@ export function setRailOpen(open) {
 }
 
 // ---- 대화 ----
+// 새로 읽기(reset)는 늘 이긴다(spec 10.2 가, 6b-1 Review R-3): 더 보기는 conversationMoreSeq만 늘려
+// 새로 읽기 응답을 버리게 하지 않고, 보낸 뒤 새로 읽기가 시작됐으면 더 보기 응답을 버린다.
 export async function loadConversations({ reset }) {
-  const seq = ++state.conversationSeq;
+  const seq = reset ? ++state.conversationSeq : state.conversationSeq;
+  const moreSeq = ++state.conversationMoreSeq;
   await guarded(async (current) => {
     const offset = reset ? 0 : (state.nextOffset ?? 0);
     const page = await api.listConversations(offset, PAGE_SIZE);
     if (!current() || seq !== state.conversationSeq) return;
+    if (!reset && moreSeq !== state.conversationMoreSeq) return;
     state.conversationsLoaded = true;
     state.conversations = reset ? page.items : [...state.conversations, ...page.items];
     state.nextOffset = page.next_offset;
@@ -139,6 +143,26 @@ function mergeLoaded(items) {
   renderMessages();
 }
 
+// 새 알림이 열린 대화에 메시지를 남겼으면 그 목록을 다시 읽는다(KAN-48 spec 7.4-4). 보내는 중이면 미뤘다가
+// 보내기가 끝난 뒤 한 번 읽는다(경합 나·라). 붙인 메시지는 mergeLoaded가 남긴다. 실패는 조용히(401만 처리).
+let reloadAfterSend = null;
+
+export async function reloadOpenConversation(conversationIds) {
+  const id = state.selectedId;
+  if (id === null || !conversationIds.includes(id)) return;
+  if (state.sending) {
+    reloadAfterSend = conversationIds;
+    return;
+  }
+  await guarded(
+    async (current) => {
+      const data = await api.listMessages(id);
+      if (current() && state.selectedId === id) mergeLoaded(data.items);
+    },
+    () => {},
+  );
+}
+
 // 승인 결정 응답의 알림을 지금 열린 대화가 그 대화일 때만 목록 끝에 붙인다 (KAN-36 SQ-4, KAN-42 spec 5.3).
 // 대화 목록은 다시 읽지 않는다.
 export function appendNoticeMessage(result) {
@@ -180,6 +204,7 @@ export function stopStream() {
   const current = stream;
   stream = null;
   current?.controller.abort();
+  reloadAfterSend = null;
   el.streamList.replaceChildren();
   el.streamList.hidden = true;
   setAvatarState("idle");
@@ -230,6 +255,9 @@ function endSend() {
   if (!active || active === document.body || active === el.messageInput || active === el.sendButton) {
     el.messageInput.focus();
   }
+  const deferred = reloadAfterSend;
+  reloadAfterSend = null;
+  if (deferred) reloadOpenConversation(deferred);
 }
 
 // 저장된 답이 기준이다(6.5 규칙 5). 보낸 대화가 열려 있을 때만 붙이고, 다시 읽기는 늘 한다(W-7).

@@ -261,7 +261,8 @@ def test_api_wrapper_has_todo_update_delete():
     assert 'request("DELETE", `v1/todos/${encodeURIComponent(todoId)}`)' in js
 
 
-# 자산은 이 저장소에서 만든 것뿐이다 (KAN-48 spec 2.1, 3.1, AC20-4). 파일 목록은 spec 2.1 표 안이다.
+# 자산은 이 저장소에서 만든 것뿐이다 (KAN-48 spec 2.1, 3.1, AC20-4).
+# 6b 뒤 파일 목록은 spec 2.1 표와 같다 (14장 AC20-4, Review R-4).
 SPEC_STATIC_FILES = {
     "index.html", "tokens.css", "styles.css", "app.js", "api.js", "messages.js", "dom.js",
     "state.js", "format.js", "view-chat.js", "view-todos.js", "view-approvals.js",
@@ -272,7 +273,7 @@ SPEC_STATIC_FILES = {
 
 def test_static_assets_are_listed_own_files():
     names = {p.name for p in STATIC_DIR.iterdir()}
-    assert names <= SPEC_STATIC_FILES, names - SPEC_STATIC_FILES
+    assert names == SPEC_STATIC_FILES, names ^ SPEC_STATIC_FILES
     assert not any(p.is_dir() for p in STATIC_DIR.iterdir())
     for path in STATIC_FILES:
         text = path.read_text(encoding="utf-8")
@@ -353,3 +354,31 @@ def test_idea_and_reminder_texts_match_spec_11():
         assert f'"{text}"' in js, text
     assert "`${title} 알림 끄기`" in js
     assert "`새 알림 ${n}개`" in js
+
+
+def test_reminder_poll_reads_since_encoded_and_waits_for_reply():
+    # KAN-48 spec 7.4: since는 늘 encodeURIComponent("+"가 공백이 되면 400),
+    # 10초, setInterval이 아니라 응답 뒤 setTimeout
+    api_js = (STATIC_DIR / "api.js").read_text(encoding="utf-8")
+    assert "v1/reminders?since=${encodeURIComponent(since)}" in api_js
+    js = (STATIC_DIR / "view-reminders.js").read_text(encoding="utf-8")
+    assert "export const REMINDER_POLL_MS = 10000;" in js
+    assert "setInterval(" not in js
+    assert "toISOString()" in js
+
+
+def test_index_has_reminder_section_before_activity(client):
+    # KAN-48 spec 4.3, 7.3, 12.3: 알림 칸이 활동 기록 칸 위.
+    # 배지는 숫자만 보이고 화면 읽기용 글자는 따로 둔다 (3.6).
+    html = client.get("/").text
+    ids = ["reminder-section", "reminder-notice", "upcoming-reminders", "reminders-empty",
+           "recent-reminders", "recent-reminders-empty", "activity-section"]  # fmt: skip
+    positions = [html.index(f'id="{i}"') for i in ids]
+    assert positions == sorted(positions)
+    assert 'data-testid="reminders-empty"' in html
+    assert 'data-testid="recent-reminders-empty"' in html
+    badge = (
+        'id="records-badge" class="records-badge" data-testid="records-badge" aria-hidden="true"'
+    )
+    assert f"{badge} hidden>" in html
+    assert '<span id="records-badge-label" class="sr-only"></span>' in html
