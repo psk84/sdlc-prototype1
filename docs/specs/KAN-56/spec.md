@@ -746,6 +746,7 @@ KAN-48 spec의 화면 구조(대화 화면의 승인 영역, 기록 보기, 안�
 | --- | --- | --- | --- |
 | `tests/unit/test_registry.py::test_todo_tool_risks_match_policy_table`(124행 `set(DECISIONS) == todo_tools 이름`) | 기대 바뀜 | 9b | `DECISIONS`에 `request_call`. 기대 = `todo_tools` ∪ `call_tools` 이름 |
 | `tests/acceptance/test_ac18_real_model.py` 159행 `len(body["tools"]) == 7` | 기대 바뀜 (7 → 8) | 9b | 도구 하나 더함 (`live` 표시, 로컬에서 사람이) |
+| `tests/api/test_messages.py::test_llm_receives_tools_and_timeout` | 기대 바뀜 | 9b | LLM에 넘기는 도구 이름 집합에 `request_call`(9b Dev가 찾음, 리뷰 9b에서 이 표에 더함) |
 | `tests/api/test_approvals.py` 49행 `set(item) == {...}` | 기대 바뀜 | 9c | `kind`, `choices`, `call` 칸. `TOOL` 종류의 `call`은 `null` |
 | `tests/unit/test_tool_labels.py` 45행 `== 7` | 기대 바뀜 (7 → 8) | 12b | `request_call` 이름 |
 | `tests/unit/test_guide_numbers.py::test_guide_has_no_other_numbers` | 기대 바뀜 | 12b | 기대 숫자 집합에 `call_rules` 상수(5, 9, 8, 30)를 더함. 절 제목 테스트는 그대로 |
@@ -802,7 +803,7 @@ CALLING_ENABLED=true uv run uvicorn app.main:app --reload       # 손으로 연�
 | 7 | 12b `agent/dev-KAN-56-7` | 9.3, 9.9 공용 화면 바뀜(도구 이름, 안내), 16.1 12b 행 | `AC27-7` 화면 | 12a | **스프린트 마지막 PR, D-6·D-13** |
 
 - 각 PR은 앞 PR이 merge된 main에서 시작한다(I-5). 계획서 PR 11은 12a 앞이다.
-- 9b~12a 사이에는 기존 화면이 통화 승인 카드를 일반 카드(버튼 셋)로 그린다. "이 대화 동안 허용"은 400이 된다. 스위치가 기본 꺼짐이라 배포 환경에서 통화 요청이 생기지 않으므로 문제없다(중간 PR, D-4).
+- 9c~12a 사이에는 기존 화면이 통화 승인 카드를 일반 카드(버튼 셋)로 그린다. "이 대화 동안 허용"은 400이 된다(5.2). 9b에서는 승인 분기가 없어 "한 번 허용"·"이 대화 동안 허용" 모두 200이지만 걸지 않는다(결과 코드 `CALLING_DISABLED`, 통화는 `REQUESTED` 그대로, 대화 범위 허용은 다음 통화 요청에 쓰이지 않음, 4.2). 스위치가 기본 꺼짐이라 배포 환경에서 통화 요청이 생기지 않으므로 문제없다(중간 PR, D-4).
 - 커밋 단위(예시): (9a) 모델·에러 → 규칙 → 포트·설정 / (9b) 저장소·마이그레이션 → 게이트·레지스트리 → 도구·미리 보기 → 대화 저장·프롬프트 / (9c) 스키마 → 승인 분기 → 걸기 / (10a) 줄 저장 → 각본 → 작업·끝·요약 / (10b) 제어 API → 목록·한 건·열람 기록 → 지우기 / (12a) 카드 → 통화 창 → 폴링 / (12b) 기록 → 공용.
 
 ## 19. AC보다 넓은 동작 (G2에서 고름)
@@ -870,3 +871,4 @@ CALLING_ENABLED=true uv run uvicorn app.main:app --reload       # 손으로 연�
 | --- | --- |
 | 2026-12-15 | 최초 작성 (Spec Agent, 스프린트 6 KAN-56). G1 결정 Q-35 안 A·Q-36~Q-38 반영. 계획서 PR 9·10·12를 9a·9b·9c·10a·10b·12a·12b로 나눔(D-9). 진행 보이기는 폴링. 새 HTTP 에러 3개, 환경 변수 2개, 마이그레이션 3개 |
 | 2026-12-15 | G2 위임 검토: 6.1·6.4 알림 순번 충돌 한 번 다시(KAN-55 5.2.3), 6.3 작업 꼴 메모, 12장 `CALL_TICK_SECONDS=0` 주의, 18장·20.3 의존 (sprint6-g2-review.md G-1·G-2·G-7) |
+| 2026-12-15 | Review 정리(PR 9b, QA SQ-9b-1, 리드 ① 문서 맞춤): 18장 "9b~12a 사이 … '이 대화 동안 허용'은 400"을 5.2 표(PR 9c)와 맞춰 "9c~12a"로 고치고 9b 동작(두 허용 모두 200, `CALLING_DISABLED`, 걸지 않음)을 한 문장 더함. 16.1에 9b가 바꾼 `tests/api/test_messages.py` 행을 더함(I-28) |
