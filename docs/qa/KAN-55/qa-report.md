@@ -396,7 +396,7 @@ uv run ruff check . && uv run ruff format --check .                          # �
 | --- | --- |
 | PR | https://github.com/psk84/sdlc-prototype1/pull/61 |
 | CI (Dev head `ba289fd`, PR 본문) | `test` 2545 passed·3 skipped·2 xfailed, `pg` 182 passed, `ui` 407 passed, `allure-report` success |
-| CI (QA 커밋) | push 뒤 결과를 아래 줄에 적음 |
+| CI (QA 커밋 `4e5d50e`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49655196664 : `test` **failure**(2731 passed, **1 failed** = D-1 `test_ac26_9_reminders_expectation_for_several_todos_ignores_order`, 3 skipped live, 2 xfailed), `pg` success(236 passed), `ui` success(407 passed), `allure-report` success. 이 줄을 더한 보고서 커밋에서도 같은 결과를 기대(D-1이 고쳐질 때까지 `test` 실패) |
 | Allure | CI artifact `allure-report`. `test_eval[E-nn]`은 KAN-37, `test_ac26_9_`는 `AC26` → KAN-55 |
 
 ### 8. 운영 환경 점검 (spec 14장)
