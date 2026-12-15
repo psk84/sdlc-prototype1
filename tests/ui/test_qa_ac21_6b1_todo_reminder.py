@@ -294,9 +294,12 @@ def test_spec_10_1_clear_rereads_the_current_tab(page: Page, live_server, tab):
     expect(todo_tab(page, tab)).to_have_attribute("aria-selected", "true")
 
 
-def test_spec_7_2_row_buttons_locked_while_clearing_and_one_request(page: Page, live_server):
-    """7.2 "기존 `runTodoAction` 방식(그 줄 버튼 잠금, 끝나면 다시 읽기)": 요청 중에는 그 줄
-    버튼이 잠기고 요청은 하나."""
+def test_spec_7_2_todo_buttons_locked_while_clearing_and_one_request(page: Page, live_server):
+    """7.2 "기존 `runTodoAction` 방식(… 버튼 잠금, 끝나면 다시 읽기)".
+
+    기존 방식은 KAN-25 spec 2.2 `todoBusy`: 동작 중에는 할 일 영역의 모든 `button[data-action]`과
+    탭 버튼이 잠긴다. 요청은 하나만 나가고, 끝나면 풀린다.
+    """
     todo_id = add_todo(live_server, "잠글 줄", remind_at="2026-12-13T09:00:00+09:00")
     other = add_todo(live_server, "다른 줄", remind_at="2026-12-13T10:00:00+09:00")
     _open_todos(page, live_server)
@@ -307,17 +310,22 @@ def test_spec_7_2_row_buttons_locked_while_clearing_and_one_request(page: Page, 
     row = todo_row(page, todo_id)
     clear_button(row).click()
     wait_until(lambda: len(held) == 1, page, what="끄기 요청")
-    buttons = row.locator("button")
-    for i in range(buttons.count()):
-        expect(buttons.nth(i)).to_be_disabled()
+    actions = page.locator("#view-todos button[data-action]")
+    for i in range(actions.count()):
+        expect(actions.nth(i)).to_be_disabled()
+    for i in range(4):
+        expect(todo_tab(page, i)).to_be_disabled()
     clear_button(row).click(force=True)
+    clear_button(todo_row(page, other)).click(force=True)
     page.wait_for_timeout(300)
     assert reqs.count(todo_path(todo_id), method="PATCH") == 1
-    expect(clear_button(todo_row(page, other))).to_be_enabled()
+    assert reqs.count(todo_path(other), method="PATCH") == 0
 
     held[0].continue_()
     expect(reminder(todo_row(page, todo_id))).to_have_count(0)
     expect(todo_row(page, todo_id).locator('button[data-action="edit"]')).to_be_enabled()
+    expect(clear_button(todo_row(page, other))).to_be_enabled()
+    _expect_scheduled(page, other, "다른 줄", "12월 13일 10:00")
 
 
 def test_spec_7_2_clear_todo_not_found_shows_text_and_rereads(page: Page, live_server):
