@@ -8,7 +8,7 @@ from dataclasses import fields
 import pytest
 
 from tests.harness_eval.runner import Run
-from tests.harness_eval.scenarios import SCENARIOS, Expect
+from tests.harness_eval.scenarios import PATHS, SCENARIOS, Expect
 
 pytestmark = pytest.mark.eval
 
@@ -29,3 +29,18 @@ def test_eval_set_has_at_least_16_unique_scenarios():
         s.id for s in SCENARIOS if all(getattr(s.expect, f.name) is None for f in fields(Expect))
     ]
     assert not empty, empty
+
+
+NEW_PATHS = (
+    "stream",
+    "reminder",
+    pytest.param("brief", marks=pytest.mark.xfail(strict=True, reason="PR 4b")),
+    pytest.param("call", marks=pytest.mark.xfail(strict=True, reason="PR 4b")),
+)
+
+
+@pytest.mark.parametrize("path", NEW_PATHS)
+def test_ac26_9_each_new_path_has_two_scenarios(path):
+    # KAN-55 spec 5.6.2 (Q-45): 새 경로마다 시나리오 2개 이상. 모르는 경로 이름도 막는다
+    assert all(s.path in PATHS for s in SCENARIOS), [(s.id, s.path) for s in SCENARIOS]
+    assert sum(1 for s in SCENARIOS if s.path == path) >= 2
