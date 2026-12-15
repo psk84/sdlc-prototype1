@@ -7,20 +7,20 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from pydantic import ValidationError
 
-from app.adapters.outbound.persistence.migrate import run_migrations
 from app.adapters.outbound.persistence.orm import SendLeaseRow
-from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
+from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory
 from app.config import Settings
 from app.domain.errors import SendInProgressError
+from tests.pg import memory_or_pg
 
 NOW = datetime(2026, 12, 12, 3, 0, tzinfo=UTC)
 LATER = NOW + timedelta(seconds=60)
 
 
 @pytest.fixture
-def uow_factory():
-    engine = build_engine("sqlite://")
-    run_migrations(engine)
+def uow_factory(db):
+    """sqlite는 메모리, pg는 새 데이터베이스 (KAN-55 spec 5.1.4)."""
+    engine = memory_or_pg(db)
     yield SqlUnitOfWorkFactory(engine)
     engine.dispose()
 
@@ -136,3 +136,61 @@ def test_holds_only_own_unexpired_lease(uow_factory):
         assert not uow.send_leases.holds("alice", "L1", LATER)  # 만료 시각부터는 아님
         assert not uow.send_leases.holds("alice", "OTHER", NOW)
         assert not uow.send_leases.holds("bob", "L1", NOW)
+
+
+# ---- 실제 두 세션 경합 (KAN-55 spec 5.1.4, PostgreSQL READ COMMITTED) ----
+# 위 두 경합 테스트는 한 세션 안에서 SELECT 결과를 바꿔 재현해 PostgreSQL에서도 그대로 돈다.
+# 여기서는 스레드 둘이 각자 세션으로 동시에 잡아 하나만 이기는지 본다.
+
+
+def _race(uow_factory, user: str, now: datetime, expires: datetime) -> list[bool]:
+    import threading
+
+    barrier = threading.Barrier(2)
+    results: list[bool] = []
+    errors: list[BaseException] = []
+
+    def acquire(lease: str) -> None:
+        try:
+            with uow_factory(write=True) as uow:
+                barrier.wait(5)
+                ok = uow.send_leases.acquire(user, lease, now, expires)
+                uow.commit()
+            results.append(ok)
+        except BaseException as exc:  # 스레드 밖에서 확인한다
+            errors.append(exc)
+
+    threads = [threading.Thread(target=acquire, args=(f"{user}-{n}",)) for n in (1, 2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(10)
+    assert errors == []
+    return results
+
+
+@pytest.mark.pg
+def test_insert_race_in_two_sessions_one_wins(pg_url):
+    engine = memory_or_pg(pg_url)
+    try:
+        uow_factory = SqlUnitOfWorkFactory(engine)
+        for n in range(10):
+            assert sorted(_race(uow_factory, f"u{n}", NOW, LATER)) == [False, True]
+        leases = _leases(uow_factory)
+        assert len(leases) == 10
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.pg
+def test_takeover_race_in_two_sessions_one_wins(pg_url):
+    engine = memory_or_pg(pg_url)
+    try:
+        uow_factory = SqlUnitOfWorkFactory(engine)
+        for n in range(10):
+            assert _acquire(uow_factory, f"u{n}", "OLD")  # LATER에 만료
+            new_expires = LATER + timedelta(seconds=60)
+            assert sorted(_race(uow_factory, f"u{n}", LATER, new_expires)) == [False, True]
+            assert _leases(uow_factory)[f"u{n}"] != "OLD"
+    finally:
+        engine.dispose()
