@@ -29,7 +29,7 @@ from app.application.harness.activity import (
 from app.application.harness.approvals import is_expired
 from app.application.harness.loop import ToolContext, TurnOrigin
 from app.application.harness.registry import Decision, RegistryExecutor, ToolResult
-from app.application.harness.staging import OpGroup, StagedUnitOfWork, apply_groups
+from app.application.harness.staging import OpGroup, Skipped, StagedUnitOfWork, apply_groups
 from app.application.ids import new_id
 from app.application.ports import Clock, SeqConflictError, UnitOfWork, UnitOfWorkFactory
 from app.application.time_utils import kst_today
@@ -272,12 +272,12 @@ class ApprovalService:
             logger.warning("send lease release failed")
 
 
-def _result_code(result: ToolResult, group: OpGroup | None, skipped: list[OpGroup]) -> str:
+def _result_code(result: ToolResult, group: OpGroup | None, skipped: list[Skipped]) -> str:
     error = result.get("error")
     if error == _NOT_FOUND:
         return RESULT_TARGET_MISSING
     if error:
         return str(error)[:32]
-    if group is not None and any(g is group for g in skipped):
+    if group is not None and any(s.group is group for s in skipped):
         return RESULT_TARGET_MISSING
     return RESULT_OK

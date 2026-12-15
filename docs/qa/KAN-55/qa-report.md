@@ -186,3 +186,127 @@ uv run ruff check . && uv run ruff format --check .                             
 | 접근 로그 경로 (`ROOT_PATH`) | 확인 못 함 | PR 3 범위 |
 | 인덱스 만들기 | 해당 없음 | 이 PR에 마이그레이션 없음 |
 | 비용 | QA 테스트는 가짜 LLM만 씀 | 외부 호출 추가 없음 |
+
+## PR 3 KAN-55 PR #59 (51개 알림 한도 경합, 알림 확인 요청 로그, 알림 색인)
+
+대상 브랜치 `agent/dev-KAN-55-3`, Dev 마지막 커밋 `eed77f6`(이미 `origin/main` `9c54566` KAN-56 9b #58을 합침, QA 시점에 main 변화 없음). spec 16장 표에서 PR 3이 가진 AC는 **`AC26-4`·`AC26-5`·`AC26-6`**이다(11장 매핑, 5.3·5.4·5.5, 8.1, 8.2 경합 표 5·6행). 마이그레이션은 spec 8.1의 `0008`이 아니라 PR 본문대로 `0009_todo_user_reminder_index`(`down_revision = "0008_calls"`)다.
+
+QA는 애플리케이션 코드(`app/**`)와 Dev의 테스트(`test_ac26_reminder_limit_race.py`, `test_staging_reminder_limit.py`, `test_reminder_quota_lock.py`, `test_ac26_reminder_poll_log.py`, `test_access_log_query.py`, `test_ac26_reminder_overview_query.py`, 저장소·마이그레이션 단위 테스트)를 읽지 않았다. 예외 셋: (1) 재현 확인으로 QA 테스트를 `origin/main`(이 PR 전 코드) 임시 worktree에 복사해 돌렸다(앱 코드는 읽지 않음, 커밋하지 않음, 3장). (2) alembic downgrade를 부르려고 `migrations/env.py`에서 `grep`으로 연결 넘기는 줄(`config.attributes["connection"]`, 첫 줄 docstring) 두 줄을 봤다. (3) ORM 이름(`Base`, `TodoRow`)과 `create_app` 서명을 `grep`으로 확인했다. 기대값에는 쓰지 않았다. 쓴 것: spec, 기획서 S26, KAN-47 spec 3.4·3.5·5.2·5.3·5.5, KAN-42 spec 3.2·3.3, KAN-46 spec(`done`의 `todos_changed`), PR 본문(한도 잠금 키 `pg_advisory_xact_lock(260004, hashtext(user_id))`, "QA에 넘길 것"), CLAUDE.md "가짜 어댑터 사용법"(LLM에서 막아 두기 `Gate`, PostgreSQL에서도, 알림 있는 할 일·반복 할 일 직접 넣기, 알림 보내기, 알림 목록 읽기, 파일 SQLite), `tests/conftest.py`·`tests/pg.py`·`tests/sse.py`, `tests/acceptance/helpers.py`·`approval_helpers.py`.
+
+### 1. 결론
+
+**`AC26-4`·`AC26-5`·`AC26-6` 통과(QA 인수 테스트 66개: SQLite 잡 40, `pg` 잡 26). 코드 결함 0, 하네스 요청 0, spec 질문 0(문서 맞추기 2건은 Dev가 이미 "기록할 것"에 올림, 4장).** QA 테스트는 이 PR 전 코드에서 경합·로그·조회·마이그레이션 테스트가 실패(SQLite 잡 15, `pg` 잡 14)하고 이 PR에서 통과한다(3장). CI는 7장.
+
+### 2. AC별 결과
+
+테스트 파일: `tests/acceptance/test_qa_ac26_4_reminder_limit_race.py`, `test_qa_ac26_5_reminder_poll_log.py`, `test_qa_ac26_6_reminder_overview_query.py`. `[sqlite|pg]`는 `db` fixture 둘, `[pg]`만 있는 것은 `pg` 표시와 `db` 간접 매개변수 `pg` 하나. 보내기 전 알림 수는 공개 API 두 곳(`GET /v1/todos`의 `reminder_state`, `GET /v1/reminders`의 `upcoming`)이 같은지까지 매번 본다.
+
+| AC | 테스트 | 결과 | 비고 |
+| --- | --- | --- | --- |
+| `AC26-4` (꼴 A) | `test_ac26_4_chat_decided_at_49_api_takes_50th_then_chat_apply_skips_group[sqlite\|pg]` | 통과 | 5.3.4 1행: 루프는 49를 보고 `update_todo` 성공(도구 결과 확인) → LLM 대기 중 API로 B 200 → 문 열기. 대화 201, A 알림 없음, 활동 기록 `REMINDER_LIMIT`·`outcome FAILED`, 50개. 로그 `tool group skipped reason=reminder_limit tool=update_todo` 한 줄 INFO, 어느 로그에도 A 제목·id 없음(12장) |
+| `AC26-4` (W-1) | `test_ac26_4_chat_add_todo_with_reminder_is_skipped_whole_at_apply[sqlite\|pg]` | 통과 | 알림과 함께 `add_todo`면 묶음 전체를 건너뛰어 할 일도 안 생김, `REMINDER_LIMIT`·`FAILED`, 50개 |
+| `AC26-4` (스트림, 4장) | `test_ac26_4_stream_send_skipped_group_ends_done_without_todos_changed[sqlite\|pg]` | 통과 | 스트림 전송도 `done`으로 끝나고 `todos_changed = false`, 이벤트 순서 규칙 위반 없음, 50개 |
+| `AC26-4` (차례대로) | `test_ac26_4_api_takes_50th_before_chat_loop_then_tool_reports_limit[sqlite\|pg]` | 통과 | API가 먼저면 루프 도구 결과가 `REMINDER_LIMIT`(KAN-47 4.3), 같은 결과 코드, 50개 |
+| `AC26-4` (다시 세기는 지금 수) | `test_ac26_4_slot_freed_during_llm_wait_lets_chat_apply_take_it[sqlite\|pg]` | 통과 | LLM 대기 중 API가 B를 정하고(50, 하나 더는 400) C를 끄면(49) 대화의 A가 적용돼 정확히 50. 막기만 하지 않음 |
+| `AC26-4` (5.3.4 5행) | `test_ac26_4_time_change_of_scheduled_reminder_at_full_is_applied[sqlite\|pg]` | 통과 | 50개 꽉 참, 이미 `SCHEDULED`인 할 일의 시각 변경은 대화(적용 단계)·API 모두 적용, 활동 기록 `DONE` |
+| `AC26-4` (꼴 B) | `test_ac26_4_two_api_patches_at_once_never_exceed_limit[sqlite\|pg]` | 통과 | 5.3.4 3행: `Barrier(2)` PATCH 20회(회마다 새 사용자 49개). 회마다 200 하나·400 `INVALID_REQUEST` 하나, 50개 |
+| `AC26-4` (꼴 C) | `test_ac26_4_api_patch_and_chat_apply_released_together_never_exceed_limit[sqlite\|pg]` | 통과 | 대화가 루프에서 A를 정한 채 기다리다 API PATCH와 장벽에 맞춰 함께 풀림, 10회. 회마다 정확히 하나만 알림을 얻고(진 쪽은 400 또는 `REMINDER_LIMIT`) 50개 |
+| `AC26-4` (여러 파드, 14장) | `test_ac26_4_two_app_instances_patch_at_once_never_exceed_limit[sqlite\|pg]` | 통과 | 같은 DB를 쓰는 앱 둘(엔진·연결 풀 따로)에 장벽 PATCH 10회. 회마다 200 하나·400 하나, 50개 |
+| `AC26-4` (반복 이어받기, 대조) | `test_ac26_4_control_repeat_carry_keeps_reminder_when_there_is_room[sqlite\|pg]` | 통과 | 경합 없이 49개에서 대화로 매일 반복 할 일을 끝내면 다음 회차가 12-13 12:30 KST 알림을 이어받아 50개(KAN-47 3.5) |
+| `AC26-4` (반복 이어받기, 5.3.4 6행) | `test_ac26_4_chat_repeat_carry_drops_reminder_when_api_takes_50th[sqlite\|pg]` | 통과 | 끝내는 회차는 알림을 보내 `SENT`(`run_due`)로 둠. 대화로 끝내는 동안 API로 50번째 → 완료는 적용, 다음 회차는 생기고 알림만 없음, 50개. 묶음을 건너뛰지 않으므로 활동 기록 `DONE`, 건너뛰기 로그 없음 |
+| `AC26-4` (반복 이어받기가 50번째) | `test_ac26_4_service_repeat_carry_takes_50th_while_chat_waits_then_chat_skips[sqlite\|pg]` | 통과 | 3.1 셋째 경로가 이기는 쪽: 대화가 A를 정한 채 기다리는 동안 `TodoService.complete`로 반복 할 일을 끝내 다음 회차가 50번째 → 대화 적용은 A 묶음 `REMINDER_LIMIT`, 50개 |
+| `AC26-4` (`pg`, 한도 잠금) | `test_ac26_4_api_and_chat_apply_both_wait_on_quota_lock_then_one_wins[pg]` | 통과 | 5.3.4 4행의 꼴: 다른 연결이 alice의 한도 잠금을 쥐면 API PATCH와 대화 적용이 **둘 다** 잠금에서 기다림(`wait_for_lock_wait` 2개). 놓으면 하나만 이기고 50개 |
+| `AC26-4` (`pg`, 잠그지 않는 것) | `test_ac26_4_quota_lock_does_not_block_other_users_or_non_increasing_changes[pg]` | 통과 | 3.1 끝 문단·13장: alice 잠금을 쥔 동안 bob 알림 정하기, alice 제목만 수정, 알림 끄기, 삭제, 대화로 알림 있는 할 일 완료(`CANCELLED`)가 각각 2초 안에 끝남 |
+| `AC26-4` (`pg`, 순번 충돌 다시 하기) | `test_ac26_4_chat_apply_retry_after_seq_conflict_recounts_limit[pg]` | 통과 | 대화 적용이 순번(`hold_message_insert`)에서 막힌 동안 API가 50번째를 노리고, 잡은 쪽 커밋 → 대화가 다시 할 때도 한도를 다시 셈. 하나만 이기고 50개, 500 없음 |
+| `AC26-5` | `test_ac26_5_ten_successful_polls_leave_no_info_request_lines` | 통과 | 5.4 표 1행: 성공한 `GET /v1/reminders` 10번(`since` 있음·없음) → `app.request` INFO 0줄, DEBUG 10줄(W-4), 검색어 값·제목 없음 |
+| `AC26-5` | `test_ac26_5_failed_polls_stay_info` | 통과 | 실패한 확인(`since` 형식 400 `INVALID_REQUEST`, 사용자 없음 401)은 INFO 2줄, 검색어 값 없음 |
+| `AC26-5` | `test_ac26_5_other_reads_keep_info_request_lines` | 통과 | W-3: `GET /v1/todos`·`/v1/activities`·`/v1/approvals`는 INFO 한 줄씩 그대로 |
+| `AC26-5` (실제 uvicorn) | `test_ac26_5_uvicorn_access_log_drops_successful_polls_and_keeps_failures` | 통과 | `create_app` 앱을 실제 uvicorn(접근 로그 켬)으로 띄움. 성공 폴링 10번은 `uvicorn.access` 0줄, 400·401은 한 줄씩 남고 검색어 없음, `/v1/todos`는 남음. 서버 쪽 어느 로그에도 제목·검색어 값 없음 |
+| `AC26-5` (14장) | `test_ac26_5_access_log_still_drops_polls_at_debug_level` | 통과 | DEBUG로 올려도 접근 로그는 폴링을 계속 버림(다른 경로 줄은 잡힘을 함께 확인), `app.request`는 DEBUG 3줄 |
+| `AC26-5` (`ROOT_PATH`) | `test_ac26_5_access_log_drops_polls_behind_root_path` | 통과 | uvicorn `root_path="/assistant"` 실제 서버: 접근 로그 경로에 앞붙이가 실제로 붙고(`/assistant/v1/reminders`), 성공 3번은 버림, 401은 남음 |
+| `AC26-5` (거르개 조건) | `test_ac26_5_access_filter_rules_on_uvicorn_records[...]` (9개) | 통과 | uvicorn 접근 기록 꼴(5개 인자)로: GET·끝이 `/v1/reminders`·200/304는 버림, 앞붙이도 버림, 400·401·500·POST·`/v1/todos`·`/v1/reminders/other`는 남김 |
+| `AC26-5` (방어) | `test_ac26_5_unexpected_access_record_args_pass_through[none\|three\|dict]` | 통과 | 인자 꼴이 다르면 지우지 않고 통과 |
+| `AC26-6` (결과 같음) | `test_ac26_6_overview_of_many_todos_matches_reading_all_rows[*-sqlite\|*-pg]` (7×2) | 통과 | 알림 없는 할 일 220개와 상태가 섞인 알림(MISSED 6, 늦은 SENT 8 중 2개 지움, SENT 12 중 3개 끝냄, SCHEDULED 15 중 3개 끝냄, 같은 시각·같은 `created_at`), 다른 사용자 bob. `now`·`since` 7가지(없음, 오래됨, 경계 `>` 엄격, `+09:00`, 하루 뒤, 24시간 경계)에서 `GET /v1/reminders` = 모든 행을 읽고 KAN-47 5.3으로 거른 기준 결과(순서, `late`, `FIRED_MAX` 20, `conversation_id`까지) |
+| `AC26-6` (좁혀 읽음) | `test_ac26_6_overview_reads_only_rows_that_have_a_reminder[sqlite\|pg]` | 통과 | 조회 중 실행된 todos SELECT를 같은 매개변수로 다시 돌리면 그 사용자의 알림 있는 행(SCHEDULED·SENT·MISSED) 수만큼만 돌아옴(전체 270행 중 35행), SQL에 `reminder_state` 조건 |
+| `AC26-6` (`pg` 실행 계획) | `test_ac26_6_pg_plan_for_overview_uses_user_reminder_index[pg]` | 통과 | 실제 실행된 SELECT를 사용자 41명·`ANALYZE`·`enable_seqscan = off`로 `EXPLAIN` → `ix_todos_user_reminder` |
+| `AC26-6` (마이그레이션, 8.1) | `test_ac26_6_migration_up_down_up_keeps_data_and_toggles_index[sqlite\|pg]` | 통과 | head `0009_todo_user_reminder_index`, 색인 `(user_id, reminder_state)`. `0008_calls`로 내리면 그 색인만 없어지고 다른 색인·`calls` 테이블·할 일 자료 그대로, 다시 올리면 같은 색인, 알림 목록 응답 같음. ORM 메타데이터와 이 색인 차이 없음 |
+| `AC26-6` (빈 DB) | `test_ac26_6_fresh_database_upgrades_to_head_with_index[sqlite\|pg]` | 통과 | 빈 DB에서 head까지, 두 번째 `run_migrations`는 아무것도 안 함 |
+| `AC26-4`~`AC26-6` (Dev 테스트) | 위 Dev 파일들 | 통과 | 전체 실행에서 통과(6장). 매핑(11장) 이름 `test_ac26_4_`·`test_ac26_5_`·`test_ac26_6_` |
+
+### 3. 재현 확인 (이 PR 전 코드)
+
+QA 세 파일을 `origin/main`(`9c54566`, 이 PR의 앱 변경 전) 임시 worktree에 복사해 돌렸다. 앱 코드는 읽지 않았고 아무것도 커밋하지 않았다.
+
+| 파일 | SQLite | `pg` |
+| --- | --- | --- |
+| `AC26-4` 경합 | 7 passed, **5 failed**(꼴 A 셋, 반복 이어받기 둘). 꼴 B·C·여러 파드는 SQLite `BEGIN IMMEDIATE`로 이미 차례라 통과(spec 5.3.1 표와 같음) | 5 passed, **10 failed**(꼴 A 셋, 꼴 B, 꼴 C, 여러 파드, 반복 이어받기 둘, 한도 잠금, 순번 다시 하기) |
+| `AC26-5` 로그 | 11 passed, **7 failed**(성공 폴링 INFO, 실제 uvicorn 접근 로그 셋, 거르개 버림 3개) | 해당 없음 |
+| `AC26-6` 조회·마이그레이션 | 7 passed(결과 같음 7개: 이전 코드도 같은 결과 = "결과는 지금과 같다"), **3 failed**(좁혀 읽음, 마이그레이션 둘) | 7 passed(결과 같음), **4 failed**(좁혀 읽음, 실행 계획, 마이그레이션 둘) |
+
+`AC26-4` "잠그지 않는 것"(잠금이 없으면 당연히 통과)과 대조·시각 변경 테스트는 고친 뒤 회귀를 막는 용도다.
+
+### 4. 결함·질문·하네스 요청
+
+- 코드 결함: 없음.
+- spec 질문: 없음(새로 막는 것 없음). PR 본문 "spec과 다르게 한 점" 검토:
+  1. 마이그레이션 0009(`down_revision 0008_calls`): KAN-56 9b가 먼저 0008을 씀. spec 8.1이 정한 규칙(다음 빈 번호)대로다. QA도 0009로 확인. spec 2장·8.1 파일 이름 맞추기는 리드 ①.
+  2. 대화 적용 잠금 판단을 op만으로(시각만 바꾸는 대화도 잠금): 수를 늘리지 않으므로 결과는 같다. QA "잠그지 않는 것" 테스트에는 대화로 시각만 바꾸기를 넣지 않았다(W-2보다 넓은 것이 문서 차이라). 리드 ②.
+  3. 알림 있는 반복 할 일 `complete`의 저장 전 잠금: QA `..._service_repeat_carry_takes_50th_...`·`..._chat_repeat_carry_...`가 결과로 확인. 리드 ②.
+  4. `main.py` 고치지 않음: 실제 uvicorn 테스트로 `create_app`만으로 거르개가 붙음을 확인.
+  5. **문서 맞추기(리드 ①)**: spec 4장·5.3.4의 API 한도 초과 `400 INVALID_REQUEST`(`detail.code = REMINDER_LIMIT`)와 실제 응답(400 `INVALID_REQUEST` + 메시지, `detail` 없음). spec 4장이 "KAN-47 5.2 그대로"라고 하므로 QA는 KAN-47 5.2(400 `INVALID_REQUEST`)로 기대값을 정했다. spec 문구를 KAN-47에 맞추면 된다.
+  6. **문서 맞추기(리드 ①)**: spec 5.4의 잘못된 `since` 422 → 실제 400. KAN-47 5.3·5.5가 400이므로 QA는 400으로 정했다.
+  7. 반복 이어받기 테스트 준비(끝내는 회차 `SENT`): QA도 같은 준비가 필요했다. 끝내는 회차가 `SCHEDULED`면 완료로 그 자리가 비어(`CANCELLED`) 이어받기가 한도를 늘리지 않으므로 경합이 생기지 않는다. QA는 `run_due`로 실제로 보내 `SENT`를 만들었다.
+- Dev가 QA 파일 `test_ac21_reminder_list.py::test_logs_have_no_since_value_or_titles`를 고친 것: 준비 한 줄(`app.request`를 DEBUG로 모음)만 더했고 검사(검색어 값·제목 없음)는 그대로라 약해지지 않았다(I-28 "준비만 바뀜"). spec 11.1 목록에 더할지는 리드 ①(Dev 기록과 같음).
+- 하네스 요청: 없음. 막힌 곳 메모(리드 ①, 막지 않음):
+  1. 다른 테스트(`test_ac23_deploy_check.py`)가 uvicorn 기본 로그 설정(`log_level="warning"`)을 그대로 써 `uvicorn.access`의 수준·전파가 프로세스에 남는다. 같은 실행에서 뒤에 도는 접근 로그 테스트는 아무 줄도 못 받아 **거르는 쪽 검사가 헛되이 통과**할 수 있다. QA 파일은 autouse fixture로 수준·전파를 되돌리고, 버림 검사 옆에 "다른 경로 줄은 잡힌다"를 함께 본다. CLAUDE.md "가짜 어댑터 사용법"에 "접근 로그 테스트는 `uvicorn.access` 수준·전파를 직접 맞춘다" 한 줄이 있으면 좋다.
+  2. `PATCH /v1/todos`로는 할 일을 만들 수 없고 완료 API가 없어, 반복 이어받기의 "API 쪽"은 `TodoService.complete`(CLAUDE.md "반복 할 일 직접 넣기")로 불렀다.
+  3. alembic downgrade를 부르는 법(`Config` + `script_location` + `attributes["connection"]`)이 CLAUDE.md에 없다. `migrations/env.py` 첫 줄에서 찾았다.
+
+### 5. 남은 위험
+
+- **실행 계획은 데이터 모양에 달림**: 사용자가 alice 하나뿐인 DB에서 `ANALYZE` 뒤에는 플래너가 기존 `ix_todos_reminder_due`(reminder_state, remind_at)를 골랐다(`user_id` 조건이 거르는 것이 없어서). 사용자 41명이면 `ix_todos_user_reminder`. 운영처럼 사용자가 많으면 새 색인이 쓰일 것이나, 사용자가 적은 지금은 어느 색인이든 비용 차이가 작다. 결함 아님.
+- **경합 테스트의 겹침**: 장벽 테스트(꼴 B·C, 여러 파드)는 겹침을 매번 보장하지 않는다. 겹침을 확정적으로 만드는 것은 `pg` 한도 잠금 테스트(다른 연결이 잠금을 쥠)와 LLM 문(Gate) 테스트다. 이 PR 전 코드에서 장벽 테스트도 `pg`에서 실패해 겹침이 실제로 생김을 확인했다.
+- **한도 잠금 키**: QA 잠금 테스트는 PR 본문의 키(`260004`, `hashtext(user_id)`)에 기댄다. 키를 바꾸면 그 테스트 둘이 실패하므로(다른 연결이 잡은 잠금을 기다리지 않음) 바꿀 때 함께 고쳐야 한다.
+- **비서의 답과 실제가 다를 수 있음**(SQ-6, W-1): 적용 단계에서 건너뛰면 답은 "정했어요"일 수 있고 활동 기록 `FAILED`와 다음 화면 읽기만 실제를 보여 준다. spec이 정한 한계.
+- **대화 적용 다시 하기를 두 번 연달아**: 순번 충돌이 두 번이면 500(PR 2 절과 같음). 이 PR 범위 밖.
+- 운영 주 버전(SQ-1)과 `pg` 필수 검사(SQ-5)는 PR 1 절 그대로 사람 확인 사항.
+
+### 6. 실행 명령과 숫자
+
+로컬(`eed77f6` + QA 테스트), PostgreSQL 16.15:
+
+```bash
+uv run pytest -q tests/acceptance/test_qa_ac26_4_reminder_limit_race.py \
+  tests/acceptance/test_qa_ac26_5_reminder_poll_log.py \
+  tests/acceptance/test_qa_ac26_6_reminder_overview_query.py                   # 40 passed, 26 deselected (세 번 돌려 같음)
+TEST_PG_URL=postgresql+psycopg://postgres:postgres@localhost:5432/postgres \
+  uv run pytest -m pg -rs -q <위 세 파일>                                       # 26 passed (세 번 돌려 같음)
+uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85    # 2536 passed, 3 skipped (live), 590 deselected, 커버리지 99.48%
+TEST_PG_URL=postgresql+psycopg://postgres:postgres@localhost:5432/postgres \
+  uv run pytest -m pg -rs                                                       # 182 passed, 건너뜀 0 (Dev 156 + QA 26)
+uv run pytest                                                                   # 2536 passed, 593 deselected
+uv run ruff check . && uv run ruff format --check .                             # 통과
+```
+
+SQLite 2536 = PR 본문 2496 + QA 40. 화면 테스트(`-m ui`)는 이 PR이 화면을 바꾸지 않고 로컬에 브라우저가 없어 CI `ui` 결과로 본다. 한 번은 전체 실행에서 QA 접근 로그 테스트 2개가 실패했다(4장 막힌 곳 1: 앞선 테스트가 남긴 `uvicorn.access` 수준). 테스트 결함으로 분류해 QA가 고쳤고, 고친 뒤 전체 실행 두 번 통과.
+
+### 7. CI 실행·리포트 링크
+
+| 무엇 | 위치 |
+| --- | --- |
+| PR | https://github.com/psk84/sdlc-prototype1/pull/59 |
+| CI (QA 커밋 `8c49a1d`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49632943442 : `test` success(2536 passed, 3 skipped live, 커버리지 99.48%, perf 1 passed), `pg` success(182 passed, 건너뜀 0), `ui` success(407 passed), `allure-report` success. 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49632943469 (`build` success). 이 줄을 더한 보고서 커밋에서도 CI를 다시 확인 |
+| Allure | 위 실행의 artifact `allure-report`. `test_ac26_` 이름은 `AC26` → KAN-55(`tests/allure_support.py`), `pg` 잡 결과는 `allure-results-pg`로 합쳐짐 |
+
+### 8. 운영 환경 점검 (spec 14장)
+
+| 항목 | 이 PR에서 | 비고 |
+| --- | --- | --- |
+| DB (운영 RDS PostgreSQL, 주 버전) | `[pg]` 테스트 26개(로컬 16.15, CI `postgres:16`) | 운영 주 버전은 확인 못 함(SQ-1, 사람) |
+| 트랜잭션 격리 (READ COMMITTED, 꼴 B·C) | `test_ac26_4_two_api_patches_at_once_never_exceed_limit[pg]`, `..._api_patch_and_chat_apply_released_together_...[pg]`, `..._api_and_chat_apply_both_wait_on_quota_lock_then_one_wins[pg]`, `..._chat_apply_retry_after_seq_conflict_recounts_limit[pg]` | 이 PR 전 코드에서 `pg`만 실패하는 꼴(3장) |
+| 한도 잠금 (권고 잠금, 커밋·롤백에 풀림) | `..._both_wait_on_quota_lock_then_one_wins[pg]`(놓으면 풀림), `..._quota_lock_does_not_block_other_users_or_non_increasing_changes[pg]`(사용자별, 줄이는 변경은 안 잠금), `..._retry_after_seq_conflict_...[pg]`(롤백으로 풀린 뒤 다시 잡음) | PgBouncer 트랜잭션 모드는 확인 못 함(로컬에 풀러 없음). 트랜잭션 단위 잠금이라 spec대로면 안전 |
+| 여러 파드 | `test_ac26_4_two_app_instances_patch_at_once_never_exceed_limit[sqlite\|pg]` | 앱 둘(엔진 따로)이 같은 DB. 이 PR 전 코드는 `pg`에서 실패 |
+| 로그 (운영 INFO, DEBUG로 올림) | `test_ac26_5_ten_successful_polls_leave_no_info_request_lines`, `..._access_log_still_drops_polls_at_debug_level`, `..._failed_polls_stay_info`, 경합 테스트의 건너뛰기 로그 검사 | 제목·검색어 값 없음 |
+| 접근 로그 경로 (`ROOT_PATH` 앞붙이) | `test_ac26_5_access_log_drops_polls_behind_root_path`(실제 uvicorn `root_path`), 거르개 조건 표의 `/assistant/...` | |
+| 인덱스 만들기 (앱 시작 때 마이그레이션) | `test_ac26_6_migration_up_down_up_keeps_data_and_toggles_index[sqlite\|pg]`(자료 있는 DB에 올리기), `..._fresh_database_upgrades_to_head_with_index` | `CONCURRENTLY` 아님(spec 8.1, 지금 사용자 없음). 큰 표에서의 잠금 시간은 확인 못 함 |
+| 비용 | QA 테스트는 가짜 LLM만 씀 | 외부 호출 추가 없음 |

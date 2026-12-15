@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -154,3 +155,25 @@ def test_send_lease_active(uow_factory):
         assert uow.send_leases.active("bob", NOW) is False
         # 만료된 표시는 없는 것과 같다 (경계: expires_at == now는 만료)
         assert uow.send_leases.active("alice", NOW + timedelta(seconds=90)) is False
+
+
+def test_ac26_6_list_for_user_reads_only_listed_states_in_created_order(uow_factory):
+    """알림이 SCHEDULED·SENT·MISSED인 그 사용자의 할 일만, created_at·id 순 (KAN-55 spec 5.5)."""
+    at = NOW + timedelta(minutes=1)
+    rows = [
+        _todo("sent", at, ReminderState.SENT),
+        _todo("none", None),
+        _todo("sched", at),
+        _todo("cancel", at, ReminderState.CANCELLED, TodoStatus.DONE),
+        _todo("missed", at, ReminderState.MISSED),
+        _todo("done-sent", at, ReminderState.SENT, TodoStatus.DONE),
+        _todo("bob", at, user="bob"),
+    ]
+    _seed(
+        uow_factory,
+        *(replace(t, created_at=NOW + timedelta(seconds=i)) for i, t in enumerate(rows)),
+    )
+    with uow_factory() as uow:
+        listed = uow.reminders.list_for_user("alice")
+    assert [t.id for t in listed] == ["sent", "sched", "missed", "done-sent"]
+    assert listed[0].reminder_state is ReminderState.SENT

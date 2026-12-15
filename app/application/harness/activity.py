@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -18,7 +19,7 @@ from app.application.ports import UnitOfWork
 
 if TYPE_CHECKING:
     from app.application.harness.registry import Decision, ToolDefinition
-    from app.application.harness.staging import OpGroup
+    from app.application.harness.staging import OpGroup, Skipped
 
 # 칼럼 길이 (spec 5.3 표). LLM이 만든 도구 이름·코드가 길어도 저장이 실패하지 않게 자른다.
 TOOL_NAME_MAX = 64
@@ -34,6 +35,8 @@ RESULT_APPROVAL_PENDING = "APPROVAL_PENDING"
 RESULT_APPROVAL_LIMIT = "APPROVAL_LIMIT"
 # 승인 실행에서 대상 할 일이 이미 없음 (KAN-36 spec 4.5)
 RESULT_TARGET_MISSING = "TARGET_MISSING"
+# 대화 적용 단계에서 알림 한도가 차 묶음을 건너뜀 (KAN-55 spec 3.2). 도구 오류 코드와 같은 글자
+RESULT_REMINDER_LIMIT = "REMINDER_LIMIT"
 
 _WRITE_RISKS = ("WRITE", "IRREVERSIBLE")
 # 이 요청 안에서 실행된 판단. APPROVED는 승인 실행 트랜잭션이 직접 상태를 정한다 (spec 3.3)
@@ -139,22 +142,29 @@ class ActivityRecorder:
             record.target_title = _clip(todo["title"], TITLE_MAX)
 
     def finalize(
-        self, records: list[ActivityRecord], skipped: list[OpGroup], now: datetime
+        self, records: list[ActivityRecord], skipped: Sequence[Skipped], now: datetime
     ) -> None:
-        """적용 성공 (흐름 3): 실행된 쓰기 도구는 APPLIED(건너뛴 묶음은 TARGET_MISSING), 나머지는
-        NOT_APPLICABLE."""
+        """적용 성공 (흐름 3): 실행된 쓰기 도구는 APPLIED, 나머지는 NOT_APPLICABLE.
+
+        건너뛴 묶음은 대상 없음이면 TARGET_MISSING, 알림 한도면 NOT_APPLICABLE과 결과 코드
+        REMINDER_LIMIT(outcome FAILED, KAN-55 spec 3.2).
+        """
         for record in records:
             applied = (
                 record.risk in _WRITE_RISKS
                 and record.decision in _EXECUTED_DECISIONS
                 and record.result_code == RESULT_OK
             )
+            reason = next((s.reason for s in skipped if s.group is record.group), None)
             if not applied:
                 record.state = ActivityState.NOT_APPLICABLE
-            elif record.group is not None and any(g is record.group for g in skipped):
-                record.state = ActivityState.TARGET_MISSING
-            else:
+            elif reason is None:
                 record.state = ActivityState.APPLIED
+            elif reason == RESULT_REMINDER_LIMIT:
+                record.state = ActivityState.NOT_APPLICABLE
+                record.result_code = RESULT_REMINDER_LIMIT
+            else:
+                record.state = ActivityState.TARGET_MISSING
             record.finalized_at = now
 
     def cancel(self, records: list[ActivityRecord], now: datetime) -> None:

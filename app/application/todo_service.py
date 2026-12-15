@@ -142,8 +142,9 @@ class TodoService:
     def _pending_full(self, uow: UnitOfWork, user_id: str, todo_id: str) -> bool:
         """이 할 일을 뺀 보내기 전(SCHEDULED) 알림이 상한 이상인가 (spec 3.4).
 
-        StagedTodos 위에서도 같은 코드다(새 SQL 없음).
+        세기 전에 한도 잠금을 잡는다(KAN-55 spec 5.3.2). StagedTodos 위에서도 같은 코드다.
         """
+        uow.todos.lock_reminder_quota(user_id)
         pending = sum(
             1
             for t in uow.todos.list(user_id, TodoStatus.OPEN)
@@ -213,6 +214,9 @@ class TodoService:
         todo.completed_at = now
         if todo.reminder_state is ReminderState.SCHEDULED:
             todo.reminder_state = ReminderState.CANCELLED  # remind_at은 그대로 (POL-52)
+        if todo.repeat is not None and todo.remind_at is not None:
+            # 다음 회차가 알림을 이어받으면 센다. 잠금은 행을 쓰기 전에 (KAN-55 spec 5.3.2)
+            uow.todos.lock_reminder_quota(user_id)
         uow.todos.save(todo)
         if todo.repeat is None:
             return CompleteResult(todo)

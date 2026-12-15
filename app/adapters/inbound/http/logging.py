@@ -35,10 +35,40 @@ class DropQueryString(logging.Filter):
         return True
 
 
+# 화면이 10초마다 부르는 알림 확인 (KAN-55 spec 5.4, `AC26-5`). 성공한 줄은 남기지 않는다
+REMINDER_POLL_PATH = "/v1/reminders"
+
+
+def _is_quiet_poll(method: str, path: str, status: int) -> bool:
+    """성공한 `GET .../v1/reminders`. `ROOT_PATH` 앞붙이가 있어도 끝으로 본다."""
+    return (
+        method == "GET"
+        and path.split("?", 1)[0].endswith(REMINDER_POLL_PATH)
+        and 200 <= status < 400
+    )
+
+
+class QuietReminderPolls(logging.Filter):
+    """uvicorn 접근 로그에서 성공한 알림 확인 줄을 버린다. 실패(4xx·5xx)는 남긴다 (spec 5.4).
+
+    기록 인자 꼴이 uvicorn 접근 줄(5개)과 다르면 지우지 않고 통과시킨다.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if not (isinstance(args, tuple) and len(args) == 5):
+            return True
+        _, method, path, _, status = args
+        if not (isinstance(method, str) and isinstance(path, str) and isinstance(status, int)):
+            return True
+        return not _is_quiet_poll(method, path, status)
+
+
 def install_access_log_filter() -> None:
     access = logging.getLogger("uvicorn.access")
-    if not any(isinstance(f, DropQueryString) for f in access.filters):
-        access.addFilter(DropQueryString())
+    for kind in (DropQueryString, QuietReminderPolls):
+        if not any(isinstance(f, kind) for f in access.filters):
+            access.addFilter(kind())
 
 
 def format_line(fields: dict[str, object]) -> str:
@@ -70,5 +100,7 @@ async def request_log_middleware(
         "error_code": getattr(state, "error_code", None),
         "llm_rounds": getattr(state, "llm_rounds", None),
     }
-    logger.info(format_line(fields))
+    path = str(fields["path"])
+    quiet = _is_quiet_poll(request.method, path, response.status_code)
+    logger.log(logging.DEBUG if quiet else logging.INFO, format_line(fields))  # W-4
     return response

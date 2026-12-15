@@ -11,7 +11,7 @@ from app.adapters.outbound.persistence.migrate import alembic_config, run_migrat
 from app.adapters.outbound.persistence.orm import Base
 from app.adapters.outbound.persistence.repositories import build_engine
 
-HEAD = "0008_calls"  # 기대 바뀜: 0007 → 0008 (KAN-56 spec 10.2, I-28)
+HEAD = "0009_todo_user_reminder_index"  # 기대 바뀜: 0008 → 0009 (KAN-55 spec 8.1, I-28)
 REMINDER_COLUMNS = {"remind_at", "reminder_state", "reminder_conversation_id", "reminder_fired_at"}
 USAGE_COLUMNS = {
     "usage_input_tokens",
@@ -48,7 +48,8 @@ def test_db_made_by_create_all_is_stamped_then_upgraded(tmp_path):
         # messages에도 0006(KAN-46)의 사용량 칼럼이 없었다.
         for name in sorted(USAGE_COLUMNS):
             conn.execute(text(f"ALTER TABLE messages DROP COLUMN {name}"))
-        # todos에도 0007(KAN-47)의 알림 칼럼과 인덱스가 없었다.
+        # todos에도 0007(KAN-47)의 알림 칼럼과 인덱스, 0009(KAN-55)의 인덱스가 없었다.
+        conn.execute(text("DROP INDEX ix_todos_user_reminder"))
         conn.execute(text("DROP INDEX ix_todos_reminder_due"))
         for name in sorted(REMINDER_COLUMNS):
             conn.execute(text(f"ALTER TABLE todos DROP COLUMN {name}"))
@@ -289,4 +290,22 @@ def test_0008_adds_calls_table_and_downgrade_drops_it(tmp_path):
         command.downgrade(alembic_config(conn), "0007_todo_reminder")
     assert "calls" not in inspect(engine).get_table_names()
     assert _head_revision(engine) == "0007_todo_reminder"
+    engine.dispose()
+
+
+def test_0009_adds_user_reminder_index_and_downgrade_drops_it(tmp_path):
+    """0008 DB에 0009가 사용자·알림 상태 인덱스를 더하고, 내리면 지운다 (KAN-55 spec 8.1)."""
+    engine = build_engine(f"sqlite:///{tmp_path}/a.db")
+    with engine.begin() as conn:
+        command.upgrade(alembic_config(conn), "0008_calls")
+    assert "ix_todos_user_reminder" not in {i["name"] for i in inspect(engine).get_indexes("todos")}
+    run_migrations(engine)
+    assert _head_revision(engine) == HEAD
+    indexes = {i["name"]: i for i in inspect(engine).get_indexes("todos")}
+    assert indexes["ix_todos_user_reminder"]["column_names"] == ["user_id", "reminder_state"]
+    assert _diff(engine) == []
+    with engine.begin() as conn:
+        command.downgrade(alembic_config(conn), "0008_calls")
+    assert "ix_todos_user_reminder" not in {i["name"] for i in inspect(engine).get_indexes("todos")}
+    assert _head_revision(engine) == "0008_calls"
     engine.dispose()
