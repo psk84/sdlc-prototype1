@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import binascii
 import re
+import unicodedata
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -53,20 +54,19 @@ def _check_endpoint(endpoint: object) -> str:
     # 순서 2: https, 사용자 정보 없음, 포트 없음 또는 443, 조각 없음
     if _SPACE_OR_CONTROL.search(endpoint) or "#" in endpoint:
         raise InvalidRequestError(ENDPOINT_MESSAGE)
-    parts = urlsplit(endpoint)
+    # NFKC로 바뀌는 주소(전각 `＃`·`＠` 등)는 검사한 꼴과 다른 곳을 가리킬 수 있어 받지 않는다
+    if unicodedata.normalize("NFKC", endpoint) != endpoint:
+        raise InvalidRequestError(ENDPOINT_MESSAGE)
+    # urlsplit·port·hostname은 짝 없는 대괄호, 범위 밖 포트 등에서 ValueError를 낸다 (QA D-1)
     try:
+        parts = urlsplit(endpoint)
         port = parts.port
+        host = parts.hostname
     except ValueError:
         raise InvalidRequestError(ENDPOINT_MESSAGE) from None
-    if (
-        parts.scheme != "https"
-        or "@" in parts.netloc
-        or port not in (None, 443)
-        or not parts.hostname
-    ):
+    if parts.scheme != "https" or "@" in parts.netloc or port not in (None, 443) or not host:
         raise InvalidRequestError(ENDPOINT_MESSAGE)
     # 순서 3: 허용 목록의 이름과 같거나 그 하위 이름 (대소문자 무시, urlsplit이 소문자로 줌)
-    host = parts.hostname
     if not any(host == name or host.endswith("." + name) for name in PUSH_SERVICE_HOSTS):
         raise InvalidRequestError(HOST_MESSAGE)
     return endpoint

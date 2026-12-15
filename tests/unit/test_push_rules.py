@@ -94,6 +94,28 @@ def test_order_2_url_shape(endpoint):
 @pytest.mark.parametrize(
     "endpoint",
     [
+        "https://[fcm.googleapis.com/x",  # urlsplit: Invalid IPv6 URL
+        "https://fcm.googleapis.com]/x",  # urlsplit: Invalid IPv6 URL
+        "https://[fcm.googleapis.com]/x",  # 대괄호 안이 IP 주소가 아님
+        "https://[::1/x",
+        "https://evil.com\uff03@fcm.googleapis.com/x",  # 전각 ＃ → NFKC #
+        "https://evil.com\uff20fcm.googleapis.com/x",  # 전각 ＠ → NFKC @
+        "https://\uff46cm.googleapis.com/x",  # 전각 ｆ → NFKC f
+        "https://fcm.googleapis.com:\uff14\uff14\uff13/x",  # 전각 숫자 포트
+        "https://fcm.googleapis.com\uff0eevil.com/x",  # 전각 마침표 → NFKC .
+        "https://fcm.googleapis.com/x\u00b9",  # 위 첨자 1 → NFKC 1
+    ],
+)
+def test_order_2_parse_errors_and_nfkc_changes_are_400_not_500(endpoint):
+    """QA D-1: urlsplit·port·hostname의 ValueError와 NFKC로 바뀌는 주소는 500이 아니라 400."""
+    message = _message(endpoint=endpoint)
+    assert message == ENDPOINT_MESSAGE
+    assert "fcm" not in message and "evil" not in message
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
         "https://evil-fcm.googleapis.com.example/x",
         "https://googleapis.com/x",
         "https://xfcm.googleapis.com/x",
