@@ -15,6 +15,10 @@ export const el = {
   conversationList: $("conversation-list"),
   moreConversations: $("more-conversations"),
   chatTitle: $("chat-title"),
+  // KAN-48 spec 6.1: 빈 대화 화면과 해볼 만한 일.
+  chatEmpty: $("chat-empty"),
+  chatEmptyTitle: $("chat-empty-title"),
+  ideaChips: $("idea-chips"),
   messageList: $("message-list"),
   streamList: $("stream-list"),
   notice: $("notice"),

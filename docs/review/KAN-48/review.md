@@ -490,3 +490,123 @@ uuid `id` 정렬(I-31): 앱 코드·새 테스트·도우미에 정렬 없음(`s
 | CI (리뷰 코드 커밋 `f8957b9`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49408363719 (`test` 1205 passed 3 skipped, perf 1 passed, `ui` 265 passed, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49408363577 (success) |
 | CI (이 보고서 커밋) | 문서만 바뀜. 결과는 PR 리뷰 코멘트와 G5 보고에 적음 |
 | 테스트 리포트 | CI `allure-report` 작업 산출물 |
+
+## PR 6b-1 할 일 줄 알림과 해볼 만한 일 (PR #48)
+
+기준 브랜치 `agent/dev-KAN-48-6b`(PR 3c #47 merge 뒤 main `26dbd53`을 합침). 리뷰 시작 head `56a3fc5`(Dev D-6b1-1 고침 뒤, CI 성공: `test` 1760 passed 3 skipped, `ui` 327 passed). QA 다시 확인이 같은 브랜치에서 함께 돌았다(QA `ce314f7`, `a9205ab`, `dbe0f38`, `824304a`, `fe680cc`). 리뷰는 새 작업 트리에서 했고, push 전마다 브랜치를 받아 그 위에 올렸다. 충돌 없음.
+
+### 1. 결론
+
+**merge 가능.** 6b-1이 맡은 spec 6장(해볼 만한 일: 언제 보이나, 읽기와 그리기, 누르기), 7.1 시각 형식, 7.2 할 일 줄 알림 표시와 "끄기", 3.8 할 일 줄 "끄기" 초점, 9장의 `#chat-empty`·칩·할 일 줄 알림 행, 10.1의 새 대화·대화 고르기·할 일 줄 끄기 행, 10.2 (가)(라)의 해볼 만한 일, 11장 문구, 12.3 6b-1 선택자, KAN-47 spec 8.1·8.2·8.3의 6b-1 몫이 코드와 테스트에 있다. 차단·주요 0. QA 결함 D-6b1-1은 고쳐졌고(QA 다시 확인 G4 통과), 리드가 G2 위임으로 정한 SQ-6b1-1·SQ-6b1-2가 spec에 들어 있다.
+
+- Dev 해석으로 spec을 고친 수: **2** (SQ-6b1-1 3.8 할 일 줄 "끄기" 초점, SQ-6b1-2 7.2 잠금 문구. 둘 다 코드가 이미 하던 일을 리드 결정으로 spec에 적은 것, `03deb4c`)
+- 고친 지적 2(R-1 경미·코드와 spec 3.8 한 줄, R-2 경미·테스트), 6b-2로 넘기는 경미 1(R-3), 기록만 한 제안 2(R-4, R-5). 사람 결정 없음.
+- 이 PR은 분할 계획의 마지막 PR이 아니다(18.2, 마지막은 6b-2 #49, D-10). 이번 지시에 따라 merge는 리드가 한다.
+
+### 2. 지적
+
+| ID | 심각도 | 파일:줄 | 근거 | 내용 | 처리 |
+| --- | --- | --- | --- | --- | --- |
+| R-1 | 경미 | `static/view-todos.js` `focusFailedTodoRow`, `runTodoAction` | spec 3.8(초점이 사라지는 동작), 16장 "키보드만으로 모든 기능", KAN-25 2.3 "실패" 행 | 할 일 줄 "끄기"가 404가 아닌 이유(500, 400, 네트워크)로 실패하면 줄과 "끄기"는 남는데 초점을 되돌리는 코드가 없었다. `runTodoAction`은 요청 동안 그 버튼을 `disabled`로 잠그므로(KAN-25 2.2) 초점이 빠질 수 있고, 실패 뒤 `focusFailedTodoRow`는 고치기·확인 상태일 때만 초점을 옮긴다. spec 3.8은 성공과 404만 정했다 | 고침 `ac3a22c`(Dev 역할): `runTodoAction`에 `retry` 선택자, 끄기 실패면 그 줄 "끄기"로 초점. 화면 테스트 `test_ac21_reminder_screen.py::test_clear_from_todo_row_failure_returns_focus_to_clear`(키보드 Enter, 500). spec 3.8에 "그 밖의 실패는 줄과 '끄기'가 남으므로 초점은 그 '끄기'로"를 더함 `d4aa563`, 변경 이력 "Review 정리(R-1)". QA가 다시 확인에서 같은 줄을 `test_qa_ac21_6b1_clear_focus.py::test_spec_3_8_clear_other_failure_returns_focus_to_same_clear_button[500,network]`로 따로 고정(`824304a`). 로컬에 브라우저가 없어 고치기 전 코드로 실패하는지는 확인하지 못했다(CI `ui`에서 고친 코드로 통과) |
+| R-2 | 경미(테스트) | `tests/ui/test_kan48_races.py`, `test_qa_kan48_6b1_ideas_races.py` | spec 6.2("`ideaSeq`로 마지막 요청의 응답만"), 10.2 (가), 체크리스트 I-21·I-30 | (가) 테스트 셋(Dev 1, QA 2)이 모두 **다른** 빈 대화 둘을 차례로 열어 요청 둘을 만든다. 그러면 옛 응답은 그릴 때의 대화 비교(경합 라)로도 버려져, `ideaSeq` 비교를 지워도 통과한다. 같은 대화에서 요청이 두 번 나가는 경우(보내기가 실패해 빈 대화가 다시 보임, W-11)는 `ideaSeq`만 막는다 | 화면 테스트 `test_kan48_races.py::test_race_a_ideas_same_conversation_only_last_response` 더함 `091e794`: 빈 대화 하나, 첫 요청 붙잡음, 스트림 경로 429로 보내기 실패 → 둘째 요청, 둘째 먼저 놓고 첫째를 놓아도 둘째 칩만. 앱 코드는 이미 맞음 |
+| R-3 | 경미(6b-2로) | `static/view-chat.js` `loadConversations` | spec 10.2 (가) "같은 목록 요청 둘", 7.4-3 | `conversationSeq`는 처음부터 읽기(`reset`)와 "대화 더 보기"(`more`)가 같은 순번을 쓴다. 처음부터 읽기가 진행 중일 때 "더 보기"를 누르면 새 처음부터 응답이 버려지고, 옛 목록 뒤에 옛 오프셋의 다음 쪽이 붙는다(다음 처음부터 읽기까지 맨 위 순서가 옛것). 이 PR에서는 처음부터 읽기가 보내기 뒤·404 뒤에만 나가 드물다. 6b-2에서 폴링의 새 알림마다 처음부터 읽기가 나가면 겹칠 일이 늘어난다 | 이 PR에서는 고치지 않음(spec 글자대로이고 Dev가 `conversationSeq` 테스트를 6b-2로 둠, 리드 결정). 6b-2에서 "처음부터 읽기가 진행 중이면 더 보기를 잠그거나, 더 보기 응답만 이후 처음부터 읽기로 버리기" 중 하나를 정하고 테스트할 것을 제안 |
+| R-4 | 제안 | `static/view-todos.js` `refreshTodosAfterAction` | KAN-13 spec 6.1·`AC9-5`(목록을 다시 그리면 고치기·확인 중인 줄은 보기로) | 줄 B를 고치는 중에 줄 A의 "끄기"를 누르면, 성공 뒤 다시 그리기로 B의 저장 안 한 입력값이 사라진다. 기존 고치기·지우기 흐름과 같은 규칙(다른 줄의 동작은 모드를 바꿈)이고 POL-28(실패 시 입력값 유지)과 10.2 (다)(폴링)에는 해당하지 않는다 | 기록만 |
+| R-5 | 제안 | `static/format.js` `formatReminderTime` | spec 7.1, KAN-49 `TodoOut.remind_at`(UTC `Z`) | 잘못된 시각 문자열이면 `Intl.DateTimeFormat.formatToParts`가 `RangeError`를 던져 할 일 목록 그리기 전체가 멈춘다. 서버 계약상 `reminder_state`가 있으면 `remind_at`은 유효한 시각이라 지금은 생기지 않는다 | 기록만(계약 밖 값) |
+
+### 3. Dev PR 질문 판단
+
+| # | Dev 질문 | 판단 |
+| --- | --- | --- |
+| 1 | 크기로 6b-1 / 6b-2 나눔(D-9) | **맞음.** spec 18.2 나눔 자리 그대로. 6b-1 `app/` 171줄(리뷰 뒤) |
+| 2 | 지우기 확인 중인 줄에도 "끄기" | **맞음.** 9장 "`SCHEDULED`이고 고치는 중이 아님" 글자대로, 리드 결정, QA 테스트가 고정 |
+| 3 | 인사·묶음 이름을 `messages.js`에서 JS로 | **맞음.** 11장 상수, 5c R-1 `VIEW_LABELS`와 같은 방식. 접근성 이름은 QA가 대조 |
+| 4 | `conversationSeq`를 6b-1에 넣고 테스트는 6b-2 | **받아들임.** R-3을 6b-2에 함께 볼 것 |
+| 5 | 6a R-7 `knownIds` | 6b-1 범위 밖. 6a 리뷰 기록 그대로 |
+| 6 | 6b-2 최근 알림 해석 | 6b-2 리뷰 몫 |
+
+### 4. 집중 확인
+
+| 항목 | spec | 코드 | 테스트 | 결과 |
+| --- | --- | --- | --- | --- |
+| 서버 글자에 `innerHTML` 없음 | 2.2-5, POL-22, KAN-47 8.1 | 칩 글자는 `textElement`(`textContent`), `data-idea-id`는 `dataset`, `prompt`는 입력창 `value`, 알림 글자는 `textElement`. 정적 파일 전체에 `innerHTML`·`insertAdjacentHTML`·`outerHTML`·`document.write` 없음(`grep`) | 정적 금지 패턴 검사, QA `test_spec_6_2_draws_what_it_gets_as_plain_text` | 맞음 |
+| `#chat-empty` 조건과 읽기 때 | 6.1, 6.2, W-11·W-12, 10.1 | `renderChatEmpty`: 사용자 ID, 보내는 중 아님, (고른 대화 없음 → 목록 첫 응답 뒤 0개) 또는 (메시지 목록 응답을 받은 대화이고 0개). 숨김→보임이거나 보이는 채로 대화가 바뀌면(`emptyFor`, D-6b1-1) 한 번 읽음. `renderConversations`·`renderMessages`·`renderComposer`가 같은 상태를 보고 부르므로 한 그리기에서 두 번 읽지 않음 | Dev 6, QA 21(첫 화면, 새 대화 둘, 메시지 있음 0번, 보낸 뒤 숨김, ID 전 0번, 실패 6꼴, 401) | 맞음. 빠지는 요청: 없음(새 대화·다른 빈 대화로 옮김·보내기 실패 뒤 다시 보임 모두 읽음). 남는 요청: 같은 빈 대화를 다시 고르는 것은 목록에서 막혀 있고(`chooseConversation`), 입력할 때마다 부르는 `renderComposer`는 상태가 같아 읽지 않음 |
+| 그릴 때 다시 봄, 순번 | 6.2, 10.2 (가)(라) | `loadIdeas`: 요청 전 칩 비우고 숨김, 응답은 `current()`(사용자), `seq === ideaSeq`, `#chat-empty`가 보임, 같은 대화일 때만 그림. 실패는 조용히(401만 사용자 ID) | Dev (가)(라) 2 + R-2 1, QA (가) 2·(라) 3·사용자 바꾸기 3 | 맞음(R-2로 같은 대화 (가)도 고정) |
+| 칩 누르기 | 6.3, `AC19-3` | `value`를 `prompt`로 바꿈, `input` 이벤트로 글자 수·보내기 버튼, 초점·커서 끝. 보내지 않음 | Dev 2, QA 2(클릭, Tab·Enter·Space, 쓰기 요청 0) | 맞음 |
+| 초점 | 3.8 | 칩 3개는 `#chat-empty`가 대화 머리 아래·메시지 목록 위에 있어 입력창 앞 Tab 정지점. 할 일 줄 끄기: 성공 → 같은 줄 "고치기", 404 → KAN-25 "지운 뒤", 그 밖 실패 → 그 "끄기"(R-1) | QA `test_qa_ac21_6b1_clear_focus.py` 7, Dev 404·실패 2 | 맞음(R-1 뒤) |
+| `todoBusy` 잠금 | 7.2(SQ-6b1-2), KAN-25 2.2 | 끄기는 `runTodoAction` 그대로: 할 일 탭과 `#todo-list button[data-action]` 전부 `disabled`, 클릭 처리기가 `todoBusy`면 무시, 요청 중 다시 그려도 `applyTodoBusy`, 끝(다시 읽기까지)에 풂. 입력칸은 막지 않음 | QA `test_spec_7_2_todo_buttons_locked_while_clearing_and_one_request` | 맞음 |
+| 한국 시간 형식 | 7.1, W-13 | `Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month/day "numeric", hour/minute "2-digit", hourCycle "h23" })`의 부분으로 "M월 D일 HH:mm". `h23`이라 자정은 `00`(`hour12: false`의 `24` 문제 없음) | Dev 단위(Node): KST 09:00, UTC 전날 → KST 다음 날 00:05, 해 넘김 1월 1일 00:00, 08:59, 빈 값. QA 화면: 브라우저 시간대 `America/Los_Angeles`에서도 한국 시간, 12월 13일 00:30, 1월 1일 08:00 | 맞음 |
+| 직접 만든 자산·원래 문구, 모델 이름 | 3.1, 11장, POL-20, POL-54 | 새 파일 `view-ideas.js`(2.1 표 안), 그림·글꼴·`url(` 없음. 화면 글자는 11장 그대로(인사, 묶음 이름, 알림 상태, 끄기, 이용 안내 한 줄). 앱·테스트·문서 바뀜에 모델 이름 없음(`grep`, CLAUDE.md의 기존 줄 밖) | `test_idea_and_reminder_texts_match_spec_11`, `test_static_assets_are_listed_own_files` | 맞음 |
+
+uuid `id` 정렬(I-31): 앱 코드·새 테스트·도우미에 정렬 없음(`sort`는 기존 `format.js` 요일 정렬뿐). 측정 테스트(I-22) 해당 없음.
+
+### 5. spec 대조표
+
+| spec 절 | 결과 | 근거 |
+| --- | --- | --- |
+| 2.1 파일(6b-1 몫 `view-ideas.js`) | 맞음 | `static/` 바로 아래. `view-reminders.js`는 6b-2 |
+| 2.2 제약 | 맞음 | 하위 폴더 없음, `style` 속성 없음, 글자는 `textContent`, 새 오류 코드·문구 없음, 상대 경로 `v1/ideas` |
+| 2.3 모듈 사이 규칙 | 맞음 | `view-chat.js`는 `hooks.loadIdeas`로 부르고 `view-ideas.js`를 가져오지 않음 |
+| 3.8 키보드와 초점 | 맞음(R-1 뒤) | 4장 |
+| 6.1 언제 보이나 | 맞음 | 4장 |
+| 6.2 읽기와 그리기 | 맞음 | 4장 |
+| 6.3 누르기와 키보드 | 맞음 | 칩 버튼(Tab 정지점), 390px에서 전역 `button { min-height: var(--tap-min) }`, 줄 바꿈 `flex-wrap` |
+| 7.1 시각 형식 | 맞음 | 4장 |
+| 7.2 할 일 줄 | 맞음 | `reminder_state`별 표(탭·할 일 상태와 무관, 고치는 중인 줄 빼고), `SCHEDULED`만 "끄기"(`aria-label` "{제목} 알림 끄기"), 확인 없이 `PATCH {"remind_at": null}`, 성공·404 다시 읽기(목록·요약). 다가오는 알림 다시 읽기는 6b-2(칸이 6b-2에 생김) |
+| 7.3·7.4·7.5 | 해당 없음(6b-2) | |
+| 9장 표시 규칙(6b-1 몫) | 맞음 | `#chat-empty`, 칩, 할 일 줄 알림 표시, 할 일 줄 "끄기" 네 행 |
+| 10.1 다시 읽기(6b-1 몫) | 맞음 | 새 대화·대화 고르기 → 해볼 만한 일, 할 일 줄 끄기 성공·404 → 목록·요약(다가오는 알림은 6b-2) |
+| 10.2 경합 | 6b-1 몫 맞음 | (가) 해볼 만한 일(R-2로 같은 대화까지), 대화 목록 `conversationSeq`는 들어 있음(R-3, 테스트는 6b-2), (라) 해볼 만한 일. (가) 알림·(나)·(다)는 6b-2 |
+| 11장 문구 | 맞음 | `IDEAS_*`, `REMINDER_STATE_LABELS`, `REMINDER_TEXTS`(6b-2 몫 글자 포함), `GUIDE_SECTIONS` 한 줄 |
+| 12.3 선택자(6b-1) | 맞음 | `#chat-empty`, `#idea-chips`, `button.idea-chip[data-idea-id]`, `li.todo .reminder`, `li.todo [data-action=clear-reminder]` |
+| 13장 | 맞음 | 새 외부 의존성·저장소·환경 변수 없음. 시각은 서버 값만 바꿈 |
+| 14장 AC 매핑(6b-1 몫) | 맞음 | `test_ac19_ideas_screen.py` 14장 이름 5개 + 1, `test_ac21_reminder_screen.py` 14장 이름 3개(`test_ac21_1_todo_row_time`, `test_ac21_8_clear_from_todo_row`, `test_ac21_8_sent_missed_rows`) + 3, `test_kan48_races.py` (가)(라) 해볼 만한 일 + R-2. 나머지 14장 이름은 6b-2(PR 본문 목록) |
+| 14.1 기존 테스트 영향 | 맞음 | 6b 행 두 곳은 폴링이 생기는 6b-2. 기존 화면 테스트 함수 삭제·이름 바꿈·건너뛰기·xfail 0 |
+| 15장 로그 | 맞음 | `console.log` 없음 |
+| 16장 비기능 | 6b-1 몫 맞음 | 칩·끄기 44px(390px), 대비(QA 계산), 키보드(R-1 뒤) |
+| 18.2 나눔 | 맞음 | 6b-1 할 일 줄 알림과 해볼 만한 일, 6b-2 알림 칸과 폴링(마지막) |
+| **크기** (D-9, I-29, 18.2) | **맞음(400 아래)** | `git diff --numstat origin/main...HEAD -- app/`: Dev 159줄 + 리뷰 R-1 12줄 = **171줄**(`view-ideas.js` 44, `view-chat.js` 27, `view-todos.js` 29, `messages.js` 21, `format.js` 16, `api.js` 8, `app.js` 8, `state.js` 5, `styles.css` 5, `dom.js` 4, `index.html` 4). spec 6b 어림 약 376 중 6b-1 몫. Dev가 6b 전체를 약 465줄로 보아 18.2 자리에서 나눔 |
+| 19장 W-n | 맞음 | W-11·12·13·14·26 |
+| KAN-47 spec 8.1·8.2·8.3 | 6b-1 몫 맞음 | 8.1 해볼 만한 일·할 일 줄 시각·끄기, 8.2 새 빈 대화 → 해볼 만한 일, 끄기 성공·404, 8.3 (가)(라) 해볼 만한 일 |
+
+정책서 POL-n: POL-13(끄기는 자기 할 일만, 404 처리, QA `test_pol13_clear_changes_only_own_todo`), POL-20(모델 이름 없음), POL-22(글자 그대로, 외부 자원 없음), POL-23(끄기 실패 문구는 정책서 8장 코드 문구), POL-28(고치는 중인 줄에 알림 표시·끄기 없음, 실패 시 입력값 유지 기존 그대로), POL-54(직접 만든 자산, 원래 문구) 지킴. 서버 동작을 바꾸지 않아 그 밖의 POL은 해당 없음.
+
+체크리스트 메모: 커밋 메시지 Jira 키는 모두 `KAN-48`(브랜치·spec과 같음, PR 3c 합침 커밋 `26dbd53`은 main의 KAN-49 squash). main의 최근 워크플로(CI·deploy `26dbd53`, `04243ab`, `c155d83`)는 모두 성공. QA 하네스 요청 0. 쌓인 PR: #47은 merge됐고 이 PR은 main 위. 다음 PR #49(6b-2)가 이 브랜치 위에 있다(7장).
+
+### 6. QA spec 질문 처리
+
+| ID | 질문 | 결정 | 반영 |
+| --- | --- | --- | --- |
+| SQ-6b1-1 | 할 일 줄 "끄기" 뒤 초점 자리(성공해도 줄이 남음, 404면 어느 규칙) | 리드가 G2 위임으로 결정: 성공 → 같은 줄 "고치기", 404 → KAN-25 2.3 "지운 뒤" | spec 3.8(`03deb4c`), 계획서 기록 표 11:00(12-15). 리뷰가 404가 아닌 실패를 더함(R-1) |
+| SQ-6b1-2 | 7.2 "그 줄 버튼 잠금"과 KAN-25 2.2 `todoBusy`(영역 전체) | 리드가 같은 G2 위임으로 결정: 7.2를 KAN-25 2.2처럼 할 일 영역 전체로 | spec 7.2(`03deb4c`), 계획서 기록 표 11:00 |
+
+둘 다 "사람 결정" 아님. QA 다시 확인(마지막 `824304a`, QA 보고 6b-1 9장, 리뷰 R-1 코드 뒤)이 G4 통과. 하네스 요청 0.
+
+### 7. 남은 위험, merge 전에 사람이 볼 것
+
+- R-3: 대화 목록 처음부터 읽기와 "더 보기"가 같은 순번을 쓴다. 6b-2(폴링이 처음부터 읽기를 자주 부름)에서 정하고 테스트할 것.
+- 할 일 줄 "끄기" 뒤 다가오는 알림 다시 읽기(10.1)는 6b-2에서 칸과 함께 들어온다.
+- R-1 고치기 전 코드로 새 화면 테스트가 실패하는지는 로컬 브라우저가 없어 보지 못했다(고친 코드로 CI 통과).
+- spec 고침(R-1)의 Confluence·Notion 사본 반영은 merge 뒤.
+- **PR #49(6b-2)는 이 브랜치 위에 있다.** 리뷰가 바꾼 파일: `app/adapters/inbound/web/static/view-todos.js`(`runTodoAction`의 `retry`, `focusFailedTodoRow`), `tests/ui/test_ac21_reminder_screen.py`(테스트 1 추가), `tests/ui/test_kan48_races.py`(`notice` 가져오기, 테스트 1 추가), `docs/specs/KAN-48/spec.md`(3.8 한 문장, 변경 이력 한 줄), `docs/review/KAN-48/review.md`(이 절), `CLAUDE.md` 3장 두 줄. QA가 같은 시간에 바꾼 파일: `tests/ui/test_qa_ac21_6b1_clear_focus.py`, `docs/qa/KAN-48/qa-report.md`, `CLAUDE.md`, `README.md`. 6b-2가 다가오는 알림 "끄기"에 `runTodoAction`을 쓰지 않으면 영향 없음. 6b-2를 이 PR merge 뒤 main에 맞출 때 `view-todos.js`·`test_kan48_races.py`·`CLAUDE.md` 겹침을 볼 것.
+
+### 8. 실행 결과
+
+| 무엇 | 명령 | 결과 |
+| --- | --- | --- |
+| 화면 제외(로컬, 리뷰 시작 `56a3fc5`) | `uv run pytest -m "not ui"` | 1761 passed, 3 skipped, 327 deselected(perf 1 포함) |
+| 정적·형식 단위(로컬, 리뷰 커밋 뒤) | `uv run pytest tests/api/test_web_static.py tests/unit/test_web_format.py tests/unit/test_design_tokens.py` | 103 passed |
+| 린트 | `uv run ruff check`, `uv run ruff format --check tests/ui/` | 통과 |
+| 화면 제외(CI `test`, 리뷰 코드 커밋 `091e794`) | `uv run pytest -m "not ui and not perf" --cov` | 1760 passed, 3 skipped, 커버리지 99.43% |
+| 화면(CI `ui`, `091e794`) | `uv run pytest -m ui`(로컬 브라우저 없음) | **334 passed**(QA `ce314f7`의 332 + 리뷰 2) |
+| 화면(CI `ui`, QA `824304a`, 리뷰 코드 포함) | 같음 | **336 passed**(Dev 278 + 리뷰 2 + QA 56), `test` 1760 passed 3 skipped, perf 1 passed |
+
+### 9. CI 실행·리포트 링크
+
+| 무엇 | 위치 |
+| --- | --- |
+| PR | https://github.com/psk84/sdlc-prototype1/pull/48 |
+| CI (리뷰 시작 head `56a3fc5`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49443317269 (성공, `ui` 327 passed) |
+| CI (리뷰 코드 커밋 `091e794`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49445146790 (`test` 1760 passed 3 skipped, perf 1 passed, `ui` 334 passed, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49445146791 (success) |
+| CI (QA `824304a`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49445412188 (`ui` 336 passed, 모두 success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49445412228 |
+| CI (이 보고서 커밋) | 문서만 바뀜. 결과는 PR 리뷰 코멘트와 G5 보고에 적음 |
+| 테스트 리포트 | CI `allure-report` 작업 산출물 |

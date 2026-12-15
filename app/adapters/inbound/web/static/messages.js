@@ -37,6 +37,26 @@ export const AVATAR_LABELS = Object.freeze({
 export const PRACTICE_LABEL = "연습 모드";
 export const PRACTICE_TITLE = "실제 모델이 아닌 정해진 답으로 돌아요";
 
+// 해볼 만한 일 (KAN-48 spec 6장, 11장). 칩 글자는 서버 title 그대로다.
+export const IDEAS_GREETING = "무엇을 도와드릴까요?";
+export const IDEAS_GROUP_LABEL = "해볼 만한 일";
+
+// 리마인더 표시 (KAN-48 spec 7.2, 7.3, 11장). row는 할 일 줄, recent는 최근 알림의 상태 글자.
+export const REMINDER_STATE_LABELS = Object.freeze({
+  row: Object.freeze({ SCHEDULED: "알림", SENT: "알림 보냄", MISSED: "알림 놓침" }),
+  recent: Object.freeze({ SENT: "보냄", LATE: "늦은 알림", MISSED: "놓침" }),
+});
+export const REMINDER_TEXTS = Object.freeze({
+  clear: "끄기",
+  clearLabel: (title) => `${title} 알림 끄기`,
+  upcoming: "다가오는 알림",
+  recent: "최근 알림",
+  upcomingEmpty: "다가오는 알림이 없어요",
+  recentEmpty: "지난 하루 동안 보낸 알림이 없어요",
+  newLabel: "새 알림",
+  newCount: (n) => `새 알림 ${n}개`,
+});
+
 // 도구의 사람용 이름 (KAN-42 spec 5.4, KAN-36 SQ-3). 서버 app/application/notices.py의 TOOL_LABELS와
 // 같은 표다. tests/unit/test_tool_labels.py가 두 표를 대조한다. 표에 없는 이름은 그대로 보인다 (W-6).
 export const TOOL_LABELS = Object.freeze({
@@ -96,6 +116,7 @@ export const GUIDE_SECTIONS = Object.freeze([
     items: [
       "대화로 할 일을 추가하고, 조회하고, 고치고, 완료하고, 지워요.",
       "오늘 브리핑과 다가오는 일을 보여 줘요.",
+      "할 일에 알림 시각을 정하면 그 시각에 대화로 알려 줘요.",
     ],
   },
   {

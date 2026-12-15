@@ -11,9 +11,13 @@ export const state = {
   userId: null,
   generation: 0, // ID가 바뀌면 늘린다. 이전 ID로 보낸 요청의 응답은 버린다.
   conversations: [],
+  conversationsLoaded: false, // 대화 목록 첫 응답을 받았으면 true (KAN-48 spec 6.1)
+  conversationSeq: 0, // 대화 목록 요청 순번. 늦게 온 이전 응답은 버린다 (spec 10.2 가)
   nextOffset: null,
   selectedId: null,
   messages: [],
+  messagesLoadedFor: null, // 메시지 목록 응답을 받은(또는 새로 만든) 대화 id (spec 6.1)
+  ideaSeq: 0, // 해볼 만한 일 요청 순번 (spec 6.2)
   sending: false,
   view: "chat", // 지금 보기: "chat", "todos", "records" (KAN-48 spec 3.6)
   todoStatus: "OPEN", // "OPEN", "UPCOMING"(다가오는 일), "DONE", "" (전체)
@@ -51,6 +55,7 @@ export const hooks = {
   refreshTodoArea: null,
   appendNoticeMessage: null,
   viewChanged: null,
+  loadIdeas: null,
 };
 
 // ---- 에러 처리 ----

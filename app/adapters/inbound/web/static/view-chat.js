@@ -20,6 +20,7 @@ export function renderConversations() {
   });
   el.conversationList.replaceChildren(...items);
   el.moreConversations.hidden = state.nextOffset === null;
+  renderChatEmpty();
 }
 
 export function renderMessages() {
@@ -28,6 +29,24 @@ export function renderMessages() {
   el.messageList.replaceChildren(...state.messages.map(messageItem));
   el.messageList.scrollTop = el.messageList.scrollHeight;
   renderDrafts();
+  renderChatEmpty();
+}
+
+// 빈 대화 화면 (KAN-48 spec 6.1): 사용자 ID가 있고, 보내는 중(스트림, 끊김 확인)이 아니고, 대화가 하나도
+// 없거나(목록 첫 응답 뒤) 열린 대화의 메시지 목록 응답이 0개일 때. 보이게 될 때마다, 그리고 보이는 채로
+// 다른 대화가 열릴 때(대화 없는 첫 화면에서 새 대화 만들기, spec 10.1, D-6b1-1) 해볼 만한 일을 읽는다(W-11).
+let emptyFor;
+function renderChatEmpty() {
+  const empty =
+    state.userId !== null &&
+    !state.sending &&
+    (state.selectedId === null
+      ? state.conversationsLoaded && state.conversations.length === 0
+      : state.messagesLoadedFor === state.selectedId && state.messages.length === 0);
+  const load = empty && (el.chatEmpty.hidden || emptyFor !== state.selectedId);
+  el.chatEmpty.hidden = !empty;
+  emptyFor = state.selectedId;
+  if (load) hooks.loadIdeas();
 }
 
 // 메시지 한 줄 (KAN-42 spec 5.3, AC14-3). 비서 답변(ai_generated)에는 "AI 답변" 표시,
@@ -54,6 +73,7 @@ export function renderComposer() {
   el.sendButton.disabled = state.sending || state.userId === null || length === 0 || length > MAX_MESSAGE_CHARS;
   el.messageInput.readOnly = state.sending;
   el.typing.hidden = !state.sending;
+  renderChatEmpty();
 }
 
 // 좁은 화면 대화 목록 서랍 (KAN-48 spec 4.1, W-19). 넓은 화면에서는 CSS가 목록을 늘 보이고 버튼을 숨긴다.
@@ -64,10 +84,12 @@ export function setRailOpen(open) {
 
 // ---- 대화 ----
 export async function loadConversations({ reset }) {
+  const seq = ++state.conversationSeq;
   await guarded(async (current) => {
     const offset = reset ? 0 : (state.nextOffset ?? 0);
     const page = await api.listConversations(offset, PAGE_SIZE);
-    if (!current()) return;
+    if (!current() || seq !== state.conversationSeq) return;
+    state.conversationsLoaded = true;
     state.conversations = reset ? page.items : [...state.conversations, ...page.items];
     state.nextOffset = page.next_offset;
     renderConversations();
@@ -91,6 +113,7 @@ async function forgetConversation(id) {
 export async function selectConversation(id) {
   state.selectedId = id;
   state.messages = [];
+  state.messagesLoadedFor = null;
   hooks.render();
   await guarded(async (current) => {
     let data;
@@ -103,6 +126,7 @@ export async function selectConversation(id) {
       return;
     }
     if (!current() || state.selectedId !== id) return;
+    state.messagesLoadedFor = id;
     mergeLoaded(data.items);
   });
 }
@@ -132,6 +156,7 @@ export async function createConversation() {
   state.conversations = [conversation, ...state.conversations.filter((c) => c.id !== conversation.id)];
   state.selectedId = conversation.id;
   state.messages = [];
+  state.messagesLoadedFor = conversation.id; // 새 대화는 비어 있다 (spec 10.1)
   hooks.render();
   return conversation;
 }

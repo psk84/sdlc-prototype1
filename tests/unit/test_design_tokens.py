@@ -88,6 +88,7 @@ USED_TEXT_PAIRS = [
     ("danger", "surface-muted"),  # 입력 영역 안 글자 수 넘침
     ("danger-text", "surface"),  # 할 일 지우기 확인 글자
     ("text", "danger-bg"),  # 기한 지난 할 일 제목
+    ("text-muted", "danger-bg"),  # 기한 지난 할 일 줄의 알림 표시 (6b)
 ]
 USED_COMPONENT_PAIRS = [
     ("border-strong", "surface-muted"),  # 입력 영역 안 입력창 테두리
