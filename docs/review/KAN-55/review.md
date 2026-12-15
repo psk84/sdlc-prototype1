@@ -180,3 +180,106 @@ QA spec 질문 0. QA "다르게 한 점" 2(활동 기록 허용 1·거부 0)는 
 | 로컬 (리뷰 수정 뒤, main 합침 포함) | `uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85`: 2310 passed, 3 skipped(live), 508 deselected, 커버리지 99.47%. `TEST_PG_URL=... uv run pytest -m pg -rs`(PostgreSQL 16.15): 100 passed, 건너뜀 0. ruff check·format 통과 |
 | Allure | 위 실행의 artifact `allure-report`(`allure-results-pg` 포함), `AC26` → KAN-55 |
 | 흔들린 테스트 (I-42) | 없음 |
+
+## PR 3 KAN-55 알림 한도 경합 잠금, 알림 확인 폴링 로그 줄이기, 알림 색인 (PR #59, `agent/dev-KAN-55-3`, 중간 PR)
+
+리뷰 시작 커밋 `c57281b`(Dev `eed77f6` + QA 2커밋). 시작 시점 CI `test`·`pg`·`ui`·`allure-report`·`image-build` 모두 성공, base `main`, mergeable. `origin/main`(`9c54566`, KAN-56 9b #58)은 Dev가 이미 합쳤고 리뷰 중 main 변화 없음. 리뷰한 diff는 `git diff origin/main...HEAD`.
+
+### 1. 결론
+
+**merge 가능.** spec 5.3(한도 잠금·적용 다시 세기), 5.4(폴링 로그), 5.5·8.1(조회 좁히기·색인)대로다. 사용자별 권고 잠금(`pg_advisory_xact_lock(260004, hashtext(user_id))`)은 PostgreSQL에서만 잡고 SQLite·`StagedTodos`는 아무것도 안 한다. 잠금은 알림 수를 늘릴 수 있는 모든 경로(API `PATCH`의 `_check_pending`, 반복 완료 이어받기, 대화 적용)에서 그 트랜잭션의 할 일 행 쓰기 전에 잡히고, 대화 적용 단계는 묶음마다 지금 행으로 다시 센다. 성공한 `GET /v1/reminders`는 `app.request` DEBUG, `uvicorn.access`에서 버림, 실패는 INFO. `list_for_user`가 알림 있는 행만 읽고 마이그레이션 `0009`의 downgrade는 그 색인만 지운다. QA `AC26-4/5/6` 통과, 결함 0. 경미 4건(R-8~R-11, 모두 리드 ① 문서 맞추기)을 리뷰 커밋으로 처리했다. 차단 0, 주요 0, 사람 결정 0. Dev 해석으로 spec을 고친 수 **3**(R-8·R-9·R-10, 실제 응답·KAN-47·기존 QA 테스트에 맞춘 문구, 동작 변경 없음). D-4 중간 PR 조건을 채운다(merge는 리드).
+
+### 2. 지적 목록
+
+| ID | 심각도 | 파일:줄 | 근거 | 내용 | 처리 |
+| --- | --- | --- | --- | --- | --- |
+| R-8 | 경미 | `docs/specs/KAN-55/spec.md:95, 282, 283` | KAN-47 spec 5.2(한도 초과 400 `INVALID_REQUEST`), `errors.py`(`{"error": {"code", "message"}}`, `detail` 없음), PR "다르게 한 점" 5, QA 4장 5 | 4장 `PATCH` 줄의 "`detail.code = REMINDER_LIMIT`"과 5.3.4 표 두 줄의 "`400 REMINDER_LIMIT`"이 실제 응답과 다름. Dev·QA 테스트는 400 `INVALID_REQUEST` + 한도 메시지로 확인 | 리드 ①대로 문구를 "400 `INVALID_REQUEST`(한도 메시지, KAN-47 5.2)"로, 변경 이력 "Review 정리(R-8)"(`16fd93a`) |
+| R-9 | 경미 | `docs/specs/KAN-55/spec.md:296, 301` | KAN-47 spec 5.3·5.5(`since` 형식 400), PR "다르게 한 점" 6, QA 4장 6 | 5.4의 잘못된 `since` 422 → 실제 400 | 리드 ①대로 400 `INVALID_REQUEST`로, 변경 이력 "Review 정리(R-9)"(`16fd93a`) |
+| R-10 | 경미 | `docs/specs/KAN-55/spec.md` 11.1 | I-28, PR "QA에 넘길 것", QA 4장 | `test_ac21_reminder_list.py::test_logs_have_no_since_value_or_titles`의 준비(`app.request` DEBUG 모으기)가 바뀌었는데 11.1에 없었다. 검사(검색어 값·제목 없음)는 그대로라 약해지지 않음(diff 2줄 확인) | 리드 ①대로 11.1에 "준비만 바뀜" 줄, 변경 이력 "Review 정리(R-10)"(`16fd93a`) |
+| R-11 | 경미 | `CLAUDE.md` 가짜 어댑터 표 | QA 보고서 PR 3 4장 하네스 메모 1(리드 ①) | 다른 테스트의 실제 uvicorn 서버(`log_level="warning"`)가 `uvicorn.access`를 WARNING·전파 False로 남겨, 접근 로그 "버림" 검사가 헛되이 통과할 수 있음. 리뷰에서 재현: `test_ac23_deploy_check.py` 뒤 `uvicorn.access` 수준 30·`propagate=False`. Dev·QA 파일은 모두 수준을 INFO로 맞추는 autouse fixture가 있고, 버림 검사 옆에 남는 줄 검사도 있어 지금 테스트는 헛되지 않음 | "접근 로그 테스트 (`uvicorn.access`, KAN-55)" 줄 추가(`16fd93a`) |
+| R-12 | 제안 | `app/application/harness/staging.py:164-170`(`StagedTodos.save`의 앞 묶음 합치기), `activity.py:158` | 없음(KAN-23 W-4의 기존 한계와 같은 꼴) | 한 턴에서 같은 할 일을 두 번 바꾸면(앞 호출은 제목, 뒤 호출은 알림) 뒤 필드가 앞 묶음의 `UpdateOp`에 합쳐지고 뒤 묶음은 op가 없어 `groups`에서 빠진다. 적용 단계에서 한도로 건너뛰면 앞 호출이 `REMINDER_LIMIT`(제목 변경도 빠짐), 알림을 정한 뒤 호출은 `APPLIED`로 기록된다. 대상 없음(`TARGET_MISSING`)도 같은 꼴이고, 같은 할 일 두 번 수정 + 동시 한도라 드묾. 커밋 시점 불변식(50개)은 지켜짐 | 기록만. 고치려면 합쳐진 묶음의 `touched`로 사유를 뒤 묶음에도 붙이는 spec 결정이 필요 |
+| R-13 | 경미 | `docs/specs/KAN-55/spec.md` 2장(마이그레이션 파일 이름, `main.py` 줄), 8.1 제목, `docs/specs/sprint6-g2-review.md` 순서 표 3·6행 | PR "기록할 것" 1·7(리드 ①), G2 검토 G-14 | spec 2장·8.1은 아직 `0008_todo_user_reminder_index`와 `main.py` 한 줄을 적는다(실제 `0009`, `main.py` 안 고침). G2 순서 표는 KAN-54 7a를 `0009_push_subscriptions`로 적었는데 이 PR이 0009를 쓰므로 7a는 다음 빈 번호(0010)가 된다(규칙 G-14대로라 동작 문제 없음) | 리드 지시 범위 밖이라 고치지 않음. 리드가 ①로 기록하고 맞출 것 |
+
+### 3. 문서 대조표
+
+| spec 절 | 결과 | 근거 |
+| --- | --- | --- |
+| 1. 결정 요약 (51개 한도, 폴링 로그, 조회 좁히기) | 맞음 | 아래 각 절 |
+| 2. 바뀌는 파일 (PR 3 몫) | 다름(경미, R-13) | `ports.py`·`chat_service.py`·`todo_service.py`·`reminder_service.py`·`staging.py`·`activity.py`·`logging.py`·`repositories.py`·`orm.py`·마이그레이션은 맞음. 더해진 것 `approval_service.py`(`Skipped` 받기만, 6줄), `container.py`(`reminder_max` 한 줄). 마이그레이션 이름 0009, `main.py` 안 고침(거르개는 기존 `install_access_log_filter`가 붙임, `create_app`이 부름) |
+| 3.1 한도 불변식 경로 셋 | 맞음 | API `PATCH` → `update` → `_check_pending` → `_pending_full` 처음 잠금. 대화 → 루프는 `StagedTodos`(잠금 없음) + 적용 다시 세기. 반복 이어받기 → `_pending_full` 잠금, 적용 단계에서 넘으면 알림만 뺌(`_without_reminder`, `dataclasses.replace`라 모아 둔 op는 안 바뀜 → 순번 충돌 다시 하기에서도 같은 입력). 알림 끄기·완료·삭제·`claim`은 잠그지 않음(Dev 단위 `test_ac26_4_changes_that_add_no_reminder_do_not_lock`, QA `pg` "잠그지 않는 것") |
+| 3.2 결과 코드 `REMINDER_LIMIT` | 맞음 | `RESULT_REMINDER_LIMIT` 상수, `finalize`가 `NOT_APPLICABLE` + `REMINDER_LIMIT`(KAN-42 매핑으로 `outcome FAILED`, API로 확인). `TARGET_MISSING`이 먼저(단위 `test_ac26_4_target_missing_comes_before_reminder_limit`) |
+| 4. API 계약 | 맞음 (R-8 문구) | `PATCH` 400 `INVALID_REQUEST` + 한도 메시지, 대화 201·스트림 `done`, `todos_changed`는 건너뛴 묶음을 빼고 셈(QA 스트림 테스트), `GET /v1/reminders` 응답 같음(QA 7×2 비교) |
+| 5.3.1 경합 꼴 A·B·C | 맞음 | A: SQLite·`pg` 모두 적용 다시 세기로 막음. B·C: `pg`에서 잠금. Dev 변이 확인(다시 세기 끄면 SQLite 3개, 잠금 끄면 `pg` 3개 실패), QA 재현(이 PR 전 코드에서 SQLite 15·`pg` 14개 실패) |
+| 5.3.2 한도 잠금 | 맞음 | `SqlTodoRepository.lock_reminder_quota`: dialect가 `postgresql`일 때만 `SELECT pg_advisory_xact_lock(:space, hashtext(:user_id))`, `REMINDER_QUOTA_LOCK_SPACE = 26_0004`(마이그레이션 `23_0001`과 다름). 트랜잭션 단위라 커밋·롤백에 풀림. `StagedTodos`는 `None`. 부르는 곳: `_pending_full` 처음, `ChatService._apply_groups`(전송 표시·하루 한도 읽기 뒤, `apply_groups` 전). 더한 곳: 반복 완료의 `save` 전(Dev ②, 아래) |
+| 5.3.2 불변 "할 일 행 쓰기 전" | 맞음 | 경로마다 확인: `update`는 `_find`(대상 읽기, 세기에서 빠짐) → 잠금 → `list` → `save`. `add`(알림)는 잠금 → `add`. `complete`는 `_find` → 잠금 → `save` → `_pending_full`(다시 잠금, 같은 트랜잭션이라 무해) → `add`. 대화 `_apply`는 `send_leases.holds`·`count_user_messages`(SELECT만) → 잠금 → `apply_groups`. Dev 단위 `test_reminder_quota_lock.py`가 호출 차례(잠금 < `list` < `save`/`add`)를 기록으로 확인 |
+| 5.3.3 적용 다시 세기 | 맞음 | `sets_scheduled(op, current)`: `AddOp`면 상태, `UpdateOp`면 `reminder_state = SCHEDULED`이고 지금 행이 `SCHEDULED`가 아님. `_over_reminder_limit`은 이어받기·삭제를 빼고 묶음 안 여러 op를 `added`로 누적. 이어받기는 반영 때 `_pending ≥ max`면 알림 칸 넷을 비움. `reminder_max=None`이면 이전과 같음(승인 서비스). 로그 `tool group skipped reason=reminder_limit tool=<이름>` |
+| 5.3.4 테스트 | 맞음 (R-8 문구) | 6개 이름 그대로, `[sqlite]`·`[pg]`, `api_waits_for_chat_apply`는 `pg`만, Barrier 20회. QA 15종 더함(여러 파드, 꼴 C 장벽, 순번 충돌 다시 하기 뒤 다시 세기 등) |
+| 5.4 폴링 로그 | 맞음 (R-9 문구) | `_is_quiet_poll`: `GET`, 검색어 뺀 경로가 `/v1/reminders`로 끝남, `200 <= 상태 < 400`. 요청 로그 경로는 경로 틀(route path)이라 검색어 값 없음. 거르개는 인자 5개·형이 다르면 통과. `install_access_log_filter`가 종류마다 한 번 붙임 |
+| 5.5 조회 좁히기 | 맞음 | `list_for_user`: `user_id` + `reminder_state IN (SCHEDULED, SENT, MISSED)`, `created_at, id` 오름차순(이전 `todos.list`와 같은 순서). `overview`의 거르기·정렬·`FIRED_MAX` 그대로 |
+| 7. 포트 | 맞음 | `TodoRepository.lock_reminder_quota`, `ReminderRepository.list_for_user`. 새 라이브러리 없음 |
+| 8.1 마이그레이션 | 맞음 (번호 R-13) | `0009_todo_user_reminder_index`, `down_revision = "0008_calls"`. upgrade `create_index`, downgrade는 `drop_index("ix_todos_user_reminder")` 하나뿐. ORM `__table_args__`에 같은 색인. QA up→down→up(다른 색인·`calls`·자료 그대로), `test_migrations.py` HEAD 0009 |
+| 8.2 경합 표 5·6행 | 맞음 | 행마다 SQLite·`pg` 테스트 |
+| 10. 환경 변수 | 해당 없음 | 추가 없음(`reminder_max`는 기존 `reminder_pending_max`) |
+| 11. AC 매핑 (`AC26-4/5/6`) | 맞음 | 이름이 `test_ac26_4_`·`_5_`·`_6_`로 시작. QA 66개(SQLite 40, `pg` 26) |
+| 11.1 기존 테스트 영향 | 맞음 (R-10) | `test_access_log_query.py` 준비만(경로를 `/v1/activities?cursor=`, `/v1/todos`로), `test_migrations.py` HEAD·create_all 비교, `test_staging`·`test_activity`·`test_approval_service`(`Skipped` 모양). 검사를 약하게 한 곳 없음 |
+| 12. 로그 | 맞음 | 새 줄 `tool group skipped reason=reminder_limit tool=` INFO(도구 이름만), 폴링 성공 DEBUG/버림. 할 일 id·제목·`since` 값 없음(Dev·QA 테스트가 모든 로그에서 제목·검색어 값 없음을 확인) |
+| 13. 비기능 | 맞음 | 잠금은 사용자별 키(`hashtext(user_id)`, 충돌해도 차례만 생김), 알림을 늘리지 않는 변경은 잠그지 않음(QA `pg`: bob, 제목 수정, 끄기, 삭제, 완료 각각 2초 안) |
+| 16. PR 분할 (PR 3) | 맞음 | 작업 순서 ①~⑥. 3b 분리 기준(320) 아래 |
+| 17. W-1·W-2·W-4 | 맞음 / W-2 넓음(Dev ②) | W-1 묶음 전체 건너뛰기(QA `add_todo` 테스트), 이어받기만 알림 뺌. W-2: 대화 적용 잠금 판단이 op만 보아 시각만 바꾸는 대화도 잠금(아래 Dev ②). W-4 DEBUG |
+| **크기** | **맞음 (400 안, 3b 기준 320 안)** | 테스트를 뺀 `app/` 변경 **+254 −27 = 281줄**(`git diff --numstat origin/main...HEAD -- app/`, 12개 파일). spec 16장 PR 3 예상 약 160줄, 예상 대비 배수 **약 1.76배**(281 ÷ 160). D-9 400 안, 리드가 ③으로 받아들임. 넘은 곳은 PR 본문 "크기"(`staging.py` +85, `repositories.py` import 여러 줄 약 10줄 포함). 참고: 테스트 +2340 −16(Dev 약 990, QA 1348, spec 예상 약 450의 약 5.2배, D-9 기준 밖) |
+| **14. 운영: DB** | 사람 확인 | `[pg]`는 로컬 16, CI `postgres:16`. 운영 RDS 주 버전 미확인(SQ-1) |
+| **14: 트랜잭션 격리** | 맞음 | READ COMMITTED 꼴 B·C를 `pg` 테스트가 재현(이 PR 전 코드에서 `pg`만 실패, QA 3장) |
+| **14: 한도 잠금** | 맞음 / 일부 확인 못 함 | `pg_advisory_xact_lock`(트랜잭션 단위, 세션 단위 잠금 없음). 커밋·롤백에 풀림은 QA `pg` 테스트로 확인. PgBouncer 트랜잭션 모드는 로컬·CI에 없어 확인 못 함(트랜잭션 단위라 코드상 안전) |
+| **14: 여러 파드** | 맞음 | QA `two_app_instances`(엔진 따로 둘, 같은 DB) `[sqlite\|pg]` |
+| **14: 로그** | 맞음 | 운영 `app` 로거 INFO(`settings.log_level`)라 폴링 줄 없음, DEBUG로 올리면 `app.request`만 보이고 접근 로그는 계속 버림(QA) |
+| **14: 접근 로그 경로** | 맞음 | `ROOT_PATH` 앞붙이를 "끝나는가"로. QA 실제 uvicorn `root_path="/assistant"` |
+| **14: 인덱스 만들기** | 맞음 / 큰 표 확인 못 함 | 일반 `CREATE INDEX`(사용자 없음). 큰 표의 잠금 시간은 확인 못 함(spec 8.1, 사용자 생긴 뒤 `CONCURRENTLY` 검토) |
+| **14: 비용** | 맞음 | 외부 호출 추가 없음 |
+
+#### 지시 초점 확인
+
+- **잠금이 모든 경로에서 행 쓰기 전**: 3장 "5.3.2 불변" 행. 알림 수를 늘리는 쓰기는 API `PATCH`(유일한 API 알림 쓰기), 대화 적용(`apply_groups`), 반복 이어받기(`complete`)뿐이고(`grep`: `todo_service.add/update/complete` 호출은 라우터 `update`와 도구 셋, `apply_groups` 호출은 대화·승인 둘), 셋 다 쓰기 전에 잠근다. 승인 적용은 `reminder_max`를 넘기지 않고 잠그지 않는다(승인 대상은 삭제뿐, spec 5.3.3). 대화 적용 잠금 판단(`sets_scheduled(op)`, `current=None`)은 적용 단계 판정(`sets_scheduled(op, current)`)과 이어받기 op를 모두 포함하는 상위 집합이라, 잠금 없이 알림을 늘리는 쓰기가 없다.
+- **사용자별 잠금**: 키 `(26_0004, hashtext(user_id))`. QA `pg`가 bob은 alice 잠금을 기다리지 않음을 확인. `hashtext` 충돌은 차례만 생김(정확성 영향 없음).
+- **SQLite에서 잠금 없음**: dialect가 `postgresql`이 아니면 바로 돌아감. SQLite는 `BEGIN IMMEDIATE`로 이미 차례.
+- **downgrade는 색인만**: `op.drop_index(INDEX, table_name="todos")` 한 줄. QA up/down/up이 다른 색인·`calls` 테이블·할 일 자료가 그대로임을 SQLite·`pg`에서 확인.
+- **로그에 `since` 값·제목 없음**: 요청 로그 `path`는 경로 틀(검색어 없음), 접근 로그는 `DropQueryString`이 먼저 검색어를 뺌, 건너뛰기 줄은 도구 이름만. Dev `test_ac26_5_*`, QA `AC26-5` 전부, 기존 `test_logs_have_no_since_value_or_titles`.
+- **Dev 잠금 결정 두 가지 (리드 ②, 리뷰 동의)**: (1) 대화 적용 잠금을 op만 보고 판단: 잠금 전에 할 일 행을 읽지 않는 불변을 지키고, 넓어지는 것은 시각만 바꾸는 대화가 같은 사용자 안에서 차례가 되는 것뿐이다(API `PATCH`는 원래 늘 잠금, W-2 주석과 같은 성질). 안전. (2) 알림 있는 반복 완료에서 `save` 전에 잠금: `save` 뒤 `_pending_full`의 `list`가 autoflush로 행을 먼저 쓰므로 앞당기지 않으면 "쓰기 전 잠금" 불변이 깨진다. 조건(`repeat`와 `remind_at`이 있음)이 `_carry_reminder`가 잠그는 조건의 상위 집합이고, 순서가 "권고 잠금 → 행"이라 `claim`(권고 잠금 없음)과 교착 없음. 지금 SQL 저장소로 `complete`를 부르는 앱 경로는 없고(대화는 `StagedTodos`, API에 완료 없음) 방어 성격. 안전.
+- **구조·규칙**: 응용 계층은 포트만 쓰고 `repositories.py`만 `text`(SQL)를 씀. `staging.py` → `activity.py` 상수 import, `activity.py` → `staging`은 `TYPE_CHECKING`만(실행 순환 없음). `test_architecture.py` 통과. 모델 이름·비밀값 없음. I-31: 새 정렬은 `list_for_user`의 `created_at, id`(이전 `todos.list`와 같은 기존 규칙)뿐, 새 uuid 정렬 없음. I-15·I-21·I-30: 화면 변경 없음. `xfail`·`skip` 새로 없음.
+
+#### 정책서 확인
+
+| POL | 결과 |
+| --- | --- |
+| POL-50 (보내기 전 알림 50개) | 커밋 시점에 지킴: API·대화·반복 이어받기·여러 파드 경합에서 50개 넘지 않음(SQLite·`pg`) |
+| POL-52 (완료·삭제는 취소, 시각 그대로) | `complete`의 `CANCELLED` 처리 그대로, 적용 단계 `_fields_to_write` 그대로 |
+| POL-17 (로그·개인정보) | 새 로그 한 줄 도구 이름만, 폴링 줄 DEBUG/버림, 제목·검색어 값 없음 |
+| POL-38 (활동 기록) | 건너뛴 묶음도 기록(`REMINDER_LIMIT`, `FAILED`) |
+| POL-16·51·54 | 이 PR 범위 밖 |
+
+### 4. QA spec 질문·하네스 요청 처리
+
+QA spec 질문 0, 결함 0. QA 4장 문서 맞추기 5·6(한도 초과 응답, `since` 400)은 리드 ①대로 R-8·R-9로 spec 문구를 고쳤다(KAN-47 5.2·5.3에서 답, 동작 변경 없음). Dev가 고친 기존 QA 테스트의 11.1 등록은 R-10. 하네스 메모 (1) `uvicorn.access` 수준 → R-11(리뷰에서 수준 30·전파 False 재현). (2) 완료 API 없음 → 반복 이어받기 API 쪽은 `TodoService.complete`로 부르는 것이 이미 CLAUDE.md "반복 할 일 직접 넣기"에 있어 그대로. (3) alembic downgrade 부르는 법 → 리드 지시 범위 밖이라 기록만(`migrations/env.py` 첫 줄에 있음).
+
+### 5. 남은 위험, merge 전에 사람이 볼 것
+
+- **비서 답과 실제가 다를 수 있음**(SQ-6, W-1): 적용 단계에서 건너뛰면 답은 "정했어요"일 수 있다. 활동 기록 `FAILED`와 다음 화면 읽기가 실제를 보여 줌. spec이 정한 한계.
+- **같은 할 일 두 번 수정 + 동시 한도의 기록 어긋남**(R-12, 제안): 불변식은 지켜지고 활동 기록 표시만 어긋날 수 있음. 기존 대상 없음과 같은 한계.
+- **실행 계획은 데이터 모양에 달림**(QA 5장): 사용자가 하나면 플래너가 기존 `ix_todos_reminder_due`를 고름. 결함 아님.
+- **잠금 키를 바꾸면 QA `pg` 잠금 테스트 둘도 바꿔야 함**(QA 5장).
+- **다른 트랙과의 겹침**: 열린 PR #60(KAN-56 9c)이 `ports.py`·`repositories.py`를 고친다. 이 PR이 먼저 merge되면 #60이 main을 합칠 때 겹칠 수 있음(마이그레이션은 없음). KAN-54 7a는 다음 빈 번호 0010(R-13).
+- SQ-1(운영 주 버전), SQ-5(`pg` 필수 검사), PgBouncer 트랜잭션 모드는 사람 확인(막지 않음).
+
+### 6. G5 보고
+
+결론 merge 가능. 고친 지적 4(경미 R-8·R-9·R-10·R-11, 모두 리드 ① 지시), 남은 지적: 경미 R-13(리드 기록 대기), 제안 R-12(기록). 사람 결정 0. merge 방법 squash(`KAN-55: 알림 한도 경합 잠금, 폴링 로그 줄이기, 알림 색인 (#59)`). 중간 PR(다음 4a·4b)이라 D-4 조건(결론 merge 가능, 사람 결정 없음, CI 통과, 충돌 없음)을 채운다. merge 뒤: 리드가 상태 파일 "기록할 것"을 공용 표로 모음(Dev 잠금 결정 둘은 ②, 크기 1.76배 ③), R-8·R-9·R-10 spec 문구를 Confluence·Notion 사본에 맞춤, R-13 처리. 리드 수정 커밋 없음(I-44). main 최근 워크플로: `CI`·`deploy` `9c54566`(#58)·`062790e`(#57)·`f4d28bb`(#53) 모두 성공. 실패 없음.
+
+### 7. CI 실행·리포트 링크
+
+| 무엇 | 위치 |
+| --- | --- |
+| PR | https://github.com/psk84/sdlc-prototype1/pull/59 |
+| 리뷰 시작 CI (`c57281b`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49634543430 (`CI` 성공), `image-build` https://github.com/psk84/sdlc-prototype1/actions/runs/49634543420 성공 |
+| 리뷰 커밋 CI | 이 보고서 커밋을 push한 뒤 확인(상태 파일·PR 댓글에 적음) |
+| 로컬 (리뷰 시작 커밋) | `uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85`: 2536 passed, 3 skipped(live), 590 deselected, 커버리지 99.48%. `TEST_PG_URL=... uv run pytest -m pg -rs`(PostgreSQL 16): 182 passed, 건너뜀 0. ruff check·format 통과. 리뷰 커밋은 문서만 바꿈 |
+| Allure | CI 실행의 artifact `allure-report`(`allure-results-pg` 포함), `AC26` → KAN-55 |
+| 흔들린 테스트 (I-42) | 없음 |

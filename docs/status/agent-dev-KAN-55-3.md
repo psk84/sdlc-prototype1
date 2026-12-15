@@ -2,13 +2,13 @@
 
 | 항목 | 값 |
 | --- | --- |
-| 단계 | Dev, 2026-12-15. PR 3(알림 한도 경쟁 막기, 알림 목록 읽기 로그 줄이기, 알림 색인) 구현 끝 |
+| 단계 | Review, 2026-12-15. 결론 **merge 가능**(차단·주요 0). 경미 4건(R-8 spec 한도 초과 응답 문구, R-9 spec `since` 400, R-10 spec 11.1 줄, R-11 CLAUDE.md 접근 로그 테스트 줄)을 리뷰 커밋으로 처리, 경미 R-13(spec 2장·8.1 0009·`main.py`, G2 순서 표 KAN-54 7a 번호)은 리드 기록 대기, 제안 R-12 기록. Dev 잠금 결정 둘은 리뷰 동의(리드 ②). 보고서 `docs/review/KAN-55/review.md` "PR 3". 다음은 G5(중간 PR, D-4) |
 | 테스트 | 로컬 CI 명령(`-m "not ui and not perf and not pg" --cov`): 2496 passed, 3 skipped, 564 deselected, 커버리지 99.48%. `-m pg -rs`(로컬 PostgreSQL 16): 156 passed, 0 skipped |
 | QA 테스트 | `tests/acceptance/test_qa_ac26_4_reminder_limit_race.py`·`test_qa_ac26_5_reminder_poll_log.py`·`test_qa_ac26_6_reminder_overview_query.py` 66개(SQLite 잡 40, `pg` 26). `AC26-4`·`AC26-5`·`AC26-6` 통과, 코드 결함 0. 로컬 CI 명령: 2536 passed, 3 skipped(live), 커버리지 99.48%. `-m pg -rs`(PostgreSQL 16.15): 182 passed, 건너뜀 0. 이 PR 전 코드(`origin/main` `9c54566`)에서는 QA 테스트 SQLite 15·`pg` 14개 실패(재현). CI(`8c49a1d`): `test` 2536 passed·3 skipped, `pg` 182 passed·건너뜀 0, `ui` 407 passed, `allure-report`·`build` success |
 | 새 테스트 | `tests/acceptance/test_ac26_reminder_limit_race.py`(경쟁 6종, `[sqlite]`·`[pg]`), `tests/unit/test_staging_reminder_limit.py`, `tests/unit/test_reminder_quota_lock.py`, `tests/api/test_ac26_reminder_poll_log.py`, `tests/unit/test_ac26_reminder_overview_query.py`, 저장소·마이그레이션 단위 테스트 추가 |
 | 마이그레이션 | `0009_todo_user_reminder_index`(down_revision `0008_calls`, KAN-56 PR 9b #58 다음). 사슬 0007 → 0008 → 0009 |
 | `app/` 변경 | +254 −27(합 281, 12개 파일) (spec 예상 약 160) |
-| 남은 일 | CI 확인, QA(G3), 리뷰 |
+| 남은 일 | G5(리드). merge 뒤 spec 사본(R-8·R-9·R-10) 맞추기, R-13 |
 | 보고서 | `docs/qa/KAN-55/qa-report.md` "PR 3" 절 |
 
 ## 기록할 것
@@ -30,3 +30,7 @@
 | 2026-12-15 | QA: spec 4장·5.3.4 "`400 REMINDER_LIMIT`(`detail.code`)"와 5.4 "잘못된 `since` 422"는 KAN-47 5.2·5.5(400 `INVALID_REQUEST`)에 맞춰 문구만 고치면 됨. QA 기대값은 KAN-47로 정함(막지 않음) | 리드 ① | QA 보고서 PR 3 4장 |
 | 2026-12-15 | QA: `test_ac23_deploy_check.py`의 uvicorn 기본 로그 설정이 `uvicorn.access` 수준을 WARNING으로 남겨, 뒤에 도는 접근 로그 테스트가 줄을 못 받아 "버림" 검사가 헛되이 통과할 수 있음. QA 파일은 수준·전파를 되돌림. CLAUDE.md 가짜 어댑터 표에 한 줄 더할지 | 리드 ① (막지 않음) | QA 보고서 PR 3 4장 |
 | 2026-12-15 | QA: 사용자 하나뿐인 DB에서는 `ANALYZE` 뒤 플래너가 기존 `ix_todos_reminder_due`를 고름. 사용자 여럿이면 새 색인. 결함 아님(남은 위험) | 리드 ② (정보) | QA 보고서 PR 3 5장 |
+| 2026-12-15 | Review: 리드 ①대로 spec 4장·5.3.4 한도 초과 400 `INVALID_REQUEST`(R-8), 5.4 `since` 400(R-9), 11.1 기존 QA 테스트 줄(R-10), CLAUDE.md 접근 로그 테스트 줄(R-11). 변경 이력 줄 셋 | 리드 ① | 리뷰 커밋 `16fd93a` |
+| 2026-12-15 | Review: Dev 잠금 결정 둘(대화 적용 잠금을 op만으로, 반복 완료 `save` 전 잠금)은 안전하다고 봄(잠금이 알림을 늘리는 쓰기의 상위 집합, 순서 권고 잠금 → 행) | 리드 ② | 리뷰 보고서 PR 3 3장 |
+| 2026-12-15 | Review R-13: spec 2장·8.1에 아직 `0008_todo_user_reminder_index`와 `main.py` 한 줄. G2 순서 표의 KAN-54 7a `0009_push_subscriptions`는 다음 빈 번호(0010)가 됨 | 리드 ① | 리뷰 보고서 PR 3 2장 |
+| 2026-12-15 | Review R-12(제안): 한 턴에 같은 할 일을 두 번 바꾸면 합쳐진 묶음 때문에 한도 건너뛰기 사유가 앞 호출에 붙음(대상 없음과 같은 기존 한계) | 기록 | 리뷰 보고서 PR 3 2장 |
