@@ -13,7 +13,13 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from app.application.ports import LlmResponse
-from tests.ui.ac6_helpers import api, api_create_conversation, messages, open_with_stored_id
+from tests.ui.ac6_helpers import (
+    api,
+    api_create_conversation,
+    messages,
+    open_with_stored_id,
+    start_new_conversation,
+)
 from tests.ui.kan42_helpers import send_via_api
 from tests.ui.qa_kan42_helpers import change_user, wait_until
 from tests.ui.qa_kan48_6b_helpers import (
@@ -176,3 +182,25 @@ def test_race_user_switch_to_user_with_messages_old_ideas_not_drawn(page: Page, 
     expect(chat_empty(page)).to_be_hidden()
     _expect_no_chips(page)
     assert len(held) == 1, "메시지 있는 대화만 연 bob이 해볼 만한 일을 읽었다"
+
+
+def test_race_d_first_screen_response_after_new_conversation_still_shows_chips(
+    page: Page, live_server
+):
+    """`AC19-3` "빈 대화를 열면 해볼 만한 일 3개", 10.1 새 대화 → 해볼 만한 일, 10.2 (라).
+
+    대화가 없는 첫 화면의 응답이 새 대화를 연 뒤에 오면 (라)로 버릴 수 있다. 그래도 새 빈 대화는
+    10.1대로 다시 읽으므로 결국 칩 3개가 보여야 한다(어느 응답이든). 결함 D-6b1-1: 칩이 끝내 없다.
+    """
+    held = _hold(page)
+    open_with_stored_id(page, live_server.url)
+    wait_until(lambda: len(held) == 1, page, what="첫 화면 요청")
+    start_new_conversation(page)
+    page.wait_for_timeout(300)
+    page.unroute(IDEAS_GLOB)
+    page.route(IDEAS_GLOB, lambda route: fulfill_ideas(route, IDEAS_B))
+    for route in held[1:]:
+        fulfill_ideas(route, IDEAS_B)
+    fulfill_ideas(held[0], IDEAS_A)
+    expect(chat_empty(page)).to_be_visible()
+    expect(chips(page)).to_have_count(3)
