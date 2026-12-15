@@ -7,7 +7,18 @@ from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import Engine, and_, create_engine, delete, event, func, or_, select, update
+from sqlalchemy import (
+    Engine,
+    and_,
+    case,
+    create_engine,
+    delete,
+    event,
+    func,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.orm.attributes import flag_modified, set_committed_value
@@ -772,6 +783,40 @@ class SqlCallRepository:
 
     def deny(self, call_id: str) -> bool:
         return self._move(call_id, CallStatus.DENIED)
+
+    def set_placed(self, call_id: str, ref: str, now: datetime) -> None:
+        # UPDATE 한 번 (spec 6.2의 3): 그 사이 끊겼으면(ENDED) 상태는 그대로 둔다 (10.4 #6)
+        dialing = CallStatus.DIALING.value
+        self._s.execute(
+            update(CallRow)
+            .where(CallRow.id == call_id)
+            .values(
+                provider_ref=ref,
+                started_at=func.coalesce(CallRow.started_at, now),
+                status=case(
+                    (CallRow.status == dialing, CallStatus.IN_PROGRESS.value),
+                    else_=CallRow.status,
+                ),
+            )
+            .execution_options(synchronize_session=False)
+        )
+
+    def end(self, call_id: str, reason: CallEndReason, now: datetime) -> bool:
+        result = self._s.execute(
+            update(CallRow)
+            .where(CallRow.id == call_id, CallRow.status.in_(_ACTIVE_CALL_STATUSES))
+            .values(status=CallStatus.ENDED.value, end_reason=reason.value, ended_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
+    def set_summary(self, call_id: str, summary: str, message_id: str) -> None:
+        self._s.execute(
+            update(CallRow)
+            .where(CallRow.id == call_id)
+            .values(summary=summary, summary_message_id=message_id)
+            .execution_options(synchronize_session=False)
+        )
 
     def _move(self, call_id: str, to: CallStatus, **values: object) -> bool:
         """`REQUESTED`일 때만 바꾸는 조건부 UPDATE. 영향 1행이면 True."""

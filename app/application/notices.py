@@ -81,3 +81,42 @@ def call_denied(callee_name: str) -> str:
 def call_blocked(result_code: str, callee_name: str) -> str:
     """승인 때 다시 검사에 걸려 걸지 않은 통화 (spec 6.7)."""
     return f"{CALL_BLOCKED_REASONS.get(result_code, CALL_BLOCKED_OTHER)}: {callee_name}"
+
+
+# 용건 이름과 끝난 까닭 문장 (spec 9.8, 요약 `결과:`와 같음). 화면 표는 12a가 맞춘다
+CALL_PURPOSE_NAMES: dict[str, str] = {
+    "INQUIRY": "문의",
+    "RESERVATION": "예약",
+    "CONFIRMATION": "확인",
+}
+CALL_END_RESULTS: dict[str, str] = {
+    "COMPLETED": "통화를 마쳤어요.",
+    "CALLEE_DECLINED_AI": "상대가 AI와 통화하지 않기를 원해 끊었어요.",
+    "TIME_LIMIT": "5분이 되어 끊었어요.",
+    "HUNG_UP": "사용자가 끊었어요.",
+    "PLACE_FAILED": "연습 통화를 걸지 못했어요.",
+    "DIAL_TIMEOUT": "연결되지 않아 끊었어요.",
+    "POLICY_STOP": "안전 규칙에 맞지 않아 끊었어요.",
+    "DISABLED": "통화 기능이 꺼져 끊었어요.",
+    "ADAPTER_ERROR": "통화 연결에 문제가 생겨 끊었어요.",
+}
+CALL_ANSWER_MAX = 200
+CALL_CHECKS_MAX = 3
+
+
+def call_summary(
+    callee_name: str,
+    purpose: str,
+    end_reason: str,
+    answer: str | None = None,
+    checks: tuple[str, ...] = (),
+) -> str:
+    """통화 요약 (spec 6.4 고정 꼴). 끝난 통화의 알림 메시지 본문이다. 서버 로그에 남기지 않는다."""
+    return "\n".join(
+        [
+            f"[연습 통화] {callee_name} · {CALL_PURPOSE_NAMES.get(purpose, purpose)}",
+            f"결과: {CALL_END_RESULTS[end_reason]}",
+            f"상대 답: {(answer or '없음')[:CALL_ANSWER_MAX]}",
+            f"사용자 확인 필요: {' / '.join(checks[:CALL_CHECKS_MAX]) or '없음'}",
+        ]
+    )

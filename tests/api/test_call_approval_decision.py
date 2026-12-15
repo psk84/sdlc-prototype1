@@ -121,7 +121,10 @@ def test_allow_claims_call_and_records_approval(client, fake_llm, container, clo
     with container.uow_factory() as uow:
         call = uow.calls.get("alice", row.id)
     assert call is not None and call.placed_at == clock.now()
-    assert body["approval"]["call"]["status"] == call.status.value
+    # 응답 전에 걸었다 (spec 5.2, 6.2): 연습 어댑터가 받아 IN_PROGRESS
+    assert (call.status.value, body["approval"]["call"]["status"]) == ("IN_PROGRESS",) * 2
+    assert call.provider_ref == f"practice:answer:{call.id}" and call.started_at == clock.now()
+    assert container.telephony.calls == [("place", call.id)]
     allowed = [r for r in _rows(container, ActivityRecordRow) if r.decision == "APPROVED"]
     (record,) = allowed
     assert (record.tool_name, record.result_code, record.state) == (
@@ -290,3 +293,73 @@ def test_decision_is_not_counted_as_a_message(client, fake_llm, container, clock
     with container.uow_factory() as uow:
         day = (clock.now() - timedelta(days=1), clock.now() + timedelta(days=1))
         assert uow.messages.count_user_messages("alice", *day) == 1  # 요청 메시지 하나
+
+
+# ---- 걸기 (spec 6.2) ----
+
+
+def test_place_failure_does_not_change_the_response(client, fake_llm, container, clock):
+    cid, approval_id = _ask(client, fake_llm)
+    container.telephony.place_should_fail(True)
+    resp = decide(client, approval_id, "ONCE")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert (body["approval"]["result_code"], body["approval"]["call"]["status"]) == (
+        "OK",
+        "ENDED",
+    )
+    assert body["notice_message"]["content"] == "연습 통화를 걸었어요: 정비소"
+    (call,) = call_rows(container)
+    assert (call.status, call.end_reason) == ("ENDED", "PLACE_FAILED")
+    assert notices_of(client, cid) == [
+        "연습 통화를 걸었어요: 정비소",
+        "[연습 통화] 정비소 · 문의\n결과: 연습 통화를 걸지 못했어요.\n"
+        "상대 답: 없음\n사용자 확인 필요: 없음",
+    ]
+    # 걸기 실패도 하루 5통에 센다 (W-4): 다음 요청의 카드는 그대로지만 placed_at이 있다
+    assert call.placed_at is not None
+
+
+def test_unexpected_place_error_is_logged_and_response_is_kept(
+    client, fake_llm, container, monkeypatch, caplog
+):
+    _, approval_id = _ask(client, fake_llm)
+
+    def boom(*_a, **_k):
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(container.calls, "place", boom)
+    resp = decide(client, approval_id, "ONCE")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["approval"]["call"]["status"] == "DIALING"
+    assert "call place error type=RuntimeError" in caplog.text
+
+
+def test_place_is_called_once_per_allowed_call_only(client, fake_llm, container):
+    _, first = _ask(client, fake_llm)
+    decide(client, first, "DENY")
+    cid = new_conversation(client)
+    ask_call(client, fake_llm, cid, callee_name="세탁소", task="옷 찾을 날 묻기")
+    decide(client, only_approval_id(client), "ONCE")
+    placed = [c for c in call_rows(container) if c.status == "IN_PROGRESS"]
+    assert [("place", c.id) for c in placed] == container.telephony.calls
+
+
+def test_decision_logs_hold_no_number_name_or_task(client, fake_llm, container, caplog):
+    import logging
+
+    caplog.set_level(logging.DEBUG)
+    _, approval_id = _ask(client, fake_llm, share=[{"label": "예약자", "value": "김민수"}])
+    container.telephony.place_should_fail(True)
+    decide(client, approval_id, "ONCE")
+    logged = "\n".join(f"{r.getMessage()} {r.__dict__}" for r in caplog.records)
+    for secret in (
+        "010-1234-5678",
+        "01012345678",
+        "정비소",
+        "수리 끝났는지",
+        "김민수",
+        "practice:",
+    ):
+        assert secret not in logged
+    assert "call ended reason=PLACE_FAILED" in logged

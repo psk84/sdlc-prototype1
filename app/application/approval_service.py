@@ -130,7 +130,22 @@ class ApprovalService:
             choice,
             result.approval.result_code or result.approval.status.value,
         )
+        if kind_of(result.approval) == "CALL" and result.approval.result_code == RESULT_OK:
+            self._place(result.approval)
         return result
+
+    def _place(self, approval: Approval) -> None:
+        """통화 승인이 커밋된 뒤 같은 요청 안에서 한 번 건다 (spec 6.1의 4, SQ-4).
+
+        걸기 실패는 통화를 `PLACE_FAILED`로 끝내고 알림을 남길 뿐 응답을 바꾸지 않는다.
+        """
+        call_id = call_id_of(approval)
+        if call_id is None:  # pragma: no cover - 통화 승인은 늘 call_id가 있다
+            return
+        try:
+            self._calls.place(approval.user_id, call_id)
+        except Exception as exc:
+            logger.warning("call place error type=%s", type(exc).__name__)
 
     def _hold(self, user_id: str, approval_id: str, choice: str) -> _Held:
         """1단계: 요청 확인과 전송 표시 잡기. 만료면 `EXPIRED`로 바꾸고 409.

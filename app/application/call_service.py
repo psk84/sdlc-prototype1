@@ -1,22 +1,47 @@
 """통화 서비스 (KAN-56 spec 3.4·4.3·4.4, POL-55~65).
 
 9b: 요청 검사(`check_request`)와 승인 카드·통화 행에 쓰는 정리된 요청(`CallCard`).
-9c: 승인 응답의 통화 칸(`CallView`, spec 5.1), 승인 때 다시 검사(`recheck`, spec 6.1).
-진행·끝(10a), 제어·기록·지우기(10b)는 다음 PR에서 더한다.
+9c: 승인 응답의 통화 칸(`CallView`, spec 5.1), 승인 때 다시 검사(`recheck`, spec 6.1),
+걸기(`place`, spec 6.2)와 걸기 실패 끝내기(`_end`의 `PLACE_FAILED`, spec 6.4).
+진행·받아쓰기·요약(10a), 제어·기록·지우기(10b)는 다음 PR에서 더한다.
+
+로그에는 까닭·예외 이름만 남긴다. 번호, 이름, 용건, 요약, 표식은 남기지 않는다 (spec 13장).
 """
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from app.application import call_rules
+from app.application import call_rules, notices
 from app.application.harness.activity import RESULT_OK
 from app.application.ids import new_id
-from app.application.ports import Clock, TelephonyPort, UnitOfWork, UnitOfWorkFactory
+from app.application.ports import (
+    CallBrief,
+    Clock,
+    SeqConflictError,
+    TelephonyError,
+    TelephonyPort,
+    UnitOfWork,
+    UnitOfWorkFactory,
+)
 from app.domain.errors import CallRejectedError
-from app.domain.models import Approval, Call, CallMode, CallPurpose, CallStatus, ShareItem
+from app.domain.models import (
+    Approval,
+    Call,
+    CallEndReason,
+    CallMode,
+    CallPurpose,
+    CallStatus,
+    Message,
+    Role,
+    ShareItem,
+)
+
+logger = logging.getLogger("app.call")
+END_ATTEMPTS = 2  # 알림 순번 충돌이면 한 번 다시 (spec 6.4의 3, KAN-55 5.2.3)
 
 
 @dataclass(frozen=True)
@@ -112,6 +137,82 @@ class CallService:
         except CallRejectedError as exc:
             return exc.tool_code
         return RESULT_OK
+
+    # ---- 걸기 (spec 6.2) ----
+
+    def place(self, user_id: str, call_id: str) -> None:
+        """승인 커밋 뒤 같은 요청 안에서 한 번 부른다. 실패해도 HTTP 응답은 바뀌지 않는다.
+
+        `DIALING`이 아니면 아무것도 하지 않는다. 포트는 트랜잭션 밖에서 부른다.
+        """
+        with self._uow() as uow:
+            call = uow.calls.get(user_id, call_id)
+        if call is None or call.status is not CallStatus.DIALING:
+            return
+        try:
+            ref = self._port.place(self.brief(call), self.clock.now())
+        except TelephonyError:
+            logger.warning("call place failed type=TelephonyError")
+            self._end(call, CallEndReason.PLACE_FAILED)
+            return
+        now = self.clock.now()
+        with self._uow(write=True) as uow:
+            uow.calls.set_placed(call.id, ref, now)
+            current = uow.calls.get(user_id, call.id)
+            uow.commit()
+        # 걸기 중에 끊기·내가 받기가 먼저 됐으면 포트에도 알린다 (10.4 #6)
+        if current is not None and current.status is CallStatus.ENDED:
+            self._port.hang_up(ref, now)
+        elif current is not None and current.status is CallStatus.TAKEN_OVER:
+            self._port.take_over(ref, now)
+
+    def brief(self, call: Call) -> CallBrief:
+        """어댑터에 넘기는 통화 내용. 허용 정보(share)만 담는다 (POL-58)."""
+        return CallBrief(
+            call_id=call.id,
+            number=call.callee_number,
+            callee_name=call.callee_name,
+            purpose=call.purpose.value,
+            task=call.task,
+            share=tuple((i.label, i.value) for i in call.share),
+            opening=call_rules.opening(call.caller_name),
+            max_seconds=call_rules.CALL_MAX_SECONDS,
+        )
+
+    def _end(self, call: Call, reason: CallEndReason) -> None:
+        """끝내기 (spec 6.4). 진행 중일 때만 `ENDED`로 바꾸고, 이긴 쪽만 요약 알림을 한 번 남긴다.
+
+        9c는 걸기 실패(받아쓰기 없음)만 부른다. 알림 순번 충돌이면 새 트랜잭션으로 한 번만 다시
+        하고, 두 번째도 충돌이면 롤백하고 예외 이름만 남긴다(통화는 진행 중 그대로).
+        """
+        summary = notices.call_summary(call.callee_name, call.purpose.value, reason.value)
+        for attempt in range(1, END_ATTEMPTS + 1):
+            try:
+                with self._uow(write=True) as uow:
+                    now = self.clock.now()
+                    if not uow.calls.end(call.id, reason, now):
+                        return  # 다른 쪽이 이미 끝냈다
+                    message = Message(
+                        id=new_id(),
+                        conversation_id=call.conversation_id,
+                        user_id=call.user_id,
+                        role=Role.NOTICE,
+                        content=summary,
+                        seq=uow.messages.next_seq(call.conversation_id),
+                        created_at=now,
+                    )
+                    uow.messages.add(message)
+                    uow.conversations.touch(call.conversation_id, now)
+                    uow.calls.set_summary(call.id, summary, message.id)
+                    uow.commit()
+            except SeqConflictError:
+                if attempt == END_ATTEMPTS:
+                    logger.warning("call end failed reason=SeqConflictError")
+                    return
+                logger.info("call end retry reason=seq_conflict")
+                continue
+            logger.info("call ended reason=%s", reason.value)
+            return
 
     def view(self, call: Call) -> CallView:
         return CallView(

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Literal, Protocol
 from app.domain.models import (
     Approval,
     Call,
+    CallEndReason,
     Conversation,
     Message,
     ReminderState,
@@ -381,6 +382,16 @@ class CallRepository(Protocol):
     def deny(self, call_id: str) -> bool:
         """`REQUESTED`일 때만 `DENIED`로 (spec 6.1의 5)."""
         ...
+
+    def set_placed(self, call_id: str, ref: str, now: datetime) -> None:
+        """걸기 성공 (spec 6.2의 3): 표식, `started_at`(처음만), `DIALING`이면 `IN_PROGRESS`."""
+        ...
+
+    def end(self, call_id: str, reason: CallEndReason, now: datetime) -> bool:
+        """진행 중(`DIALING`·`IN_PROGRESS`·`TAKEN_OVER`)일 때만 `ENDED`로 (spec 6.4의 1)."""
+        ...
+
+    def set_summary(self, call_id: str, summary: str, message_id: str) -> None: ...
 
 
 class UnitOfWork(Protocol):
