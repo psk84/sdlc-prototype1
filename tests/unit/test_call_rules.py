@@ -138,6 +138,40 @@ def test_ac27_3_forbidden_words_ignore_spaces_width_and_case(text):
     assert r.forbidden_category([text]) is not None
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "본\u200b인확인",  # 폭 없는 공백 (Cf)
+        "o\u200ct\u200cp",  # ZWNJ (Cf)
+        "광\u2060고",  # WORD JOINER (Cf)
+        "송\ufeff금",  # BOM (Cf)
+        "광-고",
+        "광.고",
+        "광_고",
+        "인증·번호",
+        "추/심",
+        "결~제",  # 기호 (Sm)
+        "계★좌",  # 기호 (So)
+    ],
+)
+def test_r1_forbidden_words_ignore_format_chars_and_punctuation(text):
+    # 리뷰 R-1: 서식 문자(Cf)·구두점·기호로 낱말을 나눠도 보조 검사가 찾는다
+    assert r.forbidden_category([text]) is not None
+
+
+def test_r1_split_words_are_rejected_in_check_static_and_check_saved():
+    assert _code(r.check_static, _args(task="본\u200b인확인 대신"), enabled=True) == (
+        "CALL_FORBIDDEN_PURPOSE"
+    )
+    saved = _saved(share=(ShareItem("메모", "송-금 부탁"),))
+    assert _code(r.check_saved, saved, enabled=True) == "CALL_FORBIDDEN_PURPOSE"
+
+
+def test_r1_punctuation_in_ordinary_text_still_passes():
+    texts = ["정비소(판교점)", "수리 끝났나요? 오후 5시~6시!", "차량: 12가-3456", "A/S 문의 #2"]
+    assert r.forbidden_category(texts) is None
+
+
 def test_ordinary_tasks_pass_word_check():
     assert r.forbidden_category(["정비소", "수리 끝났는지 확인", "차량 번호", "12가3456"]) is None
 

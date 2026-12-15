@@ -168,11 +168,17 @@ def format_number(number: str) -> str:
 
 
 def _squash(text: str) -> str:
-    return re.sub(r"\s", "", unicodedata.normalize("NFKC", text).lower())
+    # 공백, 서식 문자(Cf, 예: U+200B), 구두점(P*)·기호(S*)를 뺀다: "광-고" → "광고" (R-1)
+    return "".join(c for c in unicodedata.normalize("NFKC", text).lower() if _kept(c))
+
+
+def _kept(c: str) -> bool:
+    category = unicodedata.category(c)
+    return not c.isspace() and category != "Cf" and category[0] not in "PS"
 
 
 def forbidden_category(texts: list[str]) -> str | None:
-    """금지 용도 분류(spec 3.6). NFKC·소문자·공백 제거 뒤 낱말이 들어 있는지 본다."""
+    """금지 용도 분류(spec 3.6). NFKC·소문자 뒤 공백·서식 문자·구두점·기호를 빼고 찾는다."""
     joined = [_squash(t) for t in texts]
     for category, words in FORBIDDEN.items():
         if any(word in text for word in words for text in joined):
