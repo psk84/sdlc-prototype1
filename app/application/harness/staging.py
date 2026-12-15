@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.application.harness.activity import RESULT_REMINDER_LIMIT, RESULT_TARGET_MISSING
 from app.application.ports import TodoRepository, UnitOfWorkFactory
 from app.domain.models import REMINDER_FIELDS, ReminderState, Todo, TodoStatus
 
@@ -275,20 +276,95 @@ def _fields_to_write(current: Todo, fields: dict[str, Any]) -> dict[str, Any]:
     return rest
 
 
-def apply_groups(todos: TodoRepository, groups: Sequence[OpGroup]) -> list[OpGroup]:
-    """적용 트랜잭션의 저장소에 묶음을 쌓인 순서대로 반영하고, 건너뛴 묶음을 돌려준다.
+@dataclass(frozen=True)
+class Skipped:
+    """적용에서 건너뛴 묶음과 사유. 사유는 활동 기록 결과 코드와 같은 글자 (KAN-55 spec 5.3.3)."""
+
+    group: OpGroup
+    reason: str  # RESULT_TARGET_MISSING 또는 RESULT_REMINDER_LIMIT
+
+
+def sets_scheduled(op: Op, current: Todo | None = None) -> bool:
+    """이 변경이 알림을 SCHEDULED로 새로 만드는가 (KAN-55 spec 5.3.3 ①).
+
+    `current`는 바꿀 DB 할 일의 지금 값. 이미 SCHEDULED면 시각만 바꾸는 것이라 수를 늘리지 않는다.
+    `None`이면 DB를 보지 않은 판정이라 시각만 바꾸는 변경도 참이다(잠금을 잡을지 정할 때).
+    """
+    if isinstance(op, AddOp):
+        return op.todo.reminder_state is ReminderState.SCHEDULED
+    if isinstance(op, UpdateOp):
+        return op.fields.get("reminder_state") is ReminderState.SCHEDULED and (
+            current is None or current.reminder_state is not ReminderState.SCHEDULED
+        )
+    return False
+
+
+def _pending(todos: TodoRepository, user_id: str, todo_id: str) -> int:
+    """그 할 일을 뺀 OPEN·SCHEDULED 수. 같은 트랜잭션이라 앞 묶음이 쓴 것도 보인다."""
+    return sum(
+        1
+        for t in todos.list(user_id, TodoStatus.OPEN)
+        if t.reminder_state is ReminderState.SCHEDULED and t.id != todo_id
+    )
+
+
+def _is_carry(op: Op) -> bool:
+    """반복 할 일 다음 회차 추가 (같은 묶음에서 완료한 회차가 있어야 생긴다)."""
+    return isinstance(op, AddOp) and bool(op.requires)
+
+
+def _over_reminder_limit(todos: TodoRepository, group: OpGroup, reminder_max: int) -> bool:
+    """반복 이어받기가 아닌 변경이 알림을 새로 만들어 한도를 넘기는가 (spec 5.3.3 ②·③)."""
+    added = 0
+    for op in group.ops:
+        if _is_carry(op) or isinstance(op, DeleteOp):
+            continue
+        if isinstance(op, AddOp):
+            todo_id, user_id, current = op.todo.id, op.todo.user_id, None
+        else:
+            todo_id, user_id = op.todo_id, op.user_id
+            current = todos.get(todo_id, user_id)
+        if sets_scheduled(op, current):
+            if _pending(todos, user_id, todo_id) + added >= reminder_max:
+                return True
+            added += 1
+    return False
+
+
+def _without_reminder(todo: Todo) -> Todo:
+    return dataclasses.replace(todo, **dict.fromkeys(REMINDER_FIELDS))
+
+
+def apply_groups(
+    todos: TodoRepository, groups: Sequence[OpGroup], reminder_max: int | None = None
+) -> list[Skipped]:
+    """적용 트랜잭션의 저장소에 묶음을 쌓인 순서대로 반영하고, 건너뛴 묶음과 사유를 돌려준다.
 
     묶음 안의 변경 중 하나라도 대상이 없으면(루프 중 화면에서 지움) 그 묶음 전체를
     건너뛴다(W-4). 대상 없음은 이 트랜잭션 안의 읽기 기준이다.
+    `reminder_max`가 있으면 알림 한도를 다시 센다(KAN-55 spec 5.3.3): 알림을 새로 만들어 한도를
+    넘기면 묶음 전체를 건너뛰고, 반복 이어받기는 알림만 빼고 다음 회차를 만든다(W-1). 부르는 쪽이
+    그 전에 `lock_reminder_quota`를 잡는다. 모아 둔 변경(`groups`)은 바꾸지 않는다(다시 하기).
     """
-    skipped: list[OpGroup] = []
+    skipped: list[Skipped] = []
     for group in groups:
         if not all(_target_exists(todos, op) for op in group.ops):
-            skipped.append(group)
+            skipped.append(Skipped(group, RESULT_TARGET_MISSING))
+            continue
+        if reminder_max is not None and _over_reminder_limit(todos, group, reminder_max):
+            skipped.append(Skipped(group, RESULT_REMINDER_LIMIT))
             continue
         for op in group.ops:
             if isinstance(op, AddOp):
-                todos.add(op.todo)
+                todo = op.todo
+                if (
+                    reminder_max is not None
+                    and _is_carry(op)
+                    and sets_scheduled(op)
+                    and _pending(todos, todo.user_id, todo.id) >= reminder_max
+                ):
+                    todo = _without_reminder(todo)
+                todos.add(todo)
             elif isinstance(op, UpdateOp):
                 current = todos.get(op.todo_id, op.user_id)
                 assert current is not None

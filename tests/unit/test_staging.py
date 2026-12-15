@@ -202,7 +202,10 @@ def test_apply_skips_whole_group_when_one_target_is_missing(env):
     with uow_factory() as uow:
         skipped = apply_groups(uow.todos, groups)
         uow.commit()
-    assert [g.call_id for g in skipped] == ["c1", "c3"]
+    assert [(s.group.call_id, s.reason) for s in skipped] == [
+        ("c1", "TARGET_MISSING"),
+        ("c3", "TARGET_MISSING"),
+    ]
     assert _db_titles(uow_factory) == ["고침", "다른 묶음"]
 
 
@@ -286,7 +289,7 @@ def test_next_occurrence_is_skipped_with_missing_target(env):
     with uow_factory() as uow:
         skipped = apply_groups(uow.todos, staged.groups)
         uow.commit()
-    assert skipped == staged.groups
+    assert [s.group for s in skipped] == staged.groups
     assert _db_titles(uow_factory) == []
 
 
@@ -311,7 +314,7 @@ def test_next_occurrence_is_skipped_even_if_update_merged_into_earlier_group(env
     with uow_factory() as uow:
         skipped = apply_groups(uow.todos, staged.groups)
         uow.commit()
-    assert skipped == [first, second]
+    assert [s.group for s in skipped] == [first, second]
     assert _db_titles(uow_factory) == []
 
 
@@ -359,7 +362,7 @@ def test_next_of_next_is_skipped_when_first_next_was_skipped(env):
     with uow_factory() as uow:
         skipped = apply_groups(uow.todos, staged.groups)
         uow.commit()
-    assert skipped == [c1, c2]
+    assert [s.group for s in skipped] == [c1, c2]
     assert _db_titles(uow_factory) == []
 
 

@@ -235,8 +235,12 @@ class ChatService:
             self._check_daily_limit(uow, prep.user_id, saved_at)  # 준비 뒤 다른 전송 (P-2)
             # 거절이면 모아 둔 할 일 변경을 적용하지 않는다 (KAN-46 spec 5.1)
             skipped = [] if outcome.refused else apply_groups(uow.todos, groups)
-            for group in skipped:
-                logger.info("tool group skipped reason=target_missing tool=%s", group.tool_name)
+            for item in skipped:
+                logger.info(
+                    "tool group skipped reason=%s tool=%s",
+                    item.reason.lower(),
+                    item.group.tool_name,
+                )
             seq = uow.messages.next_seq(prep.conversation_id)
             user_message = Message(
                 id=new_id(),
@@ -275,7 +279,7 @@ class ChatService:
             uow.send_leases.release(prep.user_id, prep.lease_id)
             uow.commit()
         applied = not outcome.refused and any(  # 거절이면 적용한 변경이 없다
-            g.ops and all(g is not s for s in skipped) for g in groups
+            g.ops and all(g is not s.group for s in skipped) for g in groups
         )
         return ChatResult(
             user_message,

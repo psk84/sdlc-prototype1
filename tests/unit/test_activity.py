@@ -15,7 +15,7 @@ from app.application.harness.activity import ActivityLog, ActivityRecorder, Acti
 from app.application.harness.loop import ToolContext
 from app.application.harness.policy import PolicyGate
 from app.application.harness.registry import Decision, RegistryExecutor, ToolRegistry
-from app.application.harness.staging import OpGroup, StagedUnitOfWork
+from app.application.harness.staging import OpGroup, Skipped, StagedUnitOfWork
 from app.application.ports import ToolCall
 from app.application.todo_service import TodoService
 from app.application.tools import todo_tools
@@ -110,7 +110,7 @@ def test_finalize_states():
     recorder.result(failed, {"error": "INVALID_TITLE", "message": "m"}, "t3")
     recorder.result(denied, {"error": "UNKNOWN_TOOL", "message": "m"})
     later = NOW + timedelta(seconds=3)
-    recorder.finalize(log.records, [skipped], later)
+    recorder.finalize(log.records, [Skipped(skipped, "TARGET_MISSING")], later)
     assert [r.state.value for r in log.records] == [
         "APPLIED",
         "TARGET_MISSING",
