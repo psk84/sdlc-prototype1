@@ -21,6 +21,7 @@ from tests.pg import (
     hold_message_insert,
     lock_waiters,
     memory_or_pg,
+    skips_fail_pg_run,
     wait_for_lock_wait,
 )
 
@@ -129,3 +130,17 @@ def test_ac26_1_held_insert_rolls_back_when_left_open(pg_url):
 def test_ac26_1_wait_for_lock_wait_times_out_without_waiters(pg_admin, pg_url):
     with pytest.raises(AssertionError, match="잠금 대기"):
         wait_for_lock_wait(pg_admin, database_name(pg_url), timeout=0.05)
+
+
+def test_ac26_1_skips_fail_only_a_pg_run_with_test_pg_url():
+    """spec 5.1.2: CI `pg` 잡(`-m pg`, `TEST_PG_URL` 있음)은 건너뜀 0이어야 한다(리뷰 R-1)."""
+    url = "postgresql+psycopg://u:p@h:5432/postgres"
+    assert skips_fail_pg_run("pg", url, 1)
+    assert skips_fail_pg_run(" pg ", url, 3)
+    assert not skips_fail_pg_run("pg", url, 0)
+    # URL이 없으면 도달 검사가 실패를 맡고, 나머지는 W-10대로 건너뛴다
+    assert not skips_fail_pg_run("pg", None, 20)
+    # 기본 실행·다른 표시의 건너뜀(live 등)은 그대로
+    assert not skips_fail_pg_run("not ui and not perf and not live and not pg", url, 3)
+    assert not skips_fail_pg_run("live", url, 3)
+    assert not skips_fail_pg_run("", url, 3)

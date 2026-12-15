@@ -34,6 +34,15 @@ def admin_url() -> str | None:
     return os.environ.get(PG_URL_ENV) or None
 
 
+def skips_fail_pg_run(markexpr: str, url: str | None, skipped: int) -> bool:
+    """`TEST_PG_URL`이 있는 `-m pg` 실행(CI `pg` 잡)에서 건너뜀이 하나라도 있으면 참.
+
+    spec 5.1.2 "CI `pg` 잡에서는 건너뜀이 0개여야 한다". 도달 검사는 URL이 없을 때만 막으므로,
+    다른 사유의 건너뜀도 잡을 실패시킨다(리뷰 R-1). `tests/conftest.py`의 `pytest_sessionfinish`.
+    """
+    return markexpr.strip() == "pg" and url is not None and skipped > 0
+
+
 def database_name(url: str) -> str:
     name = make_url(url).database
     assert name, url
