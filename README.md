@@ -24,6 +24,7 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 | spec (오늘 브리핑·다가오는 일·반복 할 일) | [docs/specs/KAN-28/spec.md](docs/specs/KAN-28/spec.md) |
 | spec (Allure 리포트) | [docs/specs/KAN-33/spec.md](docs/specs/KAN-33/spec.md) |
 | 벤치마킹 / 심화 벤치마킹 | [02-benchmark.md](docs/planning/02-benchmark.md), [03-benchmark-deep.md](docs/planning/03-benchmark-deep.md) |
+| AI 통화 조사 (스프린트 6) | [04-ai-calling.md](docs/planning/04-ai-calling.md) |
 | 스프린트 3 진행 기록 / 회고 브리핑 | [sprint3-progress.md](docs/sprints/sprint3-progress.md), [sprint3-retro.html](docs/briefs/sprint3-retro.html) |
 
 ## 진행 상황
@@ -45,7 +46,7 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 | 스프린트 5 (2026-12-14~15, 작업·회고 완료) | 트랙 셋: 실제 모델 연동과 진행 상태 스트리밍(KAN-46·KAN-50), 리마인더와 뮤즈 기능 1개 "해볼 만한 일"(KAN-49·KAN-47, G1 승인), 뮤즈 느낌 화면(KAN-48: 모듈 나누기, 디자인 토큰, 보기 탭, 스트리밍 표시, 할 일 줄 알림, 알림 칸·폴링). 개발 PR 16개(#34~#49) 모두 merge, 마지막 #49는 분석 Agent 판단 뒤 merge(D-6, main `84d78d2`). QA 결함 1(고침), 리뷰 주요 지적 7(모두 merge 전 고침). 계획 [docs/sprints/sprint5-plan.md](docs/sprints/sprint5-plan.md), spec [KAN-46](docs/specs/KAN-46/spec.md)·[KAN-47](docs/specs/KAN-47/spec.md)·[KAN-48](docs/specs/KAN-48/spec.md) (G2 승인, 사람이 위임). 회고 KAN-51 완료([HTML](docs/briefs/sprint5-retro.html), 원본 sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle5.md`, Confluence 2523137), 회고 결정 D-12~D-15는 2026-12-15 17:00 모두 채택(파이프라인 0.8.3). Jira 스프린트 종료와 로컬 실제 모델 확인은 사람([docs/HANDOFF.md](docs/HANDOFF.md) 0장) |
 | 스프린트 4 (2026-12-14, 작업·회고 완료) | 목표 A 신뢰 장치 마무리(AI 고지, 활동 기록 보기, 승인 대기열·사용자 없는 턴, 하네스 평가 세트, R-5·R-6·R-14). 계획 [docs/sprints/sprint4-plan.md](docs/sprints/sprint4-plan.md), spec [KAN-36](docs/specs/KAN-36/spec.md)·[KAN-42](docs/specs/KAN-42/spec.md) (G2 승인). 개발 PR 6개 모두 merge: KAN-38 #28, KAN-39 #29, KAN-36 PR 1(승인 대기열 백엔드) #30, 활동 기록 조회 API #31, KAN-37 하네스 평가 세트(시나리오 22개) #32, 화면(AI 고지·이용 안내, 활동 기록 보기, 승인 영역·알림 표시) #33(`10560ec`, 사람 G5). QA 결함 0. 회고 KAN-40 완료([HTML](docs/briefs/sprint4-retro.html), 원본 sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle4.md`), 회고 결정 D-9·D-10·D-11은 2026-12-14 15:57 모두 채택(D-11 배포 끄기, `GITOPS_REPO` 비우기는 사람), 다음 스프린트 시작 때 0.8.2로. Jira 스프린트 종료는 사람 |
 | 파이프라인 0.8.3 | 완료(2026-12-15). 스프린트 5 회고 결정 D-12 G2 위임(스프린트별 선택지), D-13 마지막 PR merge 전 분석 에이전트, D-14 화면 테스트 브라우저, 개선 I-38~I-48(PR별 상태 파일, `CLAUDE.md` 3장 줄이기 등). skill 복사본 `.claude/skills/` (0.8.3) |
-| 스프린트 6 (2026-12-15~, 기획 중) | KAN-52. 0.8.3 첫 적용. 계획 보고에서 D-6 사전 허락과 G2 위임을 묻는 중. 후보는 회고 3-4(쓸 수 있는 상태 D-15, 먼저 찾아오는 비서, 품질) |
+| 스프린트 6 (2026-12-15~, G1 대기) | KAN-52. 0.8.3 첫 적용. 트랙 넷: 쓸 수 있는 상태(KAN-53: 배포 확인, 로그인·사용량 원장 설계, 처리방침·약관 초안), 먼저 찾아오는 비서(KAN-54: 웹 푸시, 정해진 시각 아침 브리핑), 품질(KAN-55: PostgreSQL CI, 분석 높음 2건, 리마인더 후속, 평가 세트), AI 통화(KAN-56: 연습 통화, 실제 통화는 다음). 계획 [docs/sprints/sprint6-plan.md](docs/sprints/sprint6-plan.md), 통화 조사 [docs/planning/04-ai-calling.md](docs/planning/04-ai-calling.md). G1에서 통화 안 A/B/C, G2 위임, D-6 사전 허락을 묻는 중 |
 
 기능별 세부 상태(스프린트 5까지)는 [docs/status/features.md](docs/status/features.md), 스프린트 6부터는 PR마다 `docs/status/<브랜치>.md`([규칙](docs/status/README.md))에 있다. 이 표는 리드가 merge 직후에 고친다.
 
