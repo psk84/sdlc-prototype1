@@ -203,6 +203,14 @@ def test_bad_scheme_exit_2(check_deploy, url):
     assert err == "주소 오류: http 또는 https 주소여야 해요.\n"
 
 
+@pytest.mark.parametrize("url", ["http://[::1/pw-kan53", "http://pw-kan53]/assistant"])
+def test_malformed_url_exit_2_without_traceback(check_deploy, url):
+    """`urlsplit`이 ValueError를 내는 주소도 사용법 오류 2이고 주소를 되풀이하지 않는다(R-1)."""
+    code, lines, err = run(check_deploy, [url])
+    assert code == 2 and lines == []
+    assert err == "주소 오류: http 또는 https 주소여야 해요.\n"
+
+
 @pytest.mark.parametrize(
     "suffix", ["/assistant?token=pw-kan53", "/assistant#pw-kan53", "/assistant/?", "/#"]
 )
@@ -387,6 +395,17 @@ def test_runs_against_closed_port_within_timeout(check_deploy):
     assert lines[-1] == "결과: 실패 있음 0/5"
 
 
+def test_unencodable_host_is_connection_error(check_deploy):
+    """IDNA로 바꿀 수 없는 호스트(63자 넘는 이름표)는 ValueError 계열이다. 추적 없이 다섯 줄 모두
+    연결 오류로 끝까지 돈다(W-5, R-1). DNS에 닿기 전에 실패한다."""
+    code, lines, err = run(check_deploy, [f"http://{'a' * 70}.test/assistant", "--timeout", "1"])
+    assert code == 1 and err == ""
+    for n in range(1, 6):
+        assert re.fullmatch(rf"\[{n}\] .+: 실패 연결 오류 \(\w+\)", line(lines, n)), lines
+    assert "a" * 70 not in "\n".join(lines)
+    assert lines[-1] == "결과: 실패 있음 0/5"
+
+
 def test_read_timeout_is_connection_error(check_deploy):
     """응답을 주지 않는 서버: 요청마다 `--timeout`에서 끊긴다(예외 메시지는 찍지 않음)."""
     with socket.socket() as sock:
@@ -397,7 +416,8 @@ def test_read_timeout_is_connection_error(check_deploy):
         code, lines, _ = run(check_deploy, [f"http://127.0.0.1:{port}", "--timeout", "1"])
     assert time.monotonic() - started < 7
     assert code == 1
-    assert re.fullmatch(r"\[1\] 상태 확인: 실패 연결 오류 \([A-Za-z]+\)", line(lines, 1))
+    # 5.3 예 그대로 `TimeoutError`(3.9의 `socket.timeout`도 같은 이름으로 찍는다, R-2)
+    assert line(lines, 1) == "[1] 상태 확인: 실패 연결 오류 (TimeoutError)"
 
 
 # ---- 비밀값과 요청 (5.2, 5.5, 13장)

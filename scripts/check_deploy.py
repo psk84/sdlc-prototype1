@@ -19,6 +19,7 @@ import http.client
 import json
 import os
 import re
+import socket
 import sys
 import time
 import urllib.error
@@ -203,10 +204,13 @@ def _run_one(
     started = time.monotonic()
     try:
         resp = _fetch(url, {"User-Agent": TOOL, **headers}, timeout)
-    except (OSError, http.client.HTTPException) as exc:
-        # URLError·TimeoutError·ConnectionError·ssl.SSLError는 모두 OSError. 메시지는 찍지 않는다
+    except (OSError, http.client.HTTPException, ValueError) as exc:
+        # URLError·TimeoutError·ConnectionError·ssl.SSLError는 모두 OSError. ValueError는 호스트를
+        # IDNA로 바꾸지 못할 때(UnicodeError) 등. 메시지는 찍지 않는다
         reason = getattr(exc, "reason", None)
-        kind = type(reason).__name__ if isinstance(reason, BaseException) else type(exc).__name__
+        cause = reason if isinstance(reason, BaseException) else exc
+        # 3.9의 socket.timeout은 TimeoutError가 아니다. 판마다 같은 줄이 되게 이름을 맞춘다(R-2)
+        kind = "TimeoutError" if isinstance(cause, socket.timeout) else type(cause).__name__
         elapsed = _ms(started)
         return CheckResult(number, name, False, None, f"연결 오류 ({kind})", elapsed)
     ok, detail = judge(resp)
@@ -254,8 +258,12 @@ def normalize_url(arg: str | None, environ: Mapping[str, str]) -> str:
     raw = (arg or "").strip() or environ.get("DEPLOY_CHECK_URL", "").strip()
     if not raw:
         raise UsageError(NO_URL)
-    parts = urllib.parse.urlsplit(raw)
-    if parts.scheme not in ("http", "https") or not parts.hostname:
+    try:
+        parts = urllib.parse.urlsplit(raw)
+        hostname = parts.hostname
+    except ValueError:  # 예: 닫히지 않은 `[` (R-1). 메시지에 주소가 들 수 있어 버린다
+        raise UsageError(BAD_SCHEME) from None
+    if parts.scheme not in ("http", "https") or not hostname:
         raise UsageError(BAD_SCHEME)
     if "@" in parts.netloc or "?" in raw or "#" in raw:
         raise UsageError(BAD_PARTS)
