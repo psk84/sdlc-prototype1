@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.ui.ac6_helpers import open_with_stored_id, show_view
+from tests.ui.ac6_helpers import api, open_with_stored_id, show_view
 from tests.ui.kan48_6b_helpers import seed_reminder, send_due, todo_row
 
 pytestmark = pytest.mark.ui
@@ -79,3 +79,22 @@ def test_clear_from_todo_row_failure_keeps_row(page: Page, live_server):
     expect(page.locator("#todo-notice")).to_have_text(TEXT_INTERNAL)
     expect(row.locator(".reminder")).to_have_text("알림 12월 12일 15:00")
     expect(row.locator('[data-action="clear-reminder"]')).to_be_enabled()
+
+
+def test_clear_from_todo_row_not_found_focus_follows_delete_rule(page: Page, live_server):
+    """3.8(SQ-6b1-1): 끄기가 404면 그 줄이 없어지므로 KAN-25 2.3 "지운 뒤" 규칙대로
+    다음 줄 고치기로 초점."""
+    first_id = seed_reminder(live_server, "약 먹기", "2026-12-12T15:00:00+09:00")
+    second_id = seed_reminder(live_server, "물 마시기", "2026-12-12T16:00:00+09:00")
+    open_with_stored_id(page, live_server.url)
+    show_view(page, "할 일")
+    expect(todo_row(page, second_id)).to_be_visible()
+    order = page.locator("#todo-list li.todo").evaluate_all("rows => rows.map((r) => r.dataset.id)")
+    assert sorted(order) == sorted([first_id, second_id])
+    gone, rest = order
+    title = "약 먹기" if gone == first_id else "물 마시기"
+    with api(live_server.url) as c:
+        assert c.delete(f"/v1/todos/{gone}").status_code == 204
+    todo_row(page, gone).get_by_role("button", name=f"{title} 알림 끄기", exact=True).click()
+    expect(todo_row(page, gone)).to_have_count(0)
+    expect(todo_row(page, rest).locator('button[data-action="edit"]')).to_be_focused()
