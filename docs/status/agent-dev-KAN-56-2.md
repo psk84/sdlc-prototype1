@@ -7,6 +7,7 @@
 | 테스트 | `uv run pytest -q`: 2341 passed, 522 deselected (main 2282 → +59). 커버리지 99%(`call_service.py`·`call_tools.py`·`registry.py`·`policy.py` 100%). `-m pg`(로컬 PostgreSQL 16): 111 passed. 화면 바뀜 없음(CI `ui`로 확인, 세션에 브라우저 설치 실패) |
 | 크기 | `app/` 496줄 추가, 13줄 삭제 (spec 예상 약 370, 1.34배, 400 넘음). 커밋 경계: 저장소·마이그레이션 263 / 게이트·레지스트리 85 / 도구·미리 보기 131 / 대화 저장·프롬프트 17 |
 | 남은 일 | 9c(승인 분기·걸기). 9c 전에는 통화 승인을 허용해도 걸지 않고 결과 코드 `CALLING_DISABLED`(스위치 기본 꺼짐이라 배포 영향 없음) |
+| QA | 2026-12-15 QA 끝(Dev `63a30d7` 기준, `origin/main` `f4d28bb` merge). 인수 테스트 `tests/acceptance/test_ac27_call_request.py` 97개(로컬 83 + `pg` 14, 로컬 PostgreSQL 16 통과). 9b 범위 `AC27-1`(요청)·`AC27-3`·`AC27-4`(요청)·`AC27-8`(요청)·`AC27-9` 모두 통과. 코드 결함 0, 하네스 요청 0, spec 질문 1(SQ-9b-1, 막지 않음 제안). `uv run pytest -q`: 2432 passed, 536 deselected. `-m pg`: 125 passed. 보고서 `docs/qa/KAN-56/qa-report-9b.md` |
 
 ## 기록할 것
 
@@ -20,3 +21,4 @@
 | 2026-12-15 | spec 16.1에 없던 기존 테스트 기대 바뀜 1건: `tests/api/test_messages.py::test_llm_receives_tools_and_timeout`의 도구 이름 집합에 `request_call`. `tests/acceptance/test_ac18_real_model.py` 159행(7 → 8)은 spec 16.1대로 9b에서 고침(이 테스트는 `live`가 아닌 것도 같은 기대를 씀) | ① (I-28 빠짐) | spec 16.1 |
 | 2026-12-15 | 9a 리뷰 S-1: `CallRejectedError`(InvalidRequestError, 400)를 레지스트리 `_run`이 미리 보기·실행 모두에서 도구 결과 `{"error": 코드, "message"}`로 바꿈. 단위·API 테스트로 확인 | ① | review-9a S-1 |
 | 2026-12-15 | 9a H-1(`caller_name` 금지 낱말 미검사)은 그대로 둠 | 사람 결정(막지 않음) | 리드 지시 |
+| 2026-12-15 | QA SQ-9b-1: spec 18장 "9b~12a 사이 '이 대화 동안 허용'은 400"과 5.2 표 "(PR 9c)"가 다름. 9b는 통화 승인에 `CONVERSATION`·`ONCE` 모두 200·`CALLING_DISABLED`·통화 `REQUESTED`(걸지 않음, 대화 범위 허용은 다음 요청에 안 쓰임). 18장 문장을 "9c~12a 사이"로 맞추기 제안(막지 않음) | ① | `docs/qa/KAN-56/qa-report-9b.md` 4장 |
