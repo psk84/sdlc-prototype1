@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from app.domain.models import (
     Approval,
+    Call,
     Conversation,
     Message,
     ReminderState,
@@ -345,6 +346,24 @@ class ApprovalRepository(Protocol):
         ...
 
 
+class CallRepository(Protocol):
+    """통화 (KAN-56 spec 10.3). 상대 번호는 이 저장소에만 있다 (POL-62)."""
+
+    def add(self, call: Call) -> None: ...
+
+    def get(self, user_id: str, call_id: str) -> Call | None: ...
+
+    def get_by_approval(self, approval_id: str) -> Call | None: ...
+
+    def active(self, user_id: str) -> Call | None:
+        """진행 중(`DIALING`·`IN_PROGRESS`·`TAKEN_OVER`) 통화. 한 사용자에 하나뿐 (POL-55)."""
+        ...
+
+    def count_placed(self, user_id: str, start: datetime, end: datetime) -> int:
+        """`start <= placed_at < end`인 통화 수 (하루 5통, spec 3.4 순서 7)."""
+        ...
+
+
 class UnitOfWork(Protocol):
     conversations: ConversationRepository
     messages: MessageRepository
@@ -354,6 +373,7 @@ class UnitOfWork(Protocol):
     approvals: ApprovalRepository
     activity_reads: ActivityReadRepository
     reminders: ReminderRepository
+    calls: CallRepository
 
     def __enter__(self) -> UnitOfWork: ...
 

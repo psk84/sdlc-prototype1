@@ -11,7 +11,7 @@ from app.adapters.outbound.persistence.migrate import alembic_config, run_migrat
 from app.adapters.outbound.persistence.orm import Base
 from app.adapters.outbound.persistence.repositories import build_engine
 
-HEAD = "0007_todo_reminder"  # 기대 바뀜: 0006 → 0007 (KAN-47 spec 14.1, I-28)
+HEAD = "0008_calls"  # 기대 바뀜: 0007 → 0008 (KAN-56 spec 10.2, I-28)
 REMINDER_COLUMNS = {"remind_at", "reminder_state", "reminder_conversation_id", "reminder_fired_at"}
 USAGE_COLUMNS = {
     "usage_input_tokens",
@@ -265,4 +265,28 @@ def test_0007_downgrade_drops_reminder_columns_and_keeps_rows(tmp_path):
     run_migrations(engine)
     assert _head_revision(engine) == HEAD
     assert _diff(engine) == []
+    engine.dispose()
+
+
+def test_0008_adds_calls_table_and_downgrade_drops_it(tmp_path):
+    """0007 DB에 0008이 calls 테이블과 색인 넷을 더하고, 내리면 지운다 (KAN-56 spec 10.1·10.2)."""
+    engine = build_engine(f"sqlite:///{tmp_path}/a.db")
+    with engine.begin() as conn:
+        command.upgrade(alembic_config(conn), "0007_todo_reminder")
+    assert "calls" not in inspect(engine).get_table_names()
+    run_migrations(engine)
+    assert _head_revision(engine) == HEAD
+    indexes = {i["name"]: i for i in inspect(engine).get_indexes("calls")}
+    assert set(indexes) == {
+        "ux_calls_approval",
+        "ix_calls_user_placed",
+        "ix_calls_status_ended",
+        "ux_calls_user_active",
+    }
+    assert indexes["ux_calls_user_active"]["unique"]
+    assert indexes["ux_calls_user_active"]["column_names"] == ["user_id"]
+    with engine.begin() as conn:
+        command.downgrade(alembic_config(conn), "0007_todo_reminder")
+    assert "calls" not in inspect(engine).get_table_names()
+    assert _head_revision(engine) == "0007_todo_reminder"
     engine.dispose()
