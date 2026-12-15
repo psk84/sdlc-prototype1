@@ -36,7 +36,8 @@ JOBS = _jobs(CI)
 
 def test_ac33_1_allure_report_job_merges_test_and_ui():
     job = JOBS["allure-report"]
-    assert re.search(r"^    needs: \[test, ui\]$", job, re.M), job
+    # 기대 바뀜: pg 결과도 합친다 (KAN-55 spec 5.1.1·11.1)
+    assert re.search(r"^    needs: \[test, ui, pg\]$", job, re.M), job
     assert re.search(r"^    if: \$\{\{ always\(\) \}\}$", job, re.M), job
     assert "uses: actions/download-artifact@v4" in job
     assert "pattern: allure-results-*" in job
@@ -52,7 +53,7 @@ def test_ac33_1_allure_report_job_merges_test_and_ui():
 
 
 def test_ac33_1_test_and_ui_upload_allure_results():
-    for name in ("test", "ui"):
+    for name in ("test", "ui", "pg"):  # 기대 바뀜: pg도 같은 규칙 (KAN-55 spec 11.1)
         job = JOBS[name]
         assert "--alluredir=allure-results" in job
         assert "--allure-link-pattern=issue:https://psk84.atlassian.net/browse/{}" in job
@@ -65,14 +66,16 @@ def test_ac33_1_test_and_ui_upload_allure_results():
 
 
 def test_ac33_1_artifacts_are_kept_14_days():
-    assert CI.count("retention-days: 14") == 3
+    # 기대 바뀜: 3 → 4, allure-results-pg (KAN-55 spec 11.1)
+    assert CI.count("retention-days: 14") == 4
 
 
 def test_ac33_6_local_default_run_is_unchanged():
     cfg = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     opts = cfg["tool"]["pytest"]["ini_options"]
     # KAN-46 리뷰 R-3: 기본 실행은 유료 live 테스트도 뺀다 (spec 12장)
-    assert opts["addopts"] == "-m 'not ui and not perf and not live'"
+    # 기대 바뀜: PostgreSQL 테스트도 뺀다 (KAN-55 spec 5.1.2·11.1, 로컬 기본은 SQLite만)
+    assert opts["addopts"] == "-m 'not ui and not perf and not live and not pg'"
     assert "allure" not in opts["addopts"]
     assert not (ROOT / "package.json").exists()
     ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
@@ -101,7 +104,8 @@ def test_ac33_7_existing_run_lines_are_unchanged():
         "uv sync --locked",
         "uv run ruff check .",
         "uv run ruff format --check .",
-        'uv run pytest -m "not ui and not perf" --cov --cov-fail-under=85',
+        # 기대 바뀜: pg 테스트는 pg 잡에서만 돈다 (KAN-55 spec 5.1.1·11.1)
+        'uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85',
         "uv run pytest -m perf -p no:cacheprovider",
     ]
     assert _runs(JOBS["ui"]) == [
@@ -143,12 +147,12 @@ def test_ac33_8_write_permissions_only_on_allure_report_job():
     assert "pull-requests: write" in perms
     assert "checks: write" in perms
     assert "permissions" not in _header(CI)
-    for name in ("test", "ui"):
+    for name in ("test", "ui", "pg"):  # 기대 바뀜: pg 포함 (KAN-55 spec 11.1)
         assert "permissions" not in JOBS[name]
 
 
 def test_ac33_9_no_secrets_except_github_token():
-    for name in ("test", "ui"):
+    for name in ("test", "ui", "pg"):  # 기대 바뀜: pg 포함 (KAN-55 spec 11.1)
         assert "secrets." not in JOBS[name]
     used = set(re.findall(r"secrets\.([A-Za-z0-9_]+)", JOBS["allure-report"]))
     assert used == {"GITHUB_TOKEN"}

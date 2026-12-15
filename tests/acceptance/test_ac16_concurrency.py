@@ -40,10 +40,9 @@ SEND_IN_PROGRESS_TEXT = "앞 메시지에 답하는 중이에요. 답이 온 뒤
 
 
 @pytest.fixture
-def settings(tmp_path) -> Settings:
-    return Settings(
-        _env_file=None, database_url=f"sqlite:///{tmp_path}/app.db", llm_provider="fake"
-    )
+def settings(db) -> Settings:
+    # KAN-55 spec 5.1.4: 같은 테스트를 [sqlite](파일 SQLite, 이전과 같음)·[pg]로 돈다
+    return Settings(_env_file=None, database_url=db, llm_provider="fake")
 
 
 def _pending_delete(client, fake_llm, container, clock) -> tuple[str, dict, str]:

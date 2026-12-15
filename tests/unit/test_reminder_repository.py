@@ -6,17 +6,17 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.adapters.outbound.persistence.migrate import run_migrations
-from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
+from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory
 from app.domain.models import ReminderState, Todo, TodoStatus
+from tests.pg import memory_or_pg
 
 NOW = datetime(2026, 12, 12, 3, 0, tzinfo=UTC)
 
 
 @pytest.fixture
-def uow_factory():
-    engine = build_engine("sqlite://")
-    run_migrations(engine)
+def uow_factory(db):
+    """sqlite는 메모리, pg는 새 데이터베이스 (KAN-55 spec 5.1.4)."""
+    engine = memory_or_pg(db)
     yield SqlUnitOfWorkFactory(engine)
     engine.dispose()
 

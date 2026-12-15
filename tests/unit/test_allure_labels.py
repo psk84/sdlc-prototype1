@@ -42,6 +42,12 @@ def _story_labels(test_name: str) -> dict[str, str]:
         ("test_ac19_1_overdue_first", {"feature": "AC19", "story": "AC19-1", "issue": "KAN-47"}),
         # AC21은 KAN-21(하네스 에픽)이 아니라 KAN-49 리마인더 (KAN-47 spec 2장)
         ("test_ac21_3_past_time", {"feature": "AC21", "story": "AC21-3", "issue": "KAN-49"}),
+        # AC26은 KAN-26이 아니라 KAN-55 품질 보강 (KAN-55 spec 11장). 매개변수 표시는 뗀다
+        (
+            "test_ac26_1_concurrent_run_migrations",
+            {"feature": "AC26", "story": "AC26-1", "issue": "KAN-55"},
+        ),
+        ("test_ac26_2_other_user[pg]", {"feature": "AC26", "story": "AC26-2", "issue": "KAN-55"}),
         # AC27은 KAN-27이 아니라 KAN-56 AI 통화 (KAN-56 spec 16장)
         ("test_ac27_3_emergency", {"feature": "AC27", "story": "AC27-3", "issue": "KAN-56"}),
         ("test_ac14_5", {"feature": "AC14", "story": "AC14-5", "issue": "KAN-43"}),

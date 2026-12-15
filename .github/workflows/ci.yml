@@ -19,7 +19,7 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run pytest -m "not ui and not perf" --cov --cov-fail-under=85
+      - run: uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85
       # p95 측정 (KAN-24 spec). 결과 파일은 아티팩트로 올린다.
       - run: uv run pytest -m perf -p no:cacheprovider
       - uses: actions/upload-artifact@v4
@@ -57,9 +57,41 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  # test·ui 결과를 Allure 리포트 하나로 합친다 (KAN-33 spec 2.4). 체크아웃 없이 결과 파일만 쓴다.
+  # PostgreSQL에서 저장소·마이그레이션·동시성 테스트 (KAN-55 spec 5.1.1, AC26-1).
+  # 운영 주 버전과 맞춘다(SQ-1). 암호는 이 서비스 컨테이너 안에서만 쓰는 버리는 값이다.
+  pg:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s
+          --health-timeout 5s --health-retries 30
+    env:
+      TEST_PG_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
+      PYTEST_ADDOPTS: "--alluredir=allure-results --allure-link-pattern=issue:https://psk84.atlassian.net/browse/{}"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      # -rs: 건너뜀 사유를 로그에 남긴다. 건너뜀은 0이어야 한다(test_ac26_1_pg_url_is_reachable)
+      - run: uv run pytest -m pg -rs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: allure-results-pg
+          path: allure-results/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # test·ui·pg 결과를 Allure 리포트 하나로 합친다 (KAN-33 spec 2.4). 체크아웃 없이 결과 파일만 쓴다.
   allure-report:
-    needs: [test, ui]
+    needs: [test, ui, pg]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     permissions:
@@ -73,7 +105,7 @@ jobs:
           pattern: allure-results-*
           merge-multiple: true
           path: allure-results
-      # 두 결과가 모두 없으면 실패한다 (W-7)
+      # 결과가 모두 없으면 실패한다 (W-7)
       - run: test -n "$(ls -A allure-results 2>/dev/null)"
       - uses: actions/setup-node@v4
         with:

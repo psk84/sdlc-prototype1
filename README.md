@@ -57,7 +57,8 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 ```bash
 uv sync
 uv run uvicorn app.main:app --reload     # 기본 가짜 LLM, API 문서는 /docs
-uv run pytest --cov                      # API 키 없이 전부 돈다(유료 live, ui, perf는 기본 실행에서 빠짐)
+uv run pytest --cov                      # API 키 없이 전부 돈다(유료 live, ui, perf와 PostgreSQL pg는 기본 실행에서 빠짐)
+TEST_PG_URL=postgresql+psycopg://postgres:postgres@localhost:5432/postgres uv run pytest -m pg -rs   # PostgreSQL 16에서 저장소·마이그레이션·동시성 테스트(CI pg 잡과 같음, KAN-55)
 LLM_PROVIDER=anthropic ASSISTANT_LLM_MODEL=<모델> ANTHROPIC_API_KEY=<키> uv run uvicorn app.main:app
 curl -s localhost:8000/health              # {"status":"ok","llm_mode":"practice"} (실제 모델이면 "real")
 uv run pytest -m live -rs                  # 실제 API 호출은 이것으로만. .env나 환경 변수에 키·모델이 있을 때만 돈다(없으면 이유를 적고 건너뜀)
