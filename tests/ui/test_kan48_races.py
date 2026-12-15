@@ -3,6 +3,7 @@
 6b-2 몫: (가) 알림 폴링(`reminderSeq`)과 대화 목록(`conversationSeq`) 응답 역순,
 대화 목록 새로 읽기가 "더 보기"를 이김(`conversationMoreSeq`),
 (나) 늦게 온 메시지 목록이 붙인 답을 덮지 않음, (다) 고치는 중 새 알림,
+할 일 동작 중 새 알림(Review R-1),
 보내는 중 새 알림은 보내기 뒤 한 번 읽음(7.4-4).
 Dev가 쓴 화면 테스트, CI `ui`에서만 돈다.
 """
@@ -28,7 +29,7 @@ from tests.ui.ac6_helpers import (
     show_view,
     type_and_send,
 )
-from tests.ui.kan42_helpers import send_via_api, wait_until
+from tests.ui.kan42_helpers import TEXT_INTERNAL_ERROR, send_via_api, wait_until
 from tests.ui.kan48_6b_helpers import (
     IDEAS_URL,
     REMINDERS_URL,
@@ -334,6 +335,41 @@ def test_race_c_edit_survives_reminder_poll(page: Page, live_server):
 
     row.locator('button[data-action="cancel"]').click()
     expect(row.locator(".reminder")).to_have_text("알림 보냄 12월 12일 12:05")  # 미뤄 둔 다시 읽기
+    expect(row.locator('button[data-action="edit"]')).to_be_focused()
+
+
+def test_race_c_deferred_reread_runs_when_failed_action_ends(page: Page, live_server):
+    """(다) 7.4-5(Review R-1): 할 일 동작 중 새 알림으로 미룬 할 일 영역 다시 읽기는
+    동작이 실패로 끝나도 고치는 줄이 없으면 바로 한다.
+    다시 읽어 그 "끄기"가 없어지면 초점은 같은 줄 "고치기"(3.8)."""
+    pause_page_clock(page)
+    reqs = ReminderRequests(page)
+    todo_id = seed_reminder(live_server, "약 먹기", "2026-12-12T12:05:00+09:00")
+    held = []
+    page.route(f"**/v1/todos/{todo_id}", lambda route: held.append(route))
+    open_with_stored_id(page, live_server.url)
+    wait_until(lambda: len(reqs.requests) >= 1 and reqs.settled(), page, what="첫 알림 읽기")
+    show_view(page, "할 일")
+    row = todo_row(page, todo_id)
+    row.get_by_role("button", name="약 먹기 알림 끄기", exact=True).focus()
+    page.keyboard.press("Enter")
+    wait_until(lambda: len(held) == 1, page, what="끄기 요청")
+
+    live_server.clock.advance(minutes=6)
+    assert send_due(live_server).sent == 1
+    next_poll(page, reqs)
+    expect(records_badge(page)).to_have_text("1")
+    expect(row.locator(".reminder")).to_have_text("알림 12월 12일 12:05")  # 동작 중이라 미룸
+
+    held[0].fulfill(
+        status=500,
+        content_type="application/json",
+        body='{"error": {"code": "INTERNAL_ERROR", "message": "x"}}',
+    )
+    expect(row.locator(".reminder")).to_have_text("알림 보냄 12월 12일 12:05")  # 미뤄 둔 다시 읽기
+    expect(row.locator('button[data-action="clear-reminder"]')).to_have_count(0)
+    expect(page.locator("#todo-notice")).to_have_text(TEXT_INTERNAL_ERROR)
+    expect(row.locator('button[data-action="edit"]')).to_be_enabled()
     expect(row.locator('button[data-action="edit"]')).to_be_focused()
 
 

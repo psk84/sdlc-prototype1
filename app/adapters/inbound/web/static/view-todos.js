@@ -232,10 +232,13 @@ async function runTodoAction(row, work, { deletes = false, retry = null } = {}) 
     }
     // 그 밖의 실패는 고치기·확인 상태와 입력값을 그대로 둔다 (AC9-3).
   } finally {
+    // 새 알림으로 미뤄 둔 다시 읽기는 동작이 끝날 때 고치는 줄이 없으면 바로 한다 (spec 7.4-5, Review R-1).
+    if (generation === state.generation && state.todoStale && !state.todoEdit) await refreshTodoArea();
     // 다시 그리지 않고 버튼만 푼다. 실패로 남은 고치기 줄의 입력값을 지키기 위해서다.
     if (generation === state.generation) {
       setTodoBusy(false);
-      if (rowGone) focusAfterTodoAction(todoId, fallbackIds);
+      // 다시 읽어 그 "끄기"가 없어졌으면 같은 줄 고치기, 줄도 없으면 지운 뒤 규칙 (spec 3.8, R-1).
+      if (rowGone || (retry && !todoRowControl(todoId, retry))) focusAfterTodoAction(todoId, fallbackIds);
       else focusFailedTodoRow(todoId, retry);
     }
   }
