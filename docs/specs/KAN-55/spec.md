@@ -92,7 +92,7 @@ tests/
 
 | 엔드포인트 | 바뀌는 점 |
 | --- | --- |
-| `PATCH /v1/todos/{todo_id}` | 응답 형식 같음. 동시 요청에서도 `400 INVALID_REQUEST`(`detail.code = REMINDER_LIMIT`, KAN-47 5.2 그대로)로 51번째를 막는다. PostgreSQL에서 같은 사용자의 알림 정하기는 잠금 때문에 차례로 처리된다(대기는 상대 트랜잭션 길이, 수 ms) |
+| `PATCH /v1/todos/{todo_id}` | 응답 형식 같음. 동시 요청에서도 `400 INVALID_REQUEST`(메시지 "보내기 전 알림이 50개라 더 정할 수 없어요. …", KAN-47 5.2 그대로. 응답에 도구 오류 코드 `REMINDER_LIMIT`은 없다)로 51번째를 막는다. PostgreSQL에서 같은 사용자의 알림 정하기는 잠금 때문에 차례로 처리된다(대기는 상대 트랜잭션 길이, 수 ms) |
 | `POST /v1/conversations/{id}/messages`, `.../messages/stream` | 응답 형식 같음. 적용 단계에서 한도가 차면 그 묶음만 빠지고 `201`(스트림은 `done`). `todos_changed`는 빠진 묶음을 세지 않는다(기존 계산 그대로) |
 | `POST /v1/approvals/{id}/decision` | 응답 형식 같음. PostgreSQL에서 같은 대화에 다른 알림 메시지가 동시에 저장돼도 `500` 대신 한 번 다시 해 `200` |
 | `GET /v1/reminders` | 응답 같음(`AC26-6` "결과는 지금과 같다"). 로그만 바뀜(12장) |
@@ -279,8 +279,8 @@ def _apply_with_retry(self, apply: Callable[[], DecisionResult]) -> DecisionResu
 | --- | --- | --- |
 | `test_ac26_4_chat_then_api_during_llm_wait` | 대화로 A에 알림(문에서 기다림) → 그동안 API로 B에 알림 `200` → 문 열기 | 대화 `201`, A는 알림 없음, 활동 기록 `REMINDER_LIMIT`·`outcome = FAILED`, 보내기 전 알림 50개 |
 | `test_ac26_4_api_then_chat_apply` | 위와 반대 차례(API가 먼저 커밋하고 대화가 적용) | 같음 |
-| `test_ac26_4_two_api_requests_barrier` | `Barrier(2)`로 A·B PATCH 동시, 20회(회마다 새 사용자 49개) | 회마다 `200` 하나와 `400 REMINDER_LIMIT` 하나, 50개 이하 |
-| `test_ac26_4_api_waits_for_chat_apply` (`pg`만) | 대화 적용 트랜잭션을 잠금 뒤에서 멈춤(가짜 `apply_groups` 문) → API PATCH → `wait_for_lock_wait` → 적용 커밋 | API가 기다렸다가 `400 REMINDER_LIMIT`, 50개 |
+| `test_ac26_4_two_api_requests_barrier` | `Barrier(2)`로 A·B PATCH 동시, 20회(회마다 새 사용자 49개) | 회마다 `200` 하나와 `400 INVALID_REQUEST`(한도 메시지, KAN-47 5.2) 하나, 50개 이하 |
+| `test_ac26_4_api_waits_for_chat_apply` (`pg`만) | 대화 적용 트랜잭션을 잠금 뒤에서 멈춤(가짜 `apply_groups` 문) → API PATCH → `wait_for_lock_wait` → 적용 커밋 | API가 기다렸다가 `400 INVALID_REQUEST`(한도 메시지, KAN-47 5.2), 50개 |
 | `test_ac26_4_time_change_of_scheduled_is_not_counted` | 50개 꽉 참, 그중 하나의 시각을 대화로 바꿈 | 적용됨(건너뛰지 않음) |
 | `test_ac26_4_repeat_carry_drops_reminder_at_apply` | 49개 + 알림 있는 반복 할 일, 대화로 완료하는 동안 API로 50번째 | 다음 회차는 생기고 알림은 없음, 50개 |
 
@@ -293,12 +293,12 @@ def _apply_with_retry(self, apply: Callable[[], DecisionResult]) -> DecisionResu
 | 앱 요청 로그 `app.request` (`request_log_middleware`) | 모든 요청 INFO 한 줄 | 경로 틀이 `/v1/reminders`이고 `GET`이며 상태 `< 400`이면 **DEBUG**. 그 밖은 INFO 그대로 |
 | uvicorn 접근 로그 `uvicorn.access` | 모든 요청 한 줄(이미 `DropQueryString`로 검색어 뺌) | 새 거르개 `QuietReminderPolls`가 `GET`, 경로(검색어 뺀 것)가 `/v1/reminders`로 끝나고, `200 <= 상태 < 400`인 줄을 버린다 |
 
-- 운영 로그 수준은 INFO(`main.py`)라 DEBUG 줄은 나오지 않는다. 실패한 확인(401·422·500)은 두 로그 모두 남는다.
+- 운영 로그 수준은 INFO(`main.py`)라 DEBUG 줄은 나오지 않는다. 실패한 확인(잘못된 `since` 400 `INVALID_REQUEST`(KAN-47 5.3), 401, 500)은 두 로그 모두 남는다.
 - "끝나는가"로 보는 이유: `ROOT_PATH`가 있으면 접근 로그 경로 앞에 붙는다.
 - 거르개는 `install_access_log_filter`가 함께 붙인다(`main.py`는 한 줄 이하). 기록 인자 꼴(5개 튜플)이 다르면 지우지 않고 통과시킨다(`DropQueryString`과 같은 방어).
 - 다른 폴링 경로(승인 목록 등)는 이 AC 범위가 아니다(W-3).
 
-테스트(`tests/api/test_ac26_reminder_poll_log.py`): `test_ac26_5_successful_polls_leave_no_info_lines`(10번 `GET /v1/reminders?since=...` → `app.request` INFO 0줄, `uvicorn.access` 거르개 통과 0줄), `test_ac26_5_failed_poll_is_logged`(잘못된 `since` 422, 인증 없음 401 → 두 로그에 남음), `test_ac26_5_other_paths_unchanged`(`GET /v1/todos` INFO 한 줄), `test_ac26_5_root_path_prefix`(`/assistant/v1/reminders` 200 → 버림), `test_ac26_5_unexpected_record_args_pass`.
+테스트(`tests/api/test_ac26_reminder_poll_log.py`): `test_ac26_5_successful_polls_leave_no_info_lines`(10번 `GET /v1/reminders?since=...` → `app.request` INFO 0줄, `uvicorn.access` 거르개 통과 0줄), `test_ac26_5_failed_poll_is_logged`(잘못된 `since` 400, 인증 없음 401 → 두 로그에 남음), `test_ac26_5_other_paths_unchanged`(`GET /v1/todos` INFO 한 줄), `test_ac26_5_root_path_prefix`(`/assistant/v1/reminders` 200 → 버림), `test_ac26_5_unexpected_record_args_pass`.
 
 ### 5.5 알림 조회 좁히기 (PR 3, `AC26-6`)
 
@@ -487,6 +487,7 @@ KAN-48 spec의 화면을 고친다. 새 요소·새 선택자 없음. 정적 파
 | `test_allure_ci.py::test_ac33_8`·`9` (`("test","ui")` 돌기) | 기대 바뀜 → `pg` 포함 | 결과 경로·업로드 규칙을 새 잡도 지킴 |
 | `test_access_log_query.py::test_create_app_drops_since_from_uvicorn_access_log` | 준비만 바뀜: `/v1/reminders?since=` 대신 `/v1/activities?cursor=abc` | 폴링 성공 줄은 이제 버려진다(같은 검사를 다른 경로로) |
 | `test_access_log_query.py::test_other_records_are_unchanged` (`/v1/reminders` 200 매개변수) | 준비만 바뀜: 경로를 `/v1/todos`로 | 같음 |
+| `test_ac21_reminder_list.py::test_logs_have_no_since_value_or_titles` (KAN-47 QA) | 준비만 바뀜: `app.request`를 DEBUG까지 모은다. 검사(검색어 값·제목 없음)는 그대로 | 성공한 폴링 줄이 DEBUG로 내려감(5.4) |
 | `test_migrations.py` HEAD 상수 | 기대 바뀜 → `0008_...`(또는 마지막 번호) | 8.1 |
 | `test_migrations.py` create_all 표시 테스트(인덱스·칼럼 지우는 준비) | 준비만 바뀜: 새 인덱스도 지운다 | 8.1 |
 | 5.1.4의 저장소·동시성 테스트 | 준비만 바뀜(`db` 인자) | 5.1.3 |
@@ -598,3 +599,6 @@ Dev 작업 순서(각 PR 안):
 | 2026-12-15 | 처음 작성 (Spec Agent) |
 | 2026-12-15 | G2 위임 검토: 4b 의존을 KAN-54 8b·KAN-56 10b·12b 이름으로, 저장소 단위 테스트 3개 파일 (sprint6-g2-review.md G-4·G-6) |
 | 2026-12-15 | Review 정리(R-5): 5.2.3 테스트 기대 "활동 기록 하나"를 "허용 1개·거부 0개"로(KAN-36 spec 4.5 거부 경로, PR 2 Dev·QA 해석과 같음) |
+| 2026-12-15 | Review 정리(R-8): 4장 `PATCH` 줄과 5.3.4 표 두 줄의 API 한도 초과를 `400 INVALID_REQUEST`(한도 메시지, KAN-47 5.2)로. `detail.code = REMINDER_LIMIT`·"`400 REMINDER_LIMIT`"은 실제 응답에 없음(PR 3 Dev·QA 해석과 같음, 리드 ①) |
+| 2026-12-15 | Review 정리(R-9): 5.4 잘못된 `since`를 422에서 400 `INVALID_REQUEST`로(KAN-47 5.3, PR 3 Dev·QA 해석과 같음, 리드 ①) |
+| 2026-12-15 | Review 정리(R-10): 11.1에 `test_ac21_reminder_list.py::test_logs_have_no_since_value_or_titles`(준비만 바뀜) 추가(PR 3 Dev 기록, 리드 ①) |
