@@ -175,10 +175,12 @@ function focusAfterTodoAction(todoId, fallbackIds) {
 }
 
 // 실패로 고치기·확인 상태가 남으면 그 줄의 제목 칸 또는 지우기 확인 버튼으로 초점 (KAN-25 R-10).
-function focusFailedTodoRow(todoId) {
+// 알림 끄기 실패는 줄과 "끄기"가 남으므로 그 "끄기"로 돌린다(요청 중 잠겨 빠진 초점, KAN-48 Review R-1).
+function focusFailedTodoRow(todoId, retry) {
   const mode = state.todoEdit && state.todoEdit.id === todoId ? state.todoEdit.mode : null;
-  if (mode === "edit") todoRowControl(todoId, 'input[name="title"]')?.focus();
-  if (mode === "confirm") todoRowControl(todoId, 'button[data-action="confirm-delete"]')?.focus();
+  if (retry) todoRowControl(todoId, retry)?.focus();
+  else if (mode === "edit") todoRowControl(todoId, 'input[name="title"]')?.focus();
+  else if (mode === "confirm") todoRowControl(todoId, 'button[data-action="confirm-delete"]')?.focus();
 }
 
 // 고치기·지우기 취소: 보기 상태, 초점은 그 줄 고치기 버튼 (KAN-25 R-10).
@@ -202,7 +204,7 @@ async function refreshTodosAfterAction(generation, goneId) {
 }
 
 // 고치기·지우기 요청 결과 처리 (KAN-13 spec 6.1). 시작부터 다시 조회까지 todoBusy (KAN-25 R-9).
-async function runTodoAction(row, work, { deletes = false } = {}) {
+async function runTodoAction(row, work, { deletes = false, retry = null } = {}) {
   const generation = state.generation;
   const todoId = row.dataset.id;
   const order = state.todos.map((t) => t.id);
@@ -234,7 +236,7 @@ async function runTodoAction(row, work, { deletes = false } = {}) {
     if (generation === state.generation) {
       setTodoBusy(false);
       if (rowGone) focusAfterTodoAction(todoId, fallbackIds);
-      else focusFailedTodoRow(todoId);
+      else focusFailedTodoRow(todoId, retry);
     }
   }
 }
@@ -288,7 +290,7 @@ export function onTodoAction(button) {
     // 알림 끄기: 확인 없이 바로 (KAN-48 spec 7.2, W-14). 끝나면 고치기·지우기와 같이 다시 읽는다.
     case "clear-reminder":
       clearTodoNotice();
-      runTodoAction(row, () => api.clearReminder(todo.id));
+      runTodoAction(row, () => api.clearReminder(todo.id), { retry: 'button[data-action="clear-reminder"]' });
       break;
     case "confirm-delete":
       clearTodoNotice();

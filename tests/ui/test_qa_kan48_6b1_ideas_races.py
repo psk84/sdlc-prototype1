@@ -192,15 +192,21 @@ def test_race_d_first_screen_response_after_new_conversation_still_shows_chips(
     대화가 없는 첫 화면의 응답이 새 대화를 연 뒤에 오면 (라)로 버릴 수 있다. 그래도 새 빈 대화는
     10.1대로 다시 읽으므로 결국 칩 3개가 보여야 한다(어느 응답이든). 결함 D-6b1-1: 칩이 끝내 없다.
     """
-    held = _hold(page)
+    held: list = []
+    later: list = []
+
+    def handler(route) -> None:
+        if not held:
+            held.append(route)  # 첫 화면 요청만 붙잡는다
+        else:
+            later.append(route.request.url)
+            fulfill_ideas(route, IDEAS_B)
+
+    page.route(IDEAS_GLOB, handler)
     open_with_stored_id(page, live_server.url)
     wait_until(lambda: len(held) == 1, page, what="첫 화면 요청")
     start_new_conversation(page)
     page.wait_for_timeout(300)
-    page.unroute(IDEAS_GLOB)
-    page.route(IDEAS_GLOB, lambda route: fulfill_ideas(route, IDEAS_B))
-    for route in held[1:]:
-        fulfill_ideas(route, IDEAS_B)
     fulfill_ideas(held[0], IDEAS_A)
     expect(chat_empty(page)).to_be_visible()
     expect(chips(page)).to_have_count(3)

@@ -315,3 +315,146 @@ spec 11장 제목은 "화면 문구 (`messages.js`에 더하는 것)"이고 첫 
 | CI (QA 테스트 고친 뒤 `b9efbb3`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49404203045 (`test` 1,203 passed 3 skipped, perf 1 passed, `ui` **265 passed**), build https://github.com/psk84/sdlc-prototype1/actions/runs/49404202710 |
 | CI (이 보고서 커밋) | 문서만 바뀜. 결과는 Jira 코멘트와 G4 보고에 적음 |
 | 테스트 리포트 | CI `allure-report` 작업 산출물 |
+
+## PR 6b-1 할 일 줄 알림과 해볼 만한 일 (PR #48)
+
+### 1. 결론
+
+> 다시 확인(9장, head `824304a`): **G4 통과.** 아래 1~8장은 첫 확인(head `53f75c7`) 기록이다.
+
+**G4 통과 못 함. 6b-1 몫 AC 중 `AC19-3`에 코드 결함 1(D-6b1-1), spec 질문 2(둘 다 문서만), 하네스 요청 0.** `AC21-1`(화면: 할 일 줄)과 `AC21-8`(할 일 줄 시각·끄기)은 통과했다. 인수 테스트 49개(`tests/ui/test_qa_ac19_3_6b1_ideas.py` 21개, `tests/ui/test_qa_ac21_6b1_todo_reminder.py` 20개, `tests/ui/test_qa_kan48_6b1_ideas_races.py` 8개)와 공통 도우미 `tests/ui/qa_kan48_6b_helpers.py`를 더했다. CI `ui` 326개 중 324 통과, 2 실패(둘 다 D-6b1-1, 실패하는 테스트를 그대로 커밋). `test` 1,688 passed 3 skipped. 범위는 PR 본문과 리드 범위대로 6b-1만이다. 다가오는·최근 알림 칸, 폴링, 배지, W-7의 다가오는 알림 다시 읽기, 정적 파일 목록 같음은 6b-2 몫이라 보지 않았다. 함께 보이는 PR #47(KAN-49 3c) 커밋 셋은 따로 검토 중이라 보지 않았다.
+
+### 2. AC 표
+
+| AC / 항목 | 테스트 (`tests/ui/`, CI `ui`) | 결과 | 비고 |
+| --- | --- | --- | --- |
+| `AC19-3` 빈 대화에 해볼 만한 일 3개(W-12 대화 없는 첫 화면 포함) | `test_qa_ac19_3_6b1_ideas.py::test_ac19_3_first_screen_without_conversations_shows_greeting_and_server_ideas`, `::test_spec_9_no_chips_until_response_then_drawn`, `::test_spec_6_2_draws_what_it_gets_as_plain_text` | 통과 | 인사 `h2` "무엇을 도와드릴까요?", `#idea-chips` `role=group` 이름 "해볼 만한 일", 칩 글자·`data-idea-id`가 서버 `GET /v1/ideas` 순서 그대로. 응답 전에는 칩 없음. 2개가 오면 2개, 글자는 마크업이 되지 않음(POL-22). 화면을 여는 것만으로 쓰기 요청 없음 |
+| `AC19-3` 누르면 입력창에 채우고 보내지 않음 | `::test_ac19_3_tap_fills_prompt_replacing_text_focus_end_and_sends_nothing`, `::test_ac19_3_keyboard_tab_reaches_chips_before_input_and_enter_space_fill` | 통과 | 쓰던 글을 `prompt`로 바꿈, 글자 수 표시가 같은 값을 직접 넣었을 때와 같음, 초점·커서는 입력창 끝, 쓰기 요청 0(대화도 만들지 않음), 메시지 0. 칩 3개는 Tab 정지점이고 입력창 앞(3.8). Enter·Space 모두 채움 |
+| `AC19-3` 메시지가 있으면·보낸 뒤 숨김 | `::test_ac19_3_conversation_with_messages_shows_no_empty_chat_and_never_reads_ideas`, `::test_ac19_3_hidden_after_message_is_sent` | 통과 | 메시지 있는 대화만 열면 `#chat-empty`가 보이지 않고 `GET /v1/ideas`도 0번(6.2). 빈 대화를 고르면 보이고 돌아오면 숨음(10.1). 실제 서버로 보내면 숨음 |
+| `AC19-3` 실패면 칩만 숨김(W-11) | `::test_ac19_3_failure_hides_chips_keeps_greeting_without_text[500,400,404,429,abort,not-json]`, `::test_spec_6_2_401_goes_to_user_id_dialog` | 통과 | 인사는 남고 칩 없음, `#notice` 문구 없음. 다른 대화로 갔다가 빈 대화가 다시 보이면 다시 읽어 칩이 보임. 401은 사용자 ID 대화 상자 |
+| 5.1-3·5.7·9장 보내는 동안 숨김, 실패 뒤 다시 읽기 | `::test_spec_5_7_empty_chat_hidden_while_sending_and_back_with_reread_after_error` | 통과 | 스트림을 붙잡은 동안 `#chat-empty` 숨김. `error`로 끝나 여전히 비었으면 다시 보이고 `GET /v1/ideas`를 다시 읽음 |
+| 10.1 새 대화 → 해볼 만한 일 | `::test_spec_10_1_new_conversation_opens_empty_chat_with_chips_and_rereads_ideas` | 통과 | 메시지 있는 대화에서 새 대화를 만들면 다시 읽고 칩 3개 |
+| 10.1 새 대화 → 해볼 만한 일(대화 없는 첫 화면에서) | `::test_spec_10_1_new_conversation_from_first_screen_rereads_ideas` | **실패(D-6b1-1)** | 첫 화면에서 새 대화를 만들면 다시 읽지 않는다 |
+| `AC19-3`·10.2 (라) 첫 화면 응답이 새 대화를 연 뒤 도착 | `test_qa_kan48_6b1_ideas_races.py::test_race_d_first_screen_response_after_new_conversation_still_shows_chips` | **실패(D-6b1-1)** | 새 빈 대화에 칩이 끝내 0개 |
+| 10.2 (가) `ideaSeq` 응답 역순 | `::test_race_a_ideas_two_requests_only_last_response_is_drawn[newer_first,older_first]` | 통과 | 빈 대화 둘을 차례로 열어 요청 둘을 붙잡고 어느 순서로 놓아도 마지막 요청 것만. 먼저 놓은 옛 응답은 그 사이에도 그리지 않음 |
+| 10.2 (라) 대화 전환·메시지 생김 뒤 늦은 응답 | `::test_race_d_ideas_after_switch_to_conversation_with_messages_not_drawn`, `::test_race_d_ideas_after_message_appeared_not_drawn` | 통과 | 그리지 않음. 빈 대화로 돌아오면 다시 읽어 그림 |
+| 사용자 바꾸기 뒤 이전 사용자 응답 | `::test_race_user_switch_old_users_ideas_never_drawn[old_user_first,new_user_first]`, `::test_race_user_switch_to_user_with_messages_old_ideas_not_drawn` | 통과 | 새 사용자의 응답만 그림. 새 사용자 첫 대화에 메시지가 있으면 아무것도 그리지 않고 읽지도 않음 |
+| `AC6-1` ID 전 요청 없음 | `test_qa_ac19_3_6b1_ideas.py::test_ac6_1_no_ideas_request_and_no_empty_chat_before_user_id` | 통과 | ID 전 `GET /v1/ideas` 0, ID를 넣은 뒤 읽음 |
+| 16장·3.3·W-26 | `::test_spec_16_narrow_chips_are_tap_size_and_no_horizontal_scroll`, `::test_spec_3_3_chip_and_greeting_text_contrast_at_least_4_5`, `::test_w26_guide_has_reminder_line_and_still_five_sections` | 통과 | 390px에서 칩 높이 44px 이상, 가로 스크롤 없음. 칩·인사 글자 대비 4.5 이상(실제 계산된 색). 이용 안내에 11장 한 줄, 섹션 5개 그대로 |
+| `AC21-8` 한국 시간 "알림 {M월 D일 HH:mm}", "끄기"(`aria-label` "{제목} 알림 끄기") | `test_qa_ac21_6b1_todo_reminder.py::test_ac21_8_scheduled_rows_show_kst_time_without_year_and_clear_button` | 통과 | 브라우저 시간대를 `America/Los_Angeles`로 두어도 한국 시간. 0 안 채운 월·일, 24시간제, 연도 없음, UTC 날짜·해가 다른 경계(12월 13일 00:30, 1월 1일 08:00). 알림 없는 줄은 둘 다 없음 |
+| `AC21-8`·W-13 `SENT` "알림 보냄", `MISSED` "알림 놓침", 끄기 없음 | `::test_ac21_8_sent_and_missed_rows_show_state_without_clear_in_any_status` | 통과 | 확인 작업으로 만든 실제 `SENT`(완료한 할 일, DONE 탭)·`MISSED`(OPEN 탭), 전체 탭. 시각은 `remind_at` |
+| 7.2 `CANCELLED`·`null`, 모든 탭 | `::test_spec_7_2_cancelled_and_no_reminder_rows_show_nothing`, `::test_spec_7_2_scheduled_row_shows_in_every_tab_it_appears_in` | 통과 | 완료로 `CANCELLED`된 줄은 표시 없음. 예정 줄은 OPEN·다가오는 일·전체 탭에서 같음 |
+| 9장 "끄기" = `SCHEDULED`이고 고치는 중 아님 | `::test_spec_9_editing_row_hides_reminder_and_clear_confirm_mode_keeps_them` | 통과 | 고치기 칸이 열린 줄만 표시·끄기 없음, 다른 줄은 그대로. 지우기 확인 중인 줄은 남음(리드 G2 위임 결정) |
+| `AC21-1` 화면 몫 | `::test_ac21_1_reminder_set_in_chat_shows_on_todo_row` | 통과 | 대화에서 가짜 LLM `update_todo{remind_at}` 뒤 할 일 줄에 "알림 12월 13일 09:00"과 끄기. 다가오는 알림 칸은 6b-2 |
+| 7.2·W-14·10.1 끄기 성공 | `::test_ac21_8_clear_sends_patch_null_without_confirm_and_rereads_list_and_summary`, `::test_spec_10_1_clear_rereads_the_current_tab[1,3]` | 통과 | 대화 상자 없이 `PATCH /v1/todos/{id}` 몸통 `{"remind_at": null}` 한 번, 쓰기는 그것뿐. 줄은 남고 표시·끄기만 사라짐, 다른 줄 그대로, 서버 `remind_at`·`reminder_state` null. 끝나면 지금 탭 목록(다가오는 일 탭은 `/v1/todos/upcoming`, 전체 탭은 같은 URL)과 오늘 요약을 다시 읽음 |
+| 7.2 "기존 `runTodoAction` 방식" 잠금 | `::test_spec_7_2_todo_buttons_locked_while_clearing_and_one_request` | 통과 | 요청 중 할 일 영역 모든 `button[data-action]`과 탭 잠김(KAN-25 2.2), 다시 눌러도 요청 하나, 끝나면 풀림. SQ-6b1-2 참고 |
+| 7.2·10.1 끄기 404 | `::test_spec_7_2_clear_todo_not_found_shows_text_and_rereads` | 통과 | API로 지운 뒤 끄기: `#todo-notice` 정책서 8장 `TODO_NOT_FOUND` 문구, 목록·요약 다시 읽어 그 줄 없어짐 |
+| 7.2 그 밖 실패 | `::test_spec_7_2_clear_other_failure_shows_text_and_keeps_row[500,400,network]` | 통과 | `#todo-notice`에 정책서 문구(네트워크는 `INTERNAL_ERROR`), 줄·끄기 그대로(눌림 가능), 서버 값 그대로 |
+| 3.8 키보드·초점 | `::test_ac20_5_keyboard_clear_works_and_focus_is_not_lost[Enter,Space]` | 통과 | Tab으로 "끄기"에 닿고 초점 고리 실선, Enter·Space로 꺼짐, 초점이 `body`로 떨어지지 않고 할 일 보기 안. 정확한 자리는 SQ-6b1-1 |
+| 16장·3.3 | `::test_spec_16_narrow_clear_button_tap_size_and_no_horizontal_scroll`, `::test_spec_3_3_reminder_text_contrast_on_plain_and_overdue_rows` | 통과 | 390px에서 끄기 높이 44px 이상, 가로 스크롤 없음. 알림 글자와 끄기 글자 대비가 보통 줄과 기한 지난 줄(`overdue`) 모두 4.5 이상(새 짝 `text-muted`/`danger-bg` 포함, 계산된 색) |
+| POL-13, 화면 범위 | `::test_pol13_clear_changes_only_own_todo`, `::test_spec_7_2_clear_does_not_change_chat` | 통과 | 다른 사용자의 같은 시각 알림은 그대로. 끄기는 열린 대화·입력창을 바꾸지 않음 |
+
+`messages.js`의 `REMINDER_STATE_LABELS`·`REMINDER_TEXTS`·`IDEAS_*` 중 6b-1이 쓰는 글자("알림", "알림 보냄", "알림 놓침", "끄기", "{제목} 알림 끄기", 인사, 묶음 이름)는 위 화면 테스트가 11장 글자와 그대로 대조한다. 6b-2가 쓸 글자는 화면에 아직 없어 보지 않았다.
+
+### 3. 결함 (Dev로 되돌림)
+
+| ID | 무엇 | 기대(문서) | 실제 | 테스트 |
+| --- | --- | --- | --- | --- |
+| D-6b1-1 | 대화가 하나도 없는 첫 화면에서 "새 대화"를 만들면 `GET /v1/ideas`를 다시 읽지 않는다. 그래서 첫 화면의 해볼 만한 일 응답이 새 대화를 연 뒤 오면 (라) 규칙(그릴 때 다른 대화면 그리지 않음)으로 버려지고, 새 빈 대화에 칩이 끝내 보이지 않는다 | spec 10.1 "새 대화 만들기 → 해볼 만한 일(빈 대화가 열림)", KAN-47 spec 8.2 "새 빈 대화를 열거나 … → 해볼 만한 일", `AC19-3` "빈 대화를 열면 해볼 만한 일 3개가 보이고" | 첫 화면 → 새 대화에서 읽기 0번. 첫 화면 요청을 붙잡은 채 새 대화를 열고 놓으면 칩 0개(5초). 첫 화면을 열자마자 새 대화를 누르는 사용자에게 그대로 생긴다(QA 둘째 push의 `test_spec_5_7_…`가 이 때문에 한 번 흔들렸고, 그 테스트는 첫 화면 칩을 기다린 뒤 새 대화를 열도록 바꿔 따로 고정함) | `test_qa_ac19_3_6b1_ideas.py::test_spec_10_1_new_conversation_from_first_screen_rereads_ideas`, `test_qa_kan48_6b1_ideas_races.py::test_race_d_first_screen_response_after_new_conversation_still_shows_chips` |
+
+6.2 "보이게 될 때마다"는 읽는 때의 아래 한계로 읽었다. 10.1·KAN-47 8.2는 새 대화 만들기를 따로 적어 두었고, 그렇게 읽지 않으면 (라) 규칙과 겹쳐 `AC19-3`이 깨진다. 그래서 문서 문제가 아니라 코드 결함으로 분류했다. 고치는 방법은 Dev 몫이다(예: 새 대화를 열 때 늘 다시 읽기).
+
+### 4. Dev PR 질문 판단
+
+| # | Dev 질문 | 판단 |
+| --- | --- | --- |
+| 1 | 크기로 6b-1 / 6b-2 나눔 | 괜찮음. spec 18.2가 정한 자리 |
+| 2 | 지우기 확인 중인 줄에도 "끄기" | 리드가 G2 위임으로 결정(9장 글자대로). QA 테스트가 그 동작을 고정함 |
+| 3 | 인사·묶음 이름을 `messages.js`에서 넣음 | 리드 결정(11장). 화면 글자와 접근성 이름이 11장과 같음 |
+| 4 | `conversationSeq` 테스트는 6b-2 | 리드 결정. 이 PR에서는 보지 않음 |
+| 5 | 6a R-7 `knownIds` | 6a 몫이라 이 PR 범위 밖. 판단하지 않음 |
+| 6 | 6b-2 최근 알림 해석 | 6b-2 몫 |
+
+### 5. spec 질문 (G4 차단, 리드 판단 필요, 둘 다 문서만)
+
+| ID | 질문 | QA 제안 |
+| --- | --- | --- |
+| SQ-6b1-1 | 3.8 초점 규칙은 "리마인더 끄기 뒤 **그 줄이 없어지면** 다음 줄의 끄기, 앞 줄, 목록 제목"이다. 할 일 줄 끄기는 성공해도 줄이 남고 "끄기" 버튼만 없어지므로 초점 자리가 정해져 있지 않다. 404로 그 할 일 줄이 없어질 때도 이 규칙(다음 줄의 "끄기")을 쓸지, KAN-25 2.3 "지운 뒤" 규칙(다음 줄 `고치기`, 이전 줄, `#todo-list`)을 쓸지 정해져 있지 않다 | 성공: 같은 줄의 `고치기` 버튼(KAN-25 "저장 성공"과 같은 꼴). 404: KAN-25 "지운 뒤" 규칙. 3.8에 "할 일 줄 끄기"를 한 줄 더한다. QA는 지금 초점이 `body`로 떨어지지 않고 할 일 보기 안에 남는 것만 확인했다 |
+| SQ-6b1-2 | 7.2는 "기존 `runTodoAction` 방식(그 줄 버튼 잠금, …)"이라 적었는데, 가리키는 기존 방식(KAN-25 2.2 `todoBusy`)은 할 일 영역의 모든 `button[data-action]`과 탭을 잠근다. 화면은 KAN-25대로 모두 잠근다 | 7.2 괄호를 "할 일 영역 버튼·탭 잠금(KAN-25 2.2)"으로 고친다(Review 정리). 동작은 바꾸지 않음 |
+
+### 6. 남은 위험
+
+- 초점 자리(SQ-6b1-1)가 정해지기 전에는 키보드 사용자가 끄기 뒤 어디로 가는지 테스트가 고정하지 않는다.
+- 대비는 계산된 글자색과 조상 바탕색을 겹쳐 봤다. 조상 중 그라데이션 바탕(`background-image`)은 세지 않는다. 할 일 줄과 칩 둘레에는 그라데이션이 없다(3.2 `--grad-header`는 상단 바에만).
+- 끄기 뒤 다가오는 알림 다시 읽기(10.1)는 6b-2에서 칸과 함께 들어온다. 6b-2 QA에서 할 일 줄 끄기 → `/v1/reminders` 다시 읽기를 같이 봐야 한다.
+- QA 첫 push(`8ad30f9`)의 화면 실패 8개 중 7개는 테스트 결함이었다(`test_spec_7_2_…locked…`가 7.2 괄호만 보고 "다른 줄은 안 잠김"을 기대한 것 1개, 실패 회복 단계를 첫 화면 새 대화에 기대 D-6b1-1에 걸린 6개). 고친 테스트는 위 표에 있다. 나머지 1개는 D-6b1-1 그대로다.
+
+### 7. 실행 명령과 숫자
+
+| 무엇 | 명령 | 결과 |
+| --- | --- | --- |
+| 화면 제외 전체(로컬, QA 커밋 포함) | `uv run pytest -q -m "not ui and not perf"` | 1,688 passed, 3 skipped(QA는 로컬 테스트를 더하지 않음) |
+| QA 화면 테스트 수집 | `uv run pytest -m ui --collect-only tests/ui/test_qa_ac19_3_6b1_ideas.py tests/ui/test_qa_ac21_6b1_todo_reminder.py tests/ui/test_qa_kan48_6b1_ideas_races.py` | 49개(21 + 20 + 8) |
+| 화면(CI `ui`) | `uv run pytest -m ui` | Dev head `447e7f4`: 277 passed. QA 첫 push `8ad30f9`: 316 passed 8 failed. `1b950c7`: 323 passed 1 failed(D-6b1-1 경합). `53f75c7`: **324 passed 2 failed**(Dev 277 + QA 47 통과, D-6b1-1 테스트 2개 실패) |
+| 린트 | `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
+
+애플리케이션 코드(`app/**`, 화면 HTML·JS·CSS)와 Dev의 새 화면 테스트(`test_ac19_ideas_screen.py`, `test_ac21_reminder_screen.py`, `test_kan48_races.py`의 6b-1 부분)는 읽지 않았다. 하네스로는 `tests/ui/kan48_6b_helpers.py`, `tests/ui/conftest.py`, 기존 QA 도우미, CLAUDE.md "가짜 어댑터 사용법"(알림 있는 할 일 직접 넣기, 알림 보내기, 해볼 만한 일 준비)만 읽었다. 잠금 범위는 KAN-25 spec 2.2, 404 문구는 정책서 8장, 탭 순서·선택자는 KAN-13 6.4·KAN-28 6.2·6.5에서 가져왔다.
+
+### 8. CI 실행·리포트 링크
+
+| 무엇 | 위치 |
+| --- | --- |
+| PR | https://github.com/psk84/sdlc-prototype1/pull/48 |
+| CI (QA 첫 push `8ad30f9`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49435993178 (`test` success, `ui` 316 passed 8 failed) |
+| CI (`1b950c7`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49437249731 (`ui` 323 passed 1 failed) |
+| CI (`53f75c7`, 마지막 테스트 커밋) | https://github.com/psk84/sdlc-prototype1/actions/runs/49439617082 (`test` 1,688 passed 3 skipped, perf 1 passed, `ui` **324 passed 2 failed**, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49439617000 |
+| CI (이 보고서 커밋) | 문서만 바뀜. 결과는 Jira 코멘트와 G4 보고에 적음 |
+| 테스트 리포트 | CI `allure-report` 작업 산출물 |
+
+### 9. 다시 확인 (head `824304a`)
+
+**결론: G4 통과. 6b-1 몫 AC 3/3(`AC19-3`, `AC21-1`, `AC21-8`) 통과, 열린 코드 결함 0, 열린 spec 질문 0, 하네스 요청 0, CI 모든 작업 성공.**
+
+첫 확인 뒤 바뀐 것: main(PR #47 3c squash)을 합침(`ad44745`), Dev가 D-6b1-1을 고침(`96b9a4e`, `view-chat.js`), 리드가 SQ-6b1-1·SQ-6b1-2를 G2 위임으로 결정해 spec 3.8·7.2와 `docs/sprints/sprint5-plan.md` 11:00 행에 적음(`03deb4c`), Dev가 CLAUDE.md·README를 고침(`56a3fc5`). QA가 테스트를 더하는 사이 리뷰가 같은 브랜치에 R-1(404가 아닌 끄기 실패 뒤 초점을 그 "끄기"로 돌림, `view-todos.js`와 spec 3.8 한 줄, `ac3a22c`·`d4aa563`)과 R-2(경합 테스트, `091e794`)를 올렸고, QA는 그 위에 다시 얹어 마지막 head에서 확인했다. QA 테스트 파일 49개는 그 사이 바뀌지 않았다(`git diff 9ba5dfa 56a3fc5 -- tests/ui/test_qa_*`가 비어 있음). 이번에도 앱 코드와 Dev 화면 테스트는 읽지 않았다(spec, 계획 기록, PR 본문, CI 결과만).
+
+| 항목 | 근거 | 결과 |
+| --- | --- | --- |
+| D-6b1-1 | Dev head `56a3fc5` CI `ui` 327 passed 0 failed(Dev 278 + QA 49). 실패하던 `test_qa_ac19_3_6b1_ideas.py::test_spec_10_1_new_conversation_from_first_screen_rereads_ideas`와 `test_qa_kan48_6b1_ideas_races.py::test_race_d_first_screen_response_after_new_conversation_still_shows_chips`가 고치지 않은 그대로 통과. QA head `ce314f7`에서도 통과 | **닫힘** |
+| SQ-6b1-1 → spec 3.8 새 줄 | 새 테스트 `tests/ui/test_qa_ac21_6b1_clear_focus.py` 7개(아래, 리뷰 R-1 줄 2개 포함), CI `ui` 통과 | **닫힘** |
+| SQ-6b1-2 → spec 7.2 잠금 문구 | 고친 7.2 "KAN-25 2.2 `todoBusy`처럼 할 일 영역의 모든 `button[data-action]`과 탭 잠금"이 첫 확인 때 QA 테스트 `test_spec_7_2_todo_buttons_locked_while_clearing_and_one_request`가 이미 기대한 동작과 같음. 테스트 그대로 통과 | **닫힘** |
+| 나머지 6b-1 AC·spec 항목(2장 표) | 같은 QA 테스트 47개, `824304a` CI `ui` 통과(리뷰 R-1 코드 바뀜 뒤에도) | 통과 그대로 |
+
+spec 3.8 새 줄 테스트(`tests/ui/test_qa_ac21_6b1_clear_focus.py`, CI `ui`):
+
+| 테스트 | 기대(문서) | 결과 |
+| --- | --- | --- |
+| `test_spec_3_8_clear_success_moves_focus_to_same_rows_edit_button[Enter,click]` | 할 일 3개 중 가운데 줄을 끄기(키보드 Enter, 마우스) → 줄은 남고 표시·끄기만 없어지고 초점은 같은 줄의 `고치기`(`button[data-action="edit"]`) | 통과 |
+| `test_spec_3_8_clear_404_focus_follows_kan25_after_delete_rule[middle]` | API로 지운 가운데 줄을 끄기 → 정책서 8장 `TODO_NOT_FOUND` 문구, 줄 없어짐, 초점은 화면 순서로 다음 줄 `고치기`(KAN-25 2.3) | 통과 |
+| `…[last]` | 마지막 줄 → 앞 줄 `고치기` | 통과 |
+| `test_spec_3_8_clear_404_on_only_row_focuses_todo_list` | 하나뿐인 줄 → `#todo-list`(`tabindex="-1"`) | 통과 |
+| `test_spec_3_8_clear_other_failure_returns_focus_to_same_clear_button[500,network]` | 리뷰 R-1이 3.8에 더한 줄: 404가 아닌 실패 → `#todo-notice` 문구, 그 줄 "끄기"가 다시 눌림 가능하고 초점이 그 "끄기"(KAN-25 2.3 "실패") | 통과 |
+
+남은 위험(다시 확인):
+
+- 첫 확인 6장의 "초점 자리를 테스트가 고정하지 않음"은 위 테스트로 없어졌다. 다가오는 일 탭에서 끈 뒤 그 줄이 보기에서 빠지는 경우(KAN-25 "저장 성공" 단서)는 끄기가 기한을 바꾸지 않아 생기지 않으므로 보지 않았다.
+- 끄기 뒤 다가오는 알림 다시 읽기(10.1)는 그대로 6b-2 QA 몫.
+- main 합침으로 들어온 PR 3c 테스트와 Dev가 고친 Dev 화면 테스트(`test_ac20_design.py`, `test_ac21_reminder_screen.py`)는 Dev·리뷰 몫이라 대조하지 않았다. CI에서 모두 통과.
+
+실행 명령과 숫자(다시 확인):
+
+| 무엇 | 명령 | 결과 |
+| --- | --- | --- |
+| 화면 제외 전체(로컬 `ce314f7`, CI `824304a`) | `uv run pytest -q -m "not ui and not perf"` | 1,760 passed, 3 skipped |
+| 새 QA 화면 테스트 수집 | `uv run pytest -m ui --collect-only tests/ui/test_qa_ac21_6b1_clear_focus.py` | 7개 |
+| 화면(CI `ui`) | `uv run pytest -m ui` | Dev `56a3fc5`: 327 passed. QA `ce314f7`: 332 passed(Dev 278 + QA 54). 마지막 QA 테스트 커밋 `824304a`: **336 passed**(Dev 278 + 리뷰 2 + QA 56), 0 failed |
+| 린트 | `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
+
+CI 실행·리포트 링크(다시 확인):
+
+| 무엇 | 위치 |
+| --- | --- |
+| CI (Dev 고침 `56a3fc5`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49443317269 (`test` 1,760 passed 3 skipped, perf 1 passed, `ui` 327 passed, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49443317360 |
+| CI (QA 테스트 커밋 `ce314f7`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49444372077 (`test` 1,760 passed 3 skipped, perf 1 passed, `ui` **332 passed**, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49444371981 |
+| CI (마지막 QA 테스트 커밋 `824304a`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49445412188 (`test` 1,760 passed 3 skipped, perf 1 passed, `ui` **336 passed**, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49445412228 |
+| CI (이 보고서 커밋) | 문서만 바뀜. 결과는 Jira 코멘트와 G4 보고에 적음 |
+| 테스트 리포트 | CI `allure-report` 작업 산출물 |

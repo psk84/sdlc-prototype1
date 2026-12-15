@@ -69,7 +69,7 @@ def _parse_since(value: str) -> datetime:
     if len(value) <= REMIND_AT_MAX_LEN and ISO_WITH_TZ.fullmatch(value):
         try:
             return datetime.fromisoformat(value).astimezone(UTC)
-        except ValueError:
+        except (ValueError, OverflowError):  # 13월, UTC로 1년 앞·9999년 뒤 (Review R-1)
             pass
     raise InvalidRequestError("since는 2026-12-15T09:00:00+09:00처럼 시간대를 붙여 주세요.")
 

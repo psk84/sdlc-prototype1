@@ -33,7 +33,9 @@ export function renderMessages() {
 }
 
 // 빈 대화 화면 (KAN-48 spec 6.1): 사용자 ID가 있고, 보내는 중(스트림, 끊김 확인)이 아니고, 대화가 하나도
-// 없거나(목록 첫 응답 뒤) 열린 대화의 메시지 목록 응답이 0개일 때. 보이게 될 때마다 해볼 만한 일을 읽는다(W-11).
+// 없거나(목록 첫 응답 뒤) 열린 대화의 메시지 목록 응답이 0개일 때. 보이게 될 때마다, 그리고 보이는 채로
+// 다른 대화가 열릴 때(대화 없는 첫 화면에서 새 대화 만들기, spec 10.1, D-6b1-1) 해볼 만한 일을 읽는다(W-11).
+let emptyFor;
 function renderChatEmpty() {
   const empty =
     state.userId !== null &&
@@ -41,9 +43,10 @@ function renderChatEmpty() {
     (state.selectedId === null
       ? state.conversationsLoaded && state.conversations.length === 0
       : state.messagesLoadedFor === state.selectedId && state.messages.length === 0);
-  const appearing = empty && el.chatEmpty.hidden;
+  const load = empty && (el.chatEmpty.hidden || emptyFor !== state.selectedId);
   el.chatEmpty.hidden = !empty;
-  if (appearing) hooks.loadIdeas();
+  emptyFor = state.selectedId;
+  if (load) hooks.loadIdeas();
 }
 
 // 메시지 한 줄 (KAN-42 spec 5.3, AC14-3). 비서 답변(ai_generated)에는 "AI 답변" 표시,
