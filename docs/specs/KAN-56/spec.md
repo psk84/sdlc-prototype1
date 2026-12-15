@@ -74,7 +74,7 @@ app/
     outbound/persistence/migrations/versions/NNNN_calls.py        (9b)
     outbound/persistence/migrations/versions/NNNN_call_lines.py   (10a, 접근 기록 테이블은 10b 마이그레이션 NNNN_call_access_logs)
     inbound/http/schemas.py, routers.py   # ApprovalOut 칸 (9c), /v1/calls (10b)
-    inbound/jobs/reminder_job.py           # 그대로 재사용(서비스만 다름) — 이름은 그대로 둔다 (10a)
+    inbound/jobs/reminder_job.py           # 재사용(서비스만 다름) — 파일·클래스 이름은 그대로, 스레드 이름·예외 로그 문구 인자 `name`·`label`만 더함(G-8) (10a)
     inbound/web/static/                    # index.html, view-approvals.js, view-call.js(새), view-call-records.js(새), api.js, state.js, app.js, messages.js, styles.css (12a·12b)
   container.py, main.py         # 조립, 통화 작업 lifespan (9b·9c·10a)
 tests/conftest.py               # pytest_configure: CALL_TICK_SECONDS=0 (10a)
@@ -368,7 +368,7 @@ REQUESTED ─거부→ DENIED
 
 진행 중 통화 하나마다(`advance`):
 
-1. 스위치가 꺼졌으면 AI 줄 "통화 기능이 꺼져 통화를 마칠게요. 감사합니다."를 더하고 `_end(DISABLED)`.
+1. 스위치가 꺼졌으면 AI 줄 "통화 기능이 꺼져 통화를 마칠게요. 감사합니다."를 더하고 `_end(DISABLED)`. AI 줄은 AI가 말하는 중(`IN_PROGRESS`)일 때만 더한다. 내가 받은 뒤(`TAKEN_OVER`, 아래 3 "AI는 더 말하지 않음")와 연결 전(`DIALING`)에는 줄 없이 끝낸다(PR 10a Dev 해석, 리드 ①).
 2. `DIALING`이고 `provider_ref`가 없고 `placed_at`에서 60초가 지났으면 `_end(DIAL_TIMEOUT)`.
 3. `TAKEN_OVER`면 사건을 읽지 않는다(AI는 더 말하지 않음). 5분만 본다(아래 5).
 4. `IN_PROGRESS`면 `port.events(ref, brief, started_at, after_seq = event_seq, now = min(now, started_at + 300초))`. 실패는 횟수를 메모리에 세고 3번 이어서 실패면 `_end(ADAPTER_ERROR)`.
@@ -376,10 +376,11 @@ REQUESTED ─거부→ DENIED
 6. 트랜잭션 하나: 조건부 UPDATE `event_seq = :new WHERE id = ? AND event_seq = :old AND status = 'IN_PROGRESS'`. 영향 1행일 때만 줄을 넣는다(`(call_id, seq)` 기본 키). 0행이면 다른 파드가 이미 넣었으니 아무것도 하지 않는다.
 7. `ended` 사건이 있으면 `_end(그 end_reason)`.
 8. `now - started_at ≥ 300초`이고 아직 안 끝났으면: `IN_PROGRESS`는 AI 줄 "통화 시간 5분이 다 되어 이만 끊을게요. 감사합니다." 뒤 `port.hang_up` → `_end(TIME_LIMIT)`. `TAKEN_OVER`는 SYSTEM 줄 "통화 시간 5분이 다 되어 연습 통화를 마쳤어요." 뒤 `_end(TIME_LIMIT)`(W-13).
+9. 서비스가 끊는 끝(`TIME_LIMIT`, `DISABLED`, `POLICY_STOP`, `ADAPTER_ERROR`)은 연결된 통화(`IN_PROGRESS`이고 `provider_ref`가 있음)면 `_end` 전에 `port.hang_up`을 먼저 부른다(1장 "즉시 끊음"). `hang_up` 실패는 `call adapter error type=<예외 이름>`만 남기고 그대로 끝낸다. 상대가 끝낸 `COMPLETED`·`CALLEE_DECLINED_AI`와 표식이 없는 `DIAL_TIMEOUT`은 부르지 않는다(PR 10a Dev 해석, 리드 ①).
 
 `run_due()`는 끝에 10분에 한 번 30일 지우기(6.6)를 부른다(마지막 실행 시각은 메모리, 파드마다).
 
-통화 작업은 KAN-54가 8b에서 더하는 `ReminderJob(service, interval_s, *more)`의 `*more`를 쓰지 않고, 기존 꼴 `ReminderJob(call_service, CALL_TICK_SECONDS)`로 따로 하나 만든다(SQ-2). 이 인스턴스의 예외 로그는 기존 문구 `reminder job error reason=<예외 이름>`로 남는다(본문·번호 없음). 로그에 작업 이름을 붙일지는 리드 ② 결정(G2 검토 메모).
+통화 작업은 KAN-54가 8b에서 더하는 `ReminderJob(service, interval_s, *more)`의 `*more`를 쓰지 않고, 기존 꼴 `ReminderJob(call_service, CALL_TICK_SECONDS, name="call-job", label="call job")`로 따로 하나 만든다(SQ-2). 스레드 이름은 `call-job`, 예외 로그는 `call job error reason=<예외 이름>`(본문·번호 없음)으로 리마인더 작업과 구별한다(G2 G-8, 리드 ② 결정, PR 10a 리뷰에서 반영). `name`·`label`의 기본값은 리마인더의 것(`reminder-job`, `reminder job`) 그대로다.
 
 ### 6.4 끝내기와 요약 (`CallService._end`, PR 10a)
 
@@ -688,7 +689,7 @@ KAN-48 spec의 화면 구조(대화 화면의 승인 영역, 기록 보기, 안�
 ## 13. 로그 (POL-17, POL-62)
 
 - 요청 로그는 기존 칸(`method`, `path`, `status`, `duration_ms`, `user_id`, `content_length`, `error_code`, `llm_rounds`)뿐이다. `path`는 경로 틀(`/v1/calls/{call_id}`)이고 질의(`after_seq`)는 접근 로그에서 빠진다(기존 `DropQueryString`).
-- 통화 작업 로그(예시): `call tick active=3 advanced=2 ended=1` (개수만), `call ended reason=TIME_LIMIT`(까닭만), `call purge content=12 rows=3`, `call adapter error type=TelephonyError`(예외 이름만). **번호, 상대 이름, 용건, 받아쓰기, 요약, 말해도 되는 정보, `provider_ref`는 남기지 않는다.**
+- 통화 작업 로그(예시): `call tick active=3 advanced=2 ended=1` (개수만), `call ended reason=TIME_LIMIT`(까닭만), `call purge content=12 rows=3`, `call adapter error type=TelephonyError`(예외 이름만), 작업 스레드가 잡은 예외 `call job error reason=<예외 이름>`(6.3, G-8). **번호, 상대 이름, 용건, 받아쓰기, 요약, 말해도 되는 정보, `provider_ref`는 남기지 않는다.**
 - 테스트: 통화 한 번을 끝까지 돌린 뒤 `caplog` 전체에 번호(정리 전·후·표시 형식), 상대 이름, 받아쓰기 줄, 요약 본문이 없음을 본다(`AC27-7`).
 
 ## 14. 비기능
@@ -877,3 +878,5 @@ CALLING_ENABLED=true uv run uvicorn app.main:app --reload       # 손으로 연�
 | 2026-12-15 | G2 위임 검토: 6.1·6.4 알림 순번 충돌 한 번 다시(KAN-55 5.2.3), 6.3 작업 꼴 메모, 12장 `CALL_TICK_SECONDS=0` 주의, 18장·20.3 의존 (sprint6-g2-review.md G-1·G-2·G-7) |
 | 2026-12-15 | Review 정리(PR 9b, QA SQ-9b-1, 리드 ① 문서 맞춤): 18장 "9b~12a 사이 … '이 대화 동안 허용'은 400"을 5.2 표(PR 9c)와 맞춰 "9c~12a"로 고치고 9b 동작(두 허용 모두 200, `CALLING_DISABLED`, 걸지 않음)을 한 문장 더함. 16.1에 9b가 바꾼 `tests/api/test_messages.py` 행을 더함(I-28) |
 | 2026-12-15 | Review 정리(PR 9c, R-1·R-2): 16.1에 9c가 기대를 바꾼 9b 테스트 셋과 생성자 준비 행을 더함(I-28). 18장 9c·10a 줄에 Dev가 옮긴 경계를 적음: 6.2의 5 `advance`는 10a, 6.4 `_end`는 9c에 걸기 실패 최소판·10a가 일반화(동작 바뀜 없음) |
+| 2026-12-15 | Review 정리(PR 10a, 리드 ① Dev 해석 기록): 6.3의 1에 스위치 꺼짐 AI 줄은 `IN_PROGRESS`일 때만(내가 받은 뒤·연결 전에는 줄 없이 끝냄)을 더함. 6.3에 9를 더해 서비스가 끊는 `TIME_LIMIT`·`DISABLED`·`POLICY_STOP`·`ADAPTER_ERROR`는 연결된 통화면 `port.hang_up`을 먼저 부르고(실패해도 끝냄), 상대가 끝낸 끝과 `DIAL_TIMEOUT`은 부르지 않음을 적음. 동작 바뀜 없음(코드가 이미 이렇게 함) |
+| 2026-12-15 | Review 정리(PR 10a, 리드 ② G-8 결정): 2장 `reminder_job.py` 줄, 6.3 마지막 문단과 13장 — 통화 작업 스레드 이름 `call-job`, 예외 로그 `call job error reason=<예외 이름>`(`ReminderJob`의 `name`·`label` 인자, 기본값은 리마인더 그대로) |
