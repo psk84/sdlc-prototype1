@@ -1,9 +1,9 @@
-# agent/dev-KAN-55-4a (KAN-55, PR 4a)
+# agent/dev-KAN-55-4a (KAN-55, PR 4a, PR #61)
 
 | 항목 | 값 |
 | --- | --- |
 | 단계 | Dev, 2026-12-15. 평가 세트 E-23~E-29와 경로 검사(`AC26-9`). 다음은 G3 확인 뒤 QA |
-| 테스트 | 로컬 CI 명령(`-m "not ui and not perf and not pg" --cov --cov-fail-under=85`): 2545 passed, 3 skipped(live), 2 xfailed(`brief`·`call` 경로, PR 4b), 커버리지 99.48%. `uv run pytest tests/harness_eval`: 32 passed, 2 xfailed |
+| 테스트 | 로컬 CI 명령(`-m "not ui and not perf and not pg" --cov --cov-fail-under=85`): 2545 passed, 3 skipped(live), 2 xfailed(`brief`·`call` 경로, PR 4b), 커버리지 99.48%. `uv run pytest tests/harness_eval`: 32 passed, 2 xfailed. CI(`ba289fd`): `test` 2545 passed·3 skipped·2 xfailed, `pg` 182 passed, `ui` 407 passed, `allure-report` success |
 | 새 테스트 | `tests/harness_eval/test_eval.py::test_eval[E-23]`~`[E-29]`, `test_ac26_9_each_new_path_has_two_scenarios[stream\|reminder\|brief\|call]` |
 | 실행기 | `StreamSend`·`SetReminder`·`RunReminders` 단계, `Expect.reminders`·`llm_calls`·`messages`, `Scenario.path`(spec 5.6.2). `notices`는 사용자의 모든 대화를 센다(알림 확인이 새 대화를 만들 수 있어서) |
 | 마이그레이션 | 없음 |
