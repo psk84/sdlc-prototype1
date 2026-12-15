@@ -1,7 +1,8 @@
-"""시나리오 하나를 돌리고 기대와 비교한다 (KAN-36 spec 7.1·7.2, KAN-37).
+"""시나리오 하나를 돌리고 기대와 비교한다 (KAN-36 spec 7.1·7.2, KAN-37, KAN-55 spec 5.6.2).
 
 공개 HTTP API를 쓰고, 사용자 없는 턴만 `container.chat.send(..., origin=UNATTENDED)`로 부른다
-(spec 4.6, 공개 진입점 없음). 단계마다 시계를 1초 움직여 활동 기록 순서를 정한다.
+(spec 4.6, 공개 진입점 없음). 알림 확인도 공개 진입점이 없어 `container.reminders.run_due()`를
+부른다. 단계마다 시계를 1초 움직여 활동 기록 순서를 정한다.
 """
 
 from __future__ import annotations
@@ -11,7 +12,7 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import UTC, timedelta
 from typing import Any
 
 from sqlalchemy import text
@@ -27,11 +28,15 @@ from tests.harness_eval.scenarios import (
     Decide,
     DeleteTodo,
     LlmFail,
+    RunReminders,
     Scenario,
     Send,
+    SetReminder,
     Step,
+    StreamSend,
     Tool,
 )
+from tests.sse import order_problems, stream_events
 
 USER = "alice"
 H = {"X-User-Id": USER}
@@ -140,6 +145,35 @@ class Run:
         assert not self.fake_llm.script, f"각본이 남았어요: {list(self.fake_llm.script)}"
         self._known_approvals()
 
+    def stream_send(self, step: StreamSend) -> None:
+        conv = self.conversation(step.conversation)
+        self._queue(step.script)
+        events = stream_events(self.client, conv, step.content, user=USER)
+        assert order_problems(events) == [], events
+        last = events[-1]
+        assert last.name == step.end, events
+        if step.error_code is not None:
+            assert last.data["error"]["code"] == step.error_code, last
+        assert not self.fake_llm.script, f"각본이 남았어요: {list(self.fake_llm.script)}"
+        self._known_approvals()
+
+    def set_reminder(self, step: SetReminder) -> None:
+        at = self.clock.now().replace(second=0, microsecond=0) + timedelta(minutes=step.at_minutes)
+        resp = self.client.patch(
+            f"/v1/todos/{self.todo_ids[step.todo]}",
+            json={"remind_at": at.astimezone(UTC).isoformat()},
+            headers=H,
+        )
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["reminder_state"] == "SCHEDULED", resp.text
+
+    def run_reminders(self, step: RunReminders) -> None:
+        self.clock.advance(minutes=step.advance_minutes)
+        calls = len(self.fake_llm.calls)
+        self.container.reminders.run_due()
+        # 알림 확인은 LLM을 부르지 않는다 (KAN-49, 사용자 없는 턴 없음)
+        assert len(self.fake_llm.calls) == calls, "알림 확인이 LLM을 불렀어요"
+
     def decide(self, step: Decide) -> None:
         approval_id = self.approvals[step.approval]
         if step.while_sending:
@@ -200,6 +234,14 @@ class Run:
                 self.clock.advance(seconds=step.seconds)
             elif isinstance(step, DeleteTodo):
                 self.delete_todo(step)
+            elif isinstance(step, StreamSend):
+                self.stream_send(step)
+            elif isinstance(step, SetReminder):
+                self.set_reminder(step)
+            elif isinstance(step, RunReminders):
+                self.run_reminders(step)
+            else:
+                raise AssertionError(f"모르는 단계: {step!r}")
             self.clock.advance(seconds=1)
         self.check(scenario)
 
@@ -227,11 +269,40 @@ class Run:
         if e.approvals_total is not None:
             assert len(statuses) == e.approvals_total, statuses
         if e.notices is not None:
-            notices = 0
-            for conv in self.conversations.values():
-                items = self.client.get(f"/v1/conversations/{conv}/messages", headers=H).json()
-                notices += sum(1 for m in items["items"] if m["role"] == "notice")
+            # 알림 확인은 대화가 없으면 새 대화를 만든다(KAN-49 W-9). 사용자의 대화를 모두 센다
+            notices = sum(
+                1
+                for conv in self._all_conversations()
+                for role in self._roles(conv)
+                if role == "notice"
+            )
             assert notices == e.notices
+        if e.messages is not None:
+            assert 1 in self.conversations, "대화 1이 없어요"
+            roles = tuple(self._roles(self.conversations[1]))
+            assert roles == e.messages, roles
+        if e.reminders is not None:
+            todos = self.client.get("/v1/todos", headers=H).json()["items"]
+            got = tuple(sorted((t["title"], t["reminder_state"]) for t in todos))
+            assert got == tuple(sorted(e.reminders, key=str)), got
+        if e.llm_calls is not None:
+            assert len(self.fake_llm.calls) == e.llm_calls, len(self.fake_llm.calls)
+
+    def _all_conversations(self) -> list[str]:
+        ids: list[str] = []
+        offset: int | None = 0
+        while offset is not None:
+            page = self.client.get(
+                "/v1/conversations", params={"limit": 100, "offset": offset}, headers=H
+            ).json()
+            ids += [c["id"] for c in page["items"]]
+            offset = page["next_offset"]
+        return ids
+
+    def _roles(self, conversation_id: str) -> list[str]:
+        resp = self.client.get(f"/v1/conversations/{conversation_id}/messages", headers=H)
+        assert resp.status_code == 200, resp.text
+        return [m["role"] for m in resp.json()["items"]]
 
     def _activity_rows(self) -> list[tuple[str, str, str]]:
         with self.container.uow_factory() as uow:
