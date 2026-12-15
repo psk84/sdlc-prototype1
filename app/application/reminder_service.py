@@ -106,7 +106,7 @@ class ReminderService:
         if since is not None:
             floor = max(floor, _parse_since(since))
         with self._uow() as uow:
-            todos = list(uow.todos.list(user_id, None))
+            todos = list(uow.reminders.list_for_user(user_id))  # 알림 있는 행만 (KAN-55 5.5)
         upcoming = [t for t in todos if t.reminder_state is ReminderState.SCHEDULED]
         upcoming.sort(key=lambda t: (t.remind_at, t.created_at, t.id))
         fired = [

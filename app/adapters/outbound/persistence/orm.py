@@ -98,6 +98,8 @@ class TodoRow(Base):
     __table_args__ = (
         Index("ix_todos_user_status_created", "user_id", "status", "created_at"),
         Index("ix_todos_reminder_due", "reminder_state", "remind_at"),
+        # 사용자별 알림 목록 (KAN-55 spec 5.5·8.1, 0009_todo_user_reminder_index)
+        Index("ix_todos_user_reminder", "user_id", "reminder_state"),
     )
 
 
