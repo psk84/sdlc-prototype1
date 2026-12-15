@@ -11,7 +11,8 @@ from app.adapters.outbound.persistence.migrate import alembic_config, run_migrat
 from app.adapters.outbound.persistence.orm import Base
 from app.adapters.outbound.persistence.repositories import build_engine
 
-HEAD = "0011_call_lines"  # 기대 바뀜: 0009 → 0010_push_subscriptions(KAN-54 7a) → 0011_call_lines(KAN-56 10a), I-28
+# 기대 바뀜(I-28): 0009 → 0010_push_subscriptions(KAN-54 7a) → 0011_call_lines(KAN-56 10a)
+HEAD = "0011_call_lines"
 REMINDER_COLUMNS = {"remind_at", "reminder_state", "reminder_conversation_id", "reminder_fired_at"}
 USAGE_COLUMNS = {
     "usage_input_tokens",
