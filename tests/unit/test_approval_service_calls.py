@@ -149,3 +149,23 @@ def _seed_active(container, clock) -> None:
     with container.uow_factory(write=True) as uow:
         uow.calls.add(make_call(9, status=CallStatus.DIALING, placed_at=clock.now()))
         uow.commit()
+
+
+def test_call_of_another_approval_is_never_placed(container, clock):
+    """리뷰 9c S-1: `tool_input`의 통화가 이 승인 요청의 것이 아니면 걸지 않는다(409)."""
+    from app.domain.errors import ApprovalAlreadyDecidedError
+
+    call_id, _, conv_id = seed_call_approval(container, clock)
+    other = ApprovalDraft("appr-x", "act-x", "request_call", {"call_id": call_id}, None, "정비소")
+    with container.uow_factory(write=True) as uow:
+        uow.approvals.add(other.to_approval("alice", conv_id, clock.now(), timedelta(minutes=30)))
+        uow.commit()
+
+    with pytest.raises(ApprovalAlreadyDecidedError):
+        container.approvals.decide("alice", "appr-x", "ONCE")
+
+    assert _call_status(container, call_id) is CallStatus.REQUESTED
+    assert container.telephony.calls == []
+    assert _rows(container, SendLeaseRow) == 0
+    with container.uow_factory() as uow:
+        assert uow.approvals.get("appr-x", "alice").status is ApprovalStatus.PENDING
