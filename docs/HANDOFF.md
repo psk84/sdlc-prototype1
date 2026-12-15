@@ -6,6 +6,8 @@
 
 ## 0. 지금 상태와 이어서 할 일 (2026-12-15)
 
+> 2026-12-15 18:00 덧붙임: 회고 결정 D-12~D-15는 17:00에 채택됐고 파이프라인 0.8.3을 반영했다(복사 `c4af7bb`, 아래 0-3 1번 끝남). **지금은 스프린트 6 G1 대기**(KAN-52, 브랜치 `agent/plan-sprint6`): 계획 `docs/sprints/sprint6-plan.md`, 통화 조사 `docs/planning/04-ai-calling.md`. 사람 결정은 통화 안 A/B/C(POL-10 예외), G2 위임, D-6 사전 허락, Q-34~Q-46. 사람 할 일과 기한·영향은 계획서 G1 (d). 아래 0장의 나머지는 스프린트 5 끝 기준이다.
+
 ### 0-1. 기준 버전
 
 | 무엇 | 값 |
@@ -34,6 +36,7 @@
 | 2026-12-14 23:00부터 12-15 12:42 | **스프린트 5 개발**(사람 없이 약 13시간 40분, 트랙 셋): 개발 PR 14개(#36부터 #49까지) merge. KAN-46·50 실제 모델 어댑터·서버 쪽 대체·live 테스트·확인 스크립트·스트림 포트·SSE 경로, KAN-49 리마인더 정하기·보내기·목록, KAN-47 해볼 만한 일 API, KAN-48 화면(모듈 나누기, 디자인 토큰, 보기 탭, 스트리밍 표시, 할 일 줄 알림·칩, 알림 칸·폴링). 리드가 G2 위임으로 정한 10건은 모두 문서·코드 맞추기(제품 변경 0). QA 결함 1(6b-1, 고침), 리뷰 주요 지적 7(모두 merge 전 고침) | 계획서 기록 표 |
 | 2026-12-15 12:42 | **마지막 PR #49**(D-6): 분석 Agent가 CI·QA·리뷰·spec 대비 범위·기록·위험을 전체 판단해 "merge 해도 됨", 리드가 squash merge → main `84d78d2`. Jira KAN-46~50 완료 | 계획서 기록 표 |
 | 2026-12-15 오후 | 마무리: spec·계획서·기획서 Confluence/Notion 동기화, **회고 KAN-51 완료**(Confluence 2523137, Notion 사본, sdlc-ax-pipeline `docs/retros/2026-12-prototype1-cycle5.md`·`.html`, 이 repo `docs/briefs/sprint5-retro.html`), SDLC-25 메모 44. 이 기록 PR(HANDOFF, wiki, 상태 줄) | 회고, 계획서 기록 표 |
+| 2026-12-15 17:24부터 | **스프린트 6 시작**(사람 "스프린트 6에 웨이야기준거 +통화ai연동 …", 17:31 통화는 한국AI통신 글 참고). 0.8.3 반영 `c4af7bb`, Jira KAN-52~57, 기획(POL-55~67 제안, F19~F23·S23~S27, 통화 조사). G1 대기 | `docs/sprints/sprint6-plan.md` |
 
 ### 0-3. 할 일 (다음 세션이 이어서)
 
@@ -208,6 +211,8 @@ Atlassian 사이트 psk84 (cloudId `e5321f85-1043-4a4a-8fc0-1baf65a78d2c`), Conf
 | KAN-47 spec (해볼 만한 일·리마인더) | 2228225 | 4369a8f1-9c98-81b8-a59b-f1df9e04105a |
 | KAN-48 spec (새 디자인·스프린트 5 화면) | 2228249 | 4369a8f1-9c98-819c-b326-fdbf103e5322 |
 | 스프린트 5 회고 (SDLC 자동화, HTML `docs/briefs/sprint5-retro.html`) | 2523137 | Notion SDLC AX 아래 사본 |
+| 스프린트 6 (사이클 6) 계획서 | 2490379 | 4379a8f1-9c98-8173-a4ed-e92d78711829 |
+| AI 통화 기획 참고서 (`docs/planning/04-ai-calling.md`) | 2555916 | 4379a8f1-9c98-819c-9563-f8cdd05a5996 |
 | SDLC 자동화 폴더 | 65869 | 42d9a8f1-9c98-8126-bc97-f27c6edc5659 (SDLC AX) |
 
 원본은 repo이고 Confluence·Notion은 사본이다. 원본을 고치면 사본도 같이 고친다. 2026-12-14에 정책서, 기획서, 하네스 설계서, KAN-23·24·28·33 spec, 카탈로그, 운영 규칙 사본을 repo main(`6a7156b`)과 sdlc-ax-pipeline `e9597c8`에 맞췄다.

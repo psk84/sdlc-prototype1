@@ -6,5 +6,6 @@
 | --- | --- | --- |
 | `스프린트-4.md` | 스프린트-4 (새) | 스프린트 4 계획서 사본 (원본 `docs/sprints/sprint4-plan.md`, 15:31 G5 merge·회고 시작 기록까지) |
 | `작업-메모리.md` | 작업-메모리 | "지금" 표, 결정 기록, 겪은 함정 (스프린트 5 작업·회고 완료까지) |
-| `_Sidebar.md` | _Sidebar | 스프린트 4 링크 |
+| `_Sidebar.md` | _Sidebar | 스프린트 4·5·6 링크 |
 | `스프린트-5.md` | 스프린트-5 | 스프린트 5 계획서 사본 (원본 `docs/sprints/sprint5-plan.md`, 마지막 PR #49 merge·마무리 기록까지) |
+| `스프린트-6.md` | 스프린트-6 (새) | 스프린트 6 계획서 사본 (원본 `docs/sprints/sprint6-plan.md`, G1 묶음 검토 대기까지) |
