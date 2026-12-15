@@ -14,6 +14,7 @@ from app.adapters.outbound.llm.anthropic_llm import AnthropicLlm, LlmConfigError
 from app.adapters.outbound.llm.fake import FakeLlm
 from app.adapters.outbound.persistence.migrate import run_migrations
 from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
+from app.adapters.outbound.telephony.practice import PracticeTelephony
 from app.application.activity_query import ActivityQueryService
 from app.application.approval_service import ApprovalService
 from app.application.briefing_service import BriefingService
@@ -47,6 +48,7 @@ class Container:
     activities: ActivityQueryService
     reminders: ReminderService
     calls: CallService  # 통화 (KAN-56)
+    telephony: PracticeTelephony  # 연습 통화 어댑터 (KAN-56 spec 7.2, POL-65)
     llm_mode: str = "practice"  # "real"이면 실제 모델 (KAN-46 spec 4.8, POL-46)
 
 
@@ -87,7 +89,8 @@ def build_container(
     todo_service = TodoService(clock, settings.reminder_pending_max)
     briefing_service = BriefingService(clock)
     cap = settings.tool_result_cap
-    calls = CallService(uow_factory, clock, settings.calling_enabled)
+    telephony = PracticeTelephony()
+    calls = CallService(uow_factory, clock, settings.calling_enabled, telephony)
     registry = ToolRegistry(
         [
             *todo_tools.definitions(todo_service, briefing_service, cap),
@@ -127,5 +130,6 @@ def build_container(
         activities=ActivityQueryService(uow_factory, clock, settings.activity_retention_days),
         reminders=ReminderService(uow_factory, clock),
         calls=calls,
+        telephony=telephony,
         llm_mode="real" if isinstance(llm, AnthropicLlm) else "practice",
     )

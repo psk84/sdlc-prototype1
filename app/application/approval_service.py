@@ -18,7 +18,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from app.application import notices
+from app.application import call_rules, notices
 from app.application.harness.activity import (
     RESULT_OK,
     RESULT_TARGET_MISSING,
@@ -44,9 +44,19 @@ from app.domain.models import Approval, ApprovalScope, ApprovalStatus, Message, 
 
 logger = logging.getLogger("app.approval")
 
-CHOICES = ("ONCE", "CONVERSATION", "DENY")
+CHOICES = ("ONCE", "CONVERSATION", "DENY")  # 도구 승인 (화면 순서)
+CALL_CHOICES = ("ONCE", "DENY")  # 통화 승인: "이 대화 동안 허용" 없음 (POL-56, spec 5.1)
 APPLY_ATTEMPTS = 2  # chat_service와 같은 값 (KAN-23 spec 4.4 W-3, KAN-55 spec 5.2.3)
 _NOT_FOUND = "TODO_NOT_FOUND"
+
+
+def kind_of(approval: Approval) -> str:
+    """승인 요청 종류 (spec 5.1): `request_call`이면 `CALL`, 그 밖은 `TOOL`."""
+    return "CALL" if approval.tool_name == call_rules.CALL_TOOL else "TOOL"
+
+
+def choices_for(approval: Approval) -> tuple[str, ...]:
+    return CALL_CHOICES if kind_of(approval) == "CALL" else CHOICES
 
 
 @dataclass

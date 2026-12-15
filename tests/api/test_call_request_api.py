@@ -111,7 +111,9 @@ def test_approval_list_and_messages_hold_no_number(client, fake_llm):
     ask_call(client, fake_llm, cid)
     listed = client.get("/v1/approvals", headers=headers()).json()
     history = client.get(f"/v1/conversations/{cid}/messages", headers=headers()).json()
-    assert len(listed["items"]) == 1
+    (item,) = listed["items"]
+    # 9c부터 본인 승인 목록의 통화 칸에만 표시 번호가 있다 (spec 5.1, 저장이 아니라 응답)
+    assert item["call"].pop("phone_number") == "010-1234-5678"
     text = json.dumps([listed, [m for m in history["items"] if m["role"] != "user"]])
     assert not any(form in text for form in NUMBER_FORMS)
 

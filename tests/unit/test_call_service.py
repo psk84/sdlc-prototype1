@@ -9,6 +9,7 @@ import pytest
 
 from app.adapters.outbound.clock import FixedClock
 from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory
+from app.adapters.outbound.telephony.practice import PracticeTelephony
 from app.application.call_service import CallService
 from app.domain.errors import CallRejectedError
 from app.domain.models import CallPurpose, CallStatus, ShareItem
@@ -35,7 +36,7 @@ def uow_factory(db):
 
 
 def _service(uow_factory, enabled: bool = True) -> CallService:
-    return CallService(uow_factory, FixedClock(NOW), enabled)
+    return CallService(uow_factory, FixedClock(NOW), enabled, PracticeTelephony())
 
 
 def _seed(uow_factory, *calls) -> None:

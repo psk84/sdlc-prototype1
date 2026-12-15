@@ -9,6 +9,7 @@ import pytest
 from app.adapters.outbound.clock import FixedClock
 from app.adapters.outbound.persistence.migrate import run_migrations
 from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory, build_engine
+from app.adapters.outbound.telephony.practice import PracticeTelephony
 from app.application.call_service import CallService
 from app.application.harness.activity import ActivityRecorder
 from app.application.harness.loop import ToolContext
@@ -30,7 +31,9 @@ def uow_factory():
 
 
 def _definition(uow_factory, enabled=True):
-    (definition,) = call_tools.definitions(CallService(uow_factory, FixedClock(NOW), enabled))
+    (definition,) = call_tools.definitions(
+        CallService(uow_factory, FixedClock(NOW), enabled, PracticeTelephony())
+    )
     return definition
 
 

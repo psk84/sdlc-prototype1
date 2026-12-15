@@ -74,7 +74,7 @@ def definitions(calls: CallService) -> list[ToolDefinition]:
 
     return [
         ToolDefinition(
-            name="request_call",
+            name=call_rules.CALL_TOOL,
             description=DESCRIPTION,
             input_schema=INPUT_SCHEMA,
             risk=Risk.IRREVERSIBLE,

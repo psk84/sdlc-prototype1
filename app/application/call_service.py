@@ -1,19 +1,20 @@
 """통화 서비스 (KAN-56 spec 3.4·4.3·4.4, POL-55~65).
 
 9b: 요청 검사(`check_request`)와 승인 카드·통화 행에 쓰는 정리된 요청(`CallCard`).
-승인·걸기(9c), 진행·끝(10a), 제어·기록·지우기(10b)는 다음 PR에서 더한다.
+9c: 승인 응답의 통화 칸(`CallView`, spec 5.1).
+진행·끝(10a), 제어·기록·지우기(10b)는 다음 PR에서 더한다.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
 from app.application import call_rules
 from app.application.ids import new_id
-from app.application.ports import Clock, UnitOfWorkFactory
-from app.domain.models import Call, CallMode, CallPurpose, CallStatus, ShareItem
+from app.application.ports import Clock, TelephonyPort, UnitOfWorkFactory
+from app.domain.models import Approval, Call, CallMode, CallPurpose, CallStatus, ShareItem
 
 
 @dataclass(frozen=True)
@@ -54,11 +55,73 @@ class CallCard:
         )
 
 
+@dataclass(frozen=True)
+class CallView:
+    """승인 응답의 `call` 칸 (spec 5.1). 본인 승인 목록에만 실리고 저장하지 않는다."""
+
+    id: str
+    practice: bool
+    phone_number: str  # 표시 형식 (spec 3.3)
+    callee_name: str
+    purpose: CallPurpose
+    task: str
+    share: tuple[ShareItem, ...]
+    caller_name: str | None
+    opening: str
+    expected_minutes: int
+    estimated_cost_won: int
+    status: CallStatus
+
+
+def call_id_of(approval: Approval) -> str | None:
+    """통화 승인 요청이면 그 통화 id (`tool_input = {"call_id": ...}`, spec 4.3)."""
+    if approval.tool_name != call_rules.CALL_TOOL:
+        return None
+    call_id = approval.tool_input.get("call_id")
+    return call_id if isinstance(call_id, str) else None
+
+
 class CallService:
-    def __init__(self, uow_factory: UnitOfWorkFactory, clock: Clock, enabled: bool) -> None:
+    def __init__(
+        self,
+        uow_factory: UnitOfWorkFactory,
+        clock: Clock,
+        enabled: bool,
+        telephony: TelephonyPort,
+    ) -> None:
         self._uow = uow_factory
         self.clock = clock
         self._enabled = enabled  # CALLING_ENABLED (POL-64)
+        self._port = telephony
+
+    def view(self, call: Call) -> CallView:
+        return CallView(
+            id=call.id,
+            practice=call.mode is CallMode.PRACTICE,
+            phone_number=call_rules.format_number(call.callee_number),
+            callee_name=call.callee_name,
+            purpose=call.purpose,
+            task=call.task,
+            share=call.share,
+            caller_name=call.caller_name,
+            opening=call_rules.opening(call.caller_name),
+            expected_minutes=call.expected_minutes,
+            estimated_cost_won=self._port.estimate_cost_won(call.expected_minutes),
+            status=call.status,
+        )
+
+    def views(self, user_id: str, approvals: Sequence[Approval]) -> dict[str, CallView]:
+        """통화 승인 요청마다 통화 칸 (승인 id → 칸). 통화 승인이 없으면 읽지 않는다."""
+        wanted = {a.id: cid for a in approvals if (cid := call_id_of(a)) is not None}
+        if not wanted:
+            return {}
+        out: dict[str, CallView] = {}
+        with self._uow() as uow:
+            for approval_id, call_id in wanted.items():
+                call = uow.calls.get(user_id, call_id)
+                if call is not None:
+                    out[approval_id] = self.view(call)
+        return out
 
     def check_request(self, user_id: str, args: Mapping[str, object], now: datetime) -> CallCard:
         """spec 3.4 순서 1~8. 첫 실패에서 `CallRejectedError`. 통과하면 새 통화 id의 카드.
