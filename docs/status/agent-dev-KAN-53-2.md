@@ -2,11 +2,12 @@
 
 | 항목 | 값 |
 | --- | --- |
-| 단계 | Dev 끝, QA 대기 (2026-12-15) |
+| 단계 | QA 끝, 리뷰 대기 (2026-12-15) |
 | 바뀐 것 | 설계·초안 문서 넷: `docs/design/login-r2.md`(`AC23-3`), `docs/design/usage-ledger-r12.md`(`AC23-5`), `docs/legal/privacy-policy-draft.md`·`docs/legal/terms-draft.md`(`AC23-4`). `tests/allure_support.py` `JIRA_KEYS`에 `"AC23": "KAN-53"` 한 줄과 매핑 단위 테스트 한 줄. `app/` 변경 0줄 |
 | 테스트 | CI 명령(`-m "not ui and not perf"`) 1785 passed, 3 skipped (main 기준 1784 passed, 3 skipped에 매핑 단위 테스트 1개), 커버리지 99.43%. CI `ui` 407 passed. PR #53 3d26e9f에서 CI test·ui·allure-report 모두 통과. 문서 검사 인수 테스트 `tests/acceptance/test_ac23_docs.py`는 QA 몫 |
-| 남은 일 | QA: `AC23-3`~`AC23-6` 문서 구조·비밀값 모양 검사. 리뷰: 처리방침 대조 표 아홉 행을 정책서와 대조, 모델 이름 `rg -i`, `app/` diff 없음(spec 17장 리뷰 메모) |
-| 보고서 | QA·리뷰 뒤 `docs/qa/KAN-53/`, `docs/review/KAN-53/` |
+| QA | `AC23-3`~`AC23-6` 4/4 통과(문서 구조 검사), 결함 0, spec 질문 0, 하네스 요청 0. `tests/acceptance/test_ac23_docs.py` 7개, 변이 16/16 잡음. CI 명령 1792 passed, 3 skipped, 커버리지 99.43%. CI(1529b4f) test·ui·allure-report 모두 성공(test 1792 passed, ui 407 passed). 보고서 `docs/qa/KAN-53/qa-report-pr6.md` |
+| 남은 일 | 리뷰: 처리방침 대조 표 아홉 행을 정책서와 대조, 모델 이름 `rg -i`, `app/` diff 없음(spec 17장 리뷰 메모) |
+| 보고서 | `docs/qa/KAN-53/qa-report-pr6.md`, 리뷰 뒤 `docs/review/KAN-53/` |
 
 ## 기록할 것
 
