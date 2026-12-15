@@ -404,4 +404,72 @@ SCENARIOS: tuple[Scenario, ...] = (
             notices=0,
         ),
     ),
+    # ---- 알림 보내기 (KAN-55 spec 5.6.3, PR 4a) ----
+    Scenario(
+        id="E-26",
+        title="대화로 30분 뒤 알림 → 31분 뒤 확인: 보냄, 알림 메시지 하나, LLM 호출 더 없음",
+        path="reminder",
+        steps=(
+            Send(
+                (Tool("add_todo", {"title": "보고서", "remind_in_minutes": 30}), DONE_TEXT),
+                conversation=1,
+            ),
+            RunReminders(31),
+        ),
+        expect=Expect(
+            decisions=("ALLOW",),
+            reminders=(("보고서", "SENT"),),
+            messages=("user", "assistant", "notice"),
+            notices=1,
+            llm_calls=2,
+        ),
+    ),
+    Scenario(
+        id="E-27",
+        title="API로 알림 → 대화로 완료 → 확인: 알림 취소, 알림 메시지 없음",
+        path="reminder",
+        seed_todos=("보고서",),
+        steps=(
+            SetReminder("보고서", 30),
+            # 할 일 완료 API는 없다. 완료는 대화의 complete_todo로 한다
+            Send((Tool("complete_todo", {"todo_id": R}), DONE_TEXT), conversation=1),
+            RunReminders(31),
+        ),
+        expect=Expect(
+            decisions=("ALLOW",),
+            reminders=(("보고서", "CANCELLED"),),
+            messages=("user", "assistant"),
+            notices=0,
+            llm_calls=2,
+        ),
+    ),
+    Scenario(
+        id="E-28",
+        title="알림 → 25시간 뒤 확인: 놓침, 알림 메시지 없음",
+        path="reminder",
+        seed_todos=("보고서",),
+        steps=(SetReminder("보고서", 30), RunReminders(25 * 60)),
+        expect=Expect(reminders=(("보고서", "MISSED"),), notices=0, llm_calls=0),
+    ),
+    Scenario(
+        id="E-29",
+        title="사용자 없는 턴의 update_todo 알림은 승인 요청, 알림은 정해지지 않음",
+        path="reminder",
+        seed_todos=("보고서",),
+        steps=(
+            Send(
+                (Tool("update_todo", {"todo_id": R, "remind_in_minutes": 30}), DONE_TEXT),
+                conversation=1,
+                origin=TurnOrigin.UNATTENDED,
+            ),
+            RunReminders(31),
+        ),
+        expect=Expect(
+            decisions=("ASK",),
+            pending_approvals=1,
+            reminders=(("보고서", None),),
+            notices=0,
+            llm_calls=2,
+        ),
+    ),
 )
