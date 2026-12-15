@@ -7,7 +7,7 @@ from dataclasses import fields
 
 import pytest
 
-from tests.harness_eval.runner import Run
+from tests.harness_eval.runner import Run, _reminder_key
 from tests.harness_eval.scenarios import PATHS, SCENARIOS, Expect
 
 pytestmark = pytest.mark.eval
@@ -44,3 +44,13 @@ def test_ac26_9_each_new_path_has_two_scenarios(path):
     # KAN-55 spec 5.6.2 (Q-45): 새 경로마다 시나리오 2개 이상. 모르는 경로 이름도 막는다
     assert all(s.path in PATHS for s in SCENARIOS), [(s.id, s.path) for s in SCENARIOS]
     assert sum(1 for s in SCENARIOS if s.path == path) >= 2
+
+
+def test_ac26_9_reminder_key_orders_none_state_and_shared_title_prefixes():
+    # QA D-1: 실제값과 기대값을 같은 기준으로 정렬한다. 상태 None과 문자열이 섞여도 오류가 없다
+    rows = [("회의 준비", "SENT"), ("회의", None), ("회의", "SENT")]
+    assert sorted(rows, key=_reminder_key) == [
+        ("회의", None),
+        ("회의", "SENT"),
+        ("회의 준비", "SENT"),
+    ]

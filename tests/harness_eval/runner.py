@@ -38,6 +38,13 @@ from tests.harness_eval.scenarios import (
 )
 from tests.sse import order_problems, stream_events
 
+
+def _reminder_key(row: tuple[str, str | None]) -> tuple[str, bool, str]:
+    """(제목, 알림 상태)를 양쪽 같은 기준으로 정렬한다. 상태 None은 문자열보다 앞(QA D-1)."""
+    title, state = row
+    return (title, state is not None, state or "")
+
+
 USER = "alice"
 H = {"X-User-Id": USER}
 _TODO_REF = re.compile(r"^\{todo:(.+)\}$")
@@ -283,8 +290,10 @@ class Run:
             assert roles == e.messages, roles
         if e.reminders is not None:
             todos = self.client.get("/v1/todos", headers=H).json()["items"]
-            got = tuple(sorted((t["title"], t["reminder_state"]) for t in todos))
-            assert got == tuple(sorted(e.reminders, key=str)), got
+            got = tuple(
+                sorted(((t["title"], t["reminder_state"]) for t in todos), key=_reminder_key)
+            )
+            assert got == tuple(sorted(e.reminders, key=_reminder_key)), got
         if e.llm_calls is not None:
             assert len(self.fake_llm.calls) == e.llm_calls, len(self.fake_llm.calls)
 

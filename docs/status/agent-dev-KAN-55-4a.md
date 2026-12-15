@@ -2,13 +2,14 @@
 
 | 항목 | 값 |
 | --- | --- |
-| 단계 | Dev, 2026-12-15. 평가 세트 E-23~E-29와 경로 검사(`AC26-9`). 다음은 G3 확인 뒤 QA |
+| 단계 | Dev, 2026-12-15. 평가 세트 E-23~E-29와 경로 검사(`AC26-9`). QA D-1 수정함, 다음은 QA 재확인 |
 | 테스트 | 로컬 CI 명령(`-m "not ui and not perf and not pg" --cov --cov-fail-under=85`): 2545 passed, 3 skipped(live), 2 xfailed(`brief`·`call` 경로, PR 4b), 커버리지 99.48%. `uv run pytest tests/harness_eval`: 32 passed, 2 xfailed. CI(`ba289fd`): `test` 2545 passed·3 skipped·2 xfailed, `pg` 182 passed, `ui` 407 passed, `allure-report` success |
 | QA | 2026-12-15, `origin/main` `facd109`(KAN-56 9c #60)를 합침(충돌 없음). `tests/harness_eval/test_qa_ac26_9_eval_set.py` 49개: 48 통과, **1 실패(D-1 경미: 실행기 `Expect.reminders` 비교가 할 일 여럿일 때 정렬 기준이 달라 맞는 기대를 틀렸다고 함, Dev에 되돌림)**. E-23~E-29 spec 5.6.3 표대로, 기대 변이 28/28, 앱 코드 변이 평가 세트 9/12·QA 포함 10/12(못 잡은 둘은 기존 테스트가 잡음), 가짜 LLM만·네트워크 0·모델 이름 없음. 로컬 CI 명령 2731 passed·1 failed·3 skipped·2 xfailed, 커버리지 99.49%, `pg` 236 passed. CI(`4e5d50e`): `test` failure(1 failed = D-1), `pg` 236 passed, `ui` 407 passed, `allure-report` success. G4 미충족(D-1). 보고서 `docs/qa/KAN-55/qa-report.md` "PR 4a" |
+| D-1 수정 | 2026-12-15, Dev. `runner.py` `Run.check`가 `Expect.reminders`의 실제값과 기대값을 같은 키 `_reminder_key`(제목, 상태 None은 문자열보다 앞)로 정렬. QA 재현 테스트 `test_ac26_9_reminders_expectation_for_several_todos_ignores_order` 통과(QA 테스트는 바꾸지 않음), 키 단위 테스트 `test_ac26_9_reminder_key_orders_none_state_and_shared_title_prefixes` 추가. 로컬 CI 명령 2733 passed·3 skipped·2 xfailed, 커버리지 99.49%. CI: 대기 중. 다음은 QA 재확인 |
 | 새 테스트 | `tests/harness_eval/test_eval.py::test_eval[E-23]`~`[E-29]`, `test_ac26_9_each_new_path_has_two_scenarios[stream\|reminder\|brief\|call]` |
 | 실행기 | `StreamSend`·`SetReminder`·`RunReminders` 단계, `Expect.reminders`·`llm_calls`·`messages`, `Scenario.path`(spec 5.6.2). `notices`는 사용자의 모든 대화를 센다(알림 확인이 새 대화를 만들 수 있어서) |
 | 마이그레이션 | 없음 |
-| `app/` 변경 | 0줄(spec 예상 0). 테스트 +248 −11 |
+| `app/` 변경 | 0줄(spec 예상 0). 테스트 +248 −11, D-1 수정 +21 −2 |
 | 통화 도구 | 이 PR 시나리오는 통화 도구를 쓰지 않는다(E-32~E-35는 PR 4b). base는 `origin/main` `61dce03` |
 | 남은 일 | G3(CI), QA. PR 4b에서 E-30~E-35와 `brief`·`call` xfail 지우기 |
 
