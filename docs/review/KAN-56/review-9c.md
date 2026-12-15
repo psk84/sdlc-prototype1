@@ -123,7 +123,7 @@ merge 방법: squash 권장(`KAN-56: … (#60)`). merge 뒤: 리드가 이 PR �
 | 무엇 | 링크 |
 | --- | --- |
 | CI (리뷰 전 head `e62a4a4`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49628172740 (`test`, `pg`, `ui`, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49628172930 (`build` success) |
-| CI (리뷰 커밋) | 이 보고서 커밋을 push한 뒤 확인해 상태 파일 리뷰 칸에 적는다 |
+| CI (리뷰 커밋 `6ccd8e8`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49638670980 (`test`, `pg`, `ui`, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49638670925 (`build` success). 이 줄을 더한 커밋도 CI를 다시 확인 |
 | main 워크플로 최근 결과 (I-27) | `CI`·`deploy` `9c54566` success. `image-build`는 main에서 돈 기록 없음(PR에서만) |
 | 테스트 리포트 | CI `allure-report` 잡 산출물 |
 
