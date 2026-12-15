@@ -231,6 +231,13 @@ class TodoRepository(Protocol):
 
     def delete(self, todo_id: str, user_id: str) -> bool: ...
 
+    def lock_reminder_quota(self, user_id: str) -> None:
+        """알림 한도를 세기 전에 그 사용자의 한도 잠금을 잡는다 (KAN-55 spec 5.3.2).
+
+        트랜잭션이 끝나면 풀린다. 할 일 행을 쓰기 전에 부른다.
+        """
+        ...
+
 
 class SendLeaseRepository(Protocol):
     """사용자별 전송 표시 (KAN-23 spec 4.1, POL-39)."""
@@ -261,7 +268,7 @@ class DueReminder:
 
 
 class ReminderRepository(Protocol):
-    """알림 보내기 (KAN-47 spec 9.2). 사용자별 목록은 `todos.list`로 읽는다."""
+    """알림 보내기 (KAN-47 spec 9.2)와 사용자별 알림 목록 (KAN-55 spec 5.5)."""
 
     def due(self, now: datetime, limit: int) -> Sequence[DueReminder]:
         """`SCHEDULED`·`OPEN`이고 `remind_at <= now`인 알림을 remind_at, id 오름차순으로."""
@@ -274,6 +281,10 @@ class ReminderRepository(Protocol):
         ...
 
     def set_conversation(self, todo_id: str, conversation_id: str) -> None: ...
+
+    def list_for_user(self, user_id: str) -> Sequence[Todo]:
+        """알림이 `SCHEDULED`·`SENT`·`MISSED`인 그 사용자의 할 일. created_at, id 오름차순."""
+        ...
 
 
 class ActivityRepository(Protocol):

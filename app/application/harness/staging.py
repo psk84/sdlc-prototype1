@@ -170,6 +170,10 @@ class StagedTodos:
         self._updates[todo.id] = op
         self._append(op)
 
+    def lock_reminder_quota(self, user_id: str) -> None:
+        """루프 중에는 DB에 쓰지 않으므로 잠그지 않는다. 적용 단계가 잠근다 (KAN-55 spec 5.3.2)."""
+        return None
+
     def delete(self, todo_id: str, user_id: str) -> bool:
         if todo_id in self._adds:
             op = self._adds[todo_id]

@@ -1,10 +1,11 @@
+import threading
 from datetime import UTC, datetime
 
 import pytest
 
 from app.adapters.outbound.persistence.repositories import SqlUnitOfWorkFactory
 from app.domain.models import Todo, TodoStatus
-from tests.pg import memory_or_pg
+from tests.pg import database_name, memory_or_pg, wait_for_lock_wait
 
 NOW = datetime(2026, 12, 13, 3, 0, tzinfo=UTC)
 
@@ -341,3 +342,45 @@ def test_save_compares_with_what_was_read_not_with_a_new_read(uow_factory, chang
     assert (found.title, found.due_date) == (
         ("새 제목", None) if change == "title" else ("보고서", date(2026, 12, 20))
     )
+
+
+# ---- 알림 한도 잠금 (KAN-55 spec 5.3.2) ----
+
+
+def test_ac26_4_lock_reminder_quota_can_be_taken_twice_in_one_transaction(uow_factory):
+    """SQLite는 아무것도 안 하고, PostgreSQL 트랜잭션 잠금은 같은 트랜잭션에서 다시 잡아도 된다."""
+    with uow_factory(write=True) as uow:
+        uow.todos.lock_reminder_quota("alice")
+        uow.todos.lock_reminder_quota("alice")
+        uow.todos.add(Todo("t1", "alice", "t", TodoStatus.OPEN, None, NOW))
+        uow.commit()
+    with uow_factory() as uow:
+        assert uow.todos.get("t1", "alice") is not None
+
+
+@pytest.mark.pg
+def test_ac26_4_lock_reminder_quota_serialises_only_the_same_user(pg_url, pg_admin):
+    """같은 사용자의 두 번째 잠금은 첫 트랜잭션이 끝날 때까지 기다린다(롤백에도 풀림)."""
+    engine = memory_or_pg(pg_url)
+    factory = SqlUnitOfWorkFactory(engine)
+    locked = threading.Event()
+
+    def second() -> None:
+        with factory(write=True) as uow:
+            uow.todos.lock_reminder_quota("alice")
+            locked.set()
+            uow.commit()
+
+    with factory(write=True) as first:
+        first.todos.lock_reminder_quota("alice")
+        with factory(write=True) as other:  # 다른 사용자는 기다리지 않는다
+            other.todos.lock_reminder_quota("bob")
+            other.commit()
+        thread = threading.Thread(target=second)
+        thread.start()
+        wait_for_lock_wait(pg_admin, database_name(pg_url))
+        assert not locked.is_set()
+        first.rollback()
+        thread.join(10)
+    assert locked.is_set()
+    engine.dispose()

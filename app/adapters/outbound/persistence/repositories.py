@@ -7,7 +7,18 @@ from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import Engine, and_, create_engine, delete, event, func, or_, select, update
+from sqlalchemy import (
+    Engine,
+    and_,
+    create_engine,
+    delete,
+    event,
+    func,
+    or_,
+    select,
+    text,
+    update,
+)
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.orm.attributes import flag_modified, set_committed_value
@@ -39,6 +50,12 @@ from app.domain.models import (
 from app.domain.repeat import from_storage, to_storage
 
 WRITE_OPTION = "sqlite_write"  # 이 실행 옵션이 있으면 SQLite에서 BEGIN IMMEDIATE
+# 알림 한도 잠금의 권고 잠금 공간 (KAN-55 spec 5.3.2). 마이그레이션 잠금 23_0001과 다르다.
+REMINDER_QUOTA_LOCK_SPACE = 26_0004
+# 알림 목록에 보이는 상태 (KAN-55 spec 5.5). CANCELLED·알림 없음은 읽지 않는다
+_LISTED_REMINDER_STATES = tuple(
+    s.value for s in (ReminderState.SCHEDULED, ReminderState.SENT, ReminderState.MISSED)
+)
 
 
 def build_engine(database_url: str) -> Engine:
@@ -349,6 +366,18 @@ class SqlTodoRepository:
         for name in REMINDER_FIELDS:
             setattr(todo, name, getattr(current, name))
 
+    def lock_reminder_quota(self, user_id: str) -> None:
+        """사용자별 알림 한도 잠금 (KAN-55 spec 5.3.2). 트랜잭션이 끝나면 풀린다.
+
+        SQLite는 쓰기 트랜잭션이 이미 DB 전체를 잠가 아무것도 하지 않는다.
+        """
+        if self._s.get_bind().dialect.name != "postgresql":
+            return
+        self._s.execute(
+            text("SELECT pg_advisory_xact_lock(:space, hashtext(:user_id))"),
+            {"space": REMINDER_QUOTA_LOCK_SPACE, "user_id": user_id},
+        )
+
     def delete(self, todo_id: str, user_id: str) -> bool:
         """행을 지운다 (KAN-13 spec 4.1, POL-26). 지웠으면 True."""
         row = self._s.scalar(
@@ -457,6 +486,17 @@ class SqlReminderRepository:
             .values(reminder_conversation_id=conversation_id)
             .execution_options(synchronize_session=False)
         )
+
+    def list_for_user(self, user_id: str) -> Sequence[Todo]:
+        rows = self._s.scalars(
+            select(TodoRow)
+            .where(
+                TodoRow.user_id == user_id,
+                TodoRow.reminder_state.in_(_LISTED_REMINDER_STATES),
+            )
+            .order_by(TodoRow.created_at.asc(), TodoRow.id.asc())
+        )
+        return [_to_todo(r) for r in rows]
 
 
 class SqlActivityRepository:
