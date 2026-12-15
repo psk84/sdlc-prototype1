@@ -382,7 +382,14 @@ def test_ac20_5_narrow_everything_works(page: Page, live_server):
     # 승인 결정 (보기 바깥 승인 영역, 버튼 높이 44px 이상)
     once = approval_area(page).locator("li.approval-row [data-choice=ONCE]")
     expect(once).to_be_visible()  # bounding_box는 그리기 전이면 None (CI 흔들림, Review R-4)
-    box = once.bounding_box()
+    # 승인 목록은 다시 읽을 때 replaceChildren으로 바뀐다. 잡은 버튼이 그사이 떨어지면
+    # bounding_box가 None이므로 다시 잡아 잰다(기대는 그대로, KAN-49 3c Review R-5)
+    box = None
+    for _ in range(20):
+        box = once.bounding_box()
+        if box:
+            break
+        page.wait_for_timeout(100)
     assert box and box["height"] >= 44, box
     once.click()
     expect(approval_area(page)).to_be_hidden()

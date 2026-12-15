@@ -40,11 +40,12 @@ def _parse_at(value: object) -> datetime:
         raise _invalid_at()
     try:
         parsed = datetime.fromisoformat(value)
-    except ValueError as exc:  # 13월, 25시, +24:00 같은 값
+        at = parsed.astimezone(UTC)
+    except (ValueError, OverflowError) as exc:  # 13월, 25시, +24:00, UTC로 1년 앞·9999년 뒤
         raise _invalid_at() from exc
     if parsed.second or parsed.microsecond:
         raise ReminderRuleError("INVALID_REMIND_AT", "알림 시각은 분 단위로 정해 주세요.")  # W-3
-    return parsed.astimezone(UTC)
+    return at
 
 
 def _parse_in(value: object, now: datetime) -> datetime:

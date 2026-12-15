@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import FastAPI
 
 from app.adapters.inbound.http.errors import install_error_handlers
-from app.adapters.inbound.http.logging import request_log_middleware
+from app.adapters.inbound.http.logging import install_access_log_filter, request_log_middleware
 from app.adapters.inbound.http.routers import health_router, v1
 from app.adapters.inbound.http.streaming import StreamRunner
 from app.adapters.inbound.jobs.reminder_job import ReminderJob
@@ -49,6 +49,7 @@ def create_app(
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s %(message)s")
     logging.getLogger("app").setLevel(settings.log_level.upper())
     logging.getLogger(SDK_LOGGER).setLevel(logging.WARNING)
+    install_access_log_filter()
 
     app = FastAPI(
         title="AI 비서 API",
