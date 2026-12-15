@@ -4,6 +4,7 @@
 | --- | --- |
 | 단계 | Dev, 2026-12-15. 평가 세트 E-23~E-29와 경로 검사(`AC26-9`). 다음은 G3 확인 뒤 QA |
 | 테스트 | 로컬 CI 명령(`-m "not ui and not perf and not pg" --cov --cov-fail-under=85`): 2545 passed, 3 skipped(live), 2 xfailed(`brief`·`call` 경로, PR 4b), 커버리지 99.48%. `uv run pytest tests/harness_eval`: 32 passed, 2 xfailed. CI(`ba289fd`): `test` 2545 passed·3 skipped·2 xfailed, `pg` 182 passed, `ui` 407 passed, `allure-report` success |
+| QA | 2026-12-15, `origin/main` `facd109`(KAN-56 9c #60)를 합침(충돌 없음). `tests/harness_eval/test_qa_ac26_9_eval_set.py` 49개: 48 통과, **1 실패(D-1 경미: 실행기 `Expect.reminders` 비교가 할 일 여럿일 때 정렬 기준이 달라 맞는 기대를 틀렸다고 함, Dev에 되돌림)**. E-23~E-29 spec 5.6.3 표대로, 기대 변이 28/28, 앱 코드 변이 평가 세트 9/12·QA 포함 10/12(못 잡은 둘은 기존 테스트가 잡음), 가짜 LLM만·네트워크 0·모델 이름 없음. 로컬 CI 명령 2731 passed·1 failed·3 skipped·2 xfailed, 커버리지 99.49%, `pg` 236 passed. G4 미충족(D-1). 보고서 `docs/qa/KAN-55/qa-report.md` "PR 4a" |
 | 새 테스트 | `tests/harness_eval/test_eval.py::test_eval[E-23]`~`[E-29]`, `test_ac26_9_each_new_path_has_two_scenarios[stream\|reminder\|brief\|call]` |
 | 실행기 | `StreamSend`·`SetReminder`·`RunReminders` 단계, `Expect.reminders`·`llm_calls`·`messages`, `Scenario.path`(spec 5.6.2). `notices`는 사용자의 모든 대화를 센다(알림 확인이 새 대화를 만들 수 있어서) |
 | 마이그레이션 | 없음 |
@@ -20,3 +21,4 @@
 | 2026-12-15 | `Expect.notices`가 실행기가 만든 대화만이 아니라 사용자의 모든 대화(`GET /v1/conversations`)를 세게 바꿈. API로 정한 알림은 대화가 없으면 새 대화에 쓰이므로(KAN-49 W-9) E-28 "알림 메시지 0"이 헛되이 통과하지 않게. 기존 E-01~E-22 결과 같음 | 리드 ① | `runner.py` `check` |
 | 2026-12-15 | E-29는 승인 요청·`SCHEDULED` 없음에 더해 31분 뒤 확인까지 돌려 알림 메시지 0을 봄(spec 표보다 한 단계 더) | 리드 ① | spec 5.6.3 |
 | 2026-12-15 | `RunReminders`는 확인 앞뒤 가짜 LLM 호출 수가 같은지도 검사(사용자 없는 턴 없음) | 리드 ① | spec 5.6.2 `llm_calls` |
+| 2026-12-15 | QA 제안(막지 않음): 변이 M11(`done`의 `todos_changed`)을 평가 세트가 못 잡음. `StreamSend`에 `todos_changed` 기대를 더할지. 지금은 `test_ac22_streaming.py`가 잡음 | 리드 ② | QA 보고서 PR 4a 4장 |
