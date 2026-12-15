@@ -187,6 +187,16 @@ class TelephonyPort(Protocol):
     def take_over(self, ref: str, now: datetime) -> None: ...
 
 
+# ---- 웹 푸시 (KAN-54 spec 7.1, DS-4) ----
+
+
+class PushPort(Protocol):
+    """푸시 포트 (spec 7.1). 7a는 있음 여부와 공개 키만 쓴다. 보내기(`send`)는 PR 7b."""
+
+    available: bool  # 보낼 수 있나 (서버에 키가 있고 맞음)
+    public_key: str | None  # 화면의 applicationServerKey (base64url). available이 거짓이면 None
+
+
 # ---- 저장소 ----
 
 
