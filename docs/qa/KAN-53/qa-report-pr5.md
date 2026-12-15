@@ -28,7 +28,7 @@ QA는 애플리케이션 코드(`app/**`), `scripts/check_deploy.py`, Dev 단위
 | `AC23-2` 절차·기록 규칙 | `test_ac23_2_deploy_doc_has_procedure_and_record_rule` | 통과 | `docs/deploy.md` "배포 확인 (KAN-53)" 절의 `###` 소제목이 6장 순서 그대로 여섯 개(언제, 어디서, 명령, 붙여 넣을 것, 결과 읽기, 기록). `scripts/check_deploy.py`, `DEPLOY_CHECK_URL`, `--expect-mode real`, `확인됨`·`확인 못 함`, `pytest -m live`, `check_llm.py`, `<호스트>` 자리표시. "기록" 소제목에 리드, `확인 못 함 (결과 없음)`, `AC23-2` |
 | `AC23-2` 출력 예 | `test_ac23_2_doc_example_output_matches_result_line_format` | 통과 | 문서의 정상 출력 예가 5.3 꼴 8줄(사람이 붙여 넣은 줄과 대조할 기준) |
 | `AC23-2` 실제 기록 | (사람·리드) | **사람 확인 대기** | 사람 맥북에서 배포 확인·실제 모델 확인 → 리드가 계획서 기록 표에 "배포: 확인됨/확인 못 함", "실제 모델: 확인됨/확인 못 함". 스프린트 마무리까지 결과가 없으면 리드가 "확인 못 함 (결과 없음)" |
-| `AC23-6` (스크립트·절차 부분) | 자동 테스트는 PR 6 `test_ac23_docs.py::test_ac23_6_no_secret_shapes`(spec 14장) | 수동 확인 통과 | 14.3 패턴을 `scripts/check_deploy.py`·`docs/deploy.md`에 `grep -E`로 돌려 맞는 줄 0, 127.0.0.1·0.0.0.0이 아닌 IPv4 0. 모델 이름 꼴(`claude-`, `opus`, `sonnet`, `haiku`, `gpt-`) `grep -i` 0. PR 6 테스트가 merge 뒤 두 파일도 덮는다 |
+| `AC23-6` (스크립트·절차 부분) | 자동 테스트는 PR 6 `test_ac23_docs.py::test_ac23_6_no_secret_shapes`(spec 14장) | 수동 확인 통과 | 14.3 패턴을 `scripts/check_deploy.py`·`docs/deploy.md`에 `grep -E`로 돌려 맞는 줄 0, 127.0.0.1·0.0.0.0이 아닌 IPv4 0. 모델 이름 꼴 `grep -i` 0(이름 목록은 repo에 두지 않는다, spec 14장 `AC23-6`. Review R-3에서 목록을 뺌). PR 6 테스트가 merge 뒤 두 파일도 덮는다 |
 
 ## 3. 결함·질문·하네스 요청
 
