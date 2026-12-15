@@ -19,6 +19,7 @@ DECISIONS: dict[str, Decision] = {
     "delete_todo": Decision.ASK,  # IRREVERSIBLE (Q-15, KAN-36 spec 4.2)
     "get_briefing": Decision.ALLOW,  # READ (KAN-28)
     "list_upcoming": Decision.ALLOW,  # READ (KAN-28)
+    "request_call": Decision.ASK,  # IRREVERSIBLE, 사용자 턴만 (KAN-56 spec 4.2, POL-55·56)
 }
 
 _WRITE_RISKS = (Risk.WRITE, Risk.IRREVERSIBLE)
