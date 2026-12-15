@@ -126,7 +126,9 @@ def build_container(
         todo_service=todo_service,
         briefing_service=briefing_service,
         ideas=IdeaService(clock),
-        approvals=ApprovalService(uow_factory, executor, clock, settings.send_lease_seconds),
+        approvals=ApprovalService(
+            uow_factory, executor, clock, settings.send_lease_seconds, calls=calls
+        ),
         activities=ActivityQueryService(uow_factory, clock, settings.activity_retention_days),
         reminders=ReminderService(uow_factory, clock),
         calls=calls,

@@ -51,3 +51,19 @@ def call_rows(container) -> list[CallRow]:
         found = list(uow.session.scalars(select(CallRow)).all())
         uow.session.expunge_all()
     return found
+
+
+def decide(client, approval_id: str, choice, user: str = "alice"):
+    return client.post(
+        f"/v1/approvals/{approval_id}/decision", json={"choice": choice}, headers=headers(user)
+    )
+
+
+def only_approval_id(client, user: str = "alice") -> str:
+    (item,) = pending(client, user)
+    return item["id"]
+
+
+def notices_of(client, cid: str, user: str = "alice") -> list[str]:
+    resp = client.get(f"/v1/conversations/{cid}/messages", headers=headers(user))
+    return [m["content"] for m in resp.json()["items"] if m["role"] == "notice"]

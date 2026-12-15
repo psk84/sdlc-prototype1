@@ -23,7 +23,12 @@ from app.adapters.outbound.persistence.orm import (
     TodoRow,
 )
 from app.application.harness.activity import ActivityRecord
-from app.application.ports import ActivityView, DueReminder, SeqConflictError
+from app.application.ports import (
+    ActiveCallConflictError,
+    ActivityView,
+    DueReminder,
+    SeqConflictError,
+)
 from app.domain.models import (
     ACTIVE_CALL_STATUSES,
     REMINDER_FIELDS,
@@ -755,6 +760,28 @@ class SqlCallRepository:
             )
             or 0
         )
+
+    def claim(self, call_id: str, now: datetime) -> bool:
+        try:
+            return self._move(call_id, CallStatus.DIALING, placed_at=now)
+        except IntegrityError as exc:  # 바꾸는 칸 중 유일 색인은 한 통 색인뿐
+            raise ActiveCallConflictError() from exc
+
+    def block(self, call_id: str) -> bool:
+        return self._move(call_id, CallStatus.BLOCKED)
+
+    def deny(self, call_id: str) -> bool:
+        return self._move(call_id, CallStatus.DENIED)
+
+    def _move(self, call_id: str, to: CallStatus, **values: object) -> bool:
+        """`REQUESTED`일 때만 바꾸는 조건부 UPDATE. 영향 1행이면 True."""
+        result = self._s.execute(
+            update(CallRow)
+            .where(CallRow.id == call_id, CallRow.status == CallStatus.REQUESTED.value)
+            .values(status=to.value, **values)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
 
 
 class SqlUnitOfWork:

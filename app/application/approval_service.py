@@ -9,6 +9,9 @@
 3. 적용(짧은 쓰기 트랜잭션): 표시 소유·요청 상태 다시 확인, 변경 적용, 기록·알림 저장, 표시 풀기
    알림 순번이 충돌하면(`SeqConflictError`) 새 트랜잭션으로 3단계만 한 번 다시 한다(KAN-55 5.2.3).
 2·3에서 실패하면 표시만 풀고 요청은 `PENDING`으로 남긴다(W-4).
+
+통화 승인(종류 `CALL`, KAN-56 spec 6.1)은 2단계를 건너뛰고 3단계에서 통화 행을 다시 검사해
+`DIALING`(걸기) 또는 `BLOCKED`(걸지 않음)로 바꾼다. 걸기는 커밋 뒤 같은 요청 안에서 한다.
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from app.application import call_rules, notices
+from app.application.call_service import CallService, call_id_of
 from app.application.harness.activity import (
     RESULT_OK,
     RESULT_TARGET_MISSING,
@@ -31,7 +35,13 @@ from app.application.harness.loop import ToolContext, TurnOrigin
 from app.application.harness.registry import Decision, RegistryExecutor, ToolResult
 from app.application.harness.staging import OpGroup, StagedUnitOfWork, apply_groups
 from app.application.ids import new_id
-from app.application.ports import Clock, SeqConflictError, UnitOfWork, UnitOfWorkFactory
+from app.application.ports import (
+    ActiveCallConflictError,
+    Clock,
+    SeqConflictError,
+    UnitOfWork,
+    UnitOfWorkFactory,
+)
 from app.application.time_utils import kst_today
 from app.domain.errors import (
     ApprovalAlreadyDecidedError,
@@ -40,12 +50,13 @@ from app.domain.errors import (
     LlmUnavailableError,
     SendInProgressError,
 )
-from app.domain.models import Approval, ApprovalScope, ApprovalStatus, Message, Role
+from app.domain.models import Approval, ApprovalScope, ApprovalStatus, Call, Message, Role
 
 logger = logging.getLogger("app.approval")
 
 CHOICES = ("ONCE", "CONVERSATION", "DENY")  # 도구 승인 (화면 순서)
 CALL_CHOICES = ("ONCE", "DENY")  # 통화 승인: "이 대화 동안 허용" 없음 (POL-56, spec 5.1)
+CHOICE_MESSAGE = "choice는 ONCE, CONVERSATION, DENY 중 하나여야 해요."  # 통화도 같은 문구 (5.2)
 APPLY_ATTEMPTS = 2  # chat_service와 같은 값 (KAN-23 spec 4.4 W-3, KAN-55 spec 5.2.3)
 _NOT_FOUND = "TODO_NOT_FOUND"
 
@@ -78,11 +89,14 @@ class ApprovalService:
         tools: RegistryExecutor,
         clock: Clock,
         lease_seconds: float = 60.0,
+        *,
+        calls: CallService,
     ) -> None:
         self._uow = uow_factory
         self._tools = tools
         self._clock = clock
         self._lease = timedelta(seconds=lease_seconds)
+        self._calls = calls
 
     # ---- 목록 (spec 5.1) ----
 
@@ -98,11 +112,13 @@ class ApprovalService:
 
     def decide(self, user_id: str, approval_id: str, choice: object) -> DecisionResult:
         if not isinstance(choice, str) or choice not in CHOICES:
-            raise InvalidRequestError("choice는 ONCE, CONVERSATION, DENY 중 하나여야 해요.")
-        held = self._hold(user_id, approval_id)
+            raise InvalidRequestError(CHOICE_MESSAGE)
+        held = self._hold(user_id, approval_id, choice)
         try:
             if choice == "DENY":
                 result = self._apply_deny(held)
+            elif kind_of(held.approval) == "CALL":
+                result = self._apply_call(held)
             else:
                 result = self._apply_allow(held, ApprovalScope(choice))
         except Exception:
@@ -116,14 +132,19 @@ class ApprovalService:
         )
         return result
 
-    def _hold(self, user_id: str, approval_id: str) -> _Held:
-        """1단계: 요청 확인과 전송 표시 잡기. 만료면 `EXPIRED`로 바꾸고 409."""
+    def _hold(self, user_id: str, approval_id: str, choice: str) -> _Held:
+        """1단계: 요청 확인과 전송 표시 잡기. 만료면 `EXPIRED`로 바꾸고 409.
+
+        통화 승인에 없는 선택지(`CONVERSATION`)는 400 (KAN-56 spec 5.2).
+        """
         expired = False
         lease_id = ""
         with self._uow(write=True) as uow:
             approval = uow.approvals.get(approval_id, user_id)
             if approval is None:
                 raise ApprovalNotFoundError()
+            if choice not in choices_for(approval):
+                raise InvalidRequestError(CHOICE_MESSAGE)
             if approval.status is not ApprovalStatus.PENDING:
                 raise ApprovalAlreadyDecidedError()
             now = self._clock.now()
@@ -165,9 +186,12 @@ class ApprovalService:
             approval.status = ApprovalStatus.DENIED
             approval.decided_at = now
             uow.approvals.save(approval)
-            notice = self._save_notice(
-                uow, approval, notices.denied(approval.tool_name, approval.target_title), now
-            )
+            if (call_id := call_id_of(approval)) is not None:  # 통화 REQUESTED → DENIED
+                uow.calls.deny(call_id)
+                text = notices.call_denied(approval.target_title or notices.NO_TITLE)
+            else:
+                text = notices.denied(approval.tool_name, approval.target_title)
+            notice = self._save_notice(uow, approval, text, now)
             uow.send_leases.release(approval.user_id, held.lease_id)
             uow.commit()
         return DecisionResult(approval, notice)
@@ -217,6 +241,54 @@ class ApprovalService:
             uow.send_leases.release(approval.user_id, held.lease_id)
             uow.commit()
         return DecisionResult(approval, notice)
+
+    def _apply_call(self, held: _Held) -> DecisionResult:
+        """통화 승인 허용 (KAN-56 spec 6.1). 2단계(모아 둔 실행)는 없다. `run`은 부르지 않는다."""
+        started = self._clock.now()
+        return self._apply_with_retry(lambda: self._commit_call_once_more(held, started))
+
+    def _commit_call_once_more(self, held: _Held, started: datetime) -> DecisionResult:
+        """한 통 색인에 걸리면(다른 통화가 막 `DIALING`) 새 트랜잭션으로 한 번 더 (6.1 3-4).
+
+        다시 할 때는 다시 검사가 진행 중 통화를 보고 `BLOCKED` + `CALL_IN_PROGRESS`가 된다.
+        """
+        try:
+            return self._commit_call(held, started)
+        except ActiveCallConflictError:
+            logger.info("call claim retry reason=active_call")
+            return self._commit_call(held, started)
+
+    def _commit_call(self, held: _Held, started: datetime) -> DecisionResult:
+        """3단계(통화 허용): 다시 검사 → `DIALING` 또는 `BLOCKED`, 승인 `ALLOWED`, 기록·알림."""
+        approval = held.approval
+        with self._uow(write=True) as uow:
+            now = self._check_still_held(uow, held)
+            call = self._requested_call(uow, approval)
+            code = self._calls.recheck(uow, call, now)
+            moved = uow.calls.claim(call.id, now) if code == RESULT_OK else uow.calls.block(call.id)
+            if not moved:  # 경합: 다른 결정이 먼저 바꿨다
+                raise ApprovalAlreadyDecidedError()
+            approval.status = ApprovalStatus.ALLOWED
+            approval.scope = ApprovalScope.ONCE
+            approval.decided_at = now
+            approval.result_code = code
+            uow.approvals.save(approval)
+            uow.activities.add_many([self._approved_record(approval, code, started, now)])
+            if code == RESULT_OK:
+                text = notices.call_placed(call.callee_name)
+            else:
+                text = notices.call_blocked(code, call.callee_name)
+            notice = self._save_notice(uow, approval, text, now)
+            uow.send_leases.release(approval.user_id, held.lease_id)
+            uow.commit()
+        return DecisionResult(approval, notice)
+
+    def _requested_call(self, uow: UnitOfWork, approval: Approval) -> Call:
+        call_id = call_id_of(approval)
+        call = uow.calls.get(approval.user_id, call_id) if call_id is not None else None
+        if call is None:
+            raise ApprovalAlreadyDecidedError()
+        return call
 
     def _check_still_held(self, uow: UnitOfWork, held: _Held) -> datetime:
         """3단계 처음: 표시가 아직 이 결정의 것이고(R-6 규칙) 요청이 아직 PENDING인가."""

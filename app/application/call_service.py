@@ -1,7 +1,7 @@
 """통화 서비스 (KAN-56 spec 3.4·4.3·4.4, POL-55~65).
 
 9b: 요청 검사(`check_request`)와 승인 카드·통화 행에 쓰는 정리된 요청(`CallCard`).
-9c: 승인 응답의 통화 칸(`CallView`, spec 5.1).
+9c: 승인 응답의 통화 칸(`CallView`, spec 5.1), 승인 때 다시 검사(`recheck`, spec 6.1).
 진행·끝(10a), 제어·기록·지우기(10b)는 다음 PR에서 더한다.
 """
 
@@ -12,8 +12,10 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from app.application import call_rules
+from app.application.harness.activity import RESULT_OK
 from app.application.ids import new_id
-from app.application.ports import Clock, TelephonyPort, UnitOfWorkFactory
+from app.application.ports import Clock, TelephonyPort, UnitOfWork, UnitOfWorkFactory
+from app.domain.errors import CallRejectedError
 from app.domain.models import Approval, Call, CallMode, CallPurpose, CallStatus, ShareItem
 
 
@@ -93,6 +95,23 @@ class CallService:
         self.clock = clock
         self._enabled = enabled  # CALLING_ENABLED (POL-64)
         self._port = telephony
+
+    def recheck(self, uow: UnitOfWork, call: Call, now: datetime) -> str:
+        """승인 때 다시 검사 (spec 6.1 3-2): 저장된 통화로 3.4의 1, 3~8. 통과면 `OK`, 아니면 코드.
+
+        승인 결정의 적용 트랜잭션 안에서 부른다. 6~7은 지금 저장소 상태, 8은 지금 시각.
+        """
+        try:
+            call_rules.check_saved(call, enabled=self._enabled)
+            start, end = call_rules.call_day_bounds(now)
+            call_rules.check_state(
+                has_active=uow.calls.active(call.user_id) is not None,
+                placed_today=uow.calls.count_placed(call.user_id, start, end),
+                now=now,
+            )
+        except CallRejectedError as exc:
+            return exc.tool_code
+        return RESULT_OK
 
     def view(self, call: Call) -> CallView:
         return CallView(

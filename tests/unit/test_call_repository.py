@@ -155,3 +155,61 @@ def test_count_placed_uses_half_open_range(uow_factory):
         assert uow.calls.count_placed("alice", start, end) == 2
         assert uow.calls.count_placed("bob", start, end) == 1
         assert uow.calls.count_placed("carol", start, end) == 0
+
+
+# ---- 9c: 승인 때 상태 바꾸기 (spec 6.1, 10.3) ----
+
+
+def _status(uow_factory, call_id: str, user: str = "alice") -> CallStatus:
+    with uow_factory() as uow:
+        call = uow.calls.get(user, call_id)
+    assert call is not None
+    return call.status
+
+
+def test_claim_moves_requested_to_dialing_once(uow_factory):
+    _add(uow_factory, make_call(1))
+    with uow_factory(write=True) as uow:
+        assert uow.calls.claim("call-1", NOW) is True
+        assert uow.calls.claim("call-1", NOW) is False  # 이미 DIALING
+        uow.commit()
+    with uow_factory() as uow:
+        call = uow.calls.get("alice", "call-1")
+    assert call is not None
+    assert (call.status, call.placed_at) == (CallStatus.DIALING, NOW)
+
+
+@pytest.mark.parametrize("move", ["claim", "block", "deny"])
+@pytest.mark.parametrize(
+    "status",
+    [CallStatus.DENIED, CallStatus.BLOCKED, CallStatus.DIALING, CallStatus.ENDED],
+)
+def test_moves_only_from_requested(uow_factory, move, status):
+    _add(uow_factory, make_call(1, status=status, placed_at=NOW))
+    with uow_factory(write=True) as uow:
+        args = (NOW,) if move == "claim" else ()
+        assert getattr(uow.calls, move)("call-1", *args) is False
+        uow.commit()
+    assert _status(uow_factory, "call-1") is status
+
+
+@pytest.mark.parametrize(
+    ("move", "to"), [("block", CallStatus.BLOCKED), ("deny", CallStatus.DENIED)]
+)
+def test_block_and_deny_leave_placed_at_empty(uow_factory, move, to):
+    _add(uow_factory, make_call(1))
+    with uow_factory(write=True) as uow:
+        assert getattr(uow.calls, move)("call-1") is True
+        uow.commit()
+    with uow_factory() as uow:
+        call = uow.calls.get("alice", "call-1")
+    assert call is not None and (call.status, call.placed_at) == (to, None)
+
+
+def test_claim_while_another_call_is_active_raises_conflict(uow_factory):
+    from app.application.ports import ActiveCallConflictError
+
+    _add(uow_factory, make_call(1, status=CallStatus.IN_PROGRESS), make_call(2))
+    with pytest.raises(ActiveCallConflictError), uow_factory(write=True) as uow:
+        uow.calls.claim("call-2", NOW)
+    assert _status(uow_factory, "call-2") is CallStatus.REQUESTED

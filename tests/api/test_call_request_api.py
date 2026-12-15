@@ -188,8 +188,8 @@ def test_prompt_tells_the_assistant_about_calls(client, fake_llm):
     assert "request_call" in system and "하루 5통" in system and "연습 통화" in system
 
 
-def test_approving_before_9c_places_no_call(client, fake_llm, container):
-    """9c가 승인 분기를 더하기 전: 허용해도 걸지 않고 통화는 REQUESTED 그대로."""
+def test_approving_with_switch_on_no_longer_gives_calling_disabled(client, fake_llm, container):
+    """9b 리뷰 S-2: 9c 승인 분기 뒤로는 켠 스위치의 허용이 `CALLING_DISABLED`가 되지 않는다."""
     ask_call(client, fake_llm, new_conversation(client))
     (approval,) = rows(container, ApprovalRequestRow)
     resp = client.post(
@@ -197,9 +197,9 @@ def test_approving_before_9c_places_no_call(client, fake_llm, container):
     )
     assert resp.status_code == 200, resp.text
     (approval,) = rows(container, ApprovalRequestRow)
-    assert approval.result_code == "CALLING_DISABLED"
+    assert approval.result_code == "OK" != "CALLING_DISABLED"
     (call,) = rows(container, CallRow)
-    assert call.status == "REQUESTED" and call.placed_at is None
+    assert call.status != "REQUESTED" and call.placed_at is not None
 
 
 def test_logs_hold_no_number_or_task(client, fake_llm, caplog):

@@ -57,3 +57,27 @@ def reminder(title: str, remind_at: datetime, late: bool) -> str:
         return f"알림: {title}"
     at = remind_at.astimezone(KST)
     return f"늦은 알림: {title} ({at.month}월 {at.day}일 {at:%H:%M} 알림)"
+
+
+# ---- 통화 (KAN-56 spec 6.7, 고정 문장) ----
+
+CALL_BLOCKED_REASONS: dict[str, str] = {
+    "CALLING_DISABLED": "지금은 통화 기능이 꺼져 있어 걸지 않았어요",
+    "CALL_IN_PROGRESS": "진행 중인 통화가 있어 걸지 않았어요",
+    "CALL_DAILY_LIMIT": "오늘 통화 5통을 모두 써서 걸지 않았어요",
+    "CALL_OUTSIDE_HOURS": "통화 가능 시간(오전 9시~오후 8시)이 아니라 걸지 않았어요",
+}
+CALL_BLOCKED_OTHER = "걸 수 없는 통화라 걸지 않았어요"  # 번호·용도 코드
+
+
+def call_placed(callee_name: str) -> str:
+    return f"연습 통화를 걸었어요: {callee_name}"
+
+
+def call_denied(callee_name: str) -> str:
+    return f"통화 요청을 거부했어요: {callee_name}"
+
+
+def call_blocked(result_code: str, callee_name: str) -> str:
+    """승인 때 다시 검사에 걸려 걸지 않은 통화 (spec 6.7)."""
+    return f"{CALL_BLOCKED_REASONS.get(result_code, CALL_BLOCKED_OTHER)}: {callee_name}"

@@ -1,8 +1,8 @@
 """통화 도구 `request_call` (KAN-56 spec 4장, POL-55·56·59·63).
 
 늘 묻기다(`DECISIONS["request_call"] = ASK`, 사용자 없는 턴이면 거절). 묻기에서는 실행 대신
-미리 보기가 요청을 검사하고(spec 3.4) 통화 카드를 돌려준다. 실행기(`run`)는 승인 분기가 생기기
-전(9c)까지 걸지 않고 `CALLING_DISABLED` 결과를 낸다.
+미리 보기가 요청을 검사하고(spec 3.4) 통화 카드를 돌려준다. 허용은 승인 서비스의 통화 분기
+(spec 6.1)가 하므로 실행기(`run`)가 불릴 길은 없다. 불리면 걸지 않고 예외를 낸다.
 """
 
 from __future__ import annotations
@@ -69,8 +69,8 @@ def definitions(calls: CallService) -> list[ToolDefinition]:
         return {"call": calls.check_request(ctx.user_id, args, calls.clock.now())}
 
     def run(_ctx: ToolContext, _args: dict[str, Any]) -> ToolResult:
-        # 승인으로 실행돼도 9b에서는 걸지 않는다. 9c가 승인 분기(spec 6.1)로 바꾼다
-        raise call_rules.reject("CALLING_DISABLED")
+        # 판단이 늘 ASK·DENY이고 승인은 통화 분기로 가므로 여기 오면 코드 잘못이다 (spec 6.1의 2)
+        raise RuntimeError("request_call은 승인 서비스의 통화 분기로만 건다")
 
     return [
         ToolDefinition(
