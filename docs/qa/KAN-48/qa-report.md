@@ -320,6 +320,8 @@ spec 11장 제목은 "화면 문구 (`messages.js`에 더하는 것)"이고 첫 
 
 ### 1. 결론
 
+> 다시 확인(9장, head `ce314f7`): **G4 통과.** 아래 1~8장은 첫 확인(head `53f75c7`) 기록이다.
+
 **G4 통과 못 함. 6b-1 몫 AC 중 `AC19-3`에 코드 결함 1(D-6b1-1), spec 질문 2(둘 다 문서만), 하네스 요청 0.** `AC21-1`(화면: 할 일 줄)과 `AC21-8`(할 일 줄 시각·끄기)은 통과했다. 인수 테스트 49개(`tests/ui/test_qa_ac19_3_6b1_ideas.py` 21개, `tests/ui/test_qa_ac21_6b1_todo_reminder.py` 20개, `tests/ui/test_qa_kan48_6b1_ideas_races.py` 8개)와 공통 도우미 `tests/ui/qa_kan48_6b_helpers.py`를 더했다. CI `ui` 326개 중 324 통과, 2 실패(둘 다 D-6b1-1, 실패하는 테스트를 그대로 커밋). `test` 1,688 passed 3 skipped. 범위는 PR 본문과 리드 범위대로 6b-1만이다. 다가오는·최근 알림 칸, 폴링, 배지, W-7의 다가오는 알림 다시 읽기, 정적 파일 목록 같음은 6b-2 몫이라 보지 않았다. 함께 보이는 PR #47(KAN-49 3c) 커밋 셋은 따로 검토 중이라 보지 않았다.
 
 ### 2. AC 표
@@ -406,5 +408,51 @@ spec 11장 제목은 "화면 문구 (`messages.js`에 더하는 것)"이고 첫 
 | CI (QA 첫 push `8ad30f9`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49435993178 (`test` success, `ui` 316 passed 8 failed) |
 | CI (`1b950c7`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49437249731 (`ui` 323 passed 1 failed) |
 | CI (`53f75c7`, 마지막 테스트 커밋) | https://github.com/psk84/sdlc-prototype1/actions/runs/49439617082 (`test` 1,688 passed 3 skipped, perf 1 passed, `ui` **324 passed 2 failed**, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49439617000 |
+| CI (이 보고서 커밋) | 문서만 바뀜. 결과는 Jira 코멘트와 G4 보고에 적음 |
+| 테스트 리포트 | CI `allure-report` 작업 산출물 |
+
+### 9. 다시 확인 (head `ce314f7`)
+
+**결론: G4 통과. 6b-1 몫 AC 3/3(`AC19-3`, `AC21-1`, `AC21-8`) 통과, 열린 코드 결함 0, 열린 spec 질문 0, 하네스 요청 0, CI 모든 작업 성공.**
+
+첫 확인 뒤 바뀐 것: main(PR #47 3c squash)을 합침(`ad44745`), Dev가 D-6b1-1을 고침(`96b9a4e`, `view-chat.js`), 리드가 SQ-6b1-1·SQ-6b1-2를 G2 위임으로 결정해 spec 3.8·7.2와 `docs/sprints/sprint5-plan.md` 11:00 행에 적음(`03deb4c`), Dev가 CLAUDE.md·README를 고침(`56a3fc5`). QA 테스트 파일 49개는 그 사이 바뀌지 않았다(`git diff 9ba5dfa 56a3fc5 -- tests/ui/test_qa_*`가 비어 있음). 이번에도 앱 코드와 Dev 화면 테스트는 읽지 않았다(spec, 계획 기록, PR 본문, CI 결과만).
+
+| 항목 | 근거 | 결과 |
+| --- | --- | --- |
+| D-6b1-1 | Dev head `56a3fc5` CI `ui` 327 passed 0 failed(Dev 278 + QA 49). 실패하던 `test_qa_ac19_3_6b1_ideas.py::test_spec_10_1_new_conversation_from_first_screen_rereads_ideas`와 `test_qa_kan48_6b1_ideas_races.py::test_race_d_first_screen_response_after_new_conversation_still_shows_chips`가 고치지 않은 그대로 통과. QA head `ce314f7`에서도 통과 | **닫힘** |
+| SQ-6b1-1 → spec 3.8 새 줄 | 새 테스트 `tests/ui/test_qa_ac21_6b1_clear_focus.py` 5개(아래), CI `ui` 통과 | **닫힘** |
+| SQ-6b1-2 → spec 7.2 잠금 문구 | 고친 7.2 "KAN-25 2.2 `todoBusy`처럼 할 일 영역의 모든 `button[data-action]`과 탭 잠금"이 첫 확인 때 QA 테스트 `test_spec_7_2_todo_buttons_locked_while_clearing_and_one_request`가 이미 기대한 동작과 같음. 테스트 그대로 통과 | **닫힘** |
+| 나머지 6b-1 AC·spec 항목(2장 표) | 같은 QA 테스트 47개, `ce314f7` CI `ui` 통과 | 통과 그대로 |
+
+spec 3.8 새 줄 테스트(`tests/ui/test_qa_ac21_6b1_clear_focus.py`, CI `ui`):
+
+| 테스트 | 기대(문서) | 결과 |
+| --- | --- | --- |
+| `test_spec_3_8_clear_success_moves_focus_to_same_rows_edit_button[Enter,click]` | 할 일 3개 중 가운데 줄을 끄기(키보드 Enter, 마우스) → 줄은 남고 표시·끄기만 없어지고 초점은 같은 줄의 `고치기`(`button[data-action="edit"]`) | 통과 |
+| `test_spec_3_8_clear_404_focus_follows_kan25_after_delete_rule[middle]` | API로 지운 가운데 줄을 끄기 → 정책서 8장 `TODO_NOT_FOUND` 문구, 줄 없어짐, 초점은 화면 순서로 다음 줄 `고치기`(KAN-25 2.3) | 통과 |
+| `…[last]` | 마지막 줄 → 앞 줄 `고치기` | 통과 |
+| `test_spec_3_8_clear_404_on_only_row_focuses_todo_list` | 하나뿐인 줄 → `#todo-list`(`tabindex="-1"`) | 통과 |
+
+남은 위험(다시 확인):
+
+- 첫 확인 6장의 "초점 자리를 테스트가 고정하지 않음"은 위 테스트로 없어졌다. 다가오는 일 탭에서 끈 뒤 그 줄이 보기에서 빠지는 경우(KAN-25 "저장 성공" 단서)는 끄기가 기한을 바꾸지 않아 생기지 않으므로 보지 않았다.
+- 끄기 뒤 다가오는 알림 다시 읽기(10.1)는 그대로 6b-2 QA 몫.
+- main 합침으로 들어온 PR 3c 테스트와 Dev가 고친 Dev 화면 테스트(`test_ac20_design.py`, `test_ac21_reminder_screen.py`)는 Dev·리뷰 몫이라 대조하지 않았다. CI에서 모두 통과.
+
+실행 명령과 숫자(다시 확인):
+
+| 무엇 | 명령 | 결과 |
+| --- | --- | --- |
+| 화면 제외 전체(로컬, `ce314f7`) | `uv run pytest -q -m "not ui and not perf"` | 1,760 passed, 3 skipped |
+| 새 QA 화면 테스트 수집 | `uv run pytest -m ui --collect-only tests/ui/test_qa_ac21_6b1_clear_focus.py` | 5개 |
+| 화면(CI `ui`) | `uv run pytest -m ui` | Dev `56a3fc5`: 327 passed. QA `ce314f7`: **332 passed**(Dev 278 + QA 54), 0 failed |
+| 린트 | `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
+
+CI 실행·리포트 링크(다시 확인):
+
+| 무엇 | 위치 |
+| --- | --- |
+| CI (Dev 고침 `56a3fc5`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49443317269 (`test` 1,760 passed 3 skipped, perf 1 passed, `ui` 327 passed, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49443317360 |
+| CI (QA 테스트 커밋 `ce314f7`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49444372077 (`test` 1,760 passed 3 skipped, perf 1 passed, `ui` **332 passed**, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49444371981 |
 | CI (이 보고서 커밋) | 문서만 바뀜. 결과는 Jira 코멘트와 G4 보고에 적음 |
 | 테스트 리포트 | CI `allure-report` 작업 산출물 |
