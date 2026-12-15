@@ -320,7 +320,7 @@ spec 11장 제목은 "화면 문구 (`messages.js`에 더하는 것)"이고 첫 
 
 ### 1. 결론
 
-> 다시 확인(9장, head `ce314f7`): **G4 통과.** 아래 1~8장은 첫 확인(head `53f75c7`) 기록이다.
+> 다시 확인(9장, head `824304a`): **G4 통과.** 아래 1~8장은 첫 확인(head `53f75c7`) 기록이다.
 
 **G4 통과 못 함. 6b-1 몫 AC 중 `AC19-3`에 코드 결함 1(D-6b1-1), spec 질문 2(둘 다 문서만), 하네스 요청 0.** `AC21-1`(화면: 할 일 줄)과 `AC21-8`(할 일 줄 시각·끄기)은 통과했다. 인수 테스트 49개(`tests/ui/test_qa_ac19_3_6b1_ideas.py` 21개, `tests/ui/test_qa_ac21_6b1_todo_reminder.py` 20개, `tests/ui/test_qa_kan48_6b1_ideas_races.py` 8개)와 공통 도우미 `tests/ui/qa_kan48_6b_helpers.py`를 더했다. CI `ui` 326개 중 324 통과, 2 실패(둘 다 D-6b1-1, 실패하는 테스트를 그대로 커밋). `test` 1,688 passed 3 skipped. 범위는 PR 본문과 리드 범위대로 6b-1만이다. 다가오는·최근 알림 칸, 폴링, 배지, W-7의 다가오는 알림 다시 읽기, 정적 파일 목록 같음은 6b-2 몫이라 보지 않았다. 함께 보이는 PR #47(KAN-49 3c) 커밋 셋은 따로 검토 중이라 보지 않았다.
 
@@ -411,18 +411,18 @@ spec 11장 제목은 "화면 문구 (`messages.js`에 더하는 것)"이고 첫 
 | CI (이 보고서 커밋) | 문서만 바뀜. 결과는 Jira 코멘트와 G4 보고에 적음 |
 | 테스트 리포트 | CI `allure-report` 작업 산출물 |
 
-### 9. 다시 확인 (head `ce314f7`)
+### 9. 다시 확인 (head `824304a`)
 
 **결론: G4 통과. 6b-1 몫 AC 3/3(`AC19-3`, `AC21-1`, `AC21-8`) 통과, 열린 코드 결함 0, 열린 spec 질문 0, 하네스 요청 0, CI 모든 작업 성공.**
 
-첫 확인 뒤 바뀐 것: main(PR #47 3c squash)을 합침(`ad44745`), Dev가 D-6b1-1을 고침(`96b9a4e`, `view-chat.js`), 리드가 SQ-6b1-1·SQ-6b1-2를 G2 위임으로 결정해 spec 3.8·7.2와 `docs/sprints/sprint5-plan.md` 11:00 행에 적음(`03deb4c`), Dev가 CLAUDE.md·README를 고침(`56a3fc5`). QA 테스트 파일 49개는 그 사이 바뀌지 않았다(`git diff 9ba5dfa 56a3fc5 -- tests/ui/test_qa_*`가 비어 있음). 이번에도 앱 코드와 Dev 화면 테스트는 읽지 않았다(spec, 계획 기록, PR 본문, CI 결과만).
+첫 확인 뒤 바뀐 것: main(PR #47 3c squash)을 합침(`ad44745`), Dev가 D-6b1-1을 고침(`96b9a4e`, `view-chat.js`), 리드가 SQ-6b1-1·SQ-6b1-2를 G2 위임으로 결정해 spec 3.8·7.2와 `docs/sprints/sprint5-plan.md` 11:00 행에 적음(`03deb4c`), Dev가 CLAUDE.md·README를 고침(`56a3fc5`). QA가 테스트를 더하는 사이 리뷰가 같은 브랜치에 R-1(404가 아닌 끄기 실패 뒤 초점을 그 "끄기"로 돌림, `view-todos.js`와 spec 3.8 한 줄, `ac3a22c`·`d4aa563`)과 R-2(경합 테스트, `091e794`)를 올렸고, QA는 그 위에 다시 얹어 마지막 head에서 확인했다. QA 테스트 파일 49개는 그 사이 바뀌지 않았다(`git diff 9ba5dfa 56a3fc5 -- tests/ui/test_qa_*`가 비어 있음). 이번에도 앱 코드와 Dev 화면 테스트는 읽지 않았다(spec, 계획 기록, PR 본문, CI 결과만).
 
 | 항목 | 근거 | 결과 |
 | --- | --- | --- |
 | D-6b1-1 | Dev head `56a3fc5` CI `ui` 327 passed 0 failed(Dev 278 + QA 49). 실패하던 `test_qa_ac19_3_6b1_ideas.py::test_spec_10_1_new_conversation_from_first_screen_rereads_ideas`와 `test_qa_kan48_6b1_ideas_races.py::test_race_d_first_screen_response_after_new_conversation_still_shows_chips`가 고치지 않은 그대로 통과. QA head `ce314f7`에서도 통과 | **닫힘** |
-| SQ-6b1-1 → spec 3.8 새 줄 | 새 테스트 `tests/ui/test_qa_ac21_6b1_clear_focus.py` 5개(아래), CI `ui` 통과 | **닫힘** |
+| SQ-6b1-1 → spec 3.8 새 줄 | 새 테스트 `tests/ui/test_qa_ac21_6b1_clear_focus.py` 7개(아래, 리뷰 R-1 줄 2개 포함), CI `ui` 통과 | **닫힘** |
 | SQ-6b1-2 → spec 7.2 잠금 문구 | 고친 7.2 "KAN-25 2.2 `todoBusy`처럼 할 일 영역의 모든 `button[data-action]`과 탭 잠금"이 첫 확인 때 QA 테스트 `test_spec_7_2_todo_buttons_locked_while_clearing_and_one_request`가 이미 기대한 동작과 같음. 테스트 그대로 통과 | **닫힘** |
-| 나머지 6b-1 AC·spec 항목(2장 표) | 같은 QA 테스트 47개, `ce314f7` CI `ui` 통과 | 통과 그대로 |
+| 나머지 6b-1 AC·spec 항목(2장 표) | 같은 QA 테스트 47개, `824304a` CI `ui` 통과(리뷰 R-1 코드 바뀜 뒤에도) | 통과 그대로 |
 
 spec 3.8 새 줄 테스트(`tests/ui/test_qa_ac21_6b1_clear_focus.py`, CI `ui`):
 
@@ -432,6 +432,7 @@ spec 3.8 새 줄 테스트(`tests/ui/test_qa_ac21_6b1_clear_focus.py`, CI `ui`):
 | `test_spec_3_8_clear_404_focus_follows_kan25_after_delete_rule[middle]` | API로 지운 가운데 줄을 끄기 → 정책서 8장 `TODO_NOT_FOUND` 문구, 줄 없어짐, 초점은 화면 순서로 다음 줄 `고치기`(KAN-25 2.3) | 통과 |
 | `…[last]` | 마지막 줄 → 앞 줄 `고치기` | 통과 |
 | `test_spec_3_8_clear_404_on_only_row_focuses_todo_list` | 하나뿐인 줄 → `#todo-list`(`tabindex="-1"`) | 통과 |
+| `test_spec_3_8_clear_other_failure_returns_focus_to_same_clear_button[500,network]` | 리뷰 R-1이 3.8에 더한 줄: 404가 아닌 실패 → `#todo-notice` 문구, 그 줄 "끄기"가 다시 눌림 가능하고 초점이 그 "끄기"(KAN-25 2.3 "실패") | 통과 |
 
 남은 위험(다시 확인):
 
@@ -443,9 +444,9 @@ spec 3.8 새 줄 테스트(`tests/ui/test_qa_ac21_6b1_clear_focus.py`, CI `ui`):
 
 | 무엇 | 명령 | 결과 |
 | --- | --- | --- |
-| 화면 제외 전체(로컬, `ce314f7`) | `uv run pytest -q -m "not ui and not perf"` | 1,760 passed, 3 skipped |
-| 새 QA 화면 테스트 수집 | `uv run pytest -m ui --collect-only tests/ui/test_qa_ac21_6b1_clear_focus.py` | 5개 |
-| 화면(CI `ui`) | `uv run pytest -m ui` | Dev `56a3fc5`: 327 passed. QA `ce314f7`: **332 passed**(Dev 278 + QA 54), 0 failed |
+| 화면 제외 전체(로컬 `ce314f7`, CI `824304a`) | `uv run pytest -q -m "not ui and not perf"` | 1,760 passed, 3 skipped |
+| 새 QA 화면 테스트 수집 | `uv run pytest -m ui --collect-only tests/ui/test_qa_ac21_6b1_clear_focus.py` | 7개 |
+| 화면(CI `ui`) | `uv run pytest -m ui` | Dev `56a3fc5`: 327 passed. QA `ce314f7`: 332 passed(Dev 278 + QA 54). 마지막 QA 테스트 커밋 `824304a`: **336 passed**(Dev 278 + 리뷰 2 + QA 56), 0 failed |
 | 린트 | `uv run ruff check .`, `uv run ruff format --check .` | 통과 |
 
 CI 실행·리포트 링크(다시 확인):
@@ -454,5 +455,6 @@ CI 실행·리포트 링크(다시 확인):
 | --- | --- |
 | CI (Dev 고침 `56a3fc5`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49443317269 (`test` 1,760 passed 3 skipped, perf 1 passed, `ui` 327 passed, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49443317360 |
 | CI (QA 테스트 커밋 `ce314f7`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49444372077 (`test` 1,760 passed 3 skipped, perf 1 passed, `ui` **332 passed**, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49444371981 |
+| CI (마지막 QA 테스트 커밋 `824304a`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49445412188 (`test` 1,760 passed 3 skipped, perf 1 passed, `ui` **336 passed**, `allure-report` success), build https://github.com/psk84/sdlc-prototype1/actions/runs/49445412228 |
 | CI (이 보고서 커밋) | 문서만 바뀜. 결과는 Jira 코멘트와 G4 보고에 적음 |
 | 테스트 리포트 | CI `allure-report` 작업 산출물 |
