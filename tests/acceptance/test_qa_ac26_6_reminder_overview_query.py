@@ -43,7 +43,7 @@ FIRED_MAX = 20
 FIRED_WINDOW = timedelta(hours=24)
 LATE = timedelta(minutes=5)
 INDEX = "ix_todos_user_reminder"
-HEAD = "0009_todo_user_reminder_index"
+HEAD = "0012_call_lines"  # 기대 바뀜: 0009 → 0012 (KAN-56 10a call_lines, I-28)
 PREV = "0008_calls"
 REMINDER_STATES = {"SCHEDULED", "SENT", "MISSED"}
 

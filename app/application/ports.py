@@ -12,6 +12,7 @@ from app.domain.models import (
     Approval,
     Call,
     CallEndReason,
+    CallLine,
     Conversation,
     Message,
     ReminderState,
@@ -403,6 +404,22 @@ class CallRepository(Protocol):
         ...
 
     def set_summary(self, call_id: str, summary: str, message_id: str) -> None: ...
+
+    def in_progress_all(self, limit: int) -> Sequence[Call]:
+        """통화 작업용 (spec 6.3): 사용자와 상관없이 진행 중 통화, 걸기 시작한 순."""
+        ...
+
+    def advance_seq(self, call_id: str, old: int, new: int) -> bool:
+        """`event_seq = old`이고 `IN_PROGRESS`일 때만 `new`로 (spec 6.3의 6, 10.4 #5)."""
+        ...
+
+    def next_line_seq(self, call_id: str) -> int: ...
+
+    def add_lines(self, lines: Sequence[CallLine]) -> None: ...
+
+    def lines(self, call_id: str, after_seq: int) -> Sequence[CallLine]:
+        """`seq > after_seq`인 줄을 seq 순으로."""
+        ...
 
 
 class UnitOfWork(Protocol):

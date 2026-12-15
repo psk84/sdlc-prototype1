@@ -11,7 +11,7 @@ from app.adapters.outbound.persistence.migrate import alembic_config, run_migrat
 from app.adapters.outbound.persistence.orm import Base
 from app.adapters.outbound.persistence.repositories import build_engine
 
-HEAD = "0009_todo_user_reminder_index"  # 기대 바뀜: 0008 → 0009 (KAN-55 spec 8.1, I-28)
+HEAD = "0012_call_lines"  # 기대 바뀜: 0009 → 0012 (KAN-56 spec 10.2, 리드 번호 배정, I-28)
 REMINDER_COLUMNS = {"remind_at", "reminder_state", "reminder_conversation_id", "reminder_fired_at"}
 USAGE_COLUMNS = {
     "usage_input_tokens",
@@ -308,4 +308,26 @@ def test_0009_adds_user_reminder_index_and_downgrade_drops_it(tmp_path):
         command.downgrade(alembic_config(conn), "0008_calls")
     assert "ix_todos_user_reminder" not in {i["name"] for i in inspect(engine).get_indexes("todos")}
     assert _head_revision(engine) == "0008_calls"
+    engine.dispose()
+
+
+def test_0012_adds_call_lines_table_and_downgrade_drops_it(tmp_path):
+    """0009 DB에 0012가 call_lines(기본 키 call_id·seq)를 더하고, 내리면 지운다 (spec 10.1)."""
+    engine = build_engine(f"sqlite:///{tmp_path}/a.db")
+    with engine.begin() as conn:
+        command.upgrade(alembic_config(conn), "0009_todo_user_reminder_index")
+    assert "call_lines" not in inspect(engine).get_table_names()
+    run_migrations(engine)
+    assert _head_revision(engine) == HEAD
+    assert inspect(engine).get_pk_constraint("call_lines")["constrained_columns"] == [
+        "call_id",
+        "seq",
+    ]
+    (fk,) = inspect(engine).get_foreign_keys("call_lines")
+    assert (fk["referred_table"], fk["options"].get("ondelete")) == ("calls", "CASCADE")
+    assert _diff(engine) == []
+    with engine.begin() as conn:
+        command.downgrade(alembic_config(conn), "0009_todo_user_reminder_index")
+    assert "call_lines" not in inspect(engine).get_table_names()
+    assert _head_revision(engine) == "0009_todo_user_reminder_index"
     engine.dispose()

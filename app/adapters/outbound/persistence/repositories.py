@@ -28,6 +28,7 @@ from sqlalchemy.pool import StaticPool
 from app.adapters.outbound.persistence.orm import (
     ActivityRecordRow,
     ApprovalRequestRow,
+    CallLineRow,
     CallRow,
     ConversationRow,
     MessageRow,
@@ -49,8 +50,10 @@ from app.domain.models import (
     ApprovalStatus,
     Call,
     CallEndReason,
+    CallLine,
     CallMode,
     CallPurpose,
+    CallSpeaker,
     CallStatus,
     Conversation,
     Message,
@@ -738,7 +741,7 @@ def _to_call(row: CallRow) -> Call:
 
 
 class SqlCallRepository:
-    """통화 (KAN-56 spec 10.3). 상태를 바꾸는 메서드는 승인·진행 PR(9c·10a·10b)에서 더한다."""
+    """통화와 받아쓰기 줄 (KAN-56 spec 10.3). 제어·기록·지우기 메서드는 10b에서 더한다."""
 
     def __init__(self, session: Session) -> None:
         self._s = session
@@ -847,6 +850,59 @@ class SqlCallRepository:
             .values(summary=summary, summary_message_id=message_id)
             .execution_options(synchronize_session=False)
         )
+
+    def in_progress_all(self, limit: int) -> Sequence[Call]:
+        rows = self._s.scalars(
+            select(CallRow)
+            .where(CallRow.status.in_(_ACTIVE_CALL_STATUSES))
+            .order_by(CallRow.placed_at, CallRow.id)
+            .limit(limit)
+        )
+        return [_to_call(r) for r in rows]
+
+    def advance_seq(self, call_id: str, old: int, new: int) -> bool:
+        result = self._s.execute(
+            update(CallRow)
+            .where(
+                CallRow.id == call_id,
+                CallRow.event_seq == old,
+                CallRow.status == CallStatus.IN_PROGRESS.value,
+            )
+            .values(event_seq=new)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
+    def next_line_seq(self, call_id: str) -> int:
+        last = self._s.scalar(
+            select(func.max(CallLineRow.seq)).where(CallLineRow.call_id == call_id)
+        )
+        return int(last or 0) + 1
+
+    def add_lines(self, lines: Sequence[CallLine]) -> None:
+        for line in lines:
+            self._s.add(
+                CallLineRow(
+                    call_id=line.call_id,
+                    seq=line.seq,
+                    speaker=line.speaker.value,
+                    text=line.text,
+                    at=line.at,
+                    needs_user_check=line.needs_user_check,
+                )
+            )
+        self._s.flush()
+
+    def lines(self, call_id: str, after_seq: int) -> Sequence[CallLine]:
+        rows = self._s.scalars(
+            select(CallLineRow)
+            .where(CallLineRow.call_id == call_id, CallLineRow.seq > after_seq)
+            .order_by(CallLineRow.seq)
+        )
+        return [
+            CallLine(r.call_id, r.seq, CallSpeaker(r.speaker), r.text, r.at, r.needs_user_check)
+            for r in rows
+        ]
 
     def _move(self, call_id: str, to: CallStatus, **values: object) -> bool:
         """`REQUESTED`일 때만 바꾸는 조건부 UPDATE. 영향 1행이면 True."""
