@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
@@ -271,3 +271,35 @@ class PushSubscription:
     p256dh: str
     auth: str
     created_at: datetime
+
+
+# 아침 브리핑 시각 (POL-67, Q-40, KAN-54 spec 3.3): 한국 시간 하루의 분.
+# POL 값이라 환경 변수로 두지 않는다
+BRIEF_MINUTE_MIN = 300  # 05:00
+BRIEF_MINUTE_MAX = 660  # 11:00
+BRIEF_MINUTE_STEP = 30
+BRIEF_MINUTE_DEFAULT = 480  # 08:00
+BRIEF_LATE_LIMIT = timedelta(hours=3)  # 정한 시각보다 이만큼 넘게 늦으면 그날은 건너뛴다 (AC25-6)
+
+
+class BriefResult(StrEnum):
+    """그날 아침 브리핑을 어떻게 처리했나 (KAN-54 spec 3.3)."""
+
+    SENT = "SENT"
+    EMPTY = "EMPTY"  # OPEN 할 일이 없어 건너뜀 (W-11)
+    LATE = "LATE"  # 3시간 넘게 늦어 건너뜀 (AC25-6)
+    SET_AFTER = "SET_AFTER"  # 켜거나 바꾼 때 이미 지난 시각이라 다음 날부터 (W-10)
+
+
+@dataclass(frozen=True)
+class MorningBrief:
+    """사용자당 한 줄의 아침 브리핑 설정 (KAN-54 spec 3.3). 줄이 없으면 꺼짐·08:00.
+
+    `last_date`는 그날(한국 날짜)을 처리했으면 그 날짜로, 하루 한 번의 기준이다.
+    """
+
+    user_id: str
+    enabled: bool = False
+    minute: int = BRIEF_MINUTE_DEFAULT
+    last_date: date | None = None
+    last_result: BriefResult | None = None

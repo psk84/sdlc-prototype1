@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from sqlalchemy import (
+    ColumnElement,
     Engine,
     and_,
     case,
@@ -20,6 +21,8 @@ from sqlalchemy import (
     text,
     update,
 )
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.orm.attributes import flag_modified, set_committed_value
@@ -32,6 +35,7 @@ from app.adapters.outbound.persistence.orm import (
     CallRow,
     ConversationRow,
     MessageRow,
+    MorningBriefRow,
     PushSubscriptionRow,
     SendLeaseRow,
     TodoRow,
@@ -40,6 +44,7 @@ from app.application.harness.activity import ActivityRecord
 from app.application.ports import (
     ActiveCallConflictError,
     ActivityView,
+    BriefCandidate,
     DueReminder,
     PushEndpointTakenError,
     SeqConflictError,
@@ -50,6 +55,7 @@ from app.domain.models import (
     Approval,
     ApprovalScope,
     ApprovalStatus,
+    BriefResult,
     Call,
     CallEndReason,
     CallLine,
@@ -59,6 +65,7 @@ from app.domain.models import (
     CallStatus,
     Conversation,
     Message,
+    MorningBrief,
     PushSubscription,
     ReminderState,
     Role,
@@ -1020,6 +1027,75 @@ class SqlPushSubscriptionRepository:
         return int(result.rowcount or 0)
 
 
+class SqlMorningBriefRepository:
+    """아침 브리핑 설정 (KAN-54 spec 9.3). 그날 잡기는 조건부 갱신 하나다(6.1, 9.4)."""
+
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def get(self, user_id: str) -> MorningBrief | None:
+        # save_settings·claim은 SQL 문으로 바꾸므로 같은 세션에서도 늘 다시 읽는다
+        row = self._s.get(MorningBriefRow, user_id, populate_existing=True)
+        if row is None:
+            return None
+        return MorningBrief(
+            user_id=row.user_id,
+            enabled=row.enabled,
+            minute=row.minute,
+            last_date=row.last_date,
+            last_result=BriefResult(row.last_result) if row.last_result is not None else None,
+        )
+
+    def save_settings(self, user_id: str, enabled: bool, minute: int, at: datetime) -> None:
+        """`INSERT … ON CONFLICT (user_id) DO UPDATE`. 처음 저장 둘이 겹쳐도 한 줄, 나중 값(9.4).
+
+        `last_date`·`last_result`는 넣을 때만 NULL이고 바꾸지 않는다(확인 작업이 쓴 값을 덮지 않게).
+        """
+        insert = pg_insert if self._s.get_bind().dialect.name == "postgresql" else sqlite_insert
+        stmt = insert(MorningBriefRow).values(
+            user_id=user_id, enabled=enabled, minute=minute, updated_at=at
+        )
+        excluded = stmt.excluded
+        self._s.execute(
+            stmt.on_conflict_do_update(
+                index_elements=[MorningBriefRow.user_id],
+                set_={
+                    "enabled": excluded.enabled,
+                    "minute": excluded.minute,
+                    "updated_at": excluded.updated_at,
+                },
+            )
+        )
+
+    def candidates(self, today: date, now_minute: int, limit: int) -> Sequence[BriefCandidate]:
+        rows = self._s.execute(
+            select(MorningBriefRow.user_id, MorningBriefRow.minute)
+            .where(MorningBriefRow.enabled, MorningBriefRow.minute <= now_minute, _not_done(today))
+            .order_by(MorningBriefRow.minute.asc(), MorningBriefRow.user_id.asc())
+            .limit(limit)
+        )
+        return [BriefCandidate(user_id, minute) for user_id, minute in rows]
+
+    def claim(self, user_id: str, today: date, minute: int, result: BriefResult) -> bool:
+        res = self._s.execute(
+            update(MorningBriefRow)
+            .where(
+                MorningBriefRow.user_id == user_id,
+                MorningBriefRow.enabled,
+                MorningBriefRow.minute == minute,
+                _not_done(today),
+            )
+            .values(last_date=today, last_result=result.value)
+            .execution_options(synchronize_session=False)
+        )
+        return res.rowcount == 1
+
+
+def _not_done(today: date) -> ColumnElement[bool]:
+    """오늘(한국 날짜) 아직 처리하지 않은 줄."""
+    return or_(MorningBriefRow.last_date.is_(None), MorningBriefRow.last_date < today)
+
+
 class SqlUnitOfWork:
     def __init__(self, session_factory: sessionmaker[Session], write: bool = False) -> None:
         self._factory = session_factory
@@ -1040,6 +1116,7 @@ class SqlUnitOfWork:
         self.reminders = SqlReminderRepository(self.session)
         self.calls = SqlCallRepository(self.session)
         self.push_subscriptions = SqlPushSubscriptionRepository(self.session)
+        self.morning_briefs = SqlMorningBriefRepository(self.session)
         return self
 
     def __exit__(self, *exc: object) -> None:

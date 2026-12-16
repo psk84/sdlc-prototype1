@@ -4,19 +4,21 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 
-from pydantic import BaseModel, ConfigDict, field_serializer
+from pydantic import BaseModel, ConfigDict, StrictBool, StrictStr, field_serializer
 
 from app.application.activity_query import ActivityItem
 from app.application.approval_service import DecisionResult, choices_for, kind_of
 from app.application.briefing_service import Briefing, BriefingGroup, Upcoming
 from app.application.call_service import CallView
 from app.application.ideas import Idea
+from app.application.morning_brief_service import format_brief_time
 from app.application.push_service import PushStatus
 from app.application.reminder_service import ReminderOverview, is_late
 from app.domain.models import (
     Approval,
     Conversation,
     Message,
+    MorningBrief,
     PushSubscription,
     Repeat,
     Role,
@@ -453,6 +455,22 @@ class PushStatusOut(BaseModel):
             public_key=s.public_key,
             subscriptions=[PushSubscriptionOut.of(x) for x in s.subscriptions],
         )
+
+
+class MorningBriefIn(BaseModel):
+    """`PUT /v1/morning-brief` (KAN-54 spec 4.4). `time`은 생략·null이면 지금 값 그대로(W-18)."""
+
+    enabled: StrictBool
+    time: StrictStr | None = None
+
+
+class MorningBriefOut(BaseModel):
+    enabled: bool
+    time: str  # "HH:MM", 한국 시간
+
+    @classmethod
+    def of(cls, b: MorningBrief) -> MorningBriefOut:
+        return cls(enabled=b.enabled, time=format_brief_time(b.minute))
 
 
 class ErrorBody(BaseModel):
