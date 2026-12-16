@@ -45,8 +45,20 @@ class Settings(BaseSettings):
     calling_enabled: bool = False
     # 통화 작업 간격. 0이면 돌지 않는다(30일 지우기도 멈추므로 운영에서는 0으로 두지 않음)
     call_tick_seconds: float = Field(default=1, ge=0)
+    # 웹 푸시 VAPID 키 (KAN-54 spec 11장). 셋 다 있고 맞아야 켜짐, 아니면 앱은 뜨고 푸시만 꺼짐
+    web_push_vapid_public_key: str | None = None
+    web_push_vapid_private_key: str | None = Field(default=None, repr=False)
+    web_push_subject: str | None = None
+    web_push_timeout_seconds: float = Field(default=5, gt=0, le=30)
 
-    @field_validator("llm_effort", "llm_refusal_fallback", mode="before")
+    @field_validator(
+        "llm_effort",
+        "llm_refusal_fallback",
+        "web_push_vapid_public_key",
+        "web_push_vapid_private_key",
+        "web_push_subject",
+        mode="before",
+    )
     @classmethod
     def _blank_is_none(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():

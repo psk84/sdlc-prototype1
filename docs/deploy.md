@@ -17,6 +17,7 @@ main 머지 → CI(테스트) 성공 → deploy 워크플로
 | `ROOT_PATH` | `/assistant` |
 | `DATABASE_URL` | `postgresql+psycopg://...` (Secrets Manager → External Secrets) |
 | `LLM_PROVIDER`, `ASSISTANT_LLM_MODEL`, `ANTHROPIC_API_KEY` | Secrets Manager |
+| `WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PUSH_VAPID_PRIVATE_KEY`, `WEB_PUSH_SUBJECT` | Secrets Manager. 사람이 `uv run python scripts/make_vapid_keys.py`로 만든 두 값과 `mailto:` 연락 주소. 없거나 틀리면 앱은 뜨고 앱 밖 알림만 꺼진다(KAN-54) |
 
 ## 저장소 설정 (Settings → Secrets and variables → Actions)
 | 종류 | 이름 | 값 |
