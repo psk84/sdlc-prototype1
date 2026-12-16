@@ -16,7 +16,7 @@
 
 | 시각 | 무엇 | 분류 (사람 결정 / 리드 ① 문서·코드 맞추기 ② 기술 결정 ③ 크기 예외) | 근거 |
 | --- | --- | --- | --- |
-| 2026-12-16 | spec 질문(막지 않음): 9.3은 기록 창이 "9.1과 같은 칸"을 보인다고 하지만 5.4 상세 응답(`CallDetailOut`)에는 첫 마디(`opening`)와 예상 요금(`estimated_cost_won`)이 없다. API를 바꾸지 않고 응답에 있는 다섯 칸(번호, 상대, 용건, 공유, 거는 사람)만 보임. 두 칸을 보이려면 5.4에 두 필드를 더하는 spec 바뀜이 필요 | 사람 결정 / ① | spec 5.4·9.1·9.3 |
+| 2026-12-16 | spec 질문(막지 않음): 9.3은 기록 창이 "9.1과 같은 칸"을 보인다고 하지만 5.4 상세 응답(`CallDetailOut`)에는 첫 마디(`opening`)와 예상 요금(`estimated_cost_won`)이 없다. API를 바꾸지 않고 응답에 있는 다섯 칸(번호, 상대, 용건, 공유, 거는 사람)만 보임. 두 칸을 보이려면 5.4에 두 필드를 더하는 spec 바뀜이 필요 | 리드 ① (D-12. 처음에 "사람 결정 / ①"로 적었으나 리뷰·spec이 리드 결정으로 정리, 기록 표도 ①) | spec 5.4·9.1·9.3 |
 | 2026-12-16 | spec 16.1에 없는 기존 테스트 둘을 고침: `tests/unit/test_approval_service.py::test_tool_labels_cover_registered_tools`(등록 도구에 통화 도구가 더해져 이름 집합을 할 일 도구 ∪ 통화 도구로), `tests/unit/test_guide_numbers.py::test_guide_has_brief_and_push_lines_from_spec`(브리핑 줄이 "AI가 하는 일"의 끝에서 둘째가 됨). 첫 CI `ui`에서 같은 까닭으로 `tests/ui/test_ac25_brief_settings.py::test_guide_tells_brief_rule_and_push_storage`도 끝에서 둘째 줄을 보게 고침. 16.1 12b 행에 셋을 더하기 제안 | ① | spec 9.9·16.1 |
 | 2026-12-16 | 해석(9.3): 줄의 "상태 문구"는 9.4 상태 문구(끝남은 `CALL_TEXTS.ended(끝난 까닭)`)와 같음. 창은 기록 보기를 떠날 때와 사용자 바꿀 때 닫힘. 상세 GET 실패는 `#call-records-notice`에 문구를 보이고 창을 열지 않음. 줄을 누를 때마다 상세를 한 번 읽음(열람 기록 1줄) | ② | spec 9.3·9.6 |
 | 2026-12-16 | 해석(코드 자리): 보기끼리 import하지 않는 규칙에 따라 승인 카드의 `callCard`, 통화 창의 받아쓰기 줄, 안내 창의 위치 맞춤을 `dom.js`로 옮겨 기록 창과 함께 씀. `callCard`는 값이 없는 칸(상세 응답의 첫 마디·예상 요금)을 건너뜀 | ② | spec 9.3, 기존 구조 |
