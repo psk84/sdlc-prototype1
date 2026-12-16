@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from app.application.harness.activity import RESULT_OK, RESULT_TARGET_MISSING
+from app.application.ports import PushMessage
 from app.application.time_utils import KST
 
 TOOL_LABELS: dict[str, str] = {
@@ -57,6 +58,17 @@ def reminder(title: str, remind_at: datetime, late: bool) -> str:
         return f"알림: {title}"
     at = remind_at.astimezone(KST)
     return f"늦은 알림: {title} ({at.month}월 {at.day}일 {at:%H:%M} 알림)"
+
+
+# ---- 푸시 글 (KAN-54 spec 5.3, POL-66, W-9). 본문은 할 일 제목만 ----
+
+PUSH_REMINDER_TITLE = "AI 비서 알림"
+PUSH_REMINDER_LATE_TITLE = "AI 비서 늦은 알림"
+
+
+def reminder_push(todo_id: str, title: str, conversation_id: str, late: bool) -> PushMessage:
+    heading = PUSH_REMINDER_LATE_TITLE if late else PUSH_REMINDER_TITLE
+    return PushMessage("reminder", heading, title, conversation_id, f"reminder-{todo_id}")
 
 
 # ---- 통화 (KAN-56 spec 6.7, 고정 문장) ----

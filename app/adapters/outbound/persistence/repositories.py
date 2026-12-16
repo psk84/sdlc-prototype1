@@ -874,7 +874,7 @@ def _to_push(row: PushSubscriptionRow) -> PushSubscription:
 
 
 class SqlPushSubscriptionRepository:
-    """푸시 등록 (KAN-54 spec 9.3). 만료 등록 지우기(`delete_ids`)는 보내기 PR(7b)에서 더한다."""
+    """푸시 등록 (KAN-54 spec 9.3)."""
 
     def __init__(self, session: Session) -> None:
         self._s = session
@@ -952,6 +952,14 @@ class SqlPushSubscriptionRepository:
             return 0
         result = self._s.execute(
             delete(PushSubscriptionRow).where(PushSubscriptionRow.id.in_(stale))
+        )
+        return int(result.rowcount or 0)
+
+    def delete_ids(self, ids: Sequence[str]) -> int:
+        if not ids:
+            return 0
+        result = self._s.execute(
+            delete(PushSubscriptionRow).where(PushSubscriptionRow.id.in_(list(ids)))
         )
         return int(result.rowcount or 0)
 

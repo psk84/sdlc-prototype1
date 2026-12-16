@@ -27,6 +27,7 @@ from app.application.harness.policy import PolicyGate
 from app.application.harness.registry import RegistryExecutor, ToolRegistry
 from app.application.ideas import IdeaService
 from app.application.ports import Clock, LlmPort, PushPort, UnitOfWorkFactory
+from app.application.push_notifier import PushNotifier
 from app.application.push_service import PushService
 from app.application.reminder_service import ReminderService
 from app.application.todo_service import TodoService
@@ -52,6 +53,7 @@ class Container:
     calls: CallService  # 통화 (KAN-56)
     push: PushPort  # 웹 푸시 (KAN-54 spec 7장)
     push_subscriptions: PushService
+    push_notifier: PushNotifier  # 알림 메시지를 커밋한 뒤 보내기 (KAN-54 spec 5장)
     telephony: PracticeTelephony  # 연습 통화 어댑터 (KAN-56 spec 7.2, POL-65)
     llm_mode: str = "practice"  # "real"이면 실제 모델 (KAN-46 spec 4.8, POL-46)
 
@@ -100,6 +102,7 @@ def build_container(
     cap = settings.tool_result_cap
     telephony = PracticeTelephony()
     calls = CallService(uow_factory, clock, settings.calling_enabled, telephony)
+    push_notifier = PushNotifier(uow_factory, push)
     registry = ToolRegistry(
         [
             *todo_tools.definitions(todo_service, briefing_service, cap),
@@ -140,10 +143,11 @@ def build_container(
             uow_factory, executor, clock, settings.send_lease_seconds, calls=calls
         ),
         activities=ActivityQueryService(uow_factory, clock, settings.activity_retention_days),
-        reminders=ReminderService(uow_factory, clock),
+        reminders=ReminderService(uow_factory, clock, push_notifier),
         calls=calls,
         push=push,
         push_subscriptions=PushService(uow_factory, clock, push),
+        push_notifier=push_notifier,
         telephony=telephony,
         llm_mode="real" if isinstance(llm, AnthropicLlm) else "practice",
     )
