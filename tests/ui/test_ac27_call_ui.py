@@ -421,3 +421,67 @@ def test_race_d_poll_response_after_user_switch_is_dropped(page: Page, live_serv
     page.wait_for_timeout(300)
     expect(call_panel(page)).to_be_hidden()
     expect(call_lines(page)).to_have_count(0)
+
+
+# ---- 리뷰 12a S-1: 끝난 뒤 요약 읽기 다시 하기 (spec 8장 "끝나면 한 번 읽고 멈춤") ----
+
+
+def test_end_summary_read_is_retried_when_first_read_after_hangup_fails(
+    page: Page, live_server_calling
+):
+    # 끊기 응답(목록 한 줄 모양)에는 요약이 없다. 그 뒤 한 번의 폴링이 실패해도 다음 회차에
+    # 다시 읽어 창에 요약을 보인다. 끊기 응답이 화면에 닿기 전에 표시를 켜서, 끝난 뒤 첫 폴링만
+    # 실패시킨다.
+    _allow(page, live_server_calling)
+    ended: list[bool] = []
+    failed: list[str] = []
+
+    def hangup(route: Route) -> None:
+        response = route.fetch()
+        ended.append(True)
+        route.fulfill(response=response)
+
+    def poll(route: Route) -> None:
+        if ended and not failed:
+            failed.append(route.request.url)
+            route.abort()
+        else:
+            route.continue_()
+
+    page.route(HANGUP_URL, hangup)
+    page.route(CALL_URL, poll)
+    page.locator("#call-hangup").click()
+    expect(page.locator("#call-status")).to_have_text("끝남 · 사용자가 끊었어요.")
+    wait_until(lambda: len(failed) == 1, page, what="끝난 뒤 실패한 폴링")
+    summary = page.locator("#call-summary")
+    expect(summary).to_be_visible(timeout=6000)
+    expect(summary).to_contain_text("결과: 사용자가 끊었어요.")
+
+    urls: list[str] = []
+    page.on("request", lambda r: urls.append(r.url) if CALL_URL.search(r.url) else None)
+    page.wait_for_timeout(4500)  # 요약을 받은 뒤에는 폴링하지 않는다
+    assert urls == []
+
+
+def test_end_summary_read_when_tab_becomes_visible_after_hidden_end(
+    page: Page, live_server_calling
+):
+    # 끊기 응답이 탭이 숨은 동안 오면 폴링을 다시 시작하지 않는다. 탭이 다시 보이면 끝난 통화도
+    # 요약을 아직 못 받았으니 한 번 읽는다.
+    from tests.ui.kan48_6b_helpers import set_visibility
+
+    _allow(page, live_server_calling)
+    held: list[Route] = []
+    page.route(HANGUP_URL, lambda route: held.append(route))
+    page.locator("#call-hangup").click()
+    wait_until(lambda: len(held) == 1, page, what="붙잡은 끊기 요청")
+    set_visibility(page, "hidden")
+    held[0].continue_()
+    expect(page.locator("#call-status")).to_have_text("끝남 · 사용자가 끊었어요.")
+    page.wait_for_timeout(500)
+    expect(page.locator("#call-summary")).to_be_hidden()
+
+    set_visibility(page, "visible")
+    summary = page.locator("#call-summary")
+    expect(summary).to_be_visible()
+    expect(summary).to_contain_text("결과: 사용자가 끊었어요.")

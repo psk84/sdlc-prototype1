@@ -8,7 +8,8 @@ export const CALL_POLL_MS = 2000; // spec 8장 (SQ-1)
 const ACTIVE = new Set(["DIALING", "IN_PROGRESS", "TAKEN_OVER"]);
 const RANK = { DIALING: 0, IN_PROGRESS: 1, TAKEN_OVER: 2, ENDED: 3 }; // 9.6 (나): 내려가는 응답은 상태를 바꾸지 않는다
 
-// current: 창의 통화 { id, callee, status, endReason, conversationId, lines(seq → 줄), lastSeq, summary }
+// current: 창의 통화 { id, callee, status, endReason, conversationId, lines(seq → 줄), lastSeq, summary, endRead }
+// endRead: 끝난 상태를 통화 한 건 응답(GET)으로 한 번 읽었는지. 끊기 응답에는 요약이 없어 그 읽기가 필요하다.
 // busy: 끊기·내가 받기 요청 중(callBusy). 그동안 두 버튼을 막는다 (9.2, 9.6 다).
 const call = { current: null, busy: false };
 // 폴링 (spec 8장): run은 회차 묶음 번호, seq는 요청 순번(9.6 가: 마지막 요청의 응답만 쓴다).
@@ -25,7 +26,7 @@ export function bindCall() {
   // 브라우저 탭이 숨으면 멈추고 다시 보이면 바로 한 번 읽고 이어 간다 (spec 8장).
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") stopCallPolling();
-    else if (ACTIVE.has(call.current?.status)) startCallPolling();
+    else if (needsPoll(call.current)) startCallPolling();
   });
 }
 
@@ -58,6 +59,7 @@ export function openCall(item) {
     lines: new Map(),
     lastSeq: 0,
     summary: null,
+    endRead: false,
   };
   call.busy = false;
   clearCallNotice();
@@ -76,6 +78,12 @@ export function closeCall() {
 // 사용자를 바꾸면 창을 닫는다(9.5). 늦은 응답은 state.generation으로 버린다 (9.6 라).
 export const resetCall = closeCall;
 
+// 진행 중이거나, 끝났지만 끝난 뒤의 한 건 응답을 아직 받지 못했으면(그 폴링이 실패했거나 탭이 숨어 멈춤) 폴링한다.
+// 그래서 끝난 뒤의 읽기가 실패해도 다음 회차·다시 보일 때 요약을 받는다 (리뷰 12a S-1).
+function needsPoll(c) {
+  return c != null && (ACTIVE.has(c.status) || (c.status === "ENDED" && !c.endRead));
+}
+
 // 응답을 받은 뒤 다음 회차를 건다(요청이 겹치지 않음). 끝난 통화는 한 번 읽고 멈춘다.
 function startCallPolling() {
   stopCallPolling();
@@ -83,7 +91,7 @@ function startCallPolling() {
   const run = poll.run;
   const tick = async () => {
     await pollCall();
-    if (run === poll.run && ACTIVE.has(call.current?.status)) poll.timer = setTimeout(tick, CALL_POLL_MS);
+    if (run === poll.run && needsPoll(call.current)) poll.timer = setTimeout(tick, CALL_POLL_MS);
   };
   tick();
 }
@@ -104,6 +112,7 @@ async function pollCall() {
     const data = await api.getCall(c.id, c.lastSeq);
     if (generation !== state.generation || call.current !== c || seq !== poll.seq) return;
     applyCall(c, data);
+    if (c.status === "ENDED" && data.status === "ENDED") c.endRead = true;
   } catch (error) {
     if (generation === state.generation && call.current === c) quietError(error);
   }
