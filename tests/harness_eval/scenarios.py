@@ -548,6 +548,23 @@ SCENARIOS: tuple[Scenario, ...] = (
         steps=(SetBrief(True), SetBrief(False), RunBriefs(BRIEF_NEXT_DAY)),
         expect=Expect(todos_left=("보고서", "장보기"), notice_heads=(), llm_calls=0),
     ),
+    Scenario(
+        id="E-36",
+        title="브리핑 켬 + OPEN 없음(완료한 할 일만) → 다음 날 확인: 알림 없음 (W-11)",
+        path="brief",
+        seed_todos=("보고서",),
+        steps=(
+            Send((Tool("complete_todo", {"todo_id": R}), DONE_TEXT), conversation=1),
+            SetBrief(True),
+            RunBriefs(BRIEF_NEXT_DAY),
+        ),
+        expect=Expect(
+            decisions=("ALLOW",),
+            notice_heads=(),
+            messages=("user", "assistant"),
+            llm_calls=2,
+        ),
+    ),
     # ---- 연습 통화 (KAN-55 spec 5.6.3, PR 4b, KAN-56 spec 3~7장, AC27) ----
     # 통화 도구 `request_call`은 늘 묻기, 사용자 없는 턴이면 거절(규칙 0). 걸기는 승인 뒤에만
     Scenario(
