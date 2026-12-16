@@ -9,6 +9,7 @@ Dev 화면 테스트, CI `ui`.
 from __future__ import annotations
 
 import base64
+import re
 
 import pytest
 from playwright.sync_api import Page, Request, Route, expect
@@ -484,3 +485,35 @@ def test_ac24_7_worker_message_ignored_before_user_id(page: Page, live_server):
     page.wait_for_timeout(500)
     expect(id_dialog(page)).to_be_visible()
     assert v1 == []  # AC6-1: ID 전에는 /v1 요청 없음
+
+
+CONVERSATIONS_LIST = re.compile(r"/v1/conversations\?")
+
+
+def test_query_conversation_not_opened_for_user_changed_during_first_read(page: Page, live_server):
+    # 11a 리뷰 R-3: /?conversation=A의 첫 목록을 읽는 동안 사용자를 바꾸면
+    # A를 새 사용자로 열지 않는다
+    a, _ = _two_conversations(live_server)
+    with api(live_server.url, "bob") as client:
+        c = client.post("/v1/conversations", json={"title": "대화 C"}).json()["id"]
+    held: list[Route] = []
+
+    def hold_first(route: Route) -> None:
+        if not held:
+            held.append(route)
+        else:
+            route.continue_()
+
+    page.route(CONVERSATIONS_LIST, hold_first)
+    opened: list[str] = []
+    page.on("request", lambda r: opened.append(r.url) if f"/conversations/{a}/" in r.url else None)
+    page.add_init_script("localStorage.setItem('aibo.userId', 'alice')")
+    page.goto(f"{live_server.url}/?conversation={a}")
+    _wait_held(page, held)
+    change_user(page, "bob")
+    _expect_open(page, c, "대화 C")
+    held[0].continue_()
+    page.wait_for_timeout(500)
+    _expect_open(page, c, "대화 C")
+    expect(notice(page)).to_be_hidden()
+    assert opened == []  # A의 메시지를 어느 사용자로도 읽지 않았다

@@ -1,4 +1,4 @@
-// 알림 받기 칸 (KAN-54 spec 8.1~8.3, 8.9, 8.10): 앱 밖 알림 켜기·끄기. 서비스 워커는 sw.js.
+// 알림 받기 칸 (KAN-54 spec 8.1~8.3, 8.6, 8.9, 8.10): 앱 밖 알림 켜기·끄기, 아침 브리핑 설정. 서비스 워커는 sw.js.
 // 권한은 "켜기"를 누른 때만 묻는다(AC24-1). 서버 등록 id는 이 브라우저의 localStorage에 사용자와 함께 둔다.
 import { ApiError } from "./api.js";
 import { el } from "./dom.js";
@@ -13,6 +13,16 @@ const ACTIVATE_MS = 10000; // 8.3-4
 // seq: GET v1/push 요청 순번(경합 가). data: 받아들인 마지막 응답. busy: 켜기·끄기 요청 중.
 const push = { seq: 0, data: null, view: "loading", busy: false };
 
+// 아침 브리핑 시각: 05:00부터 11:00까지 30분마다 13개 (서버 domain/models.py BRIEF_MINUTE_*와 같음, 3.3).
+const BRIEF_MINUTE_MIN = 300;
+const BRIEF_MINUTE_MAX = 660;
+const BRIEF_MINUTE_STEP = 30;
+const BRIEF_TIME_DEFAULT = "08:00";
+
+// seq: GET v1/morning-brief 순번(경합 가). data: 서버가 준 마지막 값. dirty: 사용자가 입력을 건드림(경합 다).
+// saved: 이 사용자가 저장한 뒤인지(8.6 앱 밖 알림 안내).
+const brief = { seq: 0, data: null, dirty: false, busy: false, saved: false };
+
 export function bindNotify() {
   el.notifyTitle.textContent = NOTIFY_TEXTS.title;
   el.pushTitle.textContent = NOTIFY_TEXTS.pushTitle;
@@ -21,7 +31,20 @@ export function bindNotify() {
     if (push.view === "on") turnOff();
     else if (push.view === "off") turnOn();
   });
+  el.briefTitle.textContent = NOTIFY_TEXTS.briefTitle;
+  el.briefEnabledText.textContent = NOTIFY_TEXTS.briefEnabled;
+  el.briefTimeLabel.textContent = NOTIFY_TEXTS.briefTime;
+  el.briefSave.textContent = NOTIFY_TEXTS.save;
+  for (let m = BRIEF_MINUTE_MIN; m <= BRIEF_MINUTE_MAX; m += BRIEF_MINUTE_STEP) {
+    const time = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+    el.briefTime.append(new Option(time, time));
+  }
+  for (const input of [el.briefEnabled, el.briefTime]) {
+    input.addEventListener("change", () => (brief.dirty = true));
+  }
+  el.briefSave.addEventListener("click", saveBrief);
   renderPush("loading");
+  resetBrief();
 }
 
 function pushSupported() {
@@ -69,6 +92,7 @@ function renderPush(view) {
   el.pushToggle.hidden = view !== "on" && view !== "off";
   el.pushToggle.textContent = view === "on" ? NOTIFY_TEXTS.turnOff : NOTIFY_TEXTS.turnOn;
   el.pushToggle.disabled = push.busy;
+  renderBriefState(); // 앱 밖 알림 안내가 상태를 따른다 (8.6)
 }
 
 function setBusy(busy) {
@@ -233,5 +257,86 @@ async function turnOff() {
     if (current()) handleError(error, showPushNotice);
   } finally {
     if (current()) setBusy(false);
+  }
+}
+
+// ---- 아침 브리핑 (8.6) ----
+
+function showBriefNotice(text) {
+  el.briefNotice.textContent = text;
+  el.briefNotice.hidden = false;
+}
+
+function clearBriefNotice() {
+  el.briefNotice.textContent = "";
+  el.briefNotice.hidden = true;
+}
+
+function setBriefBusy(busy) {
+  brief.busy = busy;
+  el.briefEnabled.disabled = busy;
+  el.briefTime.disabled = busy;
+  el.briefSave.disabled = busy;
+}
+
+// 상태 글자는 서버가 준 값으로만 그린다(저장 전 입력값으로 그리지 않음, I-23).
+function renderBriefState() {
+  const data = brief.data;
+  let text = data === null ? "" : data.enabled ? NOTIFY_TEXTS.briefOn(data.time) : NOTIFY_TEXTS.briefOff;
+  if (data?.enabled && brief.saved && push.view === "off") text += ` ${NOTIFY_TEXTS.briefPushHint}`;
+  el.briefState.textContent = text;
+}
+
+function showBrief(data, { inputs }) {
+  brief.data = data;
+  if (inputs) {
+    el.briefEnabled.checked = data.enabled;
+    el.briefTime.value = data.time;
+  }
+  renderBriefState();
+}
+
+// 사용자를 바꾸면 비운다. 늦은 응답은 seq와 generation으로 버린다. start()가 다시 읽는다 (8.9).
+export function resetBrief() {
+  brief.seq += 1;
+  Object.assign(brief, { data: null, dirty: false, saved: false });
+  setBriefBusy(false);
+  clearBriefNotice();
+  el.briefEnabled.checked = false;
+  el.briefTime.value = BRIEF_TIME_DEFAULT;
+  renderBriefState();
+}
+
+// GET v1/morning-brief (8.6). 마지막 요청의 응답만 그리고, 사용자가 입력을 건드렸으면 입력값은 덮지 않는다(8.10 다).
+export async function loadBrief() {
+  const seq = ++brief.seq;
+  const generation = state.generation;
+  const current = () => seq === brief.seq && generation === state.generation;
+  try {
+    const data = await api.getMorningBrief();
+    if (current()) showBrief(data, { inputs: !brief.dirty });
+  } catch (error) {
+    if (current()) handleError(error, showBriefNotice);
+  }
+}
+
+// 저장 (8.6): 입력을 막고 PUT, 응답으로 다시 그린다. 실패하면 입력값은 그대로 둔다.
+async function saveBrief() {
+  if (brief.busy) return;
+  const generation = state.generation;
+  const current = () => generation === state.generation;
+  const seq = ++brief.seq; // 앞서 보낸 GET의 늦은 응답은 버린다
+  setBriefBusy(true);
+  clearBriefNotice();
+  try {
+    const data = await api.saveMorningBrief(el.briefEnabled.checked, el.briefTime.value);
+    if (!current() || seq !== brief.seq) return;
+    brief.dirty = false;
+    brief.saved = true;
+    showBrief(data, { inputs: true });
+  } catch (error) {
+    if (current()) handleError(error, showBriefNotice);
+  } finally {
+    if (current()) setBriefBusy(false);
   }
 }

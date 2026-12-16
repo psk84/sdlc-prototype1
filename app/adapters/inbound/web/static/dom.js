@@ -55,6 +55,15 @@ export const el = {
   pushState: $("push-state"),
   pushToggle: $("push-toggle"),
   pushNotice: $("push-notice"),
+  // KAN-54 spec 8.1·8.6: 알림 받기 칸(아침 브리핑).
+  briefTitle: $("brief-title"),
+  briefEnabled: $("brief-enabled"),
+  briefEnabledText: $("brief-enabled-text"),
+  briefTimeLabel: $("brief-time-label"),
+  briefTime: $("brief-time"),
+  briefSave: $("brief-save"),
+  briefState: $("brief-state"),
+  briefNotice: $("brief-notice"),
   // KAN-42 spec 5장: 이용 안내, 활동 기록(KAN-48 5c부터 "알림과 기록" 보기 안). KAN-36: 승인 영역.
   openGuide: $("open-guide"),
   openGuideFromIntro: $("open-guide-from-intro"),
