@@ -1,15 +1,15 @@
-# agent/dev-KAN-55-4b (KAN-55, PR 4b)
+# agent/dev-KAN-55-4b (KAN-55, PR 4b, PR #70)
 
 | 항목 | 값 |
 | --- | --- |
 | 단계 | Dev, 2026-12-16. 평가 세트 아침 브리핑 E-30·E-31·E-36, 연습 통화 E-32~E-35, 경로 검사 `brief`·`call` xfail 지움(`AC26-9` 마무리). base `origin/main` `1ea4d36`(KAN-54 8b #68, KAN-56 10b #66 포함) |
-| 테스트 | 로컬 CI 명령(`-m "not ui and not perf and not pg" --cov --cov-fail-under=85`): 3680 passed, 3 skipped(live), 914 deselected, 커버리지 99.52% (xfail 0). `uv run pytest tests/harness_eval`: 91 passed. CI는 PR 본문·댓글 |
+| 테스트 | 로컬 CI 명령(`-m "not ui and not perf and not pg" --cov --cov-fail-under=85`): 3680 passed, 3 skipped(live), 914 deselected, 커버리지 99.52% (xfail 0). `uv run pytest tests/harness_eval`: 91 passed. CI(`dd80fc3`): `test` 3680 passed·3 skipped(perf 1 passed), `pg` 439 passed, `ui` 474 passed, `allure-report` success |
 | 새 테스트 | `tests/harness_eval/test_eval.py::test_eval[E-30]`~`[E-36]`, `test_ac26_9_each_new_path_has_two_scenarios[brief\|call]`(xfail 없는 실제 검사) |
 | 실행기 | 단계 `SetBrief`(API `PUT /v1/morning-brief`), `RunBriefs`(`container.morning_briefs.run_due()`), `RunCalls`(`container.calls.run_due()`). 셋 다 앞뒤 가짜 LLM 호출 수가 같은지 본다. 기대 `notice_heads`(모든 대화의 알림 첫 줄), `calls`(통화 행 (상태, 끝난 까닭)), `placed_calls`(연습 어댑터 `place` 수), `first_call_lines`(건 통화의 첫 줄). 평가 세트 `settings`에 `calling_enabled=True`(연습 통화만) |
 | 진입점 이름 | 브리핑 `MorningBriefService.run_due`(KAN-54 8b), 통화 도구 `request_call`(`call_rules.CALL_TOOL`), 금지 용도 `call_rules.FORBIDDEN`(E-33은 "광고"), 고지 문장 "안녕하세요, 고객님을 대신해 전화드린 AI 비서예요."(KAN-56 spec 3.5), 통화 작업 `CallService.run_due`, 연습 어댑터 `container.telephony` |
 | 마이그레이션 | 없음 |
-| `app/` 변경 | 0줄(spec 예상 0). 테스트 +273 −24, `CLAUDE.md` 가짜 어댑터 표 한 줄 |
-| 남은 일 | G3(CI), QA |
+| `app/` 변경 | 0줄(spec 예상 0). 테스트 +272 −23(spec 예상 약 200의 약 1.4배), `CLAUDE.md` 가짜 어댑터 표 한 줄(+1 −1) |
+| 남은 일 | G3 조건 충족(CI 통과, spec 질문 없음, 분할 계획 안). 다음은 QA |
 
 ## 기록할 것
 
