@@ -97,5 +97,5 @@ uv run ruff check . && uv run ruff format --check .               # 통과
 
 | 무엇 | 링크 |
 | --- | --- |
-| CI (QA 커밋) | CI_LINE |
+| CI (QA 커밋 `9585ea0`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49694941322: `test` failure(D-1 4개뿐: 4 failed, 3243 passed, 3 skipped, 750 deselected, 2 xfailed), `pg` success(342 passed, 건너뜀 0), `ui` success(407 passed), `allure-report` success. 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49694941358 `build` success |
 | 테스트 리포트 | CI `allure-report` 잡 산출물 |
