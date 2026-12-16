@@ -1,19 +1,22 @@
-"""KAN-54 PR 7a 인수 테스트 (QA): 웹 푸시 등록 API.
+"""KAN-54 PR 7a·7b 인수 테스트 (QA): 웹 푸시 등록 API(7a)와 푸시 보내기(7b, 파일 아래쪽 장).
 
 AC (docs/planning/01-requirements.md S24), 7a가 맡는 부분 (spec 17장 표 1행):
 - AC24-1 (API): 브라우저가 등록된다. 잘못된 등록은 저장되지 않는다.
 - AC24-4 (API): 끄면 그 등록이 지워진다. 다른 사용자의 등록은 보거나 지울 수 없다.
 - AC24-5 (API: GET·POST): 서버에 푸시 키가 없으면 있음 여부가 거짓이고 등록은 409.
 - AC24-6: 등록 5개인 사용자가 6번째를 등록하면 가장 오래된 등록이 지워진다.
-"보내지 않음"(AC24-4), "메시지만"(AC24-5), 6번째 뒤 보내기(AC24-6)는 7b 몫이라 보지 않는다.
+"보내지 않음"(AC24-4), "메시지만"(AC24-5), 6번째 뒤 보내기(AC24-6)는 7b 몫이라 아래 7b 장에서
+본다(7b: AC24-2, AC24-3, AC24-4 보내지 않음, AC24-5 메시지만, AC24-6 밀린 주소).
 
 기대값은 docs/specs/KAN-54/spec.md 3.1·3.2(검사 표), 4.1~4.3·4.5(API 계약, 에러),
 7.2·7.3(가짜·꺼진 어댑터), 12장(로그), 15장(AC 매핑), 18장 W-2·W-3·W-4·W-23과
 docs/planning/01-policy.md 8장에서 가져온다.
 쓰는 것: 공개 HTTP API, 하네스(`fake_push`, `FakePush(available=False)`, FixedClock,
 `tests/push_keys.py`), PR 본문 "QA에 넘길 것"의 저장소 읽기(`uow.push_subscriptions.list`).
-애플리케이션 코드와 Dev의 테스트(`tests/api/test_push_api.py`, `tests/unit/test_push_*`)는
-읽지 않았다.
+7b는 PR #64 "QA에 넘길 것"(`fake_push.sent`·`payloads()`·`gone`·`failing`, `container.reminders
+.run_due()`)과 spec 5.4의 `ReminderService(uow_factory, clock, notifier)` 생성자.
+애플리케이션 코드와 Dev의 테스트(`tests/api/test_push_api.py`, `tests/unit/test_push_*`,
+`tests/unit/test_reminder_push.py`, `tests/unit/test_webpush.py`)는 읽지 않았다.
 """
 
 from __future__ import annotations
@@ -22,7 +25,7 @@ import base64
 import json
 import logging
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -30,9 +33,12 @@ from fastapi.testclient import TestClient
 
 from app.adapters.outbound.llm.fake import FakeLlm
 from app.adapters.outbound.push.fake import FakePush
+from app.application.push_notifier import PushNotifier
+from app.application.reminder_service import ReminderService
 from app.config import Settings
+from app.domain.models import ReminderState
 from app.main import create_app
-from tests.acceptance.helpers import h, parse_utc
+from tests.acceptance.helpers import create_conversation, h, parse_utc, send
 from tests.push_keys import b64url, subscription_body, ua_keys
 
 PUSH_MAX_PER_USER = 5  # POL-66, spec 3.1
@@ -682,3 +688,504 @@ def test_ac24_created_at_follows_injected_clock(client, clock):
     assert assert_z(body["created_at"]) == datetime(2026, 12, 13, 23, 59, 59, tzinfo=UTC)
     clock.advance(days=1)
     assert status_of(client)["subscriptions"][0]["created_at"] == body["created_at"]
+
+
+# ================================================================ PR 7b: 푸시 보내기
+#
+# AC (spec 17장 표 2행): AC24-2, AC24-3, AC24-4(끈 뒤 보내지 않음), AC24-5(키 없음은 메시지만),
+# 그리고 7a가 7b로 넘긴 AC24-6 "6번째 뒤 지운 주소로 안 감"(15장 AC24-6 행).
+# 기대값: spec 5.1(원칙), 5.2(보내기, PushRunResult), 5.3(푸시 글 표), 5.4(리마인더 연결),
+# 7.2(FakePush 기록·gone·failing·payloads), 12장(로그), 15장, 18장 W-6·W-7.
+# 하네스: CLAUDE.md "알림 있는 할 일 직접 넣기", "알림 보내기", "푸시 등록 (KAN-54 7a)"(보내기 7b),
+# PR #64 본문 "QA에 넘길 것". 실제 어댑터(`WebPushSender`)는 `test_qa_ac24_push_sending.py`.
+
+REMIND_KST = "2026-12-13T09:00:00+09:00"
+REMIND_UTC = datetime(2026, 12, 13, 0, 0, tzinfo=UTC)
+PUSH_TITLE = "AI 비서 알림"  # 5.3
+PUSH_TITLE_LATE = "AI 비서 늦은 알림"  # 5.3
+PAYLOAD_KEYS = {"v", "kind", "title", "body", "conversation_id", "tag"}  # 5.2
+
+
+def seed_reminder(container, title: str, *, user: str = "alice", **rem) -> str:
+    """CLAUDE.md "알림 있는 할 일 직접 넣기 (KAN-49)"."""
+    rem = rem or {"remind_at": REMIND_KST}
+    with container.uow_factory() as uow:
+        todo = container.todo_service.add(uow, user, title, None, **rem)
+        uow.commit()
+    return todo.id
+
+
+def todo_state(container, todo_id: str, user: str = "alice"):
+    with container.uow_factory() as uow:
+        return uow.todos.get(todo_id, user).reminder_state
+
+
+def all_notices(client, user: str = "alice") -> list[dict]:
+    """사용자의 모든 대화의 `role=notice` 메시지 (대화 id를 붙여서)."""
+    resp = client.get("/v1/conversations", params={"limit": 100}, headers=h(user))
+    assert resp.status_code == 200, resp.text
+    out = []
+    for conv in resp.json()["items"]:
+        msgs = client.get(f"/v1/conversations/{conv['id']}/messages", headers=h(user))
+        assert msgs.status_code == 200, msgs.text
+        for m in msgs.json()["items"]:
+            if m["role"] == "notice":
+                out.append({**m, "conversation_id": conv["id"]})
+    return out
+
+
+def register_ok(client, url: str, clock, user: str = "alice") -> str:
+    resp = register(client, url, user=user)
+    assert resp.status_code == 201, resp.text
+    clock.advance(seconds=1)  # 보내는 차례는 created_at (CLAUDE.md, I-15)
+    return resp.json()["id"]
+
+
+def fire(clock, container, at: datetime = REMIND_UTC + timedelta(seconds=5)):
+    clock.set(at)
+    return container.reminders.run_due()
+
+
+def sent_endpoints(fake: FakePush) -> list[str]:
+    return [s.endpoint for s in fake.sent]
+
+
+# ---------------------------------------------------------------- AC24-2: 등록마다 하나, 제목만
+
+
+def test_ac24_2_each_registered_browser_gets_one_push_with_title_only(
+    client, container, clock, fake_push, fake_llm
+):
+    """15장 AC24-2: 대화에 notice "알림: 보고서 제출" 1개, `fake_push.sent` 2개(e1, e2 각 1),
+    페이로드 칸 집합 6개, `body == "보고서 제출"`, `title == "AI 비서 알림"`, `conversation_id` =
+    메시지의 대화, `ttl_s == 3600`(W-7 급함 high), `tag == reminder-{todo_id}`(5.3)."""
+    create_conversation(client)
+    e1, e2 = endpoint("e1"), endpoint("e2")
+    register_ok(client, e1, clock)
+    register_ok(client, e2, clock)
+    todo_id = seed_reminder(container, "보고서 제출")
+    llm_calls = len(fake_llm.calls)
+
+    fire(clock, container)
+
+    (notice,) = all_notices(client)
+    assert notice["content"] == "알림: 보고서 제출"
+    assert todo_state(container, todo_id) is ReminderState.SENT
+    assert sent_endpoints(fake_push) == [e1, e2]
+    for sent in fake_push.sent:
+        assert (sent.ttl_s, sent.urgency) == (3600, "high")
+    payloads = fake_push.payloads()
+    assert len(payloads) == 2
+    assert fake_push.payloads(endpoint=e1) == [payloads[0]]
+    assert fake_push.payloads(endpoint=e2) == [payloads[1]]
+    for p in payloads:
+        assert set(p) == PAYLOAD_KEYS, p
+        assert p == {
+            "v": 1,
+            "kind": "reminder",
+            "title": PUSH_TITLE,
+            "body": "보고서 제출",
+            "conversation_id": notice["conversation_id"],
+            "tag": f"reminder-{todo_id}",
+        }
+    assert len(fake_llm.calls) == llm_calls  # 푸시 글에 LLM 없음
+
+
+def test_ac24_2_push_text_has_no_other_content(client, container, clock, fake_push, fake_llm):
+    """AC24-2 "푸시 글에는 할 일 제목만", 5.3 "대화 내용, 메시지 본문, 받아쓰기, 다른 할 일 제목은
+    넣지 않는다". 대화에 사적인 문장, 다른 할 일, 다른 사용자의 할 일이 있어도 페이로드 글자
+    어디에도 없다."""
+    conv = create_conversation(client)
+    fake_llm.queue("네, 기억할게요.")
+    assert send(client, conv, "내 비밀번호 힌트는 고양이 이름이야").status_code == 201
+    register_ok(client, endpoint("only"), clock)
+    seed_reminder(container, "다른 할 일 연차 신청", remind_at="2026-12-20T09:00:00+09:00")
+    seed_reminder(container, "밥의 병원 예약", user="bob")
+    seed_reminder(container, "보고서 제출")
+
+    fire(clock, container)
+
+    assert len(fake_push.sent) == 1
+    (payload,) = fake_push.payloads()
+    assert payload["body"] == "보고서 제출"
+    raw = json.dumps(payload, ensure_ascii=False)
+    for leaked in ("비밀번호", "고양이", "연차", "병원", "네, 기억할게요", "알림: 보고서 제출"):
+        assert leaked not in raw, leaked
+
+
+@pytest.mark.parametrize(
+    "delay,title",
+    [
+        (timedelta(minutes=4, seconds=59), PUSH_TITLE),
+        (timedelta(minutes=5), PUSH_TITLE_LATE),
+        (timedelta(minutes=10), PUSH_TITLE_LATE),
+    ],
+    ids=["4m59s_normal", "5m_late", "10m_late"],
+)
+def test_ac24_2_late_reminder_has_late_title(client, container, clock, fake_push, delay, title):
+    """15장 AC24-2 "늦은 알림(+10분)은 `title == "AI 비서 늦은 알림"`", 5.3 "늦은 알림, 5분 이상".
+    본문은 할 일 제목 그대로, TTL·급함 그대로."""
+    create_conversation(client)
+    register_ok(client, endpoint("late"), clock)
+    todo_id = seed_reminder(container, "보고서 제출")
+
+    fire(clock, container, REMIND_UTC + delay)
+
+    (notice,) = all_notices(client)
+    (payload,) = fake_push.payloads()
+    assert payload["title"] == title
+    assert payload["body"] == "보고서 제출"
+    assert payload["tag"] == f"reminder-{todo_id}"
+    assert payload["conversation_id"] == notice["conversation_id"]
+    (sent,) = fake_push.sent
+    assert (sent.ttl_s, sent.urgency) == (3600, "high")
+
+
+def test_ac24_2_only_the_owners_browsers_get_the_push(client, container, clock, fake_push):
+    """AC24-2 "등록한 브라우저마다"는 그 사용자의 등록이다. alice의 알림은 bob의 브라우저로
+    가지 않고, 각자의 알림은 각자에게 한 번씩."""
+    create_conversation(client)
+    create_conversation(client, user="bob")
+    a1, a2, b1 = endpoint("a1"), endpoint("a2"), endpoint("b1")
+    register_ok(client, a1, clock)
+    register_ok(client, b1, clock, user="bob")
+    register_ok(client, a2, clock)
+    seed_reminder(container, "앨리스 보고서")
+    seed_reminder(container, "밥 회의", user="bob")
+
+    fire(clock, container)
+
+    by_endpoint = {s.endpoint: [] for s in fake_push.sent}
+    for s in fake_push.sent:
+        by_endpoint[s.endpoint].append(s.message.body)
+    assert by_endpoint == {a1: ["앨리스 보고서"], a2: ["앨리스 보고서"], b1: ["밥 회의"]}
+    (bob_notice,) = all_notices(client, "bob")
+    (bob_payload,) = fake_push.payloads(endpoint=b1)
+    assert bob_payload["conversation_id"] == bob_notice["conversation_id"]
+
+
+def test_ac24_2_endpoint_moved_to_other_user_pushes_only_to_new_owner(
+    client, container, clock, fake_push
+):
+    """W-2(주소는 한 사용자에게만): 같은 브라우저를 bob이 켜면 alice의 알림은 그 브라우저로
+    가지 않는다."""
+    shared = endpoint("shared")
+    register_ok(client, shared, clock)
+    register_ok(client, shared, clock, user="bob")
+    seed_reminder(container, "앨리스 보고서")
+
+    fire(clock, container)
+
+    assert len(all_notices(client)) == 1
+    assert fake_push.sent == []
+
+
+def test_ac24_2_two_reminders_in_one_run_push_each_once(client, container, clock, fake_push):
+    """5.1-3·5.4: 확인 한 번에 알림 둘 → 등록마다 알림 하나씩 푸시, 다시 확인해도 더 없음(W-6)."""
+    create_conversation(client)
+    e1 = endpoint("e1")
+    register_ok(client, e1, clock)
+    t1 = seed_reminder(container, "보고서")
+    t2 = seed_reminder(container, "회의 준비")
+
+    fire(clock, container)
+    container.reminders.run_due()
+    clock.advance(minutes=30)
+    container.reminders.run_due()
+
+    assert len(all_notices(client)) == 2
+    tags = sorted(p["tag"] for p in fake_push.payloads(endpoint=e1))
+    assert tags == sorted([f"reminder-{t1}", f"reminder-{t2}"])
+    assert sorted(p["body"] for p in fake_push.payloads()) == ["보고서", "회의 준비"]
+
+
+def test_ac24_2_pushes_after_the_notice_is_committed(client, container, clock):
+    """5.1-1·5.1-3: 푸시는 대화 안 알림 메시지를 커밋한 뒤, 확인 한 번의 모든 메시지를 남긴 뒤에
+    보낸다. 보내는 순간 다른 세션(새 읽기 트랜잭션)에서 두 알림 메시지와 `SENT`가 보인다."""
+    seen: list[tuple[int, set]] = []
+
+    class Probe(FakePush):
+        def send(self, target, message, ttl_s, urgency):
+            with container.uow_factory() as uow:
+                states = {uow.todos.get(t, "alice").reminder_state for t in todo_ids}
+            seen.append((len(all_notices(client)), states))
+            return super().send(target, message, ttl_s, urgency)
+
+    probe = Probe()  # 포트만 바꾼다: 5.4 `ReminderService(uow_factory, clock, notifier)`
+
+    create_conversation(client)
+    register_ok(client, endpoint("p1"), clock)
+    register_ok(client, endpoint("p2"), clock)
+    todo_ids = [seed_reminder(container, "보고서"), seed_reminder(container, "회의")]
+    service = ReminderService(
+        container.uow_factory, clock, notifier=PushNotifier(container.uow_factory, probe)
+    )
+    clock.set(REMIND_UTC + timedelta(seconds=5))
+    service.run_due()
+
+    assert len(seen) == 4  # 등록 2 × 알림 2
+    for count, states in seen:
+        assert count == 2
+        assert states == {ReminderState.SENT}
+
+
+def test_ac24_2_no_push_for_missed_deferred_or_completed(client, container, clock, fake_push):
+    """5.4: `missed`·`deferred`·`skipped`·`failed`는 푸시 없음. 놓침(24시간 넘음), 답하는 중
+    미룸(그 뒤 보내지면 그때 한 번), 완료한 할 일은 푸시가 가지 않는다."""
+    create_conversation(client)
+    register_ok(client, endpoint("e"), clock)
+    # 놓침: +24시간 1분
+    seed_reminder(container, "놓친 일")
+    fire(clock, container, REMIND_UTC + timedelta(hours=24, minutes=1))
+    assert fake_push.sent == []
+
+    # 미룸: 전송 표시가 있는 동안
+    later = REMIND_UTC + timedelta(days=2)
+    seed_reminder(container, "미룬 일", remind_at=later.isoformat())
+    now = later + timedelta(seconds=5)
+    with container.uow_factory(write=True) as uow:
+        uow.send_leases.acquire("alice", "lease-a", now, now + timedelta(seconds=90))
+        uow.commit()
+    fire(clock, container, now)
+    assert fake_push.sent == []
+    fire(clock, container, now + timedelta(seconds=91))  # 표시가 끝난 뒤 한 번
+    assert [p["body"] for p in fake_push.payloads()] == ["미룬 일"]
+
+
+# ---------------------------------------------------------------- AC24-3: 만료 등록
+
+
+def test_ac24_3_expired_registration_is_removed_and_others_still_get_it(
+    client, container, clock, fake_push
+):
+    """15장 AC24-3: `gone = {e1}` → 메시지 1개 그대로, 알림 `SENT`, e2만 받음, `GET /v1/push` 등록
+    1개(e1 지워짐). 다음 알림은 e2로만 간다."""
+    create_conversation(client)
+    e1, e2 = endpoint("e1"), endpoint("e2")
+    register_ok(client, e1, clock)
+    id2 = register_ok(client, e2, clock)
+    todo_id = seed_reminder(container, "보고서 제출")
+    fake_push.gone.add(e1)
+
+    fire(clock, container)
+
+    assert [n["content"] for n in all_notices(client)] == ["알림: 보고서 제출"]
+    assert todo_state(container, todo_id) is ReminderState.SENT
+    assert sent_endpoints(fake_push) == [e2]
+    assert sub_ids(client) == [id2]
+    assert [s.endpoint for s in stored(container, "alice")] == [e2]
+
+    # 만료 표시를 거둬도 지운 등록으로는 다시 가지 않는다
+    fake_push.gone.clear()
+    seed_reminder(container, "두 번째", remind_in_minutes=10)
+    clock.advance(minutes=10, seconds=5)
+    container.reminders.run_due()
+    assert sent_endpoints(fake_push) == [e2, e2]
+
+
+def test_ac24_3_failed_push_keeps_registration_and_is_not_retried(
+    client, container, clock, fake_push
+):
+    """15장 AC24-3 "`failing = {e2}`면 e2는 남음", W-6 "푸시 실패는 다시 보내지 않음". 메시지와
+    알림 상태는 그대로(5.1-2)."""
+    create_conversation(client)
+    e1, e2 = endpoint("e1"), endpoint("e2")
+    id1 = register_ok(client, e1, clock)
+    id2 = register_ok(client, e2, clock)
+    todo_id = seed_reminder(container, "보고서 제출")
+    fake_push.failing.add(e2)
+
+    fire(clock, container)
+
+    assert len(all_notices(client)) == 1
+    assert todo_state(container, todo_id) is ReminderState.SENT
+    assert sent_endpoints(fake_push) == [e1]
+    assert sub_ids(client) == [id1, id2]
+
+    fake_push.failing.clear()
+    for _ in range(2):
+        clock.advance(minutes=1)
+        container.reminders.run_due()
+    assert sent_endpoints(fake_push) == [e1]  # 다시 보내지 않음
+    assert len(all_notices(client)) == 1
+
+
+def test_ac24_3_all_registrations_expired_message_still_stays(client, container, clock, fake_push):
+    """AC24-3 "대화 알림 메시지는 그대로": 등록이 모두 만료여도 메시지·상태는 남고 등록은 모두
+    지워진다. 그 뒤 알림도 대화 안으로만."""
+    create_conversation(client)
+    for tag in ("g1", "g2"):
+        register_ok(client, endpoint(tag), clock)
+        fake_push.gone.add(endpoint(tag))
+    todo_id = seed_reminder(container, "보고서 제출")
+
+    fire(clock, container)
+
+    assert len(all_notices(client)) == 1
+    assert todo_state(container, todo_id) is ReminderState.SENT
+    assert sub_ids(client) == []
+    assert fake_push.sent == []
+
+
+def test_ac24_3_push_logs_have_ids_and_counts_only(client, container, clock, fake_push, caplog):
+    """12장: `push subscription removed subscription=<id> reason=gone`(INFO),
+    `push run sent=<n> gone=<n> failed=<n> dropped=<n>`(INFO, 하나라도 0이 아닐 때). 주소, 키,
+    페이로드, 할 일 제목은 어느 수준에도 없다(POL-17)."""
+    caplog.set_level(logging.DEBUG)
+    create_conversation(client)
+    token = "tok-" + uuid.uuid4().hex
+    keys = ua_keys()
+    ok, gone, bad = endpoint(f"{token}-ok"), endpoint(f"{token}-gone"), endpoint(f"{token}-bad")
+    for url in (ok, gone, bad):
+        assert register(client, url, keys=keys).status_code == 201
+        clock.advance(seconds=1)
+    gone_id = [s.id for s in stored(container, "alice") if s.endpoint == gone][0]
+    fake_push.gone.add(gone)
+    fake_push.failing.add(bad)
+    conv_secret = "사적인-대화-" + uuid.uuid4().hex[:6]
+    seed_reminder(container, conv_secret)
+
+    fire(clock, container)
+
+    msgs = [r.getMessage() for r in caplog.records]
+    assert f"push subscription removed subscription={gone_id} reason=gone" in msgs
+    assert "push run sent=1 gone=1 failed=1 dropped=0" in msgs
+    removed = [r for r in caplog.records if r.getMessage().startswith("push subscription removed")]
+    assert all(r.levelno == logging.INFO for r in removed)
+    blob = "\n".join(
+        [caplog.text]
+        + [json.dumps(r.__dict__, default=str, ensure_ascii=False) for r in caplog.records]
+    )
+    for secret in (token, "fcm.googleapis.com", keys.p256dh, keys.auth, conv_secret, "reminder-"):
+        assert secret not in blob, secret
+
+
+def test_ac24_3_no_push_run_log_when_nothing_to_push(client, container, clock, caplog):
+    """12장 `push run …`은 하나라도 0이 아닐 때만. 등록 없는 사용자의 알림은 그 줄이 없다."""
+    caplog.set_level(logging.DEBUG)
+    create_conversation(client)
+    seed_reminder(container, "보고서")
+    fire(clock, container)
+    assert len(all_notices(client)) == 1
+    assert not [r for r in caplog.records if r.getMessage().startswith("push run")]
+
+
+# ---------------------------------------------------------------- AC24-4: 끈 뒤 보내지 않음
+
+
+def test_ac24_4_after_turning_off_that_browser_gets_no_push(client, container, clock, fake_push):
+    """AC24-4 "그 등록이 지워지고 이후 그 브라우저로 푸시가 가지 않는다". 다른 브라우저는 받는다."""
+    create_conversation(client)
+    e1, e2 = endpoint("e1"), endpoint("e2")
+    id1 = register_ok(client, e1, clock)
+    register_ok(client, e2, clock)
+    assert client.delete(f"/v1/push/subscriptions/{id1}", headers=h()).status_code == 204
+    seed_reminder(container, "보고서 제출")
+
+    fire(clock, container)
+
+    assert len(all_notices(client)) == 1
+    assert sent_endpoints(fake_push) == [e2]
+
+
+def test_ac24_4_all_turned_off_no_push_message_stays(client, container, clock, fake_push):
+    """15장 AC24-4 "알림 보내기 → `fake_push.sent` 0개, 메시지는 남음". bob이 alice의 등록을
+    지우려 한 것(404)은 alice의 푸시를 막지 않는다."""
+    create_conversation(client)
+    sid = register_ok(client, endpoint("only"), clock)
+    resp = client.delete(f"/v1/push/subscriptions/{sid}", headers=h("bob"))
+    assert_error(resp, 404, "PUSH_SUBSCRIPTION_NOT_FOUND")
+    assert status_of(client, "bob")["subscriptions"] == []
+    assert client.delete(f"/v1/push/subscriptions/{sid}", headers=h()).status_code == 204
+    todo_id = seed_reminder(container, "보고서 제출")
+
+    fire(clock, container)
+
+    assert [n["content"] for n in all_notices(client)] == ["알림: 보고서 제출"]
+    assert todo_state(container, todo_id) is ReminderState.SENT
+    assert fake_push.sent == []
+
+
+def test_ac24_4_other_users_failed_delete_does_not_stop_owner_push(
+    client, container, clock, fake_push
+):
+    """AC24-4 "다른 사용자의 등록은 … 지울 수 없다": bob의 DELETE(404) 뒤에도 alice 브라우저로
+    간다."""
+    create_conversation(client)
+    url = endpoint("alice-browser")
+    sid = register_ok(client, url, clock)
+    assert client.delete(f"/v1/push/subscriptions/{sid}", headers=h("bob")).status_code == 404
+    seed_reminder(container, "보고서 제출")
+    fire(clock, container)
+    assert sent_endpoints(fake_push) == [url]
+
+
+# ---------------------------------------------------------------- AC24-5: 키 없음은 메시지만
+
+
+def test_ac24_5_without_keys_reminder_is_message_only(clock, tmp_path):
+    """15장 AC24-5 "알림 보내기 → 메시지만, `sent` 0개": `FakePush(available=False)`."""
+    fake = FakePush(available=False)
+    app = _app(f"sqlite:///{tmp_path}/a.db", fake, clock)
+    container = app.state.container
+    with TestClient(app, raise_server_exceptions=False) as client:
+        create_conversation(client)
+        todo_id = seed_reminder(container, "보고서 제출")
+        result = fire(clock, container)
+        assert [n["content"] for n in all_notices(client)] == ["알림: 보고서 제출"]
+        assert todo_state(container, todo_id) is ReminderState.SENT
+        assert result.sent == 1
+    assert fake.sent == []
+    container.engine.dispose()
+
+
+def test_ac24_5_keys_removed_leftover_registrations_get_nothing(clock, tmp_path, caplog):
+    """5.2-0 "`port.available`이 거짓이면 끝": 키가 있을 때 등록한 DB를 키 없는 서버로 열고 알림을
+    보내면 메시지만 남고, 푸시는 시도하지 않으며 남은 등록도 지우지 않는다(4.1 남은 등록 보임)."""
+    db_url = f"sqlite:///{tmp_path}/a.db"
+    on = _app(db_url, FakePush(), clock)
+    with TestClient(on, raise_server_exceptions=False) as client:
+        create_conversation(client)
+        ids = [register_ok(client, endpoint(t), clock) for t in ("l1", "l2")]
+    on.state.container.engine.dispose()
+
+    caplog.set_level(logging.DEBUG)
+    off_push = FakePush(available=False)
+    off = _app(db_url, off_push, clock)
+    with TestClient(off, raise_server_exceptions=False) as client:
+        seed_reminder(off.state.container, "보고서 제출")
+        fire(clock, off.state.container)
+        assert [n["content"] for n in all_notices(client)] == ["알림: 보고서 제출"]
+        assert sub_ids(client) == ids
+    assert off_push.sent == []
+    assert not [r for r in caplog.records if r.getMessage().startswith("push run")]
+    off.state.container.engine.dispose()
+
+
+def test_ac24_5_default_app_without_keys_reminder_is_message_only(clock, tmp_path):
+    """7.3·11장: `push`를 넘기지 않고 `WEB_PUSH_*`도 없으면 `DisabledPush`. 리마인더는 대화 안
+    알림으로만 온다."""
+    app = _app(f"sqlite:///{tmp_path}/a.db", None, clock)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        assert status_of(client)["available"] is False
+        create_conversation(client)
+        seed_reminder(app.state.container, "보고서 제출")
+        fire(clock, app.state.container)
+        assert [n["content"] for n in all_notices(client)] == ["알림: 보고서 제출"]
+    app.state.container.engine.dispose()
+
+
+# ---------------------------------------------------------------- AC24-6 (7b 몫): 밀린 주소
+
+
+def test_ac24_6_evicted_endpoint_gets_no_push(client, container, clock, fake_push):
+    """15장 AC24-6 "6번째 뒤 알림을 보내면 지워진 주소로는 안 감"(7a QA가 7b로 넘김)."""
+    create_conversation(client)
+    urls = [endpoint(f"s{i}") for i in range(PUSH_MAX_PER_USER + 1)]
+    for url in urls:
+        register_ok(client, url, clock)
+    seed_reminder(container, "보고서 제출")
+
+    fire(clock, container)
+
+    assert sent_endpoints(fake_push) == urls[1:]
