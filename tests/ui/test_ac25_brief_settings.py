@@ -306,7 +306,8 @@ def test_late_brief_read_of_previous_user_is_dropped(page: Page, live_server):
 
 
 def test_late_read_does_not_overwrite_edited_inputs(page: Page, live_server):
-    # (다) 입력을 건드린 뒤 온 GET 응답은 상태 글자만 그리고 입력값은 덮지 않는다
+    # (다) 입력을 건드린 뒤 온 GET 응답은 건드린 입력(시각)을 덮지 않고, 건드리지 않은 체크 상자는
+    # 서버 값으로 채운다(리뷰 R-1: 시각만 바꿔 저장해도 서버의 켜짐이 꺼짐으로 바뀌지 않는다)
     _api_put(live_server, {"enabled": True, "time": "09:30"})
     install_fake_push(page)
     held = _hold(page, "GET")
@@ -315,12 +316,31 @@ def test_late_read_does_not_overwrite_edited_inputs(page: Page, live_server):
     _wait_held(page, held)
     time_select(page).select_option("10:00")
     held[0].continue_()
-    expect(brief_state(page)).to_have_text(text_on("09:30"))
-    _expect_inputs(page, False, "10:00")
+    expect(brief_state(page)).to_contain_text(text_on("09:30"))
+    _expect_inputs(page, True, "10:00")
     save_button(page).click()  # 저장 뒤에는 응답이 입력값을 정한다
+    expect(brief_state(page)).to_contain_text(text_on("10:00"))
+    _expect_inputs(page, True, "10:00")
+    assert _api_brief(live_server) == {"enabled": True, "time": "10:00"}
+
+
+def test_late_read_keeps_checked_box_and_fills_untouched_time(page: Page, live_server):
+    # (다) 리뷰 R-1: 첫 GET 전에 체크 상자만 건드리면 시각은 서버 값으로 채운다
+    # (기본값 08:00으로 저장하지 않음)
+    _api_put(live_server, {"enabled": False, "time": "07:30"})
+    install_fake_push(page)
+    held = _hold(page, "GET")
+    open_with_stored_id(page, live_server.url)
+    show_view(page, "알림과 기록")
+    _wait_held(page, held)
+    enabled_box(page).check()
+    held[0].continue_()
     expect(brief_state(page)).to_have_text(TEXT_BRIEF_OFF)
-    _expect_inputs(page, False, "10:00")
-    assert _api_brief(live_server) == {"enabled": False, "time": "10:00"}
+    _expect_inputs(page, True, "07:30")
+    save_button(page).click()
+    expect(brief_state(page)).to_contain_text(text_on("07:30"))
+    _expect_inputs(page, True, "07:30")
+    assert _api_brief(live_server) == {"enabled": True, "time": "07:30"}
 
 
 # ---- 8.8 이용 안내 ----

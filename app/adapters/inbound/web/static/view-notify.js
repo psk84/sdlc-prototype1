@@ -19,9 +19,9 @@ const BRIEF_MINUTE_MAX = 660;
 const BRIEF_MINUTE_STEP = 30;
 const BRIEF_TIME_DEFAULT = "08:00";
 
-// seq: GET v1/morning-brief 순번(경합 가). data: 서버가 준 마지막 값. dirty: 사용자가 입력을 건드림(경합 다).
-// saved: 이 사용자가 저장한 뒤인지(8.6 앱 밖 알림 안내).
-const brief = { seq: 0, data: null, dirty: false, busy: false, saved: false };
+// seq: GET v1/morning-brief 순번(경합 가). data: 서버가 준 마지막 값. dirty: 사용자가 건드린 입력, 입력마다 따로
+// (경합 다, 리뷰 R-1). saved: 이 사용자가 저장한 뒤인지(8.6 앱 밖 알림 안내).
+const brief = { seq: 0, data: null, dirty: { enabled: false, time: false }, busy: false, saved: false };
 
 export function bindNotify() {
   el.notifyTitle.textContent = NOTIFY_TEXTS.title;
@@ -39,9 +39,8 @@ export function bindNotify() {
     const time = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
     el.briefTime.append(new Option(time, time));
   }
-  for (const input of [el.briefEnabled, el.briefTime]) {
-    input.addEventListener("change", () => (brief.dirty = true));
-  }
+  el.briefEnabled.addEventListener("change", () => (brief.dirty.enabled = true));
+  el.briefTime.addEventListener("change", () => (brief.dirty.time = true));
   el.briefSave.addEventListener("click", saveBrief);
   renderPush("loading");
   resetBrief();
@@ -287,19 +286,18 @@ function renderBriefState() {
   el.briefState.textContent = text;
 }
 
-function showBrief(data, { inputs }) {
+// 사용자가 건드린 입력은 덮지 않는다. 건드리지 않은 입력은 서버 값으로(8.10 다, 리뷰 R-1).
+function showBrief(data) {
   brief.data = data;
-  if (inputs) {
-    el.briefEnabled.checked = data.enabled;
-    el.briefTime.value = data.time;
-  }
+  if (!brief.dirty.enabled) el.briefEnabled.checked = data.enabled;
+  if (!brief.dirty.time) el.briefTime.value = data.time;
   renderBriefState();
 }
 
 // 사용자를 바꾸면 비운다. 늦은 응답은 seq와 generation으로 버린다. start()가 다시 읽는다 (8.9).
 export function resetBrief() {
   brief.seq += 1;
-  Object.assign(brief, { data: null, dirty: false, saved: false });
+  Object.assign(brief, { data: null, dirty: { enabled: false, time: false }, saved: false });
   setBriefBusy(false);
   clearBriefNotice();
   el.briefEnabled.checked = false;
@@ -307,14 +305,14 @@ export function resetBrief() {
   renderBriefState();
 }
 
-// GET v1/morning-brief (8.6). 마지막 요청의 응답만 그리고, 사용자가 입력을 건드렸으면 입력값은 덮지 않는다(8.10 다).
+// GET v1/morning-brief (8.6). 마지막 요청의 응답만 그리고, 사용자가 건드린 입력은 덮지 않는다(8.10 다).
 export async function loadBrief() {
   const seq = ++brief.seq;
   const generation = state.generation;
   const current = () => seq === brief.seq && generation === state.generation;
   try {
     const data = await api.getMorningBrief();
-    if (current()) showBrief(data, { inputs: !brief.dirty });
+    if (current()) showBrief(data);
   } catch (error) {
     if (current()) handleError(error, showBriefNotice);
   }
@@ -331,9 +329,9 @@ async function saveBrief() {
   try {
     const data = await api.saveMorningBrief(el.briefEnabled.checked, el.briefTime.value);
     if (!current() || seq !== brief.seq) return;
-    brief.dirty = false;
+    brief.dirty = { enabled: false, time: false }; // 저장 뒤에는 응답이 두 입력을 정한다
     brief.saved = true;
-    showBrief(data, { inputs: true });
+    showBrief(data);
   } catch (error) {
     if (current()) handleError(error, showBriefNotice);
   } finally {

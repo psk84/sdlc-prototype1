@@ -425,7 +425,7 @@ body = salt ‖ uint32_be(4096) ‖ uint8(65) ‖ as_public ‖ ciphertext
 </section>
 ```
 
-`#brief-time`의 `option`은 13개(`05:00`부터 `11:00`까지 30분마다), `value`와 글자가 같다. 화면 JS는 새 모듈 `view-notify.js`(보기 파일끼리 가져오지 않음, `hooks`로 잇는다, KAN-48 2.3)와 서비스 워커 `sw.js`. 위 HTML의 고정 글자(제목, 라벨, 버튼)는 자리를 보이는 예시다. 실제 `index.html`에서는 요소를 비워 두고 화면 JS가 `NOTIFY_TEXTS`(8.7)에서 넣는다(다른 칸의 `upcoming-title`과 같은 방식, Review 정리 R-1).
+`#brief-time`의 `option`은 13개(`05:00`부터 `11:00`까지 30분마다), `value`와 글자가 같다. 화면 JS는 새 모듈 `view-notify.js`(보기 파일끼리 가져오지 않음, `hooks`로 잇는다, KAN-48 2.3)와 서비스 워커 `sw.js`. 위 HTML의 고정 글자(제목, 라벨, 버튼)는 자리를 보이는 예시다. 실제 `index.html`에서는 요소를 비워 두고 화면 JS가 `NOTIFY_TEXTS`(8.7)에서 넣는다(다른 칸의 `upcoming-title`과 같은 방식, Review 정리 R-1). 브리핑 묶음의 라벨 글자 자리는 받기 라벨 안 `<span id="brief-enabled-text">`와 시각 라벨 `<label for="brief-time" id="brief-time-label">`이다. 접근 이름은 그대로 `아침 브리핑 받기`·`시각`(Review 정리 PR 11b R-2).
 
 ### 8.2 앱 밖 알림 상태 (`#push-state[data-state]`, I-23)
 
@@ -481,7 +481,9 @@ ES 모듈이 아닌 보통 스크립트(모든 브라우저의 서비스 워커�
 ### 8.5 알림을 눌러 대화로 (`AC24-7`, `app.js`, 11a)
 
 - 시작 때 `new URLSearchParams(location.search).get("conversation")`을 읽어 모듈 변수에 두고, `history.replaceState(null, "", location.pathname)`로 질의를 지운다. 사용자 ID가 정해진 뒤 `start()`가 대화 목록을 읽은 다음 그 id가 있으면 첫 대화 대신 `selectConversation(id)`(목록 첫 쪽에 없어도 부른다). 메시지 목록이 404이면 기존 처리(`forgetConversation`, 안내)를 따르고 첫 대화로 간다(W-22).
+- 질의의 대화 id는 그 주소로 연 사용자의 **첫** `start()`만 쓴다. `start()`는 처음에 `state.generation`을 잡고 모듈 변수의 id를 꺼내 비운다. 대화 목록 등을 읽는 동안 사용자가 바뀌면(세대가 다름) 그 `start()`는 아무 대화도 열지 않고 끝나고, 새 사용자의 `start()`도 그 id를 열지 않는다(앞 사용자의 것이므로) — 새 사용자는 자기 첫 대화가 열린다(11a 리뷰 R-3, 11b에서 고침, 8.10 (라)).
 - `navigator.serviceWorker`가 있으면 `message` 이벤트에서 `type === "aibo-open-conversation"`일 때 `showView("chat")`, `loadConversations({reset: true})`, `selectConversation(conversation_id)`. 사용자 ID가 없으면(대화 상자) 무시한다. `conversation_id`가 글자가 아니면 무시한다. 워커가 화면 주소를 다루지 않아도(범위 밖) 메시지가 오도록 시작 때 `navigator.serviceWorker.startMessages()`를 부른다(Review 정리 R-1).
+- 워커 메시지로 연 대화의 메시지 목록이 404이면(그새 지워졌거나 다른 사용자의 것) 지금 동작은 `selectConversation`의 기존 처리 그대로다: `#notice`에 `CONVERSATION_NOT_FOUND` 문구, 열려 있던 대화도 닫히고(`selectedId` 없음, 메시지 비움) 대화 목록만 다시 읽는다. 주소 질의 경로(W-22)와 달리 첫 대화로 가지 **않는다**. 바꿀지는 정하지 않았다(기록만, 11a 리뷰 R-4, Review 정리 PR 11b R-3).
 
 ### 8.6 아침 브리핑 설정 (11b, `AC25-4`·`AC25-5`)
 
@@ -489,6 +491,10 @@ ES 모듈이 아닌 보통 스크립트(모든 브라우저의 서비스 워커�
 - `#brief-state`(I-23): `enabled`가 참이면 `매일 {time}에 오늘 할 일을 대화로 보내요. 할 일이 없는 날은 보내지 않아요.`, 거짓이면 `꺼져 있어요.`. 서버가 준 값으로만 그린다(저장 전 입력값으로 그리지 않음).
 - `#brief-save` → 체크 상자와 시각을 막고 `PUT v1/morning-brief` `{"enabled": 체크, "time": 고른 값}` → 응답으로 다시 그린다. 실패하면 `#brief-notice`에 `messageFor(code)`, 입력값은 그대로 둔다(POL-28과 같은 방식).
 - 앱 밖 알림이 `on`이 아니고 브리핑을 켠 상태로 저장하면 `#brief-state` 뒤에 `앱 밖 알림을 켜면 브라우저 알림으로도 받아요.`를 붙인다(`unavailable`·`unsupported`면 붙이지 않음).
+- 11b 실제(Review 정리 PR 11b R-2, 동작 그대로 적음):
+  - 안내는 이 사용자가 이 화면에서 **저장한 뒤**에만, 서버 값이 켜짐이고 앱 밖 알림 상태가 `off`일 때만 상태 글자 뒤에 한 칸 띄고 붙인다(`loading`·`on`·`unavailable`·`unsupported`면 안 붙임). 저장 뒤 앱 밖 알림을 켜면 바로 빠지고 끄면 다시 붙는다. 다시 열거나 사용자를 바꾸면 저장 전이라 붙이지 않는다.
+  - 첫 `GET v1/morning-brief` 응답 전에는 입력이 기본값(꺼짐, `08:00`)이고 막지 않으며 `#brief-state`는 비운다. 이 GET이 실패하면 `#brief-notice`에 `messageFor(code)`(401은 사용자 ID 대화 상자), 상태 글자는 비운 채(서버 값이 없으므로).
+  - 저장 중에는 체크 상자·시각과 함께 `#brief-save`도 막는다(두 번 저장 방지). 저장을 보낼 때 읽기 순번(8.10 (가))을 올려 앞서 보낸 GET의 늦은 응답을 버린다. 그래서 첫 GET 응답 전에 저장했다가 실패하면 상태 글자는 비운 채로 남는다(입력값은 그대로, 다시 저장하거나 다시 열면 채워짐, 기록만 R-4).
 
 ### 8.7 문구 (`messages.js` `NOTIFY_TEXTS`, 11a·11b)
 
@@ -517,7 +523,7 @@ ES 모듈이 아닌 보통 스크립트(모든 브라우저의 서비스 워커�
 | --- | --- | --- |
 | (가) 같은 목록 요청 둘의 응답 역순 | `GET v1/push`(켜기 뒤 + 사용자 바꾸기 뒤), `GET v1/morning-brief` | 요청 순번(`pushSeq`, `briefSeq`)을 두고 마지막에 보낸 요청의 응답만 그린다. `state.generation`이 바뀐 응답은 버린다 |
 | (나) 먼저 붙인 항목을 늦은 전체 목록이 덮음 | 해당 없음(이 칸은 목록이 아니라 상태 하나) | — |
-| (다) 편집 중 갱신 | 시간 선택을 바꾸는 중에 늦은 `GET v1/morning-brief` 응답이 옴 | 사용자가 체크 상자나 시각을 건드렸으면(`briefDirty`) GET 응답으로 입력값을 덮지 않고 `#brief-state`만 그린다. 저장 성공 뒤 `briefDirty = false` |
+| (다) 편집 중 갱신 | 시간 선택을 바꾸는 중에 늦은 `GET v1/morning-brief` 응답이 옴 | 건드렸는지는 입력마다 따로 둔다(`brief.dirty.enabled`·`brief.dirty.time`). GET 응답은 사용자가 건드린 입력은 덮지 않고, 건드리지 않은 입력은 서버 값으로 채운다. `#brief-state`는 늘 서버 값으로 그린다. 저장 성공 뒤 둘 다 거짓(응답이 두 입력을 정함). 한 깃발로 두 입력을 함께 보면 첫 GET 전에 시각만 바꾸고 저장할 때 건드리지 않은 체크 상자의 기본값(꺼짐)이 저장돼 서버의 켜짐이 꺼짐으로 바뀐다(QA 11b 남은 위험 1, Review 정리 PR 11b R-1) |
 | (라) 대화·사용자 전환 직후 | 켜기 흐름(권한·구독은 브라우저 일이라 몇 초 걸림) 도중 사용자 바꾸기 | 각 `await` 뒤 `state.generation`을 비교해 바뀌었으면 POST하지 않고 끝낸다. POST 뒤에 바뀌었으면 결과를 그리지 않고 로컬 기록도 쓰지 않는다(서버 등록은 이전 사용자에게 남음, 끄기는 그 사용자로 다시 들어와서) |
 
 ### 8.11 KAN-55 후속 2건 (KAN-55 spec에서 정의, PR 11에서 구현 — 이 spec의 11b)
@@ -733,6 +739,7 @@ Dev 필수 단위 테스트:
 | `tests/unit/test_web_module_wiring.py` | 그대로(검사가 새 모듈도 봄) | `view-notify.js`가 다른 보기 파일을 가져오지 않음, 새 `hooks` 이름은 `state.js`에 |
 | `tests/unit/test_guide_numbers.py` | 기대 바뀜 (11b) | 5 대조 추가 |
 | `tests/ui/test_ac21_reminder_screen.py`, `test_ac20_*` 등 "알림과 기록" 보기 테스트 | 그대로 | 선택자는 id로 찾음. 칸이 하나 위에 생겨 스크롤 위치만 달라짐(위치를 보는 테스트가 있으면 준비만 바뀜) |
+| `tests/ui/test_ac20_design.py::test_ac20_5_keyboard_only` | 준비만 바뀜 (11b) | "알림과 기록" 탭에서 다가오는 알림 "끄기"까지 Tab 한도 3 → 6. 알림 칸 앞에 브리핑 묶음(받기·시각·저장, 8.1)이 생겨 Tab 정지점이 셋 늘었다. 목표에 키보드로 닿아 Enter로 끄는 검사는 그대로(Review 정리 PR 11b R-2) |
 | `tests/allure_support.py` `JIRA_KEYS` | 기대 바뀜 (7a) | `"AC24": "KAN-54"`, `"AC25": "KAN-54"`(없으면 규칙 ②가 KAN-24·KAN-25로 잘못 잇는다). **기존 테스트와 이름이 겹친다**: `tests/acceptance/test_ac24_perf_measurement.py`의 `test_ac24_4_…`·`test_ac24_5_…`(KAN-24)와 `tests/ui/test_kan25_polish.py`의 `test_ac25_1_…`~`test_ac25_8_…`(KAN-25). story(`AC24-4`, `AC25-1` 등)가 새 테스트와 같아 `STORY_JIRA_KEYS`로는 가를 수 없으므로, 파일 경로 예외 표 `PATH_JIRA_KEYS = {"tests/acceptance/test_ac24_perf_measurement.py": "KAN-24", "tests/ui/test_kan25_polish.py": "KAN-25"}`를 두고 `labels_for`가 `jira_key`보다 먼저 본다(예시, G2 검토로 더함) |
 | `tests/unit/test_allure_labels.py` | 기대 바뀜 (7a) | `test_ac33_2_…` 표의 `("test_ac25_3_x", … "KAN-25")`·`("test_ac24_5", … "KAN-24")`는 경로가 `tests/x.py`라 `KAN-54`로 바뀐다. 경로 예외 두 줄(`labels_for("tests/ui/test_kan25_polish.py", "test_ac25_3_x")` → `KAN-25`, 성능 파일 → `KAN-24`)을 더한다. `test_ac33_4_…`(성능 파일을 실제로 돌림)는 경로 예외로 `KAN-24` 그대로 |
 
@@ -856,3 +863,4 @@ uv run python scripts/make_vapid_keys.py       # 사람: 키 한 쌍(표준 출�
 | 2026-12-16 | Review 정리(R-1~R-3, PR 8a): 3.4 숫자는 ASCII·전체 일치, 분 칸을 따로 봄(QA D-1)·경계 예 더함, 6.4-3 비교 기준(`kst_minute`, 동작 같음), 9.2 실제 마이그레이션 번호, 15.1 `create_all` 테스트 행을 "그대로"로·QA 테스트 `HEAD` 행 더함. 동작 변경 없음 |
 | 2026-12-16 | Review 정리(R-1~R-4, PR 8b): 6.1 ②-1·2 `scheduled`는 ①의 분, `not_yet`은 ①과 ② 사이 한국 날짜가 바뀐 경우만(설정 변경은 조건부 갱신이 거름, QA 참고 2), ③ `BriefRunResult`에 `not_yet`(로그 제외), ②-3·6 `LATE`·`EMPTY` 잡기가 0행이면 `skipped`. 리뷰 이월 반영: 5.2·12장 `push subscriptions read failed`(7b R-1), 6.4-1·9.3 `get(user, lock=True)` `FOR UPDATE`(8a R-4). 9.4 순번 충돌 행 확인 방법을 QA `pg` 테스트로(QA 참고 1), 15.1 프롬프트 테스트 기대 바뀜 행. 동작 변경 없음 |
 | 2026-12-16 | Review 정리(R-1·R-2, PR 11a): 8.1 HTML의 글자는 예시이고 JS가 `NOTIFY_TEXTS`에서 넣음, 8.2 첫 `GET v1/push` 실패 때 `loading` 그대로·안내, 8.3-4 이미 `active` 워커면 그대로 씀, 8.4 "칸이 없으면"의 뜻, 8.5 `startMessages()`·글자 아닌 id 무시, 15장 `AC24-7` 합성 이벤트 실제 방법, 15.1 QA 정적 파일 테스트 두 행. 동작 변경 없음(코드가 이미 하는 일을 적음) |
+| 2026-12-16 | Review 정리(R-1~R-3, PR 11b): **R-1 동작 바뀜**: 8.10 (다) 건드림 깃발을 입력마다 따로(건드리지 않은 입력은 GET 값으로 채움, 시각만 바꿔 저장해도 켜짐이 꺼짐으로 바뀌지 않음, QA 11b 남은 위험 1). R-2 Dev 해석 기록(동작 그대로): 8.1 브리핑 라벨 글자 자리 id, 8.6 앱 밖 알림 안내 조건·첫 GET 전 기본값과 GET 실패·저장 중 버튼도 막음과 늦은 GET 버림, 15.1 `test_ac20_5_keyboard_only` 행. R-3: 8.5 11a 리뷰 R-3 고친 방식, 11a 리뷰 R-4(워커 메시지로 연 대화가 404) 지금 동작 기록 |
