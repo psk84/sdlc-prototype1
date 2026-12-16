@@ -15,7 +15,7 @@ from playwright.sync_api import Page, Route, expect
 
 from app.adapters.outbound.persistence.orm import CallAccessLogRow
 from tests.ui.ac6_helpers import open_with_stored_id
-from tests.ui.call_helpers import ask_call, call_panel, run_calls
+from tests.ui.call_helpers import ask_call, call_card, call_panel, run_calls
 from tests.ui.kan42_helpers import decide_via_api, error_route, wait_until
 
 pytestmark = pytest.mark.ui
@@ -406,3 +406,38 @@ def test_access_log_written_once_per_dialog_open(page: Page, live_server_calling
         expect(_dialog(page)).to_be_hidden()
     page.wait_for_timeout(300)
     assert _access_logs(live_server_calling, call_id) == 2
+
+
+# ---- 9.9 공용 화면: 도구 이름, 이용 안내 ----
+
+GUIDE_CALL_LINE = (
+    "전화 걸기(연습): 문의·예약·확인 전화를 부탁하면 승인 카드가 떠요. 한 번 허용해야 걸어요. "
+    "하루 5통, 한 통 5분, 오전 9시부터 오후 8시 전까지예요. 승인 요청은 30분 뒤 사라져요. "
+    "받아쓰기와 요약은 30일 뒤 지워지고 녹음은 하지 않아요. "
+    "지금은 연습 통화라 실제로 전화가 걸리지 않아요."
+)
+
+
+def test_spec_9_9_call_card_top_line_and_activity_show_tool_name(page: Page, live_server_calling):
+    # 12a에서 "request_call · 정비소"로 보이던 카드 위 줄과 활동 기록이 "전화 걸기"로 보인다
+    ask_call(live_server_calling)
+    open_with_stored_id(page, live_server_calling.url)
+    expect(call_card(page).locator(".approval-what")).to_have_text("전화 걸기 · 정비소")
+
+    _open_records(page)
+    activity = page.locator("#activity-section li.activity-row .activity-what")
+    expect(activity.first).to_have_text(re.compile(r"^전화 걸기 · "))
+    expect(page.locator("#activity-section")).not_to_contain_text("request_call")
+
+
+def test_spec_9_9_guide_ends_ai_section_with_call_line(page: Page, live_server_calling):
+    open_with_stored_id(page, live_server_calling.url)
+    page.locator("#open-guide").click()
+    dialog = page.locator("#guide-dialog")
+    expect(dialog).to_be_visible()
+    sections = dialog.locator("section")
+    expect(sections).to_have_count(5)
+    ai = sections.filter(has=page.locator("h3", has_text="AI가 하는 일"))
+    expect(ai).to_have_count(1)
+    expect(ai.locator("li").last).to_have_text(GUIDE_CALL_LINE)
+    expect(dialog.get_by_text(GUIDE_CALL_LINE, exact=True)).to_have_count(1)

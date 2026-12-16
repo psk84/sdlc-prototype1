@@ -97,6 +97,7 @@ export const TOOL_LABELS = Object.freeze({
   delete_todo: "할 일 지우기",
   get_briefing: "오늘 브리핑 보기",
   list_upcoming: "다가오는 일 보기",
+  request_call: "전화 걸기",
 });
 
 export function toolLabel(name) {
@@ -206,6 +207,8 @@ export const CALL_RECORD_TEXTS = Object.freeze({
 // 숫자 100(하루 메시지), 90(활동 기록 보관 일수), 24(승인 만료 시간)는 서버 설정 기본값
 // (app/config.py daily_message_limit, activity_retention_days, approval_ttl_hours)과 같다.
 // 5(앱 밖 알림 브라우저 수)는 app/domain/models.py PUSH_MAX_PER_USER와 같다 (KAN-54 spec 8.8).
+// 전화 걸기 줄의 5(하루 통화·한 통 분), 9·8(통화 가능 시각), 30(승인 분·지우기 일)은 app/application/call_rules.py
+// 상수와 같다 (KAN-56 spec 9.9).
 // 설정 기본값을 바꾸면 이 문구도 바꿔야 한다. tests/unit/test_guide_numbers.py가 대조한다 (SQ-1).
 export const GUIDE_SECTIONS = Object.freeze([
   {
@@ -215,6 +218,7 @@ export const GUIDE_SECTIONS = Object.freeze([
       "오늘 브리핑과 다가오는 일을 보여 줘요.",
       "할 일에 알림 시각을 정하면 그 시각에 대화로 알려 줘요.",
       "아침 브리핑을 켜면 정한 시각에 오늘 할 일을 대화로 알려 줘요. 할 일 정리는 AI가 아니라 정해진 규칙으로 해요.",
+      "전화 걸기(연습): 문의·예약·확인 전화를 부탁하면 승인 카드가 떠요. 한 번 허용해야 걸어요. 하루 5통, 한 통 5분, 오전 9시부터 오후 8시 전까지예요. 승인 요청은 30분 뒤 사라져요. 받아쓰기와 요약은 30일 뒤 지워지고 녹음은 하지 않아요. 지금은 연습 통화라 실제로 전화가 걸리지 않아요.",
     ],
   },
   {

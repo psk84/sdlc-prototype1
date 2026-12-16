@@ -44,10 +44,15 @@ def test_notice_texts():
 
 def test_tool_labels_cover_registered_tools():
     from app.adapters.outbound.clock import FixedClock
+    from app.adapters.outbound.telephony.practice import PracticeTelephony
+    from app.application.call_service import CallService
     from app.application.todo_service import TodoService
-    from app.application.tools import todo_tools
+    from app.application.tools import call_tools, todo_tools
 
     names = {d.name for d in todo_tools.definitions(TodoService(FixedClock(NOW)))}
+    # KAN-56 12b (spec 9.9): 통화 도구 이름도 표에 있다
+    calls = CallService(lambda: None, FixedClock(NOW), False, PracticeTelephony())
+    names |= {d.name for d in call_tools.definitions(calls)}
     assert set(notices.TOOL_LABELS) == names
 
 
