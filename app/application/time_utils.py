@@ -1,4 +1,4 @@
-"""KST 하루 경계 계산 (spec 7장). 저장은 UTC, 사용량 하루는 KST 자정 기준."""
+"""KST 하루 경계·시각 계산 (spec 7장, KAN-54 spec 10장). 저장은 UTC, 하루는 KST 자정 기준."""
 
 from __future__ import annotations
 
@@ -18,3 +18,15 @@ def kst_day_bounds_utc(now_utc: datetime) -> tuple[datetime, datetime]:
     start = datetime.combine(day, time.min, tzinfo=KST)
     end = start + timedelta(days=1)
     return start.astimezone(UTC), end.astimezone(UTC)
+
+
+def kst_minute(now_utc: datetime) -> int:
+    """now의 한국 시각을 하루의 분으로(초는 버림). 브리핑 시각과 비교한다 (KAN-54 spec 10장)."""
+    local = now_utc.astimezone(KST)
+    return local.hour * 60 + local.minute
+
+
+def kst_at(day: date, minute: int) -> datetime:
+    """한국 날짜 `day`의 `minute`분을 UTC 시각으로 (KAN-54 spec 10장)."""
+    local = datetime.combine(day, time.min, tzinfo=KST) + timedelta(minutes=minute)
+    return local.astimezone(UTC)

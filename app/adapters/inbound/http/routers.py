@@ -27,6 +27,8 @@ from app.adapters.inbound.http.schemas import (
     IdeaOut,
     MessageListOut,
     MessageOut,
+    MorningBriefIn,
+    MorningBriefOut,
     PushStatusOut,
     PushSubscriptionIn,
     PushSubscriptionOut,
@@ -324,3 +326,15 @@ def delete_push(user_id: UserId, c: ContainerDep, subscription_id: str) -> Respo
     """푸시 등록 지우기 (KAN-54 spec 4.3, POL-66, AC24-4). 키가 없어도 지울 수 있다(W-4)."""
     c.push_subscriptions.delete(user_id, subscription_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@v1.get("/morning-brief", response_model=MorningBriefOut)
+def get_morning_brief(user_id: UserId, c: ContainerDep) -> MorningBriefOut:
+    """아침 브리핑 설정 (KAN-54 spec 4.4, POL-67, AC25-4). 줄이 없으면 꺼짐·08:00, 쓰지 않는다."""
+    return MorningBriefOut.of(c.morning_briefs.settings(user_id))
+
+
+@v1.put("/morning-brief", response_model=MorningBriefOut)
+def put_morning_brief(user_id: UserId, c: ContainerDep, body: MorningBriefIn) -> MorningBriefOut:
+    """아침 브리핑 켜기·끄기·시각 (KAN-54 spec 4.4·6.4, Q-40, AC25-5). 헤더의 사용자 것만 바꾼다."""
+    return MorningBriefOut.of(c.morning_briefs.update(user_id, body.enabled, body.time))
