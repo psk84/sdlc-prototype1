@@ -130,6 +130,31 @@ def test_order_3_host_must_be_known_push_service(endpoint):
 
 
 @pytest.mark.parametrize(
+    "endpoint",
+    [
+        "https://x\\.fcm.googleapis.com/x",  # 백슬래시
+        "https://evil.com;.fcm.googleapis.com/x",  # 쌍반점
+        "https://a%2f.fcm.googleapis.com/x",  # 퍼센트 부호화
+        "https://a_b.fcm.googleapis.com/x",  # 밑줄
+        "https://a!b.fcm.googleapis.com/x",
+        "https://a$b.push.apple.com/x",
+    ],
+)
+def test_r2_host_allows_only_letters_digits_hyphen_and_dot(endpoint):
+    """7a 리뷰 R-2: 허용 이름으로 끝나도 호스트에 그 밖 글자가 있으면 400."""
+    assert _message(endpoint=endpoint) == HOST_MESSAGE
+
+
+def test_r2_ldh_hosts_still_accepted():
+    for endpoint in (
+        "https://wns2-par02p.notify.windows.com/w/?token=a%2Fb",
+        "https://FCM.GoogleApis.COM/fcm/send/t-1",
+        "https://web.push.apple.com/QAbc",
+    ):
+        assert parse_subscription(endpoint, P256DH, AUTH).endpoint == endpoint
+
+
+@pytest.mark.parametrize(
     "p256dh",
     [
         None,

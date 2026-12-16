@@ -166,3 +166,16 @@ def test_lock_user_blocks_second_session_on_postgresql(pg_url, pg_admin):
         assert done.is_set()
     finally:
         engine.dispose()
+
+
+def test_delete_ids_removes_only_given_rows_across_users(uow_factory):
+    """만료 등록 지우기 (KAN-54 spec 5.2-c, 9.3). 사용자를 가리지 않고, 없는 id는 세지 않는다."""
+    add_all(uow_factory, sub(1), sub(2), sub(3, user="bob"))
+    with uow_factory(write=True) as uow:
+        removed = uow.push_subscriptions.delete_ids(["sub-1", "sub-3", "sub-404"])
+        nothing = uow.push_subscriptions.delete_ids([])
+        uow.commit()
+    with uow_factory() as uow:
+        left = [s.id for s in uow.push_subscriptions.list("alice")]
+        left += [s.id for s in uow.push_subscriptions.list("bob")]
+    assert (removed, nothing, left) == (2, 0, ["sub-2"])

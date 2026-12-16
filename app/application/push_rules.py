@@ -29,6 +29,8 @@ AUTH_BYTES = 16
 _B64URL = re.compile(r"[A-Za-z0-9_-]*={0,2}")
 # 공백·제어 문자. urlsplit은 탭·줄바꿈을 말없이 지우므로 검사한 주소와 저장한 주소가 달라질 수 있다
 _SPACE_OR_CONTROL = re.compile(r"[\x00-\x20\x7f]")
+# 호스트 글자는 영문자·숫자·하이픈·마침표만 (7a 리뷰 R-2). urlsplit이 소문자로 준다
+_HOST_CHARS = re.compile(r"[a-z0-9.-]+")
 
 ENDPOINT_MESSAGE = "endpoint를 확인해 주세요."
 HOST_MESSAGE = "지원하지 않는 푸시 서비스예요."
@@ -67,6 +69,8 @@ def _check_endpoint(endpoint: object) -> str:
     if parts.scheme != "https" or "@" in parts.netloc or port not in (None, 443) or not host:
         raise InvalidRequestError(ENDPOINT_MESSAGE)
     # 순서 3: 허용 목록의 이름과 같거나 그 하위 이름 (대소문자 무시, urlsplit이 소문자로 줌)
+    if not _HOST_CHARS.fullmatch(host):
+        raise InvalidRequestError(HOST_MESSAGE)
     if not any(host == name or host.endswith("." + name) for name in PUSH_SERVICE_HOSTS):
         raise InvalidRequestError(HOST_MESSAGE)
     return endpoint

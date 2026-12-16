@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -192,11 +193,49 @@ class TelephonyPort(Protocol):
 # ---- 웹 푸시 (KAN-54 spec 7.1, DS-4) ----
 
 
+class PushOutcome(StrEnum):
+    SENT = "SENT"  # 푸시 서비스가 받음 (2xx)
+    GONE = "GONE"  # 등록 만료·없음 (404, 410) → 등록을 지운다
+    FAILED = "FAILED"  # 그 밖 (4xx, 5xx, 시간 초과, 연결 오류) → 남긴다 (W-6)
+
+
+@dataclass(frozen=True)
+class PushTarget:
+    """보낼 곳. `subscription_id`는 로그에만 쓴다(주소·키는 로그에 남기지 않음, spec 12장)."""
+
+    subscription_id: str
+    endpoint: str
+    p256dh: str
+    auth: str
+
+
+@dataclass(frozen=True)
+class PushMessage:
+    """푸시 글 (spec 5.2·5.3). 이 다섯 칸과 판(`v`) 밖은 싣지 않는다."""
+
+    kind: Literal["reminder", "brief"]
+    title: str
+    body: str
+    conversation_id: str
+    tag: str
+
+    def payload(self) -> bytes:
+        data = {"v": 1, "kind": self.kind, "title": self.title, "body": self.body}
+        data |= {"conversation_id": self.conversation_id, "tag": self.tag}
+        return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()
+
+
 class PushPort(Protocol):
-    """푸시 포트 (spec 7.1). 7a는 있음 여부와 공개 키만 쓴다. 보내기(`send`)는 PR 7b."""
+    """푸시 포트 (spec 7.1). 어댑터: 실제 `WebPushSender`, 꺼짐 `DisabledPush`, 가짜 `FakePush`."""
 
     available: bool  # 보낼 수 있나 (서버에 키가 있고 맞음)
     public_key: str | None  # 화면의 applicationServerKey (base64url). available이 거짓이면 None
+
+    def send(
+        self, target: PushTarget, message: PushMessage, ttl_s: int, urgency: str
+    ) -> PushOutcome:
+        """한 등록으로 한 번 보낸다. 다시 보내지 않는다(W-6)."""
+        ...
 
 
 # ---- 저장소 ----
@@ -464,6 +503,10 @@ class PushSubscriptionRepository(Protocol):
 
     def trim(self, user_id: str, keep: int, protect: str | None = None) -> int:
         """새것부터 `keep`개를 남기고 나머지를 지운다. 지운 수. `protect` id는 늘 남긴다."""
+        ...
+
+    def delete_ids(self, ids: Sequence[str]) -> int:
+        """만료 등록 지우기 (spec 5.2). 사용자를 가리지 않는다. 지운 수."""
         ...
 
 
