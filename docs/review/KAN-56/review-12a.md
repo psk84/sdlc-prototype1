@@ -102,7 +102,7 @@ uv run ruff check . && uv run ruff format --check .  # 통과
 
 전체 숫자는 Dev·QA와 같다(새 테스트는 모두 `ui`라 deselected에 들어감, 리뷰 화면 테스트 하나를 더해 CI에서는 1042). 건너뜀 3개는 원래부터 있는 실제 API 키 없는 `live` 테스트. 새 테스트에 skip·xfail 없음.
 
-이 세션은 브라우저를 받을 수 없어(`playwright install chromium` 다운로드 실패) 화면 테스트는 CI `ui`로 판단한다(리드 메모, I-42). 리뷰가 더한 화면 테스트도 CI `ui`에서 처음 돈다(8장). 서비스 CI는 PR 브랜치 push로만 돌아 바뀐 파일만 먼저 돌리기는 하지 못했다(QA와 같음).
+이 세션은 브라우저를 받을 수 없어(`playwright install chromium` 다운로드 실패) 화면 테스트는 CI `ui`로 판단한다(리드 메모, I-42). 리뷰가 더한 화면 테스트는 리뷰 커밋의 CI `ui`에서 통과했다(602 passed, 8장). 서비스 CI는 PR 브랜치 push로만 돌아 바뀐 파일만 먼저 돌리기는 하지 못했다(QA와 같음).
 
 I-31(uuid `id`로 순서 정하기): `view-call.js`의 줄 순서는 정수 `seq`. 진행 중 찾기는 서버 `placed_at`·`id` 내림차순(spec 5.3이 정한 동점 가르기)의 첫 항목. 새 정렬 없음. 흔들린 테스트(I-42): QA·Dev·리뷰 CI 실행에서 없음(알려진 둘은 실패하지 않음).
 
@@ -122,7 +122,7 @@ merge 방법: squash 권장(`KAN-56: Call approval card and call window (PR 12a)
 | 무엇 | 링크 |
 | --- | --- |
 | CI (리뷰 전 head `e0d1479`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49781526245 (`test`, `pg`, `ui`, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49781526102 (`build` success) |
-| CI (리뷰 커밋) | CI_PLACEHOLDER |
+| CI (리뷰 커밋 `c6c3142`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49786005958 (`test`, `pg`, `ui` 602 passed — QA 때 601 + 리뷰 화면 테스트 1, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49786005982 (`build` success). 이 줄을 더한 커밋도 CI를 다시 확인 |
 | main 워크플로 최근 결과 (I-27) | `CI` https://github.com/psk84/sdlc-prototype1/actions/runs/49763548658 · `deploy` https://github.com/psk84/sdlc-prototype1/actions/runs/49765445173 — `889df93` success (그 앞 `6c150a9` 둘 다 success) |
 | 테스트 리포트 | CI `allure-report` 잡 산출물 |
 
