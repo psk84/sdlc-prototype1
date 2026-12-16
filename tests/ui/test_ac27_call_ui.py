@@ -190,6 +190,18 @@ def test_ac27_5_hangup_ends_call_and_shows_close(page: Page, live_server_calling
     expect(call_panel(page)).to_be_hidden()
 
 
+def test_hangup_response_end_reloads_open_conversation_summary(page: Page, live_server_calling):
+    # 9.5 (Review R-1, QA 질문 2): 끊기 응답으로 끝나도 열린 대화의 요약 알림을 다시 읽는다.
+    # 뒤따르는 폴링은 막아 둔다: 요약 알림은 폴링이 아니라 끊기 응답에서 온다.
+    _allow(page, live_server_calling)
+    page.route(CALL_URL, lambda route: route.abort())
+    page.locator("#call-hangup").click()
+    expect(page.locator("#call-status")).to_have_text("끝남 · 사용자가 끊었어요.")
+    summary_notice = page.locator("#message-list .message.notice", has_text="[연습 통화]")
+    expect(summary_notice).to_have_count(1)
+    expect(summary_notice).to_contain_text("결과: 사용자가 끊었어요.")
+
+
 def test_ac27_5_takeover_shows_taken_over_and_keeps_hangup(page: Page, live_server_calling):
     _allow(page, live_server_calling)
     hangup, takeover, close = _buttons(page)
