@@ -268,6 +268,7 @@ SPEC_STATIC_FILES = {
     "state.js", "format.js", "view-chat.js", "view-todos.js", "view-approvals.js",
     "view-activity.js", "view-guide.js", "view-nav.js", "stream.js", "avatar.js",
     "view-ideas.js", "view-reminders.js",
+    "sw.js", "view-notify.js",  # KAN-54 spec 2장, 15.1 (11a)
 }  # fmt: skip
 
 
@@ -382,3 +383,113 @@ def test_index_has_reminder_section_before_activity(client):
     )
     assert f"{badge} hidden>" in html
     assert '<span id="records-badge-label" class="sr-only"></span>' in html
+
+
+def test_service_worker_is_classic_script_without_screen_api(client):
+    # KAN-54 spec 8.4: 보통 스크립트(ES 모듈 아님), 화면 API를 부르지 않음,
+    # 범위 밖 화면을 다루지 않음(skipWaiting·clients.claim 없음)
+    r = client.get("/static/sw.js")
+    assert r.status_code == 200
+    assert "javascript" in r.headers["content-type"]
+    js = re.sub(r"//[^\n]*", "", r.text)  # 주석 밖의 코드만 본다
+    assert re.search(r"^\s*(import|export)\b", js, re.M) is None
+    for word in ("fetch(", "X-User-Id", "v1/", "skipWaiting", "clients.claim", "localStorage"):
+        assert word not in js, word
+    assert "function aiboNotification(data)" in js
+    assert "function aiboOpenUrl(scope, conversationId)" in js
+    assert 'self.addEventListener("push"' in js
+    assert 'self.addEventListener("notificationclick"' in js
+    assert '{ type: "window", includeUncontrolled: true }' in js
+    assert 'type: "aibo-open-conversation"' in js
+    assert 'const AIBO_DEFAULT_TITLE = "AI 비서 알림";' in js
+
+
+KAN54_SPEC = STATIC_DIR.parents[4] / "docs" / "specs" / "KAN-54" / "spec.md"
+
+
+def test_index_has_notify_section_first_in_records_view(client):
+    # KAN-54 spec 8.1: "알림과 기록" 보기 맨 위, 알림 칸 앞. 글자는 messages.js에서 넣는다(8.7).
+    html = client.get("/").text
+    records = html[html.index('id="view-records"') :]
+    assert records.index('id="notify-section"') < records.index('id="reminder-section"')
+    for part in (
+        '<section id="notify-section" class="panel notify" aria-labelledby="notify-title">',
+        '<h2 id="notify-title"></h2>',
+        '<div class="notify-push" role="group" aria-labelledby="push-title">',
+        '<h3 id="push-title"></h3>',
+        '<p id="push-state" data-state="loading" role="status"></p>',
+        '<button type="button" id="push-toggle" hidden></button>',
+        '<p id="push-notice" class="notice" role="alert" hidden></p>',
+    ):
+        assert part in records, part
+
+
+def test_notify_texts_match_spec_sentences():
+    # KAN-54 spec 8.7: 8.1~8.3의 고정 글자는 NOTIFY_TEXTS 한곳에, spec 문장 그대로
+    spec = KAN54_SPEC.read_text(encoding="utf-8")
+    js = (STATIC_DIR / "messages.js").read_text(encoding="utf-8")
+    block = js[js.index("export const NOTIFY_TEXTS") :]
+    block = block[: block.index("\n});")]
+    texts = {
+        "title": "알림 받기",
+        "pushTitle": "앱 밖 알림",
+        "turnOn": "켜기",
+        "turnOff": "끄기",
+        "unavailable": "이 서버에서는 앱 밖 알림을 쓸 수 없어요. 알림은 대화 안에서만 와요.",
+        "unsupported": (
+            "이 브라우저에서는 앱 밖 알림을 쓸 수 없어요. "
+            "아이폰·아이패드는 홈 화면에 추가한 앱에서만 될 수 있어요."
+        ),
+        "on": "켜짐: 이 브라우저로 리마인더와 아침 브리핑을 보내요.",
+        "off": "꺼짐",
+        "pushBlocked": (
+            "브라우저에서 이 사이트의 알림이 막혀 있어요. "
+            "브라우저 설정에서 허용한 뒤 다시 켜 주세요."
+        ),
+        "pushNotAllowed": (
+            "알림 권한을 허용하지 않아 켜지 않았어요. 브라우저 설정에서 허용한 뒤 다시 눌러 주세요."
+        ),
+        "pushFailed": "이 브라우저에서 앱 밖 알림을 켜지 못했어요. 잠시 뒤 다시 시도해 주세요.",
+    }
+    for key, text in texts.items():
+        assert f"`{text}`" in spec, key  # spec 8.1~8.3에 백틱으로 적힌 문장
+        assert re.search(rf'\b{key}:\s+"{re.escape(text)}",', block), key
+    assert 'loading: "",' in block
+    assert set(re.findall(r'^ {4}(\w+):', block, re.M)) == {
+        "loading", "unavailable", "unsupported", "on", "off",
+    }  # fmt: skip
+
+
+def test_api_wrapper_has_push_paths():
+    js = (STATIC_DIR / "api.js").read_text(encoding="utf-8")
+    assert 'request("GET", "v1/push")' in js
+    assert 'request("POST", "v1/push/subscriptions", subscription)' in js
+    assert 'request("DELETE", `v1/push/subscriptions/${encodeURIComponent(subscriptionId)}`)' in js
+
+
+def test_notify_view_asks_permission_only_in_turn_on():
+    # KAN-54 spec 8.3-2: 권한을 묻는 곳은 켜기 하나뿐. 8.3-4: serviceWorker.ready는 쓰지 않는다.
+    js = (STATIC_DIR / "view-notify.js").read_text(encoding="utf-8")
+    assert js.count("Notification.requestPermission(") == 1
+    turn_on = js[js.index("async function turnOn()") :]
+    assert "Notification.requestPermission(" in turn_on[: turn_on.index("\n}\n")]
+    assert "serviceWorker.ready" not in js
+    assert 'const WORKER_URL = "static/sw.js";' in js
+    assert 'const PUSH_KEY = "aibo.push";' in js
+    assert "userVisibleOnly: true" in js
+    for name in ("view-notify.js", "app.js", "state.js", "messages.js"):
+        other = (STATIC_DIR / name).read_text(encoding="utf-8")
+        if name != "view-notify.js":
+            assert "requestPermission" not in other, name
+
+
+def test_app_opens_conversation_from_query_and_worker_message():
+    # KAN-54 spec 8.5: ?conversation=<id>를 읽고 질의를 지운 뒤, 서비스 워커 메시지로도 대화를 연다
+    js = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    assert 'new URLSearchParams(location.search).get("conversation")' in js
+    assert 'history.replaceState(null, "", location.pathname)' in js
+    assert 'navigator.serviceWorker.addEventListener("message"' in js
+    assert 'data?.type !== "aibo-open-conversation"' in js
+    assert "if (state.userId === null) return;" in js
+    sw = (STATIC_DIR / "sw.js").read_text(encoding="utf-8")
+    assert "?conversation=${encodeURIComponent(conversationId)}" in sw

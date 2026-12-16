@@ -425,7 +425,7 @@ body = salt ‖ uint32_be(4096) ‖ uint8(65) ‖ as_public ‖ ciphertext
 </section>
 ```
 
-`#brief-time`의 `option`은 13개(`05:00`부터 `11:00`까지 30분마다), `value`와 글자가 같다. 화면 JS는 새 모듈 `view-notify.js`(보기 파일끼리 가져오지 않음, `hooks`로 잇는다, KAN-48 2.3)와 서비스 워커 `sw.js`.
+`#brief-time`의 `option`은 13개(`05:00`부터 `11:00`까지 30분마다), `value`와 글자가 같다. 화면 JS는 새 모듈 `view-notify.js`(보기 파일끼리 가져오지 않음, `hooks`로 잇는다, KAN-48 2.3)와 서비스 워커 `sw.js`. 위 HTML의 고정 글자(제목, 라벨, 버튼)는 자리를 보이는 예시다. 실제 `index.html`에서는 요소를 비워 두고 화면 JS가 `NOTIFY_TEXTS`(8.7)에서 넣는다(다른 칸의 `upcoming-title`과 같은 방식, Review 정리 R-1).
 
 ### 8.2 앱 밖 알림 상태 (`#push-state[data-state]`, I-23)
 
@@ -441,6 +441,8 @@ body = salt ‖ uint32_be(4096) ‖ uint8(65) ‖ as_public ‖ ciphertext
 
 요청 중에는 `#push-toggle.disabled = true`(`aria-busy` 없이). 권한 `denied`이면 `off`이고 `#push-notice`에 `브라우저에서 이 사이트의 알림이 막혀 있어요. 브라우저 설정에서 허용한 뒤 다시 켜 주세요.`를 보인다.
 
+첫 `GET v1/push`가 실패하면(표 밖) 상태는 `loading`(글자 비움, 버튼 숨김) 그대로이고 `#push-notice`에 `messageFor(code)`를 보인다. 401은 기존 처리(사용자 ID 대화 상자)를 따른다. 다시 읽기는 사용자 바꾸기나 다시 열기 때(Review 정리 R-1).
+
 ### 8.3 켜기·끄기 (`AC24-1`·`AC24-4`, POL-66)
 
 **켜기** (`off`에서 누름):
@@ -448,7 +450,7 @@ body = salt ‖ uint32_be(4096) ‖ uint8(65) ‖ as_public ‖ ciphertext
 1. 버튼을 막고 `#push-notice`를 비운다.
 2. `perm = await Notification.requestPermission()` — **권한을 묻는 곳은 여기 하나뿐**이다. 화면을 열거나 상태를 읽을 때는 묻지 않는다(`AC24-1`).
 3. `perm !== "granted"` → 등록하지 않는다. `#push-notice`: `알림 권한을 허용하지 않아 켜지 않았어요. 브라우저 설정에서 허용한 뒤 다시 눌러 주세요.` 상태 `off`.
-4. `reg = await navigator.serviceWorker.register("static/sw.js")`. 그 워커가 `activated`가 될 때까지 기다린다(설치·대기 중이면 `statechange`, 10초 넘으면 실패 처리). **`navigator.serviceWorker.ready`는 쓰지 않는다**: 워커 범위가 `static/`이라 화면 주소(`/`)를 다루지 않으므로 `ready`가 끝나지 않는다.
+4. `reg = await navigator.serviceWorker.register("static/sw.js")`. 그 워커가 `activated`가 될 때까지 기다린다(설치·대기 중이면 `statechange`, 10초 넘으면 실패 처리). **`navigator.serviceWorker.ready`는 쓰지 않는다**: 워커 범위가 `static/`이라 화면 주소(`/`)를 다루지 않으므로 `ready`가 끝나지 않는다. 등록에 이미 `active` 워커가 있으면 그것을 쓴다(새 워커가 대기 중이어도 기다리지 않는다. 구독은 활성 워커로 된다, Review 정리 R-1).
 5. `sub = await reg.pushManager.getSubscription()`. 있는데 그 `options.applicationServerKey`가 응답 `public_key`와 바이트가 다르면 `sub.unsubscribe()` 뒤 없는 것으로 본다(서버 키가 바뀜). 없으면 `reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: <public_key를 푼 Uint8Array>})`.
 6. `POST v1/push/subscriptions` 몸통 `sub.toJSON()` → 응답 `id`를 `localStorage` `aibo.push`에 `{"userId": 지금 사용자, "id"}`로 쓴다.
 7. `GET v1/push`를 다시 읽어 그린다(`on`).
@@ -470,7 +472,7 @@ body = salt ‖ uint32_be(4096) ‖ uint8(65) ‖ as_public ‖ ciphertext
 ES 모듈이 아닌 보통 스크립트(모든 브라우저의 서비스 워커가 받는다). 바깥 주소, `innerHTML` 같은 금지어 없음(`test_static_files_have_no_html_injection_or_external_urls`). 화면 API를 부르지 않는다(`X-User-Id` 없음).
 
 - 최상위 순수 함수 둘(화면 테스트가 따로 부른다):
-  - `aiboNotification(data)` → `{title, options}`: `title = data.title`, `options = {body: data.body, tag: data.tag, data: {conversation_id: data.conversation_id}}`. `data`가 JSON이 아니거나 칸이 없으면 `{title: "AI 비서 알림", options: {body: "", data: {}}}`.
+  - `aiboNotification(data)` → `{title, options}`: `title = data.title`, `options = {body: data.body, tag: data.tag, data: {conversation_id: data.conversation_id}}`. `data`가 JSON이 아니거나 칸이 없으면 `{title: "AI 비서 알림", options: {body: "", data: {}}}`. "칸이 없으면"은 `title`·`body`·`tag`·`conversation_id` 넷 중 하나라도 문자열이 아닌 경우다(서버 페이로드는 넷 모두 글자, 5.2, Review 정리 R-1).
   - `aiboOpenUrl(scope, conversationId)` → `new URL("../", scope)`에 `conversationId`가 있으면 `?conversation=<encodeURIComponent>`를 붙인 주소 글자. 범위가 `https://h/assistant/static/`면 `https://h/assistant/?conversation=…`(경로 접두사 아래에서도 맞음).
 - `push` 이벤트: `event.waitUntil(self.registration.showNotification(title, options))`. 페이로드가 없어도 알림을 하나 보인다(`userVisibleOnly`).
 - `notificationclick` 이벤트(`AC24-7`): 알림을 닫고, `clients.matchAll({type: "window", includeUncontrolled: true})`에서 주소가 `new URL("../", scope)`로 시작하는 창을 찾는다. 있으면 `client.postMessage({type: "aibo-open-conversation", conversation_id})` 뒤 `client.focus()`(실패해도 넘어감). 없으면 `clients.openWindow(aiboOpenUrl(scope, id))`(W-21).
@@ -479,7 +481,7 @@ ES 모듈이 아닌 보통 스크립트(모든 브라우저의 서비스 워커�
 ### 8.5 알림을 눌러 대화로 (`AC24-7`, `app.js`, 11a)
 
 - 시작 때 `new URLSearchParams(location.search).get("conversation")`을 읽어 모듈 변수에 두고, `history.replaceState(null, "", location.pathname)`로 질의를 지운다. 사용자 ID가 정해진 뒤 `start()`가 대화 목록을 읽은 다음 그 id가 있으면 첫 대화 대신 `selectConversation(id)`(목록 첫 쪽에 없어도 부른다). 메시지 목록이 404이면 기존 처리(`forgetConversation`, 안내)를 따르고 첫 대화로 간다(W-22).
-- `navigator.serviceWorker`가 있으면 `message` 이벤트에서 `type === "aibo-open-conversation"`일 때 `showView("chat")`, `loadConversations({reset: true})`, `selectConversation(conversation_id)`. 사용자 ID가 없으면(대화 상자) 무시한다.
+- `navigator.serviceWorker`가 있으면 `message` 이벤트에서 `type === "aibo-open-conversation"`일 때 `showView("chat")`, `loadConversations({reset: true})`, `selectConversation(conversation_id)`. 사용자 ID가 없으면(대화 상자) 무시한다. `conversation_id`가 글자가 아니면 무시한다. 워커가 화면 주소를 다루지 않아도(범위 밖) 메시지가 오도록 시작 때 `navigator.serviceWorker.startMessages()`를 부른다(Review 정리 R-1).
 
 ### 8.6 아침 브리핑 설정 (11b, `AC25-4`·`AC25-5`)
 
@@ -687,7 +689,7 @@ ES 모듈이 아닌 보통 스크립트(모든 브라우저의 서비스 워커�
 | `AC24-4` (화면) | AC24-1 화면 뒤 `on` | `#push-toggle`(`끄기`) | DELETE 1번, 가짜 구독 `unsubscribe` 1번, `off`, `localStorage` `aibo.push` 없음. DELETE를 404로 가로채도 `off` | `tests/ui/test_ac24_push_screen.py` | CI만 |
 | `AC24-5` | `create_app(..., push=FakePush(available=False))`(화면은 `live_server`에 같은 것) | GET / POST / 알림 보내기 / 화면 열기 | `available == false`, `public_key is None` / 409 `PUSH_UNAVAILABLE` / 메시지만, `sent` 0개 / `#push-state[data-state=unavailable]`에 8.2 문구, `#push-toggle` 숨김, `requestPermission` 0번 | `test_ac24_push.py`, `test_ac24_push_screen.py` | 로컬 / CI만 |
 | `AC24-6` | 등록 5개(사이마다 `clock.advance(seconds=1)`) | 6번째 POST | 201, 목록 5개, 처음 것 없음, 6번째 있음. 6번째 뒤 알림을 보내면 지워진 주소로는 안 감 | `test_ac24_push.py` | 로컬 |
-| `AC24-7` | `live_server`, alice 대화 둘(A 오래됨, B 최근) | ① `/?conversation=A`로 열기 ② 서비스 워커에서 `aiboOpenUrl(scope, "A")` ③ 화면이 열린 채 서비스 워커가 `aibo-open-conversation` 메시지를 보냄(`context.service_workers[0].evaluate`로 `clients.matchAll` 뒤 `postMessage`) | ① 대화 A가 열림(`#chat-title`, 메시지 목록), 주소에 질의 없음 ② `<서버>/?conversation=A` ③ 대화 보기로 바뀌고 A가 열림. (Chromium에서 합성 `notificationclick`이 되면 그것으로도, 안 되면 QA 보고서에 이유) | `tests/ui/test_ac24_push_screen.py` | CI만 |
+| `AC24-7` | `live_server`, alice 대화 둘(A 오래됨, B 최근) | ① `/?conversation=A`로 열기 ② 서비스 워커에서 `aiboOpenUrl(scope, "A")` ③ 화면이 열린 채 서비스 워커가 `aibo-open-conversation` 메시지를 보냄(`context.service_workers[0].evaluate`로 `clients.matchAll` 뒤 `postMessage`) | ① 대화 A가 열림(`#chat-title`, 메시지 목록), 주소에 질의 없음 ② `<서버>/?conversation=A` ③ 대화 보기로 바뀌고 A가 열림. (Chromium에서 합성 `notificationclick`이 되면 그것으로도, 안 되면 QA 보고서에 이유. 11a 실제: 스크립트 이벤트는 `isTrusted`가 거짓이라 진짜 `waitUntil`이 예외를 낸다. Dev는 리스너가 부르는 `aiboOpenConversation(id)`를 워커 안에서 직접 부르고, QA는 `notification`·`waitUntil`을 붙인 보통 `Event`를 `self.dispatchEvent`로 보내 `push`·`notificationclick` 리스너를 거치게 했다. 실제 OS 알림 누름은 사람 확인, Review 정리 R-2) | `tests/ui/test_ac24_push_screen.py` | CI만 |
 | `AC25-1` | 12-13 05:00 KST에 alice `PUT {"enabled": true}`, 대화 둘, 할 일: 기한 12-12 "세금 신고", 12-13 "보고서"·"회의 준비", 없음 2개, `DONE` 1개 | 12-13 08:00:05로 `container.morning_briefs.run_due()` | 가장 최근 대화에 notice 1개, 내용이 6.3 예와 같음, 같은 시각 `GET /v1/todos/briefing`의 개수·제목과 같음, `fake_llm.calls` 수 그대로, 오늘 `role=user` 수 그대로, `last_result == "SENT"`. 대화가 없는 사용자는 "새 대화"가 생기고 거기 남음 | `tests/acceptance/test_ac25_morning_brief.py` | 로컬 |
 | `AC25-2` | AC25-1 준비 | `run_due()` 2번 / 다음 날 08:00:05 다시 | 메시지 1개 / 2개 | 같은 파일 | 로컬 |
 | `AC25-2` (동시) | 파일 SQLite, AC25-1 준비 | `MorningBriefService` 둘(같은 팩토리)을 스레드 둘이 `Barrier` 뒤 `run_due()` | 메시지 1개, 결과 합 `sent == 1` | `tests/acceptance/test_ac25_concurrency.py` | 로컬 (+ `pg`: CI만) |
@@ -725,6 +727,7 @@ Dev 필수 단위 테스트:
 | `tests/unit/test_architecture.py` `FORBIDDEN` | 기대 바뀜 (7a) | `"cryptography"` 추가 |
 | `tests/api/test_web_static.py::test_screen_texts_match_policy_table` | 그대로 | 새 코드 두 줄이 `(`로 시작(4.5) |
 | `tests/api/test_web_static.py` `SPEC_STATIC_FILES` | 기대 바뀜 (11a) | `sw.js`, `view-notify.js` 추가 |
+| `tests/acceptance/test_qa_kan48_6b2_static.py::test_ac20_4_static_files_equal_spec_2_1_table_after_6b`, `tests/acceptance/test_qa_ac20_5b_design_tokens.py::test_ac20_4_static_files_follow_spec_2_1_table` | 기대 바뀜 (11a) | KAN-48 spec 2.1 표 밖 파일을 막는 QA 테스트. 이 spec 2장의 `adapters/inbound/web/static/<이름>  새:` 줄도 읽어 허용한다(KAN-48 표 파일이 모두 있어야 하는 검사는 그대로). 읽은 결과는 `test_later_spec_new_files_are_read`가 `{sw.js, view-notify.js}`로 못 박는다. 뒤 spec이 `static/`에 새 파일을 더하면 같은 함수에 그 spec을 더한다 (Review 정리 R-2) |
 | `tests/api/test_web_static.py::test_security_header_constant_matches_spec` | 그대로 | CSP 그대로(`worker-src`가 없으면 `script-src 'self'`를 따름) |
 | `tests/api/test_web_static.py::test_index_has_reminder_section_before_activity` | 그대로 | 새 칸은 알림 칸 앞 |
 | `tests/unit/test_web_module_wiring.py` | 그대로(검사가 새 모듈도 봄) | `view-notify.js`가 다른 보기 파일을 가져오지 않음, 새 `hooks` 이름은 `state.js`에 |
@@ -852,3 +855,4 @@ uv run python scripts/make_vapid_keys.py       # 사람: 키 한 쌍(표준 출�
 | 2026-12-15 | G2 위임 검토: 6.5·19.3 통화 작업 공유를 KAN-56에 맞춤, 11b에 `format.js` 더함(약 181줄), 15.1 `JIRA_KEYS` 기존 KAN-24·KAN-25 테스트 경로 예외 (sprint6-g2-review.md G-1·G-3·G-5) |
 | 2026-12-16 | Review 정리(R-1~R-3, PR 8a): 3.4 숫자는 ASCII·전체 일치, 분 칸을 따로 봄(QA D-1)·경계 예 더함, 6.4-3 비교 기준(`kst_minute`, 동작 같음), 9.2 실제 마이그레이션 번호, 15.1 `create_all` 테스트 행을 "그대로"로·QA 테스트 `HEAD` 행 더함. 동작 변경 없음 |
 | 2026-12-16 | Review 정리(R-1~R-4, PR 8b): 6.1 ②-1·2 `scheduled`는 ①의 분, `not_yet`은 ①과 ② 사이 한국 날짜가 바뀐 경우만(설정 변경은 조건부 갱신이 거름, QA 참고 2), ③ `BriefRunResult`에 `not_yet`(로그 제외), ②-3·6 `LATE`·`EMPTY` 잡기가 0행이면 `skipped`. 리뷰 이월 반영: 5.2·12장 `push subscriptions read failed`(7b R-1), 6.4-1·9.3 `get(user, lock=True)` `FOR UPDATE`(8a R-4). 9.4 순번 충돌 행 확인 방법을 QA `pg` 테스트로(QA 참고 1), 15.1 프롬프트 테스트 기대 바뀜 행. 동작 변경 없음 |
+| 2026-12-16 | Review 정리(R-1·R-2, PR 11a): 8.1 HTML의 글자는 예시이고 JS가 `NOTIFY_TEXTS`에서 넣음, 8.2 첫 `GET v1/push` 실패 때 `loading` 그대로·안내, 8.3-4 이미 `active` 워커면 그대로 씀, 8.4 "칸이 없으면"의 뜻, 8.5 `startMessages()`·글자 아닌 id 무시, 15장 `AC24-7` 합성 이벤트 실제 방법, 15.1 QA 정적 파일 테스트 두 행. 동작 변경 없음(코드가 이미 하는 일을 적음) |

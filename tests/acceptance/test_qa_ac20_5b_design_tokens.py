@@ -115,6 +115,13 @@ SPEC_FILES = {
 }
 UP_TO_5B = {"기존", "5a", "5b"}
 
+
+def _later_spec_new_files() -> set[str]:
+    """뒤 스프린트 spec이 `static/` 바로 아래에 더한 새 파일(KAN-54 spec 2장 "새:" 줄, PR 11a)."""
+    text = (ROOT / "docs" / "specs" / "KAN-54" / "spec.md").read_text(encoding="utf-8")
+    return set(re.findall(r"^\s*adapters/inbound/web/static/([\w.-]+)\s+새:", text, re.M))
+
+
 TEXT_MIN = 4.5  # POL-54, AC20-5
 COMPONENT_MIN = 3.0  # spec 3.3 구성 요소 경계, 초점 고리
 SPEC_ROUNDING = 0.011  # 3.3 표는 소수 둘째 자리
@@ -306,7 +313,8 @@ def test_ac20_4_static_files_follow_spec_2_1_table():
     entries = list(STATIC_DIR.iterdir())
     assert [e.name for e in entries if e.is_dir() and e.name != "__pycache__"] == []
     names = {e.name for e in entries if e.is_file()}
-    assert names <= set(SPEC_FILES), names - set(SPEC_FILES)
+    allowed = set(SPEC_FILES) | _later_spec_new_files()
+    assert names <= allowed, names - allowed
     assert {n for n, pr in SPEC_FILES.items() if pr in UP_TO_5B} <= names
 
 

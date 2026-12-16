@@ -22,6 +22,7 @@ import {
 import { closeGuide, openGuide, renderGuide } from "./view-guide.js";
 import { loadIdeas, renderIdeaTexts } from "./view-ideas.js";
 import { bindViewNav, renderViewTabs, showView } from "./view-nav.js";
+import { bindNotify, loadPush, resetPush } from "./view-notify.js";
 import {
   bindReminders,
   loadReminders,
@@ -42,6 +43,10 @@ import {
 
 const USER_ID_KEY = "aibo.userId";
 const USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
+// 알림을 눌러 연 주소의 대화 (KAN-54 spec 8.5, AC24-7, W-22). 읽은 뒤 질의는 바로 지운다.
+let pendingConversationId = new URLSearchParams(location.search).get("conversation");
+if (location.search) history.replaceState(null, "", location.pathname);
 
 function render() {
   el.userLabel.textContent = state.userId || "";
@@ -97,6 +102,7 @@ function clearScreen() {
   closeActivity();
   closeGuide();
   resetReminders(); // 폴링을 멈추고 알림 칸·배지를 비운다. start()가 새 사용자로 다시 시작한다 (7.4)
+  resetPush(); // 알림 받기 칸을 "loading"으로. start()가 GET v1/push를 다시 읽는다 (KAN-54 spec 8.9)
   render();
 }
 
@@ -110,7 +116,12 @@ function resetUser(errorText) {
 async function start() {
   render();
   startReminderPolling();
+  loadPush();
   await Promise.all([loadConversations({ reset: true }), refreshTodoArea(), loadApprovals()]);
+  // 목록 첫 쪽에 없어도 연다. 없거나 다른 사용자의 것이면(404) 기존 처리 뒤 첫 대화로 간다.
+  const wanted = pendingConversationId;
+  pendingConversationId = null;
+  if (wanted) await selectConversation(wanted);
   if (state.selectedId === null && state.conversations.length > 0) {
     await selectConversation(state.conversations[0].id);
   }
@@ -288,10 +299,24 @@ el.skipToInput.addEventListener("click", (event) => {
   el.messageInput.focus();
 });
 
+// 서비스 워커가 알림 누름을 알리면 그 대화를 연다 (KAN-54 spec 8.5, 8.9). 사용자 ID 대화 상자 중이면 무시한다.
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", (event) => {
+    const data = event.data;
+    if (data?.type !== "aibo-open-conversation" || typeof data.conversation_id !== "string") return;
+    if (state.userId === null) return;
+    showView("chat");
+    loadConversations({ reset: true });
+    selectConversation(data.conversation_id);
+  });
+  navigator.serviceWorker.startMessages(); // 워커가 화면을 다루지 않아도 메시지를 받는다
+}
+
 renderViewTabs();
 renderGuide();
 renderIdeaTexts();
 bindReminders();
+bindNotify();
 
 // 연습 모드 표시 (KAN-48 spec 8장, W-18). 사용자 ID와 상관없이 페이지를 열 때 한 번 읽는다.
 // /v1이 아니고 X-User-Id도 붙이지 않는다(AC6-1). practice가 아니거나 실패하면 숨긴 채로 둔다.
