@@ -1,0 +1,24 @@
+# agent/dev-KAN-56-6 (KAN-56, PR 12a)
+
+| 항목 | 값 |
+| --- | --- |
+| 단계 | Dev 끝 (2026-12-16). PR을 올린 뒤 CI(`ui` 포함) 확인, G3 |
+| 담은 것 | spec 9.1 통화 승인 카드(`li.approval-row[data-kind="CALL"]`, 연습 통화 배지, `dl.call-card` 칸 7개, 버튼은 응답의 `choices`에서, 막힌 허용은 응답 알림을 `#approval-notice`에), 9.2 통화 창(새 `view-call.js`, `#call-panel`은 `#approval-area` 바로 아래), 9.4 상태별 표시, 9.5 다시 읽기(허용 → 창 열기와 `GET /v1/calls?limit=1`, 끝남 → 열린 대화 메시지, 사용자 바꿈 → 창 닫고 진행 중 통화 찾기), 9.6 경합 (가)~(라), 9.8 문구(`CALL_PURPOSES`, `CALL_END_REASONS`, `CALL_STATUSES`, `CALL_SPEAKERS`, `CALL_TEXTS`, `CALL_CARD_TEXTS`, 에러 문구 셋), 8장 2초 폴링(응답 뒤 다음 회차, 탭이 숨으면 멈춤, 끝나면 한 번 읽고 멈춤). 데이터베이스 바뀜 없음 |
+| 10b 뒤 넘어온 것 | ① 정책서 8장 `CALL_NOT_FOUND`·`CALL_ALREADY_ENDED`·`CALL_CONTROL_FAILED` 화면 문구 칸의 괄호를 벗기고 변경 이력 한 줄, `tests/api/test_web_static.py::test_screen_texts_match_policy_table` 코드 집합에 셋을 더함 ② QA 정적 파일 허용 목록 도우미 `_later_spec_new_files`(`tests/acceptance/test_qa_kan48_6b2_static.py`, `tests/acceptance/test_qa_ac20_5b_design_tokens.py`)가 KAN-56 spec 2장 `inbound/web/static/` 줄의 `이름(새)`도 읽음(`view-call.js`, `view-call-records.js`). Dev 목록 `SPEC_STATIC_FILES`에 `view-call.js` |
+| 커밋 | 카드 `5e194ab` → 통화 창 `6e097b4` → 폴링 `6596493` → 상태 파일 (spec 18장 커밋 단위) |
+| 테스트 | `uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85`: 3749 passed, 3 skipped(실제 API 키 없는 live 3개, 원래부터), 994 deselected, 커버리지 99.54%. 새 단위 테스트 `tests/unit/test_call_screen_texts.py`(6개: 용건·끝난 까닭 표를 서버 `notices`와, 카드 칸·상태 문구·말한 이·창 문구를 spec 9.1·9.2·9.4·9.8과 대조). 새 화면 테스트 `tests/ui/test_ac27_call_ui.py` 21개(CI `ui`만, 로컬은 브라우저를 설치할 수 없어 수집만 확인). 화면 픽스처 `live_server_calling`, 도우미 `tests/ui/call_helpers.py` |
+| 크기 | `app/` 390줄 추가, 14줄 삭제 (spec 예상 약 380). 400 안 |
+| 마이그레이션 | 없음 |
+| 남은 일 | QA(`AC27-1`·`2`·`4`·`5` 화면), 리뷰. 통화 기록 화면·도구 이름·안내는 12b |
+
+## 기록할 것
+
+| 시각 | 무엇 | 분류 (사람 결정 / 리드 ① 문서·코드 맞추기 ② 기술 결정 ③ 크기 예외) | 근거 |
+| --- | --- | --- | --- |
+| 2026-12-16 | 정책서 8장 통화 에러 세 행의 화면 문구 괄호를 벗기고 `test_screen_texts_match_policy_table` 코드 집합에 셋을 더함(10b 리뷰에서 넘어온 일) | ① | DS-7, spec 5.7·9.8 |
+| 2026-12-16 | QA 정적 파일 허용 목록 도우미 둘이 KAN-56 spec 2장도 읽게 함. KAN-56 spec 2장은 KAN-54처럼 파일마다 "새:" 줄이 아니라 `inbound/web/static/` 한 줄에 `view-call.js(새)`·`view-call-records.js(새)`로 적혀 있어 그 꼴을 읽음. 기대 집합 테스트(`test_later_spec_new_files_are_read`)는 넷이 됨(10b 리뷰에서 넘어온 일) | ① | spec 2장, AC20-4 |
+| 2026-12-16 | 통화 카드의 위 줄(`.approval-what`)은 기존 꼴 그대로 `{도구 이름} · {상대 이름}`이라 12b가 `TOOL_LABELS`에 `request_call: "전화 걸기"`를 더하기 전까지 "request_call · 정비소"로 보인다(9.9가 12b, D-10). 스위치 기본 꺼짐이라 배포 화면에는 나오지 않음 | ① (12b에서 풀림) | spec 9.1·9.9 |
+| 2026-12-16 | 해석(9.6 가·나): 폴링 응답은 요청 순번(`poll.seq`)으로 마지막 것만 쓰고, 끊기·내가 받기 응답은 순번을 쓰지 않고 상태 순위로만 막는다(끊기 응답 뒤 바로 새 폴링을 보내므로 그 전 폴링 응답은 순번으로 버려짐). 폴링·진행 중 찾기 실패는 리마인더 폴링처럼 조용히 넘기고(ID 오류만 처리) 다음 회차에 다시 읽음. spec에 폴링 실패 문구가 없어서 | ② | spec 8장·9.6 |
+| 2026-12-16 | 해석(9.5): "끊기"·"내가 받기"가 409 `CALL_ALREADY_ENDED`면 문구와 함께 한 번 폴링하고(9.6 다), 503·404 등 그 밖의 실패는 문구만 보이고 상태·폴링 회차는 그대로 둔다 | ② | spec 9.5·9.6 |
+| 2026-12-16 | 통화 창의 위치: spec 9.2 "대화 화면, `#approval-area` 바로 아래"를 승인 영역과 같은 층(보기 탭 아래, 세 보기 공통)에 둠. 승인 영역이 보기와 상관없이 보이는 것과 맞춤 | ② | spec 9.2, KAN-48 spec 2.1 |
+| 2026-12-16 | 12a 뒤 운영 메모: 통화 카드·창은 생겼지만 기록 화면과 안내는 12b. 계속 `CALLING_ENABLED=false` 권장 | 운영 메모 | spec 18장 |
