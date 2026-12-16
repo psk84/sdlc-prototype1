@@ -10,7 +10,7 @@ QA는 애플리케이션 코드(`app/**`)와 Dev 테스트(`tests/api/test_morni
 
 ### 1. 결론
 
-**8b 범위 AC 7개 모두 통과. 새 인수 테스트 69개(로컬 57 + `pg` 12), 실패 0, 코드 결함 0, 하네스 요청 0, spec 질문 0. G4 조건: CI 결과 확인 뒤(7장).**
+**8b 범위 AC 7개 모두 통과. 새 인수 테스트 69개(로컬 57 + `pg` 12), 실패 0, 코드 결함 0, 하네스 요청 0, spec 질문 0, CI 모두 success(7장) → G4 조건 충족. 리뷰는 리드가 시작한다.**
 
 | 확인할 것 | 결과 | 테스트 |
 | --- | --- | --- |
@@ -107,5 +107,5 @@ Dev 숫자(3451 passed, `pg` 369)보다 기본 실행 57개, `pg` 12개가 늘�
 
 | 무엇 | 링크 |
 | --- | --- |
-| CI (QA 커밋) | push 뒤 채움 |
+| CI (QA 커밋 `fe260de`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49723786849: `test` success(3508 passed, 3 skipped, 789 deselected, 2 xfailed), `pg` success(381 passed, 건너뜀 0), `ui` success(407 passed), `allure-report` success. 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49723786706 `build` success |
 | 테스트 리포트 | CI `allure-report` 잡 산출물 |
