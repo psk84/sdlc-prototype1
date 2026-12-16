@@ -15,6 +15,7 @@ from app.domain.models import (
     Call,
     CallEndReason,
     CallLine,
+    CallStatus,
     Conversation,
     Message,
     MorningBrief,
@@ -272,6 +273,10 @@ class MessageRepository(Protocol):
 
     def next_seq(self, conversation_id: str) -> int: ...
 
+    def replace_content(self, message_id: str, content: str) -> None:
+        """메시지 본문만 바꾼다 (KAN-56 spec 6.6, 30일 지난 통화 요약 알림). 없으면 그대로."""
+        ...
+
     def count_user_messages(self, user_id: str, start: datetime, end: datetime) -> int: ...
 
 
@@ -451,8 +456,21 @@ class CallRepository(Protocol):
         """걸기 성공 (spec 6.2의 3): 표식, `started_at`(처음만), `DIALING`이면 `IN_PROGRESS`."""
         ...
 
-    def end(self, call_id: str, reason: CallEndReason, now: datetime) -> bool:
-        """진행 중(`DIALING`·`IN_PROGRESS`·`TAKEN_OVER`)일 때만 `ENDED`로 (spec 6.4의 1)."""
+    def end(
+        self,
+        call_id: str,
+        reason: CallEndReason,
+        now: datetime,
+        from_status: CallStatus | None = None,
+    ) -> bool:
+        """진행 중(`DIALING`·`IN_PROGRESS`·`TAKEN_OVER`)일 때만 `ENDED`로 (spec 6.4의 1).
+
+        `from_status`를 주면 그 상태일 때만 바꾼다(읽은 상태로 마무리 줄을 고른 끝, 리뷰 10a S-1).
+        """
+        ...
+
+    def take_over(self, call_id: str, now: datetime) -> bool:
+        """`DIALING`·`IN_PROGRESS`일 때만 `TAKEN_OVER`·`taken_over_at = now`로 (spec 6.5)."""
         ...
 
     def set_summary(self, call_id: str, summary: str, message_id: str) -> None: ...
@@ -471,6 +489,32 @@ class CallRepository(Protocol):
 
     def lines(self, call_id: str, after_seq: int) -> Sequence[CallLine]:
         """`seq > after_seq`인 줄을 seq 순으로."""
+        ...
+
+    def list_placed(
+        self, user_id: str, limit: int, before: tuple[datetime, str] | None
+    ) -> Sequence[Call]:
+        """걸기 시작한 통화(`placed_at` 있음)를 `placed_at`·`id` 내림차순으로 (spec 5.3).
+
+        `before`(`placed_at`, `id`)를 주면 그보다 뒤 순서만.
+        """
+        ...
+
+    def log_access(self, log_id: str, user_id: str, call_id: str, now: datetime) -> None:
+        """열람 기록 한 줄 (spec 5.4, POL-62). 통화 한 건 조회와 같은 트랜잭션에서 쓴다."""
+        ...
+
+    def purge_content(self, before: datetime, now: datetime, limit: int) -> Sequence[Call]:
+        """`ended_at < before`인 끝난 통화 중 아직 안 지운 것을 `limit`개까지 지운다 (spec 6.6).
+
+        받아쓰기 줄 삭제, `summary = NULL`, `share = []`, `content_deleted_at = now`. 조건부라 다른
+        파드가 먼저 지운 통화는 빠진다. 이 호출이 지운 통화(지우기 전 `summary_message_id` 그대로)를
+        돌려준다.
+        """
+        ...
+
+    def delete_unplaced(self, before: datetime, limit: int) -> int:
+        """`created_at < before`인 걸지 않은 통화(`REQUESTED`·`DENIED`·`BLOCKED`) 행 삭제 (W-15)."""
         ...
 
 

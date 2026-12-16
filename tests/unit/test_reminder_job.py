@@ -166,3 +166,44 @@ def test_without_more_it_is_the_old_single_service_job():
     finally:
         job.stop()
     assert service.calls == 1
+
+
+def test_call_job_logs_under_its_own_logger(caplog):
+    # 리뷰 10a S-3: 통화 작업의 예외 로그는 `app.call` 로거 (로그 수집에서 이름으로 거를 수 있게)
+    service = _Service(fail_first=1)
+    service.target = 2
+    job = ReminderJob(
+        service, interval_s=0.01, name="call-job", label="call job", logger_name="app.call"
+    )
+    with caplog.at_level(logging.WARNING):
+        job.start()
+        try:
+            assert service.reached.wait(2)
+        finally:
+            job.stop()
+    (record,) = [r for r in caplog.records if "job error" in r.getMessage()]
+    assert (record.name, record.getMessage()) == ("app.call", "call job error reason=RuntimeError")
+
+
+def test_app_starts_the_call_job_with_the_call_logger(monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app import main
+
+    made: list[dict] = []
+
+    class _Recorder(ReminderJob):
+        def __init__(self, service, interval_s, **kw):
+            made.append(kw)
+            super().__init__(service, interval_s, **kw)
+
+    monkeypatch.setattr(main, "ReminderJob", _Recorder)
+    settings = Settings(
+        _env_file=None,
+        database_url=f"sqlite:///{tmp_path}/app.db",
+        llm_provider="fake",
+        call_tick_seconds=3600,
+    )
+    with TestClient(main.create_app(settings=settings)):
+        pass
+    assert made == [{"name": "call-job", "label": "call job", "logger_name": "app.call"}]

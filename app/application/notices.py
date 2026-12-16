@@ -157,6 +157,10 @@ CALL_LINE_DISABLED = "통화 기능이 꺼져 통화를 마칠게요. 감사합�
 CALL_LINE_POLICY_STOP = "안전 규칙에 맞지 않아 통화를 끊었어요."
 CALL_LINE_TIME_LIMIT = "통화 시간 5분이 다 되어 이만 끊을게요. 감사합니다."
 CALL_LINE_TIME_LIMIT_TAKEN_OVER = "통화 시간 5분이 다 되어 연습 통화를 마쳤어요."
+CALL_LINE_TAKEN_OVER = "사용자가 통화를 받았어요(연습 통화라 실제로 연결되지는 않아요)."  # spec 5.6
+CALL_SUMMARY_DELETED = (
+    "통화 요약은 30일이 지나 지웠어요."  # 30일 지우기 뒤 요약 알림 본문 (spec 6.6)
+)
 CALL_ANSWER_MAX = 200
 CALL_CHECKS_MAX = 3
 

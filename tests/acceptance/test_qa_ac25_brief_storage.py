@@ -44,7 +44,10 @@ from tests.acceptance.helpers import h
 from tests.pg import wait_for_lock_wait
 from tests.push_keys import subscription_body
 
-HEAD = "0012_morning_brief_settings"
+# 기대 바뀜(I-28): head가 0012 → 0013_call_access_logs (KAN-56 10b가 0012 뒤에 이어짐).
+# 0011로 내리면 0013이 만든 call_access_logs도 함께 내려간다
+HEAD = "0013_call_access_logs"
+LATER_TABLES = {"call_access_logs"}
 PREV = "0011_call_lines"
 TABLE = "morning_brief_settings"
 DUE = "ix_morning_brief_due"
@@ -155,7 +158,7 @@ def test_ac25_brief_migration_down_and_up_only_touches_brief_table(client, conta
     with engine.begin() as conn:
         command.downgrade(alembic_config(conn), PREV)
     assert version(engine) == PREV
-    assert set(inspect(engine).get_table_names()) == tables_before - {TABLE}
+    assert set(inspect(engine).get_table_names()) == tables_before - {TABLE} - LATER_TABLES
     assert client.get(f"/v1/conversations/{conv}/messages", headers=h()).status_code == 200
     assert [s["id"] for s in client.get("/v1/push", headers=h()).json()["subscriptions"]] == [
         sub.json()["id"]

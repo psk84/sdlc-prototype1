@@ -34,11 +34,11 @@ from app.config import Settings
 from tests.acceptance.helpers import h, todos
 from tests.push_keys import subscription_body, ua_keys
 
-# 기대 바뀜(I-28): head가 0010 → 0011_call_lines (KAN-56 10a가 0010 뒤에 이어짐)
-# → 0012_morning_brief_settings (KAN-54 8a). 0009로 내리면 0011이 만든 call_lines와
-# 0012가 만든 morning_brief_settings도 함께 내려간다
-HEAD = "0012_morning_brief_settings"
-LATER_TABLES = {"call_lines", "morning_brief_settings"}
+# 기대 바뀜(I-28): head가 0010 → 0011_call_lines (KAN-56 10a)
+# → 0012_morning_brief_settings (KAN-54 8a) → 0013_call_access_logs (KAN-56 10b).
+# 0009로 내리면 뒤 마이그레이션이 만든 테이블도 함께 내려간다
+HEAD = "0013_call_access_logs"
+LATER_TABLES = {"call_lines", "morning_brief_settings", "call_access_logs"}
 PREV = "0009_todo_user_reminder_index"
 TABLE = "push_subscriptions"
 UNIQUE = "ux_push_endpoint"
