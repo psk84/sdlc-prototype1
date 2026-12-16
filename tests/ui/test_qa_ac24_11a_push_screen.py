@@ -211,6 +211,7 @@ def test_ac24_1_opening_screen_and_reading_state_never_asks_permission(page: Pag
     open_records(page)
     expect_off(page)
     change_user(page, BOB)
+    open_records(page)  # ID 바꾸기 뒤 화면은 대화 보기로 돌아간다
     expect_off(page)
 
     state = fake_push_state(page)
