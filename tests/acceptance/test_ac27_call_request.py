@@ -501,7 +501,10 @@ def test_ac27_3_there_is_no_api_to_create_an_approval(client):
     assert resp.status_code in (404, 405), resp.text
     openapi = client.get("/openapi.json").json()["paths"]
     assert "post" not in openapi.get("/v1/approvals", {})
-    assert not [p for p in openapi if p.startswith("/v1/calls") and "post" in openapi[p]]
+    # 10b의 끊기·내가 받기(spec 5.5·5.6)는 이미 건 통화를 제어할 뿐 통화를 만들지 않는다 (I-28)
+    control = {"/v1/calls/{call_id}/hangup", "/v1/calls/{call_id}/takeover"}
+    posts = {p for p in openapi if p.startswith("/v1/calls") and "post" in openapi[p]}
+    assert posts <= control
 
 
 # --- AC27-4 요청 때 진행 중·하루 5통·시간대 ---------------------------------------

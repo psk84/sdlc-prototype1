@@ -15,6 +15,8 @@ from app.application.push_service import PushStatus
 from app.application.reminder_service import ReminderOverview, is_late
 from app.domain.models import (
     Approval,
+    Call,
+    CallMode,
     Conversation,
     Message,
     PushSubscription,
@@ -174,6 +176,40 @@ class ApprovalOut(BaseModel):
             kind=kind,
             choices=list(choices_for(a)),
             call=CallCardOut.of(call) if kind == "CALL" and call is not None else None,
+        )
+
+
+class CallItemOut(BaseModel):
+    """통화 기록 목록 한 줄 (KAN-56 spec 5.3). 번호·용건·받아쓰기·요약은 넣지 않는다 (W-10)."""
+
+    id: str
+    practice: bool
+    status: str
+    end_reason: str | None
+    callee_name: str
+    purpose: str
+    placed_at: datetime | None
+    ended_at: datetime | None
+    conversation_id: str
+    content_deleted: bool
+
+    @field_serializer("placed_at", "ended_at")
+    def _ser(self, v: datetime | None) -> str | None:
+        return None if v is None else _iso_utc(v)
+
+    @classmethod
+    def of(cls, c: Call) -> CallItemOut:
+        return cls(
+            id=c.id,
+            practice=c.mode is CallMode.PRACTICE,
+            status=c.status.value,
+            end_reason=c.end_reason.value if c.end_reason else None,
+            callee_name=c.callee_name,
+            purpose=c.purpose.value,
+            placed_at=c.placed_at,
+            ended_at=c.ended_at,
+            conversation_id=c.conversation_id,
+            content_deleted=c.content_deleted_at is not None,
         )
 
 

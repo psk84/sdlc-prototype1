@@ -14,6 +14,7 @@ from app.adapters.inbound.http.schemas import (
     ApprovalListOut,
     ApprovalOut,
     BriefingOut,
+    CallItemOut,
     ConversationOut,
     ConversationPageOut,
     CreateConversationIn,
@@ -243,6 +244,25 @@ def decide_approval(
     result = c.approvals.decide(user_id, approval_id, body.choice)
     calls = c.calls.views(user_id, [result.approval])
     return DecisionOut.of(result, calls.get(result.approval.id))
+
+
+_CALL_ERRORS: dict[int | str, dict[str, object]] = {
+    404: {"model": ErrorOut},
+    409: {"model": ErrorOut},
+    503: {"model": ErrorOut},
+}
+
+
+@v1.post("/calls/{call_id}/hangup", response_model=CallItemOut, responses=_CALL_ERRORS)
+def hang_up_call(user_id: UserId, c: ContainerDep, call_id: str) -> CallItemOut:
+    """끊기 (KAN-56 spec 5.5, POL-61). 본문은 무시한다. 하루 메시지 한도·전송 표시와 무관."""
+    return CallItemOut.of(c.calls.hang_up(user_id, call_id))
+
+
+@v1.post("/calls/{call_id}/takeover", response_model=CallItemOut, responses=_CALL_ERRORS)
+def take_over_call(user_id: UserId, c: ContainerDep, call_id: str) -> CallItemOut:
+    """내가 받기 (KAN-56 spec 5.6, POL-61). 이미 받았으면 그대로 200(W-12)."""
+    return CallItemOut.of(c.calls.take_over(user_id, call_id))
 
 
 @v1.get("/push", response_model=PushStatusOut)

@@ -13,6 +13,7 @@ from app.domain.models import (
     Call,
     CallEndReason,
     CallLine,
+    CallStatus,
     Conversation,
     Message,
     PushSubscription,
@@ -410,8 +411,21 @@ class CallRepository(Protocol):
         """걸기 성공 (spec 6.2의 3): 표식, `started_at`(처음만), `DIALING`이면 `IN_PROGRESS`."""
         ...
 
-    def end(self, call_id: str, reason: CallEndReason, now: datetime) -> bool:
-        """진행 중(`DIALING`·`IN_PROGRESS`·`TAKEN_OVER`)일 때만 `ENDED`로 (spec 6.4의 1)."""
+    def end(
+        self,
+        call_id: str,
+        reason: CallEndReason,
+        now: datetime,
+        from_status: CallStatus | None = None,
+    ) -> bool:
+        """진행 중(`DIALING`·`IN_PROGRESS`·`TAKEN_OVER`)일 때만 `ENDED`로 (spec 6.4의 1).
+
+        `from_status`를 주면 그 상태일 때만 바꾼다(읽은 상태로 마무리 줄을 고른 끝, 리뷰 10a S-1).
+        """
+        ...
+
+    def take_over(self, call_id: str, now: datetime) -> bool:
+        """`DIALING`·`IN_PROGRESS`일 때만 `TAKEN_OVER`·`taken_over_at = now`로 (spec 6.5)."""
         ...
 
     def set_summary(self, call_id: str, summary: str, message_id: str) -> None: ...

@@ -837,11 +837,28 @@ class SqlCallRepository:
             .execution_options(synchronize_session=False)
         )
 
-    def end(self, call_id: str, reason: CallEndReason, now: datetime) -> bool:
+    def end(
+        self,
+        call_id: str,
+        reason: CallEndReason,
+        now: datetime,
+        from_status: CallStatus | None = None,
+    ) -> bool:
+        allowed = _ACTIVE_CALL_STATUSES if from_status is None else (from_status.value,)
         result = self._s.execute(
             update(CallRow)
-            .where(CallRow.id == call_id, CallRow.status.in_(_ACTIVE_CALL_STATUSES))
+            .where(CallRow.id == call_id, CallRow.status.in_(allowed))
             .values(status=CallStatus.ENDED.value, end_reason=reason.value, ended_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
+    def take_over(self, call_id: str, now: datetime) -> bool:
+        before = (CallStatus.DIALING.value, CallStatus.IN_PROGRESS.value)
+        result = self._s.execute(
+            update(CallRow)
+            .where(CallRow.id == call_id, CallRow.status.in_(before))
+            .values(status=CallStatus.TAKEN_OVER.value, taken_over_at=now)
             .execution_options(synchronize_session=False)
         )
         return result.rowcount == 1

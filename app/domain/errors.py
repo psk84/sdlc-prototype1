@@ -93,3 +93,27 @@ class PushSubscriptionNotFoundError(DomainError):
     code = "PUSH_SUBSCRIPTION_NOT_FOUND"
     http_status = 404
     default_message = "알림 등록을 찾을 수 없어요."
+
+
+class CallNotFoundError(DomainError):
+    """통화가 없거나 남의 것이거나 걸기 시작하지 않음 (KAN-56 spec 5.4~5.7). 있음을 알리지 않음."""
+
+    code = "CALL_NOT_FOUND"
+    http_status = 404
+    default_message = "통화 기록을 찾을 수 없어요."
+
+
+class CallAlreadyEndedError(DomainError):
+    """끝난 통화를 끊거나 받음 (KAN-56 spec 5.5·5.6)."""
+
+    code = "CALL_ALREADY_ENDED"
+    http_status = 409
+    default_message = "이미 끝난 통화예요."
+
+
+class CallControlFailedError(DomainError):
+    """통화 포트의 끊기·이어받기 실패 (KAN-56 spec 5.5·5.6). 상태는 그대로라 다시 누를 수 있다."""
+
+    code = "CALL_CONTROL_FAILED"
+    http_status = 503
+    default_message = "통화를 제어하지 못했어요. 잠시 뒤 다시 눌러 주세요."
