@@ -189,6 +189,19 @@ export const CALL_TEXTS = Object.freeze({
   close: "닫기",
 });
 
+// 통화 기록 (KAN-56 spec 9.3). 줄의 상태 문구는 통화 창(CALL_STATUSES, CALL_TEXTS.ended)과 같다.
+export const CALL_RECORD_TEXTS = Object.freeze({
+  title: "통화 기록",
+  help: "연습 통화 기록이에요. 받아쓰기와 요약은 통화가 끝나고 30일 뒤 지워져요. 녹음은 하지 않아요.",
+  empty: "아직 건 통화가 없어요.",
+  more: "더 보기",
+  row: (callee, purpose, status) => `${callee} · ${purpose} · ${status}`,
+  dialogTitle: (callee) => `${callee} 통화`,
+  deleted: "받아쓰기와 요약은 30일이 지나 지웠어요.",
+  close: "닫기",
+  closeLabel: "통화 기록 닫기",
+});
+
 // 이용 안내 (KAN-42 spec 5.2, POL-40). 정적 문구다.
 // 숫자 100(하루 메시지), 90(활동 기록 보관 일수), 24(승인 만료 시간)는 서버 설정 기본값
 // (app/config.py daily_message_limit, activity_retention_days, approval_ttl_hours)과 같다.

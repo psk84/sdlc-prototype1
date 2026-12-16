@@ -49,6 +49,22 @@ export function formatReminderTime(iso) {
   return `${parts.month}월 ${parts.day}일 ${parts.hour}:${parts.minute}`;
 }
 
+// 통화 기록의 시각: 한국 시간 "12월 12일 오후 12:00" (KAN-56 spec 9.3). 월·일은 0을 채우지 않고 연도는 없다.
+const callTimeFormat = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul",
+  month: "numeric",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+
+export function formatCallTime(iso) {
+  if (!iso) return "";
+  const parts = Object.fromEntries(callTimeFormat.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
+  return `${parts.month}월 ${parts.day}일 ${parts.dayPeriod} ${parts.hour}:${parts.minute}`;
+}
+
 // 반복 규칙 표시 문자열 (KAN-28 spec 3.2 label(), 6.3). "매일", "매주 월·목".
 const WEEKDAY_LABELS = Object.freeze({ MON: "월", TUE: "화", WED: "수", THU: "목", FRI: "금", SAT: "토", SUN: "일" });
 const WEEKDAY_ORDER = Object.keys(WEEKDAY_LABELS);

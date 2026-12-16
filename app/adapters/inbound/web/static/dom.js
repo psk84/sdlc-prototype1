@@ -1,4 +1,5 @@
-// 화면 요소 표와 알림 줄 (KAN-48 spec 2.1). app.js에서 옮김.
+// 화면 요소 표와 알림 줄 (KAN-48 spec 2.1). app.js에서 옮김. 여러 보기가 같이 쓰는 조각도 여기 둔다.
+import { CALL_CARD_TEXTS, CALL_PURPOSES, CALL_SPEAKERS } from "./messages.js";
 
 const $ = (id) => document.getElementById(id);
 export const el = {
@@ -88,6 +89,20 @@ export const el = {
   callHangup: $("call-hangup"),
   callTakeover: $("call-takeover"),
   callClose: $("call-close"),
+  // KAN-56 spec 9.3: 통화 기록 칸과 한 건 창.
+  callRecordsTitle: $("call-records-title"),
+  callRecordsHelp: $("call-records-help"),
+  callRecordsNotice: $("call-records-notice"),
+  callList: $("call-list"),
+  callEmpty: $("call-empty"),
+  callMore: $("call-more"),
+  callDialog: $("call-dialog"),
+  callDialogTitle: $("call-dialog-title"),
+  closeCallDialog: $("close-call-dialog"),
+  callDialogCard: $("call-dialog-card"),
+  callContentDeleted: $("call-content-deleted"),
+  callDialogLines: $("call-dialog-lines"),
+  callDialogSummary: $("call-dialog-summary"),
 };
 
 export function textElement(tag, className, text) {
@@ -117,4 +132,52 @@ export function showTodoNotice(text) {
 export function clearTodoNotice() {
   el.todoNotice.textContent = "";
   el.todoNotice.hidden = true;
+}
+
+// ---- 대화 상자 위치 (KAN-48 spec 3.5, W-24) ----
+// show()로 여는 창(이용 안내, 통화 기록)은 상단 바 아래 끝 + 8px에 연다. 상단 바 높이는 폭마다 달라 열 때마다
+// 잰다. CSP가 style 속성을 막으므로 CSSOM으로 넣는다(2.2-4). --dialog-top은 CSS의 max-height가 쓴다.
+export function placeBelowTopbar(dialog) {
+  const top = `${Math.max(0, Math.round(el.topbar.getBoundingClientRect().bottom)) + 8}px`;
+  dialog.style.top = top;
+  dialog.style.setProperty("--dialog-top", top);
+}
+
+// ---- 통화 조각 (KAN-56 spec 9.1·9.2·9.3): 승인 카드, 통화 창, 통화 기록 창이 같이 쓴다 ----
+// 카드 칸은 응답에 있는 것만 그린다. 통화 한 건 응답(5.4)에는 첫 문장·비용이 없다. 값은 textContent로 (POL-22).
+export function callCard(call) {
+  const purpose = CALL_PURPOSES[call.purpose] ?? call.purpose;
+  const values = {
+    phone: call.phone_number,
+    callee: call.callee_name,
+    purpose: `${purpose} · ${call.task}`,
+    share: call.share.length ? call.share.map((s) => `${s.label}: ${s.value}`).join("\n") : CALL_CARD_TEXTS.shareNone,
+    caller: call.caller_name ?? CALL_CARD_TEXTS.callerNone,
+    opening: call.opening,
+    estimate:
+      call.estimated_cost_won === undefined
+        ? undefined
+        : CALL_CARD_TEXTS.estimate(call.expected_minutes, call.estimated_cost_won),
+  };
+  const card = document.createElement("dl");
+  card.className = "call-card";
+  for (const [field, name] of CALL_CARD_TEXTS.fields) {
+    if (values[field] === undefined) continue;
+    const dd = textElement("dd", null, values[field]);
+    dd.dataset.field = field;
+    card.append(textElement("dt", null, name), dd);
+  }
+  return card;
+}
+
+export function callLineItem(line) {
+  const li = document.createElement("li");
+  li.className = "call-line";
+  li.dataset.seq = String(line.seq);
+  li.dataset.speaker = line.speaker;
+  li.append(
+    textElement("span", "call-speaker", CALL_SPEAKERS[line.speaker] ?? line.speaker),
+    textElement("span", "call-text", line.text),
+  );
+  return li;
 }

@@ -322,6 +322,14 @@ dialog input { font: inherit; padding: var(--space-1) var(--space-2); border: 1p
 .activity-what { font-weight: var(--weight-bold); overflow-wrap: anywhere; }
 .activity-detail { font-size: var(--text-s); color: var(--color-text-muted); overflow-wrap: anywhere; }
 #activity-more { align-self: flex-start; margin-top: var(--space-2); }
+/* 통화 기록 (KAN-56 spec 9.3). 줄마다 연습 통화 배지와 누르면 한 건 창을 여는 버튼. */
+.call-records-help { margin: 0; font-size: var(--text-s); color: var(--color-text-muted); }
+.call-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); border-bottom: 1px solid var(--color-border); }
+.call-open { flex: 1 1 12em; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
+.call-what { font-weight: var(--weight-bold); overflow-wrap: anywhere; }
+.call-time { font-size: var(--text-s); color: var(--color-text-muted); }
+#call-more { align-self: flex-start; margin-top: var(--space-2); }
+#call-dialog .call-card, #call-dialog .call-lines, #call-dialog .empty { margin-bottom: var(--space-2); }
 
 /* 알림과 기록 보기의 알림 칸 (KAN-48 spec 7.3). 새 알림은 색과 글자 "새 알림"으로 함께 알린다. */
 #view-records { display: flex; flex-direction: column; gap: var(--space-3); }

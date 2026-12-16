@@ -1,7 +1,7 @@
 // 통화 창 (KAN-56 spec 9.2, 9.4~9.6): 진행 중이거나 방금 끝난 통화 하나. 대화 화면 승인 영역 바로 아래.
 import { ApiError } from "./api.js";
-import { el, textElement } from "./dom.js";
-import { CALL_END_REASONS, CALL_SPEAKERS, CALL_STATUSES, CALL_TEXTS, messageFor } from "./messages.js";
+import { callLineItem, el } from "./dom.js";
+import { CALL_END_REASONS, CALL_STATUSES, CALL_TEXTS, messageFor } from "./messages.js";
 import { api, hooks, state } from "./state.js";
 
 export const CALL_POLL_MS = 2000; // spec 8장 (SQ-1)
@@ -168,18 +168,6 @@ function clearCallNotice() {
   el.callNotice.hidden = true;
 }
 
-function lineItem(line) {
-  const li = document.createElement("li");
-  li.className = "call-line";
-  li.dataset.seq = String(line.seq);
-  li.dataset.speaker = line.speaker;
-  li.append(
-    textElement("span", "call-speaker", CALL_SPEAKERS[line.speaker] ?? line.speaker),
-    textElement("span", "call-text", line.text),
-  );
-  return li;
-}
-
 // 9.4 표: 상태 문구, 버튼 보임·막힘, 요약.
 function renderCall() {
   const c = call.current;
@@ -199,7 +187,7 @@ function renderCall() {
   el.callHangup.disabled = call.busy;
   el.callTakeover.disabled = call.busy;
   const before = el.callLines.childElementCount;
-  el.callLines.replaceChildren(...[...c.lines.values()].sort((a, b) => a.seq - b.seq).map(lineItem));
+  el.callLines.replaceChildren(...[...c.lines.values()].sort((a, b) => a.seq - b.seq).map(callLineItem));
   if (el.callLines.childElementCount > before) el.callLines.scrollTop = el.callLines.scrollHeight;
   el.callSummary.textContent = c.summary ?? "";
   el.callSummary.hidden = !c.summary;

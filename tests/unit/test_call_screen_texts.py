@@ -76,3 +76,32 @@ def test_call_speakers_and_window_texts_are_spec_sentences():
         assert f'"{sentence}"' in window
     assert '"{상대 이름}에게 거는 통화"' in window
     assert "title: (callee) => `${callee}에게 거는 통화`" in js
+
+
+def test_call_record_texts_are_spec_9_3_sentences():
+    # 12b: 통화 기록 칸과 한 건 창의 문구는 spec 9.3 문장 그대로
+    section = _spec_section("### 9.3 ", "### 9.4 ")
+    block = re.search(r"export const CALL_RECORD_TEXTS = Object\.freeze\(\{(.*?)\}\);", _js(), re.S)
+    assert block, "CALL_RECORD_TEXTS를 messages.js에서 찾지 못했다"
+    texts = dict(re.findall(r'^\s+(\w+): "([^"]+)",$', block.group(1), re.M))
+    assert texts == {
+        "title": "통화 기록",
+        "help": (
+            "연습 통화 기록이에요. 받아쓰기와 요약은 통화가 끝나고 30일 뒤 지워져요. "
+            "녹음은 하지 않아요."
+        ),
+        "empty": "아직 건 통화가 없어요.",
+        "more": "더 보기",
+        "deleted": "받아쓰기와 요약은 30일이 지나 지웠어요.",
+        "close": "닫기",
+        "closeLabel": "통화 기록 닫기",
+    }
+    for key, text in texts.items():
+        if key != "close":
+            assert f'"{text}"' in section, key
+    assert '"{상대 이름} 통화"' in section
+    assert "dialogTitle: (callee) => `${callee} 통화`" in block.group(1)
+    assert '"{상대 이름} · {용건 이름} · {상태 문구}"' in section
+    assert "row: (callee, purpose, status) => `${callee} · ${purpose} · ${status}`" in block.group(
+        1
+    )
