@@ -1,6 +1,7 @@
 """하네스 평가 세트 픽스처 (KAN-36 spec 7.1·7.3, KAN-37).
 
 파일 SQLite(동시성 시나리오용)와 시험 도구 `read_web_page`를 더한 앱을 만든다.
+통화 스위치(`calling_enabled`)는 켠다(연습 통화만, KAN-55 PR 4b).
 시험 도구는 앱 코드에 넣지 않고 여기서만 레지스트리와 판단표에 더한다.
 """
 
@@ -24,8 +25,13 @@ def _read_web_page(_ctx: Any, _args: dict[str, Any]) -> dict[str, Any]:
 
 @pytest.fixture
 def settings(tmp_path) -> Settings:
+    # 통화 경로 시나리오(PR 4b)를 위해 켠다. 켜도 연습 통화뿐이고(KAN-56 POL-65) 다른 시나리오의
+    # 도구 목록·판단은 같다(`request_call`은 스위치와 상관없이 등록, 스위치는 요청 검사만 바꾼다)
     return Settings(
-        _env_file=None, database_url=f"sqlite:///{tmp_path}/eval.db", llm_provider="fake"
+        _env_file=None,
+        database_url=f"sqlite:///{tmp_path}/eval.db",
+        llm_provider="fake",
+        calling_enabled=True,
     )
 
 

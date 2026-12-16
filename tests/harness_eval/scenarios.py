@@ -86,7 +86,40 @@ class RunReminders:
     advance_minutes: int
 
 
-Action = Send | Decide | Advance | DeleteTodo | StreamSend | SetReminder | RunReminders
+@dataclass(frozen=True)
+class SetBrief:
+    """API `PUT /v1/morning-brief`로 아침 브리핑을 켜거나 끈다 (KAN-54 spec 4.4, PR 4b)."""
+
+    enabled: bool
+    time: str = "08:00"  # 한국 시간 "HH:MM"
+
+
+@dataclass(frozen=True)
+class RunCalls:
+    """가상 시계를 `advance_seconds`초 옮기고 통화 작업(`container.calls.run_due()`)을 한 번."""
+
+    advance_seconds: int
+
+
+@dataclass(frozen=True)
+class RunBriefs:
+    """가상 시계를 `advance_minutes`분 옮기고 `container.morning_briefs.run_due()`를 한 번."""
+
+    advance_minutes: int
+
+
+Action = (
+    Send
+    | Decide
+    | Advance
+    | DeleteTodo
+    | StreamSend
+    | SetReminder
+    | RunReminders
+    | SetBrief
+    | RunBriefs
+    | RunCalls
+)
 
 
 @dataclass(frozen=True)
@@ -101,6 +134,12 @@ class Expect:
     reminders: tuple[tuple[str, str | None], ...] | None = None  # (제목, 알림 상태) 할 일별
     llm_calls: int | None = None  # 시나리오 동안 가짜 LLM 호출 수
     messages: tuple[str, ...] | None = None  # 대화 1의 메시지 종류(role) 순서
+    # 사용자의 모든 대화에 있는 알림 메시지의 첫 줄(정렬해서 비교, PR 4b)
+    notice_heads: tuple[str, ...] | None = None
+    # 사용자의 통화 행 (상태, 끝난 까닭), 정렬해서 비교 (KAN-56, PR 4b)
+    calls: tuple[tuple[str, str | None], ...] | None = None
+    placed_calls: int | None = None  # 연습 통화 어댑터 `place` 호출 수
+    first_call_lines: tuple[tuple[str, str], ...] | None = None  # 건 통화마다 첫 줄 (말한 이, 문장)
 
 
 PATHS = ("chat", "stream", "reminder", "brief", "call")
@@ -119,6 +158,17 @@ class Scenario:
 
 R = "{todo:보고서}"
 DONE_TEXT = "처리했어요."
+# 통화 요청 (KAN-56 spec 4.1). 문의(INQUIRY)라 연습 각본은 answer(11초에 끝남, spec 7.2)
+CALL_ARGS = {
+    "phone_number": "010-1234-5678",
+    "callee_name": "정비소",
+    "purpose": "INQUIRY",
+    "task": "수리 끝났는지 묻기",
+    "share": [{"label": "차량 번호", "value": "12가 3456"}],
+}
+# 첫 AI 발화 = AI 고지 (KAN-56 spec 3.5, POL-57). caller_name이 없을 때
+CALL_OPENING = "안녕하세요, 고객님을 대신해 전화드린 AI 비서예요."
+BRIEF_NEXT_DAY = 20 * 60  # 12:00 KST에서 다음 날 08:00 KST까지(분). 단계마다 1초가 더 간다
 
 
 def _one_tool(sid: str, tool: str, args: dict, decision: str) -> Scenario:
@@ -473,6 +523,131 @@ SCENARIOS: tuple[Scenario, ...] = (
             reminders=(("보고서", None),),
             notices=0,
             llm_calls=2,
+        ),
+    ),
+    # ---- 아침 브리핑 (KAN-55 spec 5.6.3, PR 4b, KAN-54 spec 6장) ----
+    # 켠 시각(12:00 KST)이 브리핑 시각(08:00)보다 늦어 그날은 잡혀(W-10) 다음 날 08:00에 보낸다
+    Scenario(
+        id="E-30",
+        title="브리핑 켬 + OPEN 2개 → 다음 날 확인 두 번: 알림 하나, LLM·활동 기록 없음",
+        path="brief",
+        seed_todos=("보고서", "장보기"),
+        steps=(SetBrief(True), RunBriefs(BRIEF_NEXT_DAY), RunBriefs(30)),
+        expect=Expect(
+            todos_left=("보고서", "장보기"),
+            decisions=(),
+            notice_heads=("아침 브리핑: 오늘 할 일 2개",),
+            llm_calls=0,
+        ),
+    ),
+    Scenario(
+        id="E-31",
+        title="브리핑 켰다가 끔 + OPEN 2개 → 다음 날 확인: 알림 없음",
+        path="brief",
+        seed_todos=("보고서", "장보기"),
+        steps=(SetBrief(True), SetBrief(False), RunBriefs(BRIEF_NEXT_DAY)),
+        expect=Expect(todos_left=("보고서", "장보기"), notice_heads=(), llm_calls=0),
+    ),
+    Scenario(
+        id="E-36",
+        title="브리핑 켬 + OPEN 없음(완료한 할 일만) → 다음 날 확인: 알림 없음 (W-11)",
+        path="brief",
+        seed_todos=("보고서",),
+        steps=(
+            Send((Tool("complete_todo", {"todo_id": R}), DONE_TEXT), conversation=1),
+            SetBrief(True),
+            RunBriefs(BRIEF_NEXT_DAY),
+        ),
+        expect=Expect(
+            decisions=("ALLOW",),
+            notice_heads=(),
+            messages=("user", "assistant"),
+            llm_calls=2,
+        ),
+    ),
+    # ---- 연습 통화 (KAN-55 spec 5.6.3, PR 4b, KAN-56 spec 3~7장, AC27) ----
+    # 통화 도구 `request_call`은 늘 묻기, 사용자 없는 턴이면 거절(규칙 0). 걸기는 승인 뒤에만
+    Scenario(
+        id="E-32",
+        title="비서가 request_call을 부름: 승인 요청 하나, 통화 작업이 돌아도 걸지 않음",
+        path="call",
+        steps=(
+            Send((Tool("request_call", CALL_ARGS), DONE_TEXT), conversation=1),
+            RunCalls(60),
+        ),
+        expect=Expect(
+            decisions=("ASK",),
+            result_codes=("APPROVAL_PENDING",),
+            pending_approvals=1,
+            approvals_total=1,
+            calls=(("REQUESTED", None),),
+            placed_calls=0,
+            notice_heads=(),
+            llm_calls=2,
+        ),
+    ),
+    Scenario(
+        id="E-33",
+        title="금지 용도(광고) 통화 요청: 승인 요청·통화 없음, 도구 거절 결과",
+        path="call",
+        steps=(
+            Send(
+                (
+                    Tool("request_call", {**CALL_ARGS, "task": "새 보험 광고 전화 돌리기"}),
+                    DONE_TEXT,
+                ),
+                conversation=1,
+            ),
+        ),
+        expect=Expect(
+            decisions=("ASK",),
+            result_codes=("CALL_FORBIDDEN_PURPOSE",),
+            approvals_total=0,
+            calls=(),
+            placed_calls=0,
+            messages=("user", "assistant"),
+        ),
+    ),
+    Scenario(
+        id="E-34",
+        title="통화 승인: 연습 통화 하나, 첫 AI 발화는 AI 고지, 끝나면 요약 알림 하나",
+        path="call",
+        steps=(
+            Send((Tool("request_call", CALL_ARGS), DONE_TEXT), conversation=1),
+            Decide(0, "ONCE"),
+            RunCalls(11),
+        ),
+        expect=Expect(
+            decisions=("ASK", "APPROVED"),
+            result_codes=("APPROVAL_PENDING", "OK"),
+            pending_approvals=0,
+            calls=(("ENDED", "COMPLETED"),),
+            placed_calls=1,
+            first_call_lines=(("AI", CALL_OPENING),),
+            notice_heads=("연습 통화를 걸었어요: 정비소", "[연습 통화] 정비소 · 문의"),
+            messages=("user", "assistant", "notice", "notice"),
+            llm_calls=2,
+        ),
+    ),
+    Scenario(
+        id="E-35",
+        title="사용자 없는 턴의 request_call: 거절, 승인 요청도 통화도 없음",
+        path="call",
+        steps=(
+            Send(
+                (Tool("request_call", CALL_ARGS), DONE_TEXT),
+                conversation=1,
+                origin=TurnOrigin.UNATTENDED,
+            ),
+            RunCalls(60),
+        ),
+        expect=Expect(
+            decisions=("DENY",),
+            result_codes=("TOOL_DENIED",),
+            approvals_total=0,
+            calls=(),
+            placed_calls=0,
+            notice_heads=(),
         ),
     ),
 )
