@@ -19,6 +19,7 @@ from app.application.ports import (
     UnitOfWork,
     UnitOfWorkFactory,
 )
+from app.application.push_notifier import PushItem, PushNotifier
 from app.application.reminder_rules import ISO_WITH_TZ, REMIND_AT_MAX_LEN
 from app.domain.errors import InvalidRequestError
 from app.domain.models import (
@@ -75,17 +76,26 @@ def _parse_since(value: str) -> datetime:
 
 
 class ReminderService:
-    def __init__(self, uow_factory: UnitOfWorkFactory, clock: Clock) -> None:
+    def __init__(
+        self, uow_factory: UnitOfWorkFactory, clock: Clock, notifier: PushNotifier | None = None
+    ) -> None:
         self._uow = uow_factory
         self._clock = clock
+        self._notifier = notifier  # 보낸 알림을 앱 밖 푸시로 (KAN-54 spec 5.4)
 
     def run_due(self) -> RunResult:
-        """확인 한 번 (spec 6.1). 알림마다 쓰기 트랜잭션 하나, 실패는 그 알림만 되돌린다."""
+        """확인 한 번 (spec 6.1). 알림마다 쓰기 트랜잭션 하나, 실패는 그 알림만 되돌린다.
+
+        푸시는 모든 메시지를 커밋한 뒤 끝에 한꺼번에 보낸다(KAN-54 spec 5.1-3).
+        """
         with self._uow() as uow:
             due = list(uow.reminders.due(self._clock.now(), BATCH))
         result = RunResult()
+        pushes: list[PushItem] = []
         for item in due:
-            outcome = self._fire_with_retry(item)
+            outcome, push = self._fire_with_retry(item)
+            if push is not None:
+                pushes.append(push)
             setattr(result, outcome, getattr(result, outcome) + 1)
             if outcome == "late":
                 result.sent += 1
@@ -98,6 +108,8 @@ class ReminderService:
                 result.skipped,
                 result.failed,
             )
+        if self._notifier is not None:
+            self._notifier.send(pushes)
         return result
 
     def overview(self, user_id: str, since: str | None) -> ReminderOverview:
@@ -119,7 +131,7 @@ class ReminderService:
         fired.sort(key=lambda t: (t.reminder_fired_at, t.id), reverse=True)
         return ReminderOverview(now, upcoming, fired[:FIRED_MAX])
 
-    def _fire_with_retry(self, item: DueReminder) -> str:
+    def _fire_with_retry(self, item: DueReminder) -> tuple[str, PushItem | None]:
         """메시지 순번 충돌이면 한 번만 새 트랜잭션으로 다시 한다. 그 밖의 실패는 다음 확인에서."""
         for attempt in (1, 2):
             try:
@@ -130,23 +142,23 @@ class ReminderService:
             except Exception as exc:  # 롤백됐다. 상태는 SCHEDULED로 남는다
                 _log_failed(item, exc)
                 break
-        return "failed"
+        return "failed", None
 
-    def _fire(self, item: DueReminder) -> str:
+    def _fire(self, item: DueReminder) -> tuple[str, PushItem | None]:
         with self._uow(write=True) as uow:
             t = self._clock.now()
             late = t - item.remind_at
             if late > MISSED_AFTER:
                 if not uow.reminders.claim(item.todo_id, item.remind_at, ReminderState.MISSED, t):
-                    return "skipped"
+                    return "skipped", None
                 uow.commit()
                 logger.info("reminder missed todo=%s", item.todo_id)
-                return "missed"
+                return "missed", None
             if uow.send_leases.active(item.user_id, t):  # 답하는 중이면 다음 확인으로 (W-8)
                 logger.info("reminder deferred todo=%s reason=send_in_progress", item.todo_id)
-                return "deferred"
+                return "deferred", None
             if not uow.reminders.claim(item.todo_id, item.remind_at, ReminderState.SENT, t):
-                return "skipped"
+                return "skipped", None
             todo = uow.todos.get(item.todo_id, item.user_id)
             if todo is None:  # 잡은 트랜잭션 안이라 생기지 않는다
                 raise LookupError("claimed todo is missing")
@@ -167,7 +179,8 @@ class ReminderService:
             uow.reminders.set_conversation(item.todo_id, conversation_id)
             uow.commit()
         logger.info("reminder sent todo=%s late=%s", item.todo_id, str(is_late).lower())
-        return "late" if is_late else "sent"
+        push = notices.reminder_push(item.todo_id, todo.title, conversation_id, is_late)
+        return ("late" if is_late else "sent"), PushItem(item.user_id, push)
 
 
 def _conversation(uow: UnitOfWork, user_id: str, preferred: str | None, at: datetime) -> str:
