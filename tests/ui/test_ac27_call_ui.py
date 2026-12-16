@@ -7,19 +7,22 @@ spec `docs/specs/KAN-56/spec.md` 9.1(카드), 9.2(통화 창), 9.4(상태별 표
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
 from tests.ui.ac6_helpers import open_with_stored_id
 from tests.ui.call_helpers import (
     AT_EIGHT,
     BEFORE_EIGHT,
+    HANGUP_URL,
+    TAKEOVER_URL,
     ask_call,
     call_card,
     call_choice,
+    call_panel,
     card_field,
     telephony,
 )
-from tests.ui.kan42_helpers import approval_rows, pending_approvals
+from tests.ui.kan42_helpers import approval_rows, error_route, pending_approvals, wait_until
 
 pytestmark = pytest.mark.ui
 
@@ -110,3 +113,119 @@ def test_ac27_4_blocked_allow_shows_notice_in_approval_area(page: Page, live_ser
     expect(notice).to_have_text(TEXT_OUTSIDE_HOURS)
     expect(call_card(page)).to_have_count(0)
     assert telephony(live_server_calling).calls == []
+
+
+# ---- 9.2·9.4 통화 창과 버튼 (AC27-2·AC27-5) ----
+
+TEXT_IN_PROGRESS = "통화 중 (AI 비서가 말하고 있어요)"
+TEXT_TAKEN_OVER = "사용자가 받음 (연습 통화라 실제로 연결되지는 않아요)"
+
+
+def _allow(page: Page, live_server) -> dict:
+    """카드에서 "한 번 허용"을 누르고 통화 창이 뜰 때까지 기다린다. 통화 한 건(API)을 돌려준다."""
+    _, approval = ask_call(live_server)
+    open_with_stored_id(page, live_server.url)
+    call_choice(page, "ONCE").click()
+    expect(call_panel(page)).to_be_visible()
+    return approval["call"]
+
+
+def _buttons(page: Page):
+    return page.locator("#call-hangup"), page.locator("#call-takeover"), page.locator("#call-close")
+
+
+def test_ac27_2_allow_opens_call_window(page: Page, live_server_calling):
+    _allow(page, live_server_calling)
+
+    expect(page.locator("#call-title")).to_have_text("정비소에게 거는 통화")
+    expect(page.locator("#call-practice")).to_have_text("연습 통화 · 실제로 전화가 걸리지 않아요")
+    expect(page.locator("#call-status")).to_have_text(TEXT_IN_PROGRESS)
+    expect(page.locator("#call-status")).to_have_attribute("role", "status")
+    hangup, takeover, close = _buttons(page)
+    expect(hangup).to_have_text("끊기")
+    expect(hangup).to_be_enabled()
+    expect(takeover).to_have_text("내가 받기")
+    expect(takeover).to_be_enabled()
+    expect(close).to_be_hidden()
+    expect(call_card(page)).to_have_count(0)
+    assert [kind for kind, _ in telephony(live_server_calling).calls] == ["place"]
+
+
+def test_no_call_window_before_any_call(page: Page, live_server_calling):
+    ask_call(live_server_calling)
+    open_with_stored_id(page, live_server_calling.url)
+    expect(call_card(page)).to_have_count(1)
+    expect(call_panel(page)).to_be_hidden()
+
+
+def test_ac27_5_hangup_ends_call_and_shows_close(page: Page, live_server_calling):
+    _allow(page, live_server_calling)
+    hangup, takeover, close = _buttons(page)
+
+    hangup.click()
+    expect(page.locator("#call-status")).to_have_text("끝남 · 사용자가 끊었어요.")
+    expect(hangup).to_be_hidden()
+    expect(takeover).to_be_hidden()
+    expect(close).to_be_visible()
+    expect(close).to_have_text("닫기")
+
+    close.click()
+    expect(call_panel(page)).to_be_hidden()
+
+
+def test_ac27_5_takeover_shows_taken_over_and_keeps_hangup(page: Page, live_server_calling):
+    _allow(page, live_server_calling)
+    hangup, takeover, close = _buttons(page)
+
+    takeover.click()
+    expect(page.locator("#call-status")).to_have_text(TEXT_TAKEN_OVER)
+    expect(takeover).to_be_hidden()
+    expect(hangup).to_be_visible()
+    expect(hangup).to_be_enabled()
+    expect(close).to_be_hidden()
+
+    hangup.click()
+    expect(page.locator("#call-status")).to_have_text("끝남 · 사용자가 끊었어요.")
+
+
+def test_buttons_locked_while_request_runs_and_one_request_only(page: Page, live_server_calling):
+    # 9.2 callBusy, 9.6 (다): 첫 요청 중 두 버튼이 막혀 한 번만 간다
+    _allow(page, live_server_calling)
+    hangup, takeover, _ = _buttons(page)
+    held: list[Route] = []
+    page.route(HANGUP_URL, lambda route: held.append(route))
+    page.route(TAKEOVER_URL, lambda route: held.append(route))
+
+    hangup.click()
+    wait_until(lambda: len(held) == 1, page, what="붙잡은 끊기 요청")
+    expect(hangup).to_be_disabled()
+    expect(takeover).to_be_disabled()
+    hangup.click(force=True)
+    takeover.click(force=True)
+    page.wait_for_timeout(200)
+    held[0].continue_()
+    expect(page.locator("#call-status")).to_have_text("끝남 · 사용자가 끊었어요.")
+    assert len(held) == 1  # 막힌 동안 다른 요청은 없었다
+
+
+def test_hangup_409_shows_already_ended_text(page: Page, live_server_calling):
+    # 9.6 (다): 서버가 이미 끝났다고 하면 에러 대신 "이미 끝난 통화예요."
+    _allow(page, live_server_calling)
+    page.route(HANGUP_URL, error_route(409, "CALL_ALREADY_ENDED"))
+    page.locator("#call-hangup").click()
+    expect(page.locator("#call-notice")).to_have_text("이미 끝난 통화예요.")
+    expect(page.locator("#call-notice")).to_have_attribute("role", "alert")
+
+
+def test_takeover_503_keeps_state_and_unlocks_buttons(page: Page, live_server_calling):
+    _allow(page, live_server_calling)
+    page.route(TAKEOVER_URL, error_route(503, "CALL_CONTROL_FAILED"))
+    hangup, takeover, _ = _buttons(page)
+
+    takeover.click()
+    expect(page.locator("#call-notice")).to_have_text(
+        "통화를 제어하지 못했어요. 잠시 뒤 다시 눌러 주세요."
+    )
+    expect(page.locator("#call-status")).to_have_text(TEXT_IN_PROGRESS)
+    expect(takeover).to_be_enabled()
+    expect(hangup).to_be_enabled()

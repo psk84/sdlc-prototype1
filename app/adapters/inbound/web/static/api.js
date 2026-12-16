@@ -117,6 +117,13 @@ export function createApi(getUserId) {
     saveMorningBrief(enabled, time) {
       return request("PUT", "v1/morning-brief", { enabled, time });
     },
+    // KAN-56 spec 5.5·5.6. 통화 기록 목록 한 줄 모양 { id, status, end_reason, ... }
+    hangUpCall(callId) {
+      return request("POST", `v1/calls/${encodeURIComponent(callId)}/hangup`);
+    },
+    takeOverCall(callId) {
+      return request("POST", `v1/calls/${encodeURIComponent(callId)}/takeover`);
+    },
     // KAN-36 spec 5.2. { approval, notice_message }
     decideApproval(approvalId, choice) {
       return request("POST", `v1/approvals/${encodeURIComponent(approvalId)}/decision`, { choice });

@@ -119,8 +119,11 @@ export async function decideApproval(approvalId, choice) {
     state.approvals = state.approvals.filter((a) => a.id !== approvalId);
     renderApprovals();
     hooks.appendNoticeMessage(result);
-    // 통화 승인이 막혔으면 응답 알림(KAN-56 spec 6.7)을 승인 영역에 보인다 (9.1).
-    if (result.approval.call?.status === "BLOCKED") showApprovalNotice(result.notice_message.content);
+    // 통화 승인 (KAN-56 spec 9.1): 걸었으면 통화 창을 열고, 막혔으면 응답 알림(6.7)을 승인 영역에 보인다.
+    const call = result.approval.call;
+    if (call?.status === "DIALING" || call?.status === "IN_PROGRESS") {
+      hooks.openCall({ ...call, conversation_id: result.approval.conversation_id });
+    } else if (call?.status === "BLOCKED") showApprovalNotice(result.notice_message.content);
   } catch (error) {
     if (generation !== state.generation) return;
     const code = error instanceof ApiError ? error.code : "INTERNAL_ERROR";

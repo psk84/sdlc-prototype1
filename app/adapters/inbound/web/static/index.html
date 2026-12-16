@@ -59,6 +59,20 @@
     <ul id="approval-list" class="list"></ul>
   </section>
 
+  <section id="call-panel" class="call-panel" aria-labelledby="call-title" hidden>
+    <h2 id="call-title"></h2>
+    <p id="call-practice" class="call-practice"></p>
+    <p id="call-status" class="call-status" role="status" aria-live="polite"></p>
+    <ol id="call-lines" class="call-lines"></ol>
+    <p id="call-summary" class="call-summary" hidden></p>
+    <p id="call-notice" class="notice" role="alert" hidden></p>
+    <div class="call-actions">
+      <button type="button" id="call-hangup" hidden></button>
+      <button type="button" id="call-takeover" hidden></button>
+      <button type="button" id="call-close" hidden></button>
+    </div>
+  </section>
+
   <main class="layout">
     <section id="view-chat" class="view view-chat" role="tabpanel" aria-labelledby="tab-chat">
     <aside id="conversation-rail" class="panel conversations" aria-label="대화 목록">

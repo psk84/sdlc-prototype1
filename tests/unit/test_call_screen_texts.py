@@ -49,3 +49,30 @@ def test_call_card_sentences_are_spec_sentences():
         assert sentence in section
     assert "약 3분 · 0원" in section
     assert '`약 ${minutes}분 · ${won.toLocaleString("ko-KR")}원`' in js
+
+
+def test_screen_end_reasons_equal_server_end_results():
+    # spec 9.8 끝: notices.py와 messages.js의 끝난 까닭 표는 같은 문장 (16.1)
+    assert js_object(_js(), "CALL_END_REASONS") == notices.CALL_END_RESULTS
+    assert len(notices.CALL_END_RESULTS) == 9
+
+
+def test_call_window_status_texts_are_spec_9_4_table():
+    section = _spec_section("### 9.4 ", "### 9.5 ")
+    spec = dict(re.findall(r'^\| `(\w+)` \| "([^"]+)"', section, re.M))
+    assert spec.pop("ENDED") == "끝남 · {끝난 까닭 문구}"
+    assert js_object(_js(), "CALL_STATUSES") == spec
+    assert "ended: (reason) => `끝남 · ${reason}`" in _js()
+
+
+def test_call_speakers_and_window_texts_are_spec_sentences():
+    section = _spec_section("### 9.8 ", "### 9.9 ")
+    speakers = dict(re.findall(r'`(AI|CALLEE|SYSTEM)` "([^"]+)"', section))
+    assert js_object(_js(), "CALL_SPEAKERS") == speakers
+    window = _spec_section("### 9.2 ", "### 9.3 ")
+    js = _js()
+    for sentence in ("연습 통화 · 실제로 전화가 걸리지 않아요", "끊기", "내가 받기", "닫기"):
+        assert f'"{sentence}"' in js
+        assert f'"{sentence}"' in window
+    assert '"{상대 이름}에게 거는 통화"' in window
+    assert "title: (callee) => `${callee}에게 거는 통화`" in js

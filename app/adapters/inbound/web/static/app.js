@@ -19,6 +19,7 @@ import {
   setRailOpen,
   stopStream,
 } from "./view-chat.js";
+import { bindCall, openCall, resetCall } from "./view-call.js";
 import { closeGuide, openGuide, renderGuide } from "./view-guide.js";
 import { loadIdeas, renderIdeaTexts } from "./view-ideas.js";
 import { bindViewNav, renderViewTabs, showView } from "./view-nav.js";
@@ -104,6 +105,7 @@ function clearScreen() {
   resetReminders(); // 폴링을 멈추고 알림 칸·배지를 비운다. start()가 새 사용자로 다시 시작한다 (7.4)
   resetPush(); // 알림 받기 칸을 "loading"으로. start()가 GET v1/push를 다시 읽는다 (KAN-54 spec 8.9)
   resetBrief(); // 아침 브리핑 칸도 비운다. start()가 GET v1/morning-brief를 다시 읽는다 (8.9)
+  resetCall(); // 통화 창을 닫는다 (KAN-56 spec 9.5)
   render();
 }
 
@@ -153,6 +155,8 @@ Object.assign(hooks, {
   loadIdeas,
   // 할 일 동작·승인 결정 뒤 다가오는 알림 (spec 10.1).
   loadReminders,
+  // 통화 승인 결정 응답이 걸린 통화면 통화 창을 연다 (KAN-56 spec 9.1).
+  openCall,
   // 폴링 응답에 새 알림: 대화 목록, 열린 대화가 그 알림의 대화면 메시지 목록, 할 일 영역 (spec 7.4).
   remindersFired: (conversationIds) =>
     Promise.all([
@@ -322,6 +326,7 @@ renderGuide();
 renderIdeaTexts();
 bindReminders();
 bindNotify();
+bindCall();
 
 // 연습 모드 표시 (KAN-48 spec 8장, W-18). 사용자 ID와 상관없이 페이지를 열 때 한 번 읽는다.
 // /v1이 아니고 X-User-Id도 붙이지 않는다(AC6-1). practice가 아니거나 실패하면 숨긴 채로 둔다.

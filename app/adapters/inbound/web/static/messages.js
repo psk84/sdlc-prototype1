@@ -12,6 +12,9 @@ export const ERROR_MESSAGES = Object.freeze({
   INTERNAL_ERROR: "문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.",
   APPROVAL_NOT_FOUND: "승인 요청을 찾을 수 없어요. 목록을 새로 고쳤어요.",
   APPROVAL_ALREADY_DECIDED: "이미 처리했거나 시간이 지난 승인 요청이에요. 목록을 새로 고쳤어요.",
+  CALL_NOT_FOUND: "통화 기록을 찾을 수 없어요.",
+  CALL_ALREADY_ENDED: "이미 끝난 통화예요.",
+  CALL_CONTROL_FAILED: "통화를 제어하지 못했어요. 잠시 뒤 다시 눌러 주세요.",
 });
 
 // 알 수 없는 코드와 네트워크 오류는 INTERNAL_ERROR 문구로 보여준다 (KAN-10 spec 3.3).
@@ -153,6 +156,37 @@ export const CALL_CARD_TEXTS = Object.freeze({
   shareNone: "없음",
   callerNone: "비워 둠 (고객님으로 불러요)",
   estimate: (minutes, won) => `약 ${minutes}분 · ${won.toLocaleString("ko-KR")}원`,
+});
+
+// 통화 창 (KAN-56 spec 9.2, 9.4, 9.8). 끝난 까닭은 서버 notices.CALL_END_RESULTS와 같은 표다.
+export const CALL_END_REASONS = Object.freeze({
+  COMPLETED: "통화를 마쳤어요.",
+  CALLEE_DECLINED_AI: "상대가 AI와 통화하지 않기를 원해 끊었어요.",
+  TIME_LIMIT: "5분이 되어 끊었어요.",
+  HUNG_UP: "사용자가 끊었어요.",
+  PLACE_FAILED: "연습 통화를 걸지 못했어요.",
+  DIAL_TIMEOUT: "연결되지 않아 끊었어요.",
+  POLICY_STOP: "안전 규칙에 맞지 않아 끊었어요.",
+  DISABLED: "통화 기능이 꺼져 끊었어요.",
+  ADAPTER_ERROR: "통화 연결에 문제가 생겨 끊었어요.",
+});
+export const CALL_STATUSES = Object.freeze({
+  DIALING: "거는 중…",
+  IN_PROGRESS: "통화 중 (AI 비서가 말하고 있어요)",
+  TAKEN_OVER: "사용자가 받음 (연습 통화라 실제로 연결되지는 않아요)",
+});
+export const CALL_SPEAKERS = Object.freeze({
+  AI: "AI 비서",
+  CALLEE: "상대",
+  SYSTEM: "안내",
+});
+export const CALL_TEXTS = Object.freeze({
+  title: (callee) => `${callee}에게 거는 통화`,
+  practice: "연습 통화 · 실제로 전화가 걸리지 않아요",
+  ended: (reason) => `끝남 · ${reason}`,
+  hangup: "끊기",
+  takeover: "내가 받기",
+  close: "닫기",
 });
 
 // 이용 안내 (KAN-42 spec 5.2, POL-40). 정적 문구다.

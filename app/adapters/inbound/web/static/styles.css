@@ -133,6 +133,28 @@ button.primary:hover:not(:disabled), button.primary:active:not(:disabled) { back
 .call-card dt { color: var(--color-text-muted); }
 .call-card dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 
+/* 통화 창 (KAN-56 spec 9.2). 승인 영역 바로 아래, 통화가 있을 때만 보인다. */
+.call-panel {
+  margin: var(--space-3) var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-m);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.call-panel h2 { font-size: var(--text-l); line-height: var(--leading-tight); margin: 0; }
+.call-practice { margin: 0; font-size: var(--text-s); color: var(--color-info-text); }
+.call-status { margin: 0; font-weight: var(--weight-bold); }
+.call-lines { list-style: none; margin: 0; padding: 0; max-height: 30vh; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-1); }
+.call-line { display: flex; gap: var(--space-2); }
+.call-speaker { flex: none; font-size: var(--text-s); font-weight: var(--weight-bold); color: var(--color-text-muted); }
+.call-text { overflow-wrap: anywhere; }
+.call-summary { margin: 0; white-space: pre-line; padding: var(--space-2) var(--space-3); border-radius: var(--radius-s); background: var(--color-band-bg); color: var(--color-band-text); }
+.call-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+#call-hangup { color: var(--color-danger); }
+
 /* 보기 탭 (KAN-48 spec 3.6). 넓은 화면은 상단 바 아래 알약 묶음. */
 .view-nav { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3) var(--space-3) 0; }
 .view-nav [role="tab"] { border-radius: var(--radius-pill); padding: var(--space-1) var(--space-4); }
