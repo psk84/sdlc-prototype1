@@ -42,4 +42,4 @@ def test_js_object_reader_reads_every_line():
         r"export const TOOL_LABELS = Object\.freeze\(\{(.*?)\}\);", source, re.S
     ).group(1)
     lines = [line for line in block.splitlines() if line.strip()]
-    assert len(js_object(source, "TOOL_LABELS")) == len(lines) == 7
+    assert len(js_object(source, "TOOL_LABELS")) == len(lines) == 8  # KAN-56 12b: request_call

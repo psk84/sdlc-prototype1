@@ -153,6 +153,14 @@
         <ul id="recent-reminders" class="list"></ul>
         <p id="recent-reminders-empty" class="empty" data-testid="recent-reminders-empty" hidden></p>
       </section>
+      <section id="call-section" class="panel calls" aria-labelledby="call-records-title">
+        <h2 id="call-records-title"></h2>
+        <p id="call-records-help" class="call-records-help"></p>
+        <p id="call-records-notice" class="notice" role="alert" hidden></p>
+        <ul id="call-list" class="list"></ul>
+        <p id="call-empty" class="empty" hidden></p>
+        <button type="button" id="call-more" hidden></button>
+      </section>
       <section id="activity-section" class="panel activity" aria-labelledby="activity-title">
         <h2 id="activity-title">활동 기록</h2>
         <p id="activity-notice" class="notice" role="alert" hidden></p>
@@ -184,6 +192,17 @@
       <button type="button" id="close-guide" aria-label="이용 안내 닫기">닫기</button>
     </div>
     <div id="guide-content"></div>
+  </dialog>
+
+  <dialog id="call-dialog" class="side-dialog" aria-labelledby="call-dialog-title">
+    <div class="dialog-head">
+      <h2 id="call-dialog-title"></h2>
+      <button type="button" id="close-call-dialog"></button>
+    </div>
+    <div id="call-dialog-card"></div>
+    <p id="call-content-deleted" class="empty" data-testid="call-content-deleted" hidden></p>
+    <ol id="call-dialog-lines" class="call-lines"></ol>
+    <p id="call-dialog-summary" class="call-summary" hidden></p>
   </dialog>
 
 </body>

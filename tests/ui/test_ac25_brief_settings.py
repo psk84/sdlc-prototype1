@@ -352,7 +352,10 @@ def test_guide_tells_brief_rule_and_push_storage(page: Page, live_server):
     expect(guide_dialog(page)).to_be_visible()
     sections = guide_sections(page)
     expect(sections).to_have_count(5)
-    expect(sections.nth(0).locator("li").last).to_have_text(
+    # KAN-56 spec 9.9: the call line comes after the brief line, so the
+    # brief line is now second from last in "AI가 하는 일".
+    ai_items = sections.nth(0).locator("li")
+    expect(ai_items.nth(ai_items.count() - 2)).to_have_text(
         "아침 브리핑을 켜면 정한 시각에 오늘 할 일을 대화로 알려 줘요. "
         "할 일 정리는 AI가 아니라 정해진 규칙으로 해요."
     )

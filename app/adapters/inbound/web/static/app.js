@@ -20,6 +20,13 @@ import {
   stopStream,
 } from "./view-chat.js";
 import { bindCall, findActiveCall, openCall, resetCall } from "./view-call.js";
+import {
+  bindCallRecords,
+  closeCallRecords,
+  loadCallRecords,
+  openCallRecords,
+  resetCallRecords,
+} from "./view-call-records.js";
 import { closeGuide, openGuide, renderGuide } from "./view-guide.js";
 import { loadIdeas, renderIdeaTexts } from "./view-ideas.js";
 import { bindViewNav, renderViewTabs, showView } from "./view-nav.js";
@@ -106,6 +113,7 @@ function clearScreen() {
   resetPush(); // 알림 받기 칸을 "loading"으로. start()가 GET v1/push를 다시 읽는다 (KAN-54 spec 8.9)
   resetBrief(); // 아침 브리핑 칸도 비운다. start()가 GET v1/morning-brief를 다시 읽는다 (8.9)
   resetCall(); // 통화 창을 닫고 폴링을 멈춘다. start()가 새 사용자로 진행 중 통화를 찾는다 (KAN-56 spec 9.5)
+  resetCallRecords(); // 통화 기록 목록을 비우고 한 건 창을 닫는다 (KAN-56 spec 9.3)
   render();
 }
 
@@ -159,8 +167,13 @@ Object.assign(hooks, {
   // 통화 승인 결정 응답이 걸린 통화면 통화 창을 연다 (KAN-56 spec 9.1).
   openCall,
   findActiveCall,
-  // 통화가 끝나면 그 대화가 열려 있을 때 메시지(요약 알림)를 다시 읽는다 (KAN-56 spec 9.5).
-  callEnded: (conversationId) => reloadOpenConversation([conversationId]),
+  // 통화가 끝나면 그 대화가 열려 있을 때 메시지(요약 알림)를, 기록 보기가 열려 있으면 통화 기록을
+  // 다시 읽는다 (KAN-56 spec 9.5).
+  callEnded: (conversationId) =>
+    Promise.all([
+      reloadOpenConversation([conversationId]),
+      state.view === "records" ? loadCallRecords(null) : null,
+    ]),
   // 폴링 응답에 새 알림: 대화 목록, 열린 대화가 그 알림의 대화면 메시지 목록, 할 일 영역 (spec 7.4).
   remindersFired: (conversationIds) =>
     Promise.all([
@@ -170,8 +183,14 @@ Object.assign(hooks, {
     ]),
   // view-nav.js가 보기를 바꾼 뒤 부른다. "알림과 기록"에 들어가면 활동 기록을 처음부터 읽는다 (W-3).
   viewChanged: (previous, next) => {
-    if (previous === "records") closeActivity();
-    if (next === "records") openActivity();
+    if (previous === "records") {
+      closeActivity();
+      closeCallRecords();
+    }
+    if (next === "records") {
+      openActivity();
+      openCallRecords();
+    }
     remindersViewChanged(previous, next);
   },
 });
@@ -331,6 +350,7 @@ renderIdeaTexts();
 bindReminders();
 bindNotify();
 bindCall();
+bindCallRecords();
 
 // 연습 모드 표시 (KAN-48 spec 8장, W-18). 사용자 ID와 상관없이 페이지를 열 때 한 번 읽는다.
 // /v1이 아니고 X-User-Id도 붙이지 않는다(AC6-1). practice가 아니거나 실패하면 숨긴 채로 둔다.

@@ -22,6 +22,7 @@ TOOL_LABELS: dict[str, str] = {
     "delete_todo": "할 일 지우기",
     "get_briefing": "오늘 브리핑 보기",
     "list_upcoming": "다가오는 일 보기",
+    "request_call": "전화 걸기",  # KAN-56 spec 9.9 (12b)
 }
 
 NO_TITLE = "(제목 없음)"

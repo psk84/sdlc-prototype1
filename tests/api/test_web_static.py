@@ -273,6 +273,7 @@ SPEC_STATIC_FILES = {
     "view-ideas.js", "view-reminders.js",
     "sw.js", "view-notify.js",  # KAN-54 spec 2장, 15.1 (11a)
     "view-call.js",  # KAN-56 spec 2장, 9.2 (12a)
+    "view-call-records.js",  # KAN-56 spec 2장, 9.3 (12b)
 }  # fmt: skip
 
 
@@ -574,3 +575,31 @@ def test_start_reads_brief_and_drops_query_conversation_after_user_change():
     )
     clear = js[js.index("function clearScreen()") :]
     assert "resetBrief();" in clear[: clear.index("\n}\n")]
+
+
+def test_index_has_call_section_after_reminders_and_call_dialog(client):
+    # KAN-56 spec 9.3 (12b): 통화 기록 칸은 리마인더 칸 다음, 활동 기록 칸 앞.
+    # 한 건 창은 이용 안내와 같은 side-dialog 꼴.
+    html = client.get("/").text
+    records = html[html.index('id="view-records"') :]
+    ids = ["reminder-section", "call-section", "call-records-title", "call-records-notice",
+           "call-list", "call-empty", "call-more", "activity-section"]  # fmt: skip
+    positions = [records.index(f'id="{i}"') for i in ids]
+    assert positions == sorted(positions)
+    assert '<p id="call-records-notice" class="notice" role="alert" hidden></p>' in records
+    assert (
+        '<dialog id="call-dialog" class="side-dialog" aria-labelledby="call-dialog-title">' in html
+    )
+    dialog = html[html.index('<dialog id="call-dialog"') :]
+    dialog = dialog[: dialog.index("</dialog>")]
+    for part in ('id="call-dialog-title"', 'id="close-call-dialog"', 'id="call-dialog-lines"',
+                 'id="call-dialog-summary"', 'data-testid="call-content-deleted"'):  # fmt: skip
+        assert part in dialog, part
+
+
+def test_api_wrapper_lists_calls_with_cursor():
+    # KAN-56 spec 5.3: 더 보기는 앞 응답의 next_cursor를 그대로 보낸다
+    js = (STATIC_DIR / "api.js").read_text(encoding="utf-8")
+    assert "listCalls(limit, cursor)" in js
+    assert 'const query = cursor ? `&cursor=${encodeURIComponent(cursor)}` : "";' in js
+    assert 'request("GET", `v1/calls?limit=${limit}${query}`)' in js

@@ -117,9 +117,10 @@ export function createApi(getUserId) {
     saveMorningBrief(enabled, time) {
       return request("PUT", "v1/morning-brief", { enabled, time });
     },
-    // KAN-56 spec 5.3. { items, next_cursor } (걸기 시작한 통화, 최근 것부터)
-    listCalls(limit) {
-      return request("GET", `v1/calls?limit=${limit}`);
+    // KAN-56 spec 5.3. { items, next_cursor } (걸기 시작한 통화, 최근 것부터). cursor는 앞 응답의 next_cursor.
+    listCalls(limit, cursor) {
+      const query = cursor ? `&cursor=${encodeURIComponent(cursor)}` : "";
+      return request("GET", `v1/calls?limit=${limit}${query}`);
     },
     // KAN-56 spec 5.4. after_seq보다 뒤 줄만 { ..., lines, last_seq, summary }. 볼 때마다 열람 기록이 남는다.
     getCall(callId, afterSeq) {

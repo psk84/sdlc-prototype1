@@ -1,8 +1,8 @@
 // 승인 영역 (KAN-48 spec 2.1). app.js에서 옮김.
 import { ApiError } from "./api.js";
-import { el, textElement } from "./dom.js";
+import { callCard, el, textElement } from "./dom.js";
 import { formatKstDateTime } from "./format.js";
-import { APPROVAL_CHOICES, CALL_CARD_TEXTS, CALL_PURPOSES, messageFor, toolLabel } from "./messages.js";
+import { APPROVAL_CHOICES, CALL_CARD_TEXTS, messageFor, toolLabel } from "./messages.js";
 import { api, guarded, hooks, state } from "./state.js";
 
 // 승인 오류는 승인 영역 안 #approval-notice에 보인다. 문구가 있으면 영역도 보인다.
@@ -54,28 +54,6 @@ export function renderApprovals() {
   el.approvalList.replaceChildren(...rows);
   el.approvalArea.hidden = state.userId === null || (rows.length === 0 && el.approvalNotice.hidden);
   applyApprovalBusy();
-}
-
-// 통화 승인 카드의 칸 (KAN-56 spec 9.1). 값은 모두 textContent로 넣는다 (POL-22).
-function callCard(call) {
-  const purpose = CALL_PURPOSES[call.purpose] ?? call.purpose;
-  const values = {
-    phone: call.phone_number,
-    callee: call.callee_name,
-    purpose: `${purpose} · ${call.task}`,
-    share: call.share.length ? call.share.map((s) => `${s.label}: ${s.value}`).join("\n") : CALL_CARD_TEXTS.shareNone,
-    caller: call.caller_name ?? CALL_CARD_TEXTS.callerNone,
-    opening: call.opening,
-    estimate: CALL_CARD_TEXTS.estimate(call.expected_minutes, call.estimated_cost_won),
-  };
-  const card = document.createElement("dl");
-  card.className = "call-card";
-  for (const [field, name] of CALL_CARD_TEXTS.fields) {
-    const dd = textElement("dd", null, values[field]);
-    dd.dataset.field = field;
-    card.append(textElement("dt", null, name), dd);
-  }
-  return card;
 }
 
 function applyApprovalBusy() {
