@@ -26,8 +26,12 @@ def parse_brief_time(value: str) -> int:
     """`"HH:MM"` → 하루의 분 (spec 3.4). 05:00~11:00, 분은 00이나 30만. 아니면 400."""
     if not _TIME.fullmatch(value):
         raise InvalidRequestError(TIME_MESSAGE)
-    minute = int(value[:2]) * 60 + int(value[3:])
-    if minute % BRIEF_MINUTE_STEP or not BRIEF_MINUTE_MIN <= minute <= BRIEF_MINUTE_MAX:
+    hour, mins = int(value[:2]), int(value[3:])
+    # 분 칸을 먼저 따로 본다. 합친 분만 보면 "05:60"이 06:00으로 통과한다 (QA D-1)
+    if mins >= 60 or mins % BRIEF_MINUTE_STEP:
+        raise InvalidRequestError(TIME_MESSAGE)
+    minute = hour * 60 + mins
+    if not BRIEF_MINUTE_MIN <= minute <= BRIEF_MINUTE_MAX:
         raise InvalidRequestError(TIME_MESSAGE)
     return minute
 

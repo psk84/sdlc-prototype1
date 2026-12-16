@@ -86,6 +86,32 @@ def test_parse_rejects_other_text_with_one_message(text):
     assert TIME_MESSAGE == "time은 05:00부터 11:00까지 30분 단위로 적어 주세요."
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        # 분이 60 이상: 합친 분은 30의 배수이고 범위 안이라 예전에는 다른 시각으로 통과했다 (D-1)
+        "05:60",  # → 06:00이 되면 안 된다
+        "07:90",  # → 08:30
+        "04:60",  # 범위 밖 시가 05:00으로 들어오면 안 된다
+        "10:60",  # → 11:00
+        "06:90",
+        "05:99",
+        # 00·30이 아닌 다른 분
+        "07:01",
+        "07:15",
+        "07:29",
+        "07:31",
+        "07:45",
+        "07:59",
+        "11:01",
+    ],
+)
+def test_parse_rejects_minutes_other_than_00_or_30(text):
+    with pytest.raises(InvalidRequestError) as err:
+        parse_brief_time(text)
+    assert err.value.message == TIME_MESSAGE
+
+
 @pytest.mark.parametrize("minute", [300, 330, 480, 630, 660])
 def test_format_is_two_digit_24_hour(minute):
     text = format_brief_time(minute)
