@@ -74,7 +74,7 @@ app/
     outbound/persistence/migrations/versions/NNNN_calls.py        (9b)
     outbound/persistence/migrations/versions/NNNN_call_lines.py   (10a, 접근 기록 테이블은 10b 마이그레이션 NNNN_call_access_logs)
     inbound/http/schemas.py, routers.py   # ApprovalOut 칸 (9c), /v1/calls (10b)
-    inbound/jobs/reminder_job.py           # 재사용(서비스만 다름) — 파일·클래스 이름은 그대로, 스레드 이름·예외 로그 문구 인자 `name`·`label`만 더함(G-8) (10a)
+    inbound/jobs/reminder_job.py           # 재사용(서비스만 다름) — 파일·클래스 이름은 그대로, 스레드 이름·예외 로그 문구·로거 인자 `name`·`label`(G-8, 10a)·`logger_name`(10b)만 더함
     inbound/web/static/                    # index.html, view-approvals.js, view-call.js(새), view-call-records.js(새), api.js, state.js, app.js, messages.js, styles.css (12a·12b)
   container.py, main.py         # 조립, 통화 작업 lifespan (9b·9c·10a)
 tests/conftest.py               # pytest_configure: CALL_TICK_SECONDS=0 (10a)
@@ -315,15 +315,16 @@ REQUESTED ─거부→ DENIED
 - 본인 것이 아니거나 없거나 걸기 시작하지 않은 통화(`placed_at` 없음)는 404 `CALL_NOT_FOUND`(`AC27-7` "다른 사용자는 404").
 - `after_seq`가 정수가 아니거나 음수면 400 `INVALID_REQUEST`.
 - **200을 줄 때마다** 같은 트랜잭션에 `call_access_logs` 한 줄(`user_id`, `call_id`, `viewed_at`)을 쓴다. 폴링도 한 번씩 남는다(W-11).
-- 30일 지우기 뒤: `lines = []`, `summary = null`, `share = []`, `content_deleted = true`, `last_seq`는 그대로.
+- `last_seq`는 돌려준 마지막 줄의 `seq`이고, 돌려준 줄이 없으면 받은 `after_seq` 그대로다(화면은 다음 폴링에 이 값을 `after_seq`로 보낸다).
+- 30일 지우기 뒤: `lines = []`, `summary = null`, `share = []`, `content_deleted = true`. 지운 뒤에는 줄이 없으므로 `last_seq`는 받은 `after_seq` 그대로다 — 폴링하던 화면(`after_seq` = 앞 `last_seq`)에는 값이 바뀌지 않고, `after_seq` 없이 처음 보면 0이다. 지우기 전 마지막 줄 번호를 따로 두는 칼럼은 없다(10.1, PR 10b 리뷰).
 
 ### 5.5 `POST /v1/calls/{id}/hangup` (PR 10b)
 
-본문 없음(있어도 무시). 진행 중(`DIALING`·`IN_PROGRESS`·`TAKEN_OVER`)이면 끝내고(`end_reason = HUNG_UP`) 200과 5.3의 항목 하나 모양을 준다. 이미 `ENDED`면 409 `CALL_ALREADY_ENDED`. 404는 5.4와 같음. 포트 `hang_up`이 실패하면 503 `CALL_CONTROL_FAILED`(통화 상태는 그대로, 다시 누를 수 있음).
+본문 없음(있어도 무시). 진행 중(`DIALING`·`IN_PROGRESS`·`TAKEN_OVER`)이면 끝내고(`end_reason = HUNG_UP`) 200과 5.3의 항목 하나 모양을 준다. 이미 `ENDED`면 409 `CALL_ALREADY_ENDED`. 404는 5.4와 같음. 포트 `hang_up`이 실패하면 503 `CALL_CONTROL_FAILED`(통화 상태는 그대로, 다시 누를 수 있음). 끝내기의 요약 알림 저장이 두 번 다 순번 충돌로 실패해 통화가 진행 중으로 남아도(6.4의 3) 503 `CALL_CONTROL_FAILED`(다시 누를 수 있음).
 
 ### 5.6 `POST /v1/calls/{id}/takeover` (PR 10b)
 
-`DIALING`·`IN_PROGRESS`면 `TAKEN_OVER`(`taken_over_at = now`)로 바꾸고 `SYSTEM` 줄 "사용자가 통화를 받았어요(연습 통화라 실제로 연결되지는 않아요)."를 더한 뒤 200. 이미 `TAKEN_OVER`면 그대로 200(같은 결과, W-12). `ENDED`면 409 `CALL_ALREADY_ENDED`. 포트 실패는 503 `CALL_CONTROL_FAILED`.
+`DIALING`·`IN_PROGRESS`면 `TAKEN_OVER`(`taken_over_at = now`)로 바꾸고 `SYSTEM` 줄 "사용자가 통화를 받았어요(연습 통화라 실제로 연결되지는 않아요)."를 더한 뒤 200과 5.5와 같은 모양(5.3의 항목 하나)을 준다. 이미 `TAKEN_OVER`면 그대로 200(같은 결과, W-12): 포트를 다시 부르지 않고, SYSTEM 줄을 더하지 않으며, `taken_over_at`도 처음 값 그대로다. `ENDED`면 409 `CALL_ALREADY_ENDED`. 포트 실패는 503 `CALL_CONTROL_FAILED`(통화 상태는 그대로).
 
 ### 5.7 에러 정리
 
@@ -375,12 +376,12 @@ REQUESTED ─거부→ DENIED
 5. 받은 사건에 7.3 가드를 적용한다. 어기면 그 사건부터 버리고 `_end(POLICY_STOP)`(SYSTEM 줄 "안전 규칙에 맞지 않아 통화를 끊었어요.").
 6. 트랜잭션 하나: 조건부 UPDATE `event_seq = :new WHERE id = ? AND event_seq = :old AND status = 'IN_PROGRESS'`. 영향 1행일 때만 줄을 넣는다(`(call_id, seq)` 기본 키). 0행이면 다른 파드가 이미 넣었으니 아무것도 하지 않는다.
 7. `ended` 사건이 있으면 `_end(그 end_reason)`.
-8. `now - started_at ≥ 300초`이고 아직 안 끝났으면: `IN_PROGRESS`는 AI 줄 "통화 시간 5분이 다 되어 이만 끊을게요. 감사합니다." 뒤 `port.hang_up` → `_end(TIME_LIMIT)`. `TAKEN_OVER`는 SYSTEM 줄 "통화 시간 5분이 다 되어 연습 통화를 마쳤어요." 뒤 `_end(TIME_LIMIT)`(W-13).
-9. 서비스가 끊는 끝(`TIME_LIMIT`, `DISABLED`, `POLICY_STOP`, `ADAPTER_ERROR`)은 연결된 통화(`IN_PROGRESS`이고 `provider_ref`가 있음)면 `_end` 전에 `port.hang_up`을 먼저 부른다(1장 "즉시 끊음"). `hang_up` 실패는 `call adapter error type=<예외 이름>`만 남기고 그대로 끝낸다. 상대가 끝낸 `COMPLETED`·`CALLEE_DECLINED_AI`와 표식이 없는 `DIAL_TIMEOUT`은 부르지 않는다(PR 10a Dev 해석, 리드 ①).
+8. `now - started_at ≥ 300초`이고 아직 안 끝났으면: `IN_PROGRESS`는 AI 줄 "통화 시간 5분이 다 되어 이만 끊을게요. 감사합니다."과 함께 `_end(TIME_LIMIT)`, 이겼으면 `port.hang_up`(9). `TAKEN_OVER`는 SYSTEM 줄 "통화 시간 5분이 다 되어 연습 통화를 마쳤어요." 뒤 `_end(TIME_LIMIT)`(W-13).
+9. 작업이 끝내는 길(`DISABLED`, `DIAL_TIMEOUT`, 끝 사건, `TIME_LIMIT`, `POLICY_STOP`, `ADAPTER_ERROR`)은 **읽은 상태일 때만** 끝낸다(`calls.end(..., from_status = 읽은 상태)`). 0행인데 통화가 아직 진행 중이면(그 사이 내가 받기가 먼저 커밋됨) 새로 읽은 통화로 1부터 **한 번만** 다시 고른다: 받은 통화는 AI 줄·`hang_up` 없이 받은 통화의 규칙대로 — 스위치가 꺼졌으면 줄 없이 `DISABLED`, 5분이 되었으면 SYSTEM 줄과 `TIME_LIMIT`, 그 밖(`ADAPTER_ERROR`·`POLICY_STOP`으로 끝내려던 경우)은 `TAKEN_OVER` 그대로 둔다. 또 바뀌었으면 다음 회차에 맡긴다. 서비스가 끊는 끝(`TIME_LIMIT`, `DISABLED`, `POLICY_STOP`, `ADAPTER_ERROR`)은 연결된 통화(읽은 상태가 `IN_PROGRESS`이고 `provider_ref`가 있음)면 **끝내기 커밋 뒤, 이 호출이 이긴 경우만** `port.hang_up`을 부른다(1장 "즉시 끊음" — 같은 회차 안). 먼저 부르면 그 사이 사용자가 받은 통화를 끊을 수 있기 때문이다. `hang_up` 실패는 `call adapter error type=<예외 이름>`만 남기고 끝난 상태 그대로 둔다. 상대가 끝낸 `COMPLETED`·`CALLEE_DECLINED_AI`와 표식이 없는 `DIAL_TIMEOUT`은 부르지 않는다(PR 10a Dev 해석·리드 ①, PR 10b 리뷰 10a S-1 반영·리드 ①). 사용자의 끊기(6.5)는 그대로 포트가 먼저다.
 
 `run_due()`는 끝에 10분에 한 번 30일 지우기(6.6)를 부른다(마지막 실행 시각은 메모리, 파드마다).
 
-통화 작업은 KAN-54가 8b에서 더하는 `ReminderJob(service, interval_s, *more)`의 `*more`를 쓰지 않고, 기존 꼴 `ReminderJob(call_service, CALL_TICK_SECONDS, name="call-job", label="call job")`로 따로 하나 만든다(SQ-2). 스레드 이름은 `call-job`, 예외 로그는 `call job error reason=<예외 이름>`(본문·번호 없음)으로 리마인더 작업과 구별한다(G2 G-8, 리드 ② 결정, PR 10a 리뷰에서 반영). `name`·`label`의 기본값은 리마인더의 것(`reminder-job`, `reminder job`) 그대로다.
+통화 작업은 KAN-54가 8b에서 더하는 `ReminderJob(service, interval_s, *more)`의 `*more`를 쓰지 않고, 기존 꼴 `ReminderJob(call_service, CALL_TICK_SECONDS, name="call-job", label="call job")`로 따로 하나 만든다(SQ-2). 스레드 이름은 `call-job`, 예외 로그는 `call job error reason=<예외 이름>`(본문·번호 없음)으로 리마인더 작업과 구별한다(G2 G-8, 리드 ② 결정, PR 10a 리뷰에서 반영). `name`·`label`의 기본값은 리마인더의 것(`reminder-job`, `reminder job`) 그대로다. 로거도 `logger_name`으로 따로 주어 통화 작업은 `app.call`이다(기본 `app.reminder`, PR 10b 리뷰 10a S-3).
 
 ### 6.4 끝내기와 요약 (`CallService._end`, PR 10a)
 
@@ -662,7 +663,7 @@ KAN-48 spec의 화면 구조(대화 화면의 승인 영역, 기록 보기, 안�
 | 1 | 같은 통화 승인을 두 번 누름(두 탭·두 번 클릭) | 사용자 전송 표시(기존) + `claim` 조건부 UPDATE | 하나만 200·`DIALING`, 다른 하나는 409 `SEND_IN_PROGRESS` 또는 `APPROVAL_ALREADY_DECIDED`. 통화는 한 번만 걸림(`place` 1번) | 예 (`pg`, 두 스레드) |
 | 2 | 서로 다른 통화 승인 두 개를 동시에 허용 | 전송 표시 + `ux_calls_user_active` | 하나만 `DIALING`, 다른 하나는 `BLOCKED` + `CALL_IN_PROGRESS` 또는 409 `SEND_IN_PROGRESS` | 예 (`pg`) |
 | 3 | 하루 5통 경합(오늘 4통, 승인 두 개 동시) | 2와 같음: 진행 중이 하나뿐이라 셈→잡기 사이에 다른 통화가 시작될 수 없음 | 5통째 하나만 걸림, 다른 하나는 `CALL_IN_PROGRESS` 또는 `SEND_IN_PROGRESS`. 6통째는 생기지 않음 | 예 (`pg`) |
-| 4 | 끊기 · 작업의 5분 끝 · 내가 받기가 동시 | `end`·`take_over` 조건부 UPDATE (상태 조건) | 상태 하나로 끝남, 요약 알림 메시지는 정확히 1개 | 예 (`pg`) |
+| 4 | 끊기 · 작업의 5분 끝 · 내가 받기가 동시 | `end`·`take_over` 조건부 UPDATE (상태 조건). 작업의 끝내기는 읽은 상태 조건(6.3의 9) | 상태 하나로 끝남, 요약 알림 메시지는 정확히 1개. 작업이 `TIME_LIMIT`·`ADAPTER_ERROR`·`POLICY_STOP`·`DISABLED`로 끝내려는 사이 받은 통화에는 포트 `hang_up`도 AI 줄도 없다: 받은 통화의 규칙대로 `TAKEN_OVER`로 남거나, 5분이면 SYSTEM 줄 + `TIME_LIMIT`, 스위치가 꺼졌으면 `DISABLED`(6.3의 9) | 예 (`pg`) |
 | 5 | 두 파드의 작업이 같은 통화의 사건을 동시에 옮김 | `advance_seq` 조건부 UPDATE + `(call_id, seq)` PK | 줄이 한 번씩만 저장됨, 오류 로그 없음 | 예 (`pg`) |
 | 6 | `place`(트랜잭션 밖) 중에 끊기 | `set_placed` UPDATE 한 번(상태가 `DIALING`일 때만 `IN_PROGRESS`) + 이어서 `hang_up` 다시 부름 | `ENDED`·`HUNG_UP`이 유지되고 포트 `hang_up`이 불림 | 아니오 (SQLite로 충분, 순서 고정 테스트) |
 | 7 | 30일 지우기와 기록 보기가 동시 | READ COMMITTED: 보기는 지우기 전이나 뒤의 한 상태를 봄 | 지운 뒤 상태면 `content_deleted = true` | 아니오 |
@@ -880,3 +881,4 @@ CALLING_ENABLED=true uv run uvicorn app.main:app --reload       # 손으로 연�
 | 2026-12-15 | Review 정리(PR 9c, R-1·R-2): 16.1에 9c가 기대를 바꾼 9b 테스트 셋과 생성자 준비 행을 더함(I-28). 18장 9c·10a 줄에 Dev가 옮긴 경계를 적음: 6.2의 5 `advance`는 10a, 6.4 `_end`는 9c에 걸기 실패 최소판·10a가 일반화(동작 바뀜 없음) |
 | 2026-12-15 | Review 정리(PR 10a, 리드 ① Dev 해석 기록): 6.3의 1에 스위치 꺼짐 AI 줄은 `IN_PROGRESS`일 때만(내가 받은 뒤·연결 전에는 줄 없이 끝냄)을 더함. 6.3에 9를 더해 서비스가 끊는 `TIME_LIMIT`·`DISABLED`·`POLICY_STOP`·`ADAPTER_ERROR`는 연결된 통화면 `port.hang_up`을 먼저 부르고(실패해도 끝냄), 상대가 끝낸 끝과 `DIAL_TIMEOUT`은 부르지 않음을 적음. 동작 바뀜 없음(코드가 이미 이렇게 함) |
 | 2026-12-15 | Review 정리(PR 10a, 리드 ② G-8 결정): 2장 `reminder_job.py` 줄, 6.3 마지막 문단과 13장 — 통화 작업 스레드 이름 `call-job`, 예외 로그 `call job error reason=<예외 이름>`(`ReminderJob`의 `name`·`label` 인자, 기본값은 리마인더 그대로) |
+| 2026-12-16 | Review 정리(PR 10b, 리드 ① 문서·코드 맞춤, Dev 해석·QA 질문 셋): 6.3의 8·9 — 작업이 끝내는 길은 읽은 상태일 때만 끝내고 0행이면 한 번만 다시 고름, 서비스가 끊는 끝의 포트 `hang_up`은 끝내기 커밋 뒤 이긴 경우만(리뷰 10a S-1, QA 질문 1). 10.4 #4 기대 결과에 받은 통화는 끊지 않음. 5.4 `last_seq`의 뜻과 지운 뒤 값(QA 질문 3). 5.5 요약 알림 저장 두 번 실패면 503. 5.6 응답 모양(5.5와 같음)과 다시 받기(포트·줄·시각 그대로, QA 질문 2). 2장·6.3 끝 `logger_name`(통화 작업 로거 `app.call`, 리뷰 10a S-3). 동작 바뀜 없음(코드가 이미 이렇게 함) |
