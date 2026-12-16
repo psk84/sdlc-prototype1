@@ -306,6 +306,8 @@ export async function sendMessage() {
   const current = () => generation === state.generation;
   let conversationId = state.selectedId;
   const knownIds = new Set(conversationId ? state.messages.map((m) => m.id) : []);
+  // 고른 직후 목록 응답 전이면 기준 목록을 한 번 읽는다(KAN-55 spec 6.1 R-7, AC26-7). 새 대화는 비어 있다.
+  const needsBaseline = conversationId !== null && state.messagesLoadedFor !== conversationId;
   clearNotice();
   setSending(true);
   setAvatarState("thinking");
@@ -313,6 +315,12 @@ export async function sendMessage() {
     // 대화가 없으면 먼저 만든다.
     conversationId ??= (await createConversation())?.id ?? null;
     if (!conversationId || !current()) return;
+    if (needsBaseline) {
+      // 실패는 스트림 전 오류와 같다(아래 catch). 화면 목록(state.messages)은 바꾸지 않는다.
+      const baseline = await api.listMessages(conversationId);
+      if (!current() || state.selectedId !== conversationId) return; // 6.4 (가): 다른 대화를 고름
+      for (const m of baseline.items) knownIds.add(m.id);
+    }
     const mine = { conversationId, controller: new AbortController(), assistant: null, text: null };
     stream = mine;
     el.streamList.append(textElement("li", "draft draft-user", content));

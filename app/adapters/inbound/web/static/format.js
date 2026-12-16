@@ -68,3 +68,17 @@ export function contentLength(text) {
 export function isComposing(event) {
   return event.isComposing || event.keyCode === 229;
 }
+
+// 본 알림 모음 정리 (KAN-55 spec 6.2, AC26-8): seen(Map key → firedMs)에서 받아들인 응답의 now보다 keepMs 넘게
+// 앞선 것을 지우고 지운 수를 돌려준다. 그만큼 앞선 알림은 다음 확인(since = now − 60초)에 다시 오지 않는다.
+export function pruneSeen(seen, nowIso, keepMs) {
+  const limit = Date.parse(nowIso) - keepMs;
+  let removed = 0;
+  for (const [key, firedMs] of seen) {
+    if (firedMs < limit) {
+      seen.delete(key);
+      removed += 1;
+    }
+  }
+  return removed;
+}
