@@ -122,7 +122,7 @@ merge 방법: squash 권장(`KAN-56: Call records screen and shared screen chang
 | 무엇 | 링크 |
 | --- | --- |
 | CI (리뷰 전 head `ea30885`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49808205582 (`test` 3756 passed·3 skipped, `pg` 439 passed, `ui` 651 passed, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49808205393 (`build` success) |
-| CI (리뷰 커밋) | 리뷰 커밋 push 뒤 확인 — 결과는 PR 코멘트와 상태 파일 리뷰 칸 |
+| CI (리뷰 커밋 `cfa2bcf`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49815183295 (`test` 3756 passed·3 skipped, `pg`, `ui` 652 passed — 651 + 리뷰 화면 테스트 1, 실패 0, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49815183532 (`build` success). 이 줄을 더한 커밋도 CI를 다시 확인 |
 | main 워크플로 최근 결과 (I-27) | `CI` https://github.com/psk84/sdlc-prototype1/actions/runs/49790519350 · `deploy` https://github.com/psk84/sdlc-prototype1/actions/runs/49792606476 — `1066524` success (그 앞 `889df93` 둘 다 success) |
 | 테스트 리포트 | CI `allure-report` 잡 산출물 |
 
