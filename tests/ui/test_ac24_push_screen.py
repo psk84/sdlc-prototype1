@@ -389,11 +389,20 @@ def test_user_switch_after_post_sent_keeps_new_user_view(page: Page, live_server
 def test_late_push_read_of_previous_user_is_dropped(page: Page, live_server):
     # (가) 이전 사용자의 늦은 GET v1/push 응답은 그리지 않는다
     install_fake_push(page)
-    held = _hold(page, PUSH_URL, "GET")
+    held: list[Route] = []
+
+    def hold_first(route: Route) -> None:
+        # 첫 GET(alice)만 붙잡고 그 뒤(bob)는 보낸다.
+        # unroute는 붙잡은 요청을 놓아 버리므로 쓰지 않는다.
+        if not held and route.request.method == "GET":
+            held.append(route)
+        else:
+            route.continue_()
+
+    page.route(PUSH_URL, hold_first)
     page.add_init_script("localStorage.setItem('aibo.userId', 'alice')")
     page.goto(live_server.url + "/")
     _wait_held(page, held)
-    page.unroute(PUSH_URL)
     change_user(page, "bob")
     show_view(page, "알림과 기록")
     _expect_view(page, "off", TEXT_OFF)
