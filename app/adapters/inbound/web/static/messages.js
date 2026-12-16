@@ -133,6 +133,28 @@ export const APPROVAL_CHOICES = Object.freeze([
   ["DENY", "거부"],
 ]);
 
+// 통화 승인 카드 (KAN-56 spec 9.1, 9.8). 용건 이름은 서버 notices.CALL_PURPOSE_NAMES와 같은 표다.
+export const CALL_PURPOSES = Object.freeze({
+  INQUIRY: "문의",
+  RESERVATION: "예약",
+  CONFIRMATION: "확인",
+});
+export const CALL_CARD_TEXTS = Object.freeze({
+  practice: "연습 통화",
+  fields: Object.freeze([
+    ["phone", "상대 번호"],
+    ["callee", "상대 이름"],
+    ["purpose", "용건"],
+    ["share", "말해도 되는 정보"],
+    ["caller", "상대에게 말할 내 이름"],
+    ["opening", "첫 문장"],
+    ["estimate", "예상 시간·비용"],
+  ]),
+  shareNone: "없음",
+  callerNone: "비워 둠 (고객님으로 불러요)",
+  estimate: (minutes, won) => `약 ${minutes}분 · ${won.toLocaleString("ko-KR")}원`,
+});
+
 // 이용 안내 (KAN-42 spec 5.2, POL-40). 정적 문구다.
 // 숫자 100(하루 메시지), 90(활동 기록 보관 일수), 24(승인 만료 시간)는 서버 설정 기본값
 // (app/config.py daily_message_limit, activity_retention_days, approval_ttl_hours)과 같다.
