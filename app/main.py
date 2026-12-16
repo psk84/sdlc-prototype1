@@ -26,7 +26,8 @@ SDK_LOGGER = "anthropic"
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """리마인더 확인 작업(KAN-47 spec 6.5)과 통화 작업(KAN-56 spec 6.3)을 켜고 끈다.
+    """리마인더·아침 브리핑 확인 작업(KAN-47 spec 6.5, KAN-54 spec 6.5)과 통화 작업(KAN-56
+    spec 6.3)을 켜고 끈다.
 
     간격이 0이면 그 작업은 켜지 않는다. 통화 작업은 같은 `ReminderJob` 꼴로 따로 하나 돈다(SQ-2,
     스레드 `call-job`, 예외 로그 `call job error`).
@@ -35,7 +36,13 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = container.settings
     jobs: list[ReminderJob] = []
     if settings.reminder_check_interval_seconds > 0:
-        jobs.append(ReminderJob(container.reminders, settings.reminder_check_interval_seconds))
+        jobs.append(  # 리마인더 → 아침 브리핑 차례 (KAN-54 spec 6.5)
+            ReminderJob(
+                container.reminders,
+                settings.reminder_check_interval_seconds,
+                container.morning_briefs,
+            )
+        )
     if settings.call_tick_seconds > 0:  # 스레드 이름·예외 로그를 따로 (G2 G-8 리드 결정)
         jobs.append(
             ReminderJob(

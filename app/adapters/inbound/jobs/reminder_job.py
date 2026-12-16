@@ -4,6 +4,8 @@
 파드가 여럿이어도 잡기가 조건부 갱신이라 한 번만 간다(SQ-3).
 같은 꼴로 다른 서비스(통화 작업, KAN-56 spec 6.3)를 돌릴 때는 `name`·`label`로 스레드 이름과
 예외 로그 문구를 따로 준다(sprint6 G2 G-8 리드 결정). 기본값은 리마인더의 것 그대로다.
+같은 간격으로 더 돌 확인(아침 브리핑, KAN-54 spec 6.5)은 `*more`로 받아 회차마다 차례로 부른다.
+하나의 예외가 다른 것을 막지 않는다. 더 받는 것이 없으면 지금과 같은 동작이다.
 """
 
 from __future__ import annotations
@@ -26,11 +28,12 @@ class ReminderJob:
         self,
         service: _Runs,
         interval_s: float,
-        *,
+        *more: _Runs,
         name: str = "reminder-job",
         label: str = "reminder job",
     ) -> None:
         self._service = service
+        self._more = more
         self._interval_s = interval_s
         self._name = name
         self._label = label
@@ -52,4 +55,13 @@ class ReminderJob:
                 self._service.run_due()
             except Exception as exc:  # 잡아서 남기고 계속 돈다
                 logger.warning("%s error reason=%s", self._label, type(exc).__name__)
+            for runner in self._more:
+                try:
+                    runner.run_due()
+                except Exception as exc:
+                    logger.warning(
+                        "background job error runner=%s reason=%s",
+                        type(runner).__name__,
+                        type(exc).__name__,
+                    )
             self._stop.wait(self._interval_s)
