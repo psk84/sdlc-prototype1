@@ -5,7 +5,8 @@
 걸기(`place`, spec 6.2).
 10a: 통화 작업 한 번(`run_due`·`advance`, spec 6.3), 서비스 가드(spec 7.3), 끝내기와 요약(`_end`,
 spec 6.4).
-10b: 끊기·내가 받기(`hang_up`·`take_over`, spec 5.5·5.6·6.5).
+10b: 끊기·내가 받기(`hang_up`·`take_over`, spec 5.5·5.6·6.5), 통화 기록 목록·한 건과 열람 기록
+(`list_calls`·`detail`, spec 5.3·5.4).
 
 로그에는 까닭·예외 이름만 남긴다. 번호, 이름, 용건, 요약, 표식은 남기지 않는다 (spec 13장).
 """
@@ -19,6 +20,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from app.application import call_rules, notices
+from app.application.activity_query import decode_cursor, encode_cursor
 from app.application.harness.activity import RESULT_OK
 from app.application.ids import new_id
 from app.application.ports import (
@@ -36,6 +38,7 @@ from app.domain.errors import (
     CallControlFailedError,
     CallNotFoundError,
     CallRejectedError,
+    InvalidRequestError,
 )
 from app.domain.models import (
     Approval,
@@ -57,6 +60,8 @@ TICK_CALLS_MAX = 100  # 통화 작업 한 번이 보는 진행 중 통화 수 (�
 ADAPTER_FAILURES_MAX = 3  # 사건 읽기가 이어서 실패하면 ADAPTER_ERROR (W-18)
 LINE_TEXT_MAX = 500
 LINE_CHECK_MAX = 200
+LIST_LIMIT_DEFAULT = 20  # 통화 기록 목록 (spec 5.3)
+LIST_LIMIT_MAX = 50
 
 
 @dataclass(frozen=True)
@@ -66,6 +71,26 @@ class TickResult:
     active: int = 0
     advanced: int = 0
     ended: int = 0
+
+
+@dataclass(frozen=True)
+class CallPage:
+    """통화 기록 목록 한 쪽 (spec 5.3)."""
+
+    items: Sequence[Call]
+    next_cursor: str | None
+
+
+@dataclass(frozen=True)
+class CallDetail:
+    """통화 한 건 (spec 5.4). `lines`는 `after_seq`보다 뒤의 줄만.
+
+    `last_seq`는 마지막 줄 번호이고, 새 줄이 없으면 받은 `after_seq` 그대로다(폴링이 이어 읽음).
+    """
+
+    call: Call
+    lines: Sequence[CallLine]
+    last_seq: int
 
 
 @dataclass(frozen=True)
@@ -475,6 +500,39 @@ class CallService:
         if current.status is not CallStatus.TAKEN_OVER:  # 그 사이 끝났다
             raise CallAlreadyEndedError()
         return current
+
+    # ---- 통화 기록 (spec 5.3·5.4) ----
+
+    def list_calls(
+        self, user_id: str, limit: int = LIST_LIMIT_DEFAULT, cursor: str | None = None
+    ) -> CallPage:
+        """걸기 시작한 통화만, 최근 걸기부터. 번호·받아쓰기가 없어 열람 기록은 없다(W-10)."""
+        if not 1 <= limit <= LIST_LIMIT_MAX:
+            raise InvalidRequestError("limit은 1에서 50 사이여야 해요.")
+        before = decode_cursor(cursor) if cursor is not None else None
+        with self._uow() as uow:
+            rows = list(uow.calls.list_placed(user_id, limit + 1, before))
+        has_more = len(rows) > limit
+        rows = rows[:limit]
+        last = rows[-1] if has_more and rows else None
+        next_cursor = encode_cursor(last.placed_at, last.id) if last and last.placed_at else None
+        return CallPage(rows, next_cursor)
+
+    def detail(self, user_id: str, call_id: str, after_seq: int = 0) -> CallDetail:
+        """통화 한 건과 `after_seq`보다 뒤의 줄. 200을 줄 때마다 같은 트랜잭션에 열람 기록 한 줄.
+
+        30일 지우기 뒤에는 줄·요약·정보 값이 이미 비어 있다(spec 6.6). 폴링도 한 번씩 남는다(W-11).
+        """
+        if after_seq < 0:
+            raise InvalidRequestError("after_seq는 0 이상이어야 해요.")
+        with self._uow(write=True) as uow:
+            call = uow.calls.get(user_id, call_id)
+            if call is None or call.placed_at is None:
+                raise CallNotFoundError()
+            lines = list(uow.calls.lines(call.id, after_seq))
+            uow.calls.log_access(new_id(), user_id, call.id, self.clock.now())
+            uow.commit()
+        return CallDetail(call, lines, lines[-1].seq if lines else after_seq)
 
     def _placed(self, user_id: str, call_id: str) -> Call:
         """본인의 걸기 시작한 통화. 없거나 남의 것이거나 걸지 않았으면 404 (spec 5.4)."""

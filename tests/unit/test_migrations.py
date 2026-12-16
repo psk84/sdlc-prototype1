@@ -12,7 +12,8 @@ from app.adapters.outbound.persistence.orm import Base
 from app.adapters.outbound.persistence.repositories import build_engine
 
 # 기대 바뀜(I-28): 0009 → 0010_push_subscriptions(KAN-54 7a) → 0011_call_lines(KAN-56 10a)
-HEAD = "0011_call_lines"
+# → 0013_call_access_logs(KAN-56 10b, 리드 배정 번호. 0012는 KAN-54 8a)
+HEAD = "0013_call_access_logs"
 REMINDER_COLUMNS = {"remind_at", "reminder_state", "reminder_conversation_id", "reminder_fired_at"}
 USAGE_COLUMNS = {
     "usage_input_tokens",
@@ -330,6 +331,31 @@ def test_0011_adds_call_lines_table_and_downgrade_drops_it(tmp_path):
     with engine.begin() as conn:
         command.downgrade(alembic_config(conn), "0010_push_subscriptions")
     assert "call_lines" not in inspect(engine).get_table_names()
+
+
+def test_0013_adds_call_access_logs_and_downgrade_drops_it(tmp_path):
+    """0011 DB에 0013이 call_access_logs(통화 FK 없음, 색인 call_id·viewed_at)를 더한다 (10.1)."""
+    engine = build_engine(f"sqlite:///{tmp_path}/a.db")
+    with engine.begin() as conn:
+        command.upgrade(alembic_config(conn), "0011_call_lines")
+    assert "call_access_logs" not in inspect(engine).get_table_names()
+    run_migrations(engine)
+    assert _head_revision(engine) == HEAD
+    columns = {c["name"]: c for c in inspect(engine).get_columns("call_access_logs")}
+    assert set(columns) == {"id", "user_id", "call_id", "viewed_at"}
+    assert not any(c["nullable"] for c in columns.values())
+    assert inspect(engine).get_foreign_keys("call_access_logs") == []
+    (index,) = inspect(engine).get_indexes("call_access_logs")
+    assert (index["name"], index["column_names"]) == (
+        "ix_call_access_logs_call_viewed",
+        ["call_id", "viewed_at"],
+    )
+    assert _diff(engine) == []
+    with engine.begin() as conn:
+        command.downgrade(alembic_config(conn), "0011_call_lines")
+    assert "call_access_logs" not in inspect(engine).get_table_names()
+    assert "call_lines" in inspect(engine).get_table_names()
+    engine.dispose()
 
 
 def test_0010_adds_push_subscriptions_and_downgrade_drops_it(tmp_path):

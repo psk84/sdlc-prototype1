@@ -14,7 +14,9 @@ from app.adapters.inbound.http.schemas import (
     ApprovalListOut,
     ApprovalOut,
     BriefingOut,
+    CallDetailOut,
     CallItemOut,
+    CallPageOut,
     ConversationOut,
     ConversationPageOut,
     CreateConversationIn,
@@ -251,6 +253,28 @@ _CALL_ERRORS: dict[int | str, dict[str, object]] = {
     409: {"model": ErrorOut},
     503: {"model": ErrorOut},
 }
+
+
+@v1.get("/calls", response_model=CallPageOut)
+def list_calls(
+    user_id: UserId,
+    c: ContainerDep,
+    limit: Annotated[int, Query()] = 20,
+    cursor: Annotated[str | None, Query()] = None,
+) -> CallPageOut:
+    """통화 기록 목록 (KAN-56 spec 5.3). 번호·받아쓰기가 없어 열람 기록을 남기지 않는다(W-10)."""
+    return CallPageOut.of(c.calls.list_calls(user_id, limit, cursor))
+
+
+@v1.get("/calls/{call_id}", response_model=CallDetailOut, responses={404: {"model": ErrorOut}})
+def get_call(
+    user_id: UserId,
+    c: ContainerDep,
+    call_id: str,
+    after_seq: Annotated[int, Query()] = 0,
+) -> CallDetailOut:
+    """통화 한 건 (KAN-56 spec 5.4, 폴링). 200마다 열람 기록 한 줄(POL-62, W-11)."""
+    return CallDetailOut.of(c.calls.detail(user_id, call_id, after_seq))
 
 
 @v1.post("/calls/{call_id}/hangup", response_model=CallItemOut, responses=_CALL_ERRORS)

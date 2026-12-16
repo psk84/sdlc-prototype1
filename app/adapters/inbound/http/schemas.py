@@ -6,16 +6,18 @@ from datetime import UTC, date, datetime
 
 from pydantic import BaseModel, ConfigDict, field_serializer
 
+from app.application import call_rules
 from app.application.activity_query import ActivityItem
 from app.application.approval_service import DecisionResult, choices_for, kind_of
 from app.application.briefing_service import Briefing, BriefingGroup, Upcoming
-from app.application.call_service import CallView
+from app.application.call_service import CallDetail, CallPage, CallView
 from app.application.ideas import Idea
 from app.application.push_service import PushStatus
 from app.application.reminder_service import ReminderOverview, is_late
 from app.domain.models import (
     Approval,
     Call,
+    CallLine,
     CallMode,
     Conversation,
     Message,
@@ -210,6 +212,86 @@ class CallItemOut(BaseModel):
             ended_at=c.ended_at,
             conversation_id=c.conversation_id,
             content_deleted=c.content_deleted_at is not None,
+        )
+
+
+class CallPageOut(BaseModel):
+    items: list[CallItemOut]
+    next_cursor: str | None
+
+    @classmethod
+    def of(cls, page: CallPage) -> CallPageOut:
+        return cls(items=[CallItemOut.of(c) for c in page.items], next_cursor=page.next_cursor)
+
+
+class CallLineOut(BaseModel):
+    seq: int
+    speaker: str
+    text: str
+    at: datetime
+
+    @field_serializer("at")
+    def _ser(self, v: datetime) -> str:
+        return _iso_utc(v)
+
+    @classmethod
+    def of(cls, line: CallLine) -> CallLineOut:
+        return cls(seq=line.seq, speaker=line.speaker.value, text=line.text, at=line.at)
+
+
+class CallDetailOut(BaseModel):
+    """통화 한 건 (KAN-56 spec 5.4). 본인 것만, 볼 때마다 열람 기록이 남는다 (POL-62)."""
+
+    id: str
+    practice: bool
+    status: str
+    end_reason: str | None
+    phone_number: str
+    callee_name: str
+    purpose: str
+    task: str
+    share: list[ShareOut]
+    caller_name: str | None
+    expected_minutes: int
+    placed_at: datetime | None
+    started_at: datetime | None
+    taken_over_at: datetime | None
+    ended_at: datetime | None
+    lines: list[CallLineOut]
+    last_seq: int
+    summary: str | None
+    content_deleted: bool
+    conversation_id: str
+
+    @field_serializer("placed_at", "started_at", "taken_over_at", "ended_at")
+    def _ser(self, v: datetime | None) -> str | None:
+        return None if v is None else _iso_utc(v)
+
+    @classmethod
+    def of(cls, d: CallDetail) -> CallDetailOut:
+        c = d.call
+        deleted = c.content_deleted_at is not None
+        return cls(
+            id=c.id,
+            practice=c.mode is CallMode.PRACTICE,
+            status=c.status.value,
+            end_reason=c.end_reason.value if c.end_reason else None,
+            phone_number=call_rules.format_number(c.callee_number),
+            callee_name=c.callee_name,
+            purpose=c.purpose.value,
+            task=c.task,
+            share=[] if deleted else [ShareOut(label=i.label, value=i.value) for i in c.share],
+            caller_name=c.caller_name,
+            expected_minutes=c.expected_minutes,
+            placed_at=c.placed_at,
+            started_at=c.started_at,
+            taken_over_at=c.taken_over_at,
+            ended_at=c.ended_at,
+            lines=[] if deleted else [CallLineOut.of(x) for x in d.lines],
+            last_seq=d.last_seq,
+            summary=None if deleted else c.summary,
+            content_deleted=deleted,
+            conversation_id=c.conversation_id,
         )
 
 

@@ -446,6 +446,19 @@ class CallRepository(Protocol):
         """`seq > after_seq`인 줄을 seq 순으로."""
         ...
 
+    def list_placed(
+        self, user_id: str, limit: int, before: tuple[datetime, str] | None
+    ) -> Sequence[Call]:
+        """걸기 시작한 통화(`placed_at` 있음)를 `placed_at`·`id` 내림차순으로 (spec 5.3).
+
+        `before`(`placed_at`, `id`)를 주면 그보다 뒤 순서만.
+        """
+        ...
+
+    def log_access(self, log_id: str, user_id: str, call_id: str, now: datetime) -> None:
+        """열람 기록 한 줄 (spec 5.4, POL-62). 통화 한 건 조회와 같은 트랜잭션에서 쓴다."""
+        ...
+
 
 class PushEndpointTakenError(Exception):
     """같은 브라우저 주소를 다른 트랜잭션이 먼저 저장함 (KAN-54 spec 9.3). 롤백 뒤 한 번 다시."""

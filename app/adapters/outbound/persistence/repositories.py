@@ -28,6 +28,7 @@ from sqlalchemy.pool import StaticPool
 from app.adapters.outbound.persistence.orm import (
     ActivityRecordRow,
     ApprovalRequestRow,
+    CallAccessLogRow,
     CallLineRow,
     CallRow,
     ConversationRow,
@@ -923,6 +924,24 @@ class SqlCallRepository:
             CallLine(r.call_id, r.seq, CallSpeaker(r.speaker), r.text, r.at, r.needs_user_check)
             for r in rows
         ]
+
+    def list_placed(
+        self, user_id: str, limit: int, before: tuple[datetime, str] | None
+    ) -> Sequence[Call]:
+        stmt = select(CallRow).where(CallRow.user_id == user_id, CallRow.placed_at.is_not(None))
+        if before is not None:
+            at, cid = before
+            stmt = stmt.where(
+                or_(CallRow.placed_at < at, and_(CallRow.placed_at == at, CallRow.id < cid))
+            )
+        rows = self._s.scalars(
+            stmt.order_by(CallRow.placed_at.desc(), CallRow.id.desc()).limit(limit)
+        )
+        return [_to_call(r) for r in rows]
+
+    def log_access(self, log_id: str, user_id: str, call_id: str, now: datetime) -> None:
+        self._s.add(CallAccessLogRow(id=log_id, user_id=user_id, call_id=call_id, viewed_at=now))
+        self._s.flush()
 
     def _move(self, call_id: str, to: CallStatus, **values: object) -> bool:
         """`REQUESTED`일 때만 바꾸는 조건부 UPDATE. 영향 1행이면 True."""
