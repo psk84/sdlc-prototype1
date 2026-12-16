@@ -36,6 +36,16 @@ def _spec_2_1_files() -> dict[str, str]:
 SPEC_FILES = _spec_2_1_files()
 
 
+def _later_spec_new_files() -> set[str]:
+    """뒤 스프린트 spec이 `static/` 바로 아래에 더한 새 파일(KAN-54 spec 2장 "새:" 줄, PR 11a)."""
+    text = (ROOT / "docs" / "specs" / "KAN-54" / "spec.md").read_text(encoding="utf-8")
+    return set(re.findall(r"^\s*adapters/inbound/web/static/([\w.-]+)\s+새:", text, re.M))
+
+
+def test_later_spec_new_files_are_read():
+    assert _later_spec_new_files() == {"sw.js", "view-notify.js"}
+
+
 def test_spec_2_1_table_is_read():
     assert len(SPEC_FILES) >= 19, SPEC_FILES
     assert SPEC_FILES["view-reminders.js"] == "6b"
@@ -48,8 +58,10 @@ def test_ac20_4_static_files_equal_spec_2_1_table_after_6b():
     dirs = [e.name for e in entries if e.is_dir() and e.name != "__pycache__"]
     assert dirs == []
     names = {e.name for e in entries if e.is_file()}
-    assert names == set(SPEC_FILES), {
-        "표에 없는 파일": sorted(names - set(SPEC_FILES)),
+    # 2.1 표 파일은 모두 있고, 그 밖의 파일은 뒤 spec이 새로 더한 것뿐이다(KAN-54 11a부터).
+    extra = _later_spec_new_files()
+    assert set(SPEC_FILES) <= names <= set(SPEC_FILES) | extra, {
+        "표에 없는 파일": sorted(names - set(SPEC_FILES) - extra),
         "없는 표 파일": sorted(set(SPEC_FILES) - names),
     }
 

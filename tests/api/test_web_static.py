@@ -268,6 +268,7 @@ SPEC_STATIC_FILES = {
     "state.js", "format.js", "view-chat.js", "view-todos.js", "view-approvals.js",
     "view-activity.js", "view-guide.js", "view-nav.js", "stream.js", "avatar.js",
     "view-ideas.js", "view-reminders.js",
+    "sw.js",  # KAN-54 spec 2장, 15.1 (11a)
 }  # fmt: skip
 
 
@@ -382,3 +383,22 @@ def test_index_has_reminder_section_before_activity(client):
     )
     assert f"{badge} hidden>" in html
     assert '<span id="records-badge-label" class="sr-only"></span>' in html
+
+
+def test_service_worker_is_classic_script_without_screen_api(client):
+    # KAN-54 spec 8.4: 보통 스크립트(ES 모듈 아님), 화면 API를 부르지 않음,
+    # 범위 밖 화면을 다루지 않음(skipWaiting·clients.claim 없음)
+    r = client.get("/static/sw.js")
+    assert r.status_code == 200
+    assert "javascript" in r.headers["content-type"]
+    js = re.sub(r"//[^\n]*", "", r.text)  # 주석 밖의 코드만 본다
+    assert re.search(r"^\s*(import|export)\b", js, re.M) is None
+    for word in ("fetch(", "X-User-Id", "v1/", "skipWaiting", "clients.claim", "localStorage"):
+        assert word not in js, word
+    assert "function aiboNotification(data)" in js
+    assert "function aiboOpenUrl(scope, conversationId)" in js
+    assert 'self.addEventListener("push"' in js
+    assert 'self.addEventListener("notificationclick"' in js
+    assert '{ type: "window", includeUncontrolled: true }' in js
+    assert 'type: "aibo-open-conversation"' in js
+    assert 'const AIBO_DEFAULT_TITLE = "AI 비서 알림";' in js
