@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 
 from sqlalchemy import (
+    Boolean,
     Date,
     DateTime,
     ForeignKey,
@@ -13,6 +14,7 @@ from sqlalchemy import (
     String,
     Text,
     TypeDecorator,
+    false,
     text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -254,3 +256,21 @@ class PushSubscriptionRow(Base):
         Index("ux_push_endpoint", "endpoint", unique=True),
         Index("ix_push_user_created", "user_id", "created_at"),
     )
+
+
+class MorningBriefRow(Base):
+    """아침 브리핑 설정, 사용자당 한 줄 (KAN-54 spec 9.1, POL-67, 0012_morning_brief_settings).
+
+    `last_date`는 한국 날짜, `last_result`는 `BriefResult` 글자. 줄이 없으면 꺼짐·08:00이다.
+    """
+
+    __tablename__ = "morning_brief_settings"
+
+    user_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
+    minute: Mapped[int] = mapped_column(Integer, nullable=False, server_default="480")
+    last_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    last_result: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+
+    __table_args__ = (Index("ix_morning_brief_due", "enabled", "minute"),)

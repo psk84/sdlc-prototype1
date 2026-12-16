@@ -28,6 +28,7 @@ from app.application.harness.activity import ActivityRecorder
 from app.application.harness.policy import PolicyGate
 from app.application.harness.registry import RegistryExecutor, ToolRegistry
 from app.application.ideas import IdeaService
+from app.application.morning_brief_service import MorningBriefService
 from app.application.ports import Clock, LlmPort, PushPort, UnitOfWorkFactory
 from app.application.push_notifier import PushNotifier
 from app.application.push_service import PushService
@@ -55,6 +56,7 @@ class Container:
     calls: CallService  # 통화 (KAN-56)
     push: PushPort  # 웹 푸시 (KAN-54 spec 7장)
     push_subscriptions: PushService
+    morning_briefs: MorningBriefService  # 아침 브리핑 (KAN-54 spec 6장)
     push_notifier: PushNotifier  # 알림 메시지를 커밋한 뒤 보내기 (KAN-54 spec 5장)
     telephony: PracticeTelephony  # 연습 통화 어댑터 (KAN-56 spec 7.2, POL-65)
     llm_mode: str = "practice"  # "real"이면 실제 모델 (KAN-46 spec 4.8, POL-46)
@@ -174,6 +176,7 @@ def build_container(
         calls=calls,
         push=push,
         push_subscriptions=PushService(uow_factory, clock, push),
+        morning_briefs=MorningBriefService(uow_factory, clock),
         push_notifier=push_notifier,
         telephony=telephony,
         llm_mode="real" if isinstance(llm, AnthropicLlm) else "practice",

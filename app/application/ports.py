@@ -5,17 +5,19 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from app.domain.models import (
     Approval,
+    BriefResult,
     Call,
     CallEndReason,
     CallLine,
     Conversation,
     Message,
+    MorningBrief,
     PushSubscription,
     ReminderState,
     Role,
@@ -510,6 +512,36 @@ class PushSubscriptionRepository(Protocol):
         ...
 
 
+@dataclass(frozen=True)
+class BriefCandidate:
+    """아침 브리핑을 보낼 차례인 사용자 (KAN-54 spec 6.1 ①)."""
+
+    user_id: str
+    minute: int
+
+
+class MorningBriefRepository(Protocol):
+    """아침 브리핑 설정, 사용자당 한 줄 (KAN-54 spec 9.3)."""
+
+    def get(self, user_id: str) -> MorningBrief | None: ...
+
+    def save_settings(self, user_id: str, enabled: bool, minute: int, at: datetime) -> None:
+        """없으면 넣고 있으면 `enabled`·`minute`·`updated_at`만 바꾼다.
+
+        `last_*`는 쓰지 않는다(확인 작업이 쓴 값을 덮지 않게, spec 9.4).
+        """
+        ...
+
+    def candidates(self, today: date, now_minute: int, limit: int) -> Sequence[BriefCandidate]:
+        """켜져 있고 시각이 됐고 오늘 아직 처리하지 않은 사용자. `minute`, `user_id` 오름차순."""
+        ...
+
+    def claim(self, user_id: str, today: date, minute: int, result: BriefResult) -> bool:
+        """그날을 잡는 조건부 갱신 하나(spec 6.1). 켜져 있고 시각이 `minute`이고 오늘 아직 처리하지
+        않았을 때만 `last_date`·`last_result`를 쓴다. 바뀐 행이 1이면 True."""
+        ...
+
+
 class UnitOfWork(Protocol):
     conversations: ConversationRepository
     messages: MessageRepository
@@ -521,6 +553,7 @@ class UnitOfWork(Protocol):
     reminders: ReminderRepository
     calls: CallRepository
     push_subscriptions: PushSubscriptionRepository
+    morning_briefs: MorningBriefRepository
 
     def __enter__(self) -> UnitOfWork: ...
 

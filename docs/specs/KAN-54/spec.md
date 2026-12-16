@@ -118,6 +118,7 @@ tests/allure_support.py                   JIRA_KEYS에 "AC24": "KAN-54", "AC25":
 
 - API와 화면은 `"HH:MM"`(두 자리, 24시간). 바꾸기: `minute = HH*60 + MM`, 거꾸로 `f"{m // 60:02d}:{m % 60:02d}"`.
 - 받는 글자 검사: 정규식 `^\d{2}:\d{2}$` → 분이 `00`이나 `30` → 300 ≤ minute ≤ 660. 하나라도 어기면 `INVALID_REQUEST`(400) `time은 05:00부터 11:00까지 30분 단위로 적어 주세요.` 경계: `"05:00"`·`"11:00"` 됨, `"04:30"`·`"11:30"`·`"08:15"`·`"8:00"`·`"08:00:00"`·`""` 안 됨.
+- 정규식의 숫자는 ASCII `0`~`9`만이고 글자 전체가 맞아야 한다(파이썬 `\d`는 전각·아랍 숫자도, `$`는 끝 줄바꿈도 받으므로 `[0-9]{2}:[0-9]{2}`를 `fullmatch`로). 분 칸은 합친 분이 아니라 **그 칸만** 본다(합친 분만 보면 `"05:60"`이 06:00으로 통과한다, 8a QA D-1). 그래서 `"05:60"`·`"07:90"`·`"０８:００"`·`"08:00\n"`도 안 됨. `time`이 글자가 아니면(숫자·목록) 몸통 형식 400(`StrictStr`). (Review 정리 R-1)
 
 ## 4. API 계약
 
@@ -281,7 +282,7 @@ items: list[PushItem(user_id, message: PushMessage)]
 
 1. `current = repo.get(user)` (없으면 기본값). `minute = parse(time)` 또는 `current.minute`.
 2. `repo.save_settings(user, enabled, minute, now)`: 없으면 넣고 있으면 `enabled`·`minute`·`updated_at`만 바꾼다(`INSERT … ON CONFLICT (user_id) DO UPDATE`, 9.3). **`last_date`·`last_result`는 여기서 쓰지 않는다**(확인 작업이 쓴 값을 덮지 않게, 9.4).
-3. 새로 켰거나(`current.enabled`가 거짓 → 참) 시각을 바꿨고(`minute != current.minute`), `enabled`가 참이고, 지금 KST 시각 ≥ 오늘의 `minute`이면 `repo.claim(user, today, minute, SET_AFTER)`(6.1과 같은 조건부 갱신, 이미 오늘 처리했으면 0행이라 그대로) → 오늘은 보내지 않고 내일부터(W-10).
+3. 새로 켰거나(`current.enabled`가 거짓 → 참) 시각을 바꿨고(`minute != current.minute`), `enabled`가 참이고, 지금 KST 시각 ≥ 오늘의 `minute`이면(`kst_minute(now) >= minute`. 초를 버려도 `minute`이 정수라 `now >= kst_at(today, minute)`과 같다. 6.1 ① `minute <= now_minute`와 같은 기준, Review 정리 R-2) `repo.claim(user, today, minute, SET_AFTER)`(6.1과 같은 조건부 갱신, 이미 오늘 처리했으면 0행이라 그대로) → 오늘은 보내지 않고 내일부터(W-10).
 4. 커밋. 응답은 저장된 `enabled`·`time`.
 
 설정을 그대로 다시 저장하면 3이 일어나지 않아 그날의 브리핑을 막지 않는다. 이미 오늘 보낸 뒤 시각을 늦춰도 그날 다시 보내지 않는다(하루 한 번).
@@ -562,7 +563,7 @@ ES 모듈이 아닌 보통 스크립트(모든 브라우저의 서비스 워커�
 
 ### 9.2 마이그레이션 (DS-5, I-37, SQ-1)
 
-- 파일 둘: `00NN_push_subscriptions.py`(7a), `00NN_morning_brief_settings.py`(8a). `NN`과 `down_revision`은 **PR을 올릴 때 main의 마지막 revision + 1**이다. 계획서 순서(PR 3 → 7a → 8a → 9)대로면 KAN-55 PR 3의 인덱스 마이그레이션이 `0008`이고 이 트랙은 `0009_push_subscriptions`, `0010_morning_brief_settings`. revision id는 파일 이름에서 `.py`를 뺀 것(기존 규칙).
+- 파일 둘: `00NN_push_subscriptions.py`(7a), `00NN_morning_brief_settings.py`(8a). `NN`과 `down_revision`은 **PR을 올릴 때 main의 마지막 revision + 1**이다. 계획서 순서(PR 3 → 7a → 8a → 9)대로면 KAN-55 PR 3의 인덱스 마이그레이션이 `0008`이고 이 트랙은 `0009_push_subscriptions`, `0010_morning_brief_settings`. revision id는 파일 이름에서 `.py`를 뺀 것(기존 규칙). 실제(리드 ①, SQ-1): `0010_push_subscriptions`(7a, down `0009_todo_user_reminder_index`), `0012_morning_brief_settings`(8a, down `0011_call_lines`, 0011은 KAN-56 10a). KAN-56 10b가 0013 (Review 정리 R-3).
 - 새 테이블만 만들고 기존 행을 바꾸지 않는다. `downgrade`는 인덱스와 테이블을 지운다.
 - `tests/unit/test_migrations.py`의 `HEAD`를 새 마지막으로(15.1), 새 테이블이 ORM과 같은지(`_diff == []`) 그대로 본다.
 
@@ -707,7 +708,8 @@ Dev 필수 단위 테스트:
 | 테스트 | 바뀜 | 내용 |
 | --- | --- | --- |
 | `tests/unit/test_migrations.py` `HEAD` | 기대 바뀜 (7a, 8a) | 새 마지막 revision |
-| `tests/unit/test_migrations.py::test_db_made_by_create_all_is_stamped_then_upgraded` | 준비만 바뀜 (7a, 8a) | `create_all`이 새 테이블도 만들므로 0007 칼럼처럼 지운 뒤 올린다 |
+| `tests/unit/test_migrations.py::test_db_made_by_create_all_is_stamped_then_upgraded` | 그대로 (7a, 8a) | 이 테스트의 `create_all`은 예전 세 테이블(`conversations`, `messages`, `todos`)만 만들어 새 테이블과 무관(7a·8a 코드 확인, Review 정리 R-3) |
+| `tests/acceptance/test_qa_ac24_push_storage.py` `HEAD`·`LATER_TABLES`, `tests/acceptance/test_qa_ac26_6_reminder_overview_query.py` `HEAD` | 기대 바뀜 (8a) | 이 spec보다 늦게 생긴 QA 테스트. `HEAD`를 새 마지막으로, 0009로 내릴 때 함께 지워지는 `LATER_TABLES`에 `morning_brief_settings` (Review 정리 R-3) |
 | `tests/conftest.py` `app` 픽스처, `tests/ui/conftest.py` `live_server` | 준비만 바뀜 (7a) | `push=FakePush()`를 넘김. 등록이 없으면 동작 같음 |
 | `tests/unit/test_reminder_service.py`, `tests/acceptance/test_ac21_*.py` | 그대로 | `ReminderService(factory, clock)`는 `notifier` 없이 그대로, `RunResult` 그대로 |
 | `tests/unit/test_reminder_job.py` | 그대로 | `ReminderJob(service, interval_s=…)` 그대로, 로그 `reminder job error reason=RuntimeError` 그대로 |
@@ -840,3 +842,4 @@ uv run python scripts/make_vapid_keys.py       # 사람: 키 한 쌍(표준 출�
 | --- | --- |
 | 2026-12-15 | 처음 작성(Spec Agent). G2 위임 검토 전 |
 | 2026-12-15 | G2 위임 검토: 6.5·19.3 통화 작업 공유를 KAN-56에 맞춤, 11b에 `format.js` 더함(약 181줄), 15.1 `JIRA_KEYS` 기존 KAN-24·KAN-25 테스트 경로 예외 (sprint6-g2-review.md G-1·G-3·G-5) |
+| 2026-12-16 | Review 정리(R-1~R-3, PR 8a): 3.4 숫자는 ASCII·전체 일치, 분 칸을 따로 봄(QA D-1)·경계 예 더함, 6.4-3 비교 기준(`kst_minute`, 동작 같음), 9.2 실제 마이그레이션 번호, 15.1 `create_all` 테스트 행을 "그대로"로·QA 테스트 `HEAD` 행 더함. 동작 변경 없음 |
