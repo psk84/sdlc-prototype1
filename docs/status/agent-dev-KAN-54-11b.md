@@ -5,7 +5,7 @@
 | 단계 | Dev 끝 (2026-12-16), PR 열림. CI 결과는 아래 "CI" 줄 |
 | 담은 것 | spec 8.1(아침 브리핑 묶음)·8.6(받기·시각 13개·저장, 상태 글자는 서버 값으로만, 앱 밖 알림 안내)·8.8(이용 안내 두 줄)·8.9·8.10(가·다), 8.11 KAN-55 후속 둘(KAN-55 spec 6.1 R-7 기준 목록 읽기 `view-chat.js`, 6.2 본 알림 정리 `format.js` `pruneSeen`·`view-reminders.js` `Map`). 11a 리뷰 R-3(`app.js` `start()` 세대 비교) |
 | AC | `AC25-5`(화면), `AC26-7`, `AC26-8` |
-| 테스트 | `uv run pytest -m "not ui and not perf and not pg" -q`: 3681 passed, 3 skipped, 937 deselected, 2 xfailed. 새 화면 테스트 `tests/ui/test_ac25_brief_settings.py` 17개(파라미터 포함), `tests/ui/test_ac26_7_send_right_after_select.py` 5개, `tests/ui/test_ac26_8_seen_pruning.py` 1개, `tests/ui/test_ac24_push_screen.py`에 R-3 1개. 이 세션은 브라우저를 설치할 수 없어 화면 테스트는 CI `ui`로 판단 |
+| 테스트 | `uv run pytest -m "not ui and not perf and not pg" -q`: 3681 passed, 3 skipped, 937 deselected, 2 xfailed. 새 화면 테스트 `tests/ui/test_ac25_brief_settings.py` 16개(파라미터 포함), `tests/ui/test_ac26_7_send_right_after_select.py` 5개, `tests/ui/test_ac26_8_seen_pruning.py` 1개, `tests/ui/test_ac24_push_screen.py`에 R-3 1개. 이 세션은 브라우저를 설치할 수 없어 화면 테스트는 CI `ui`로 판단 |
 | CI | (첫 실행 뒤 채움) |
 | 마이그레이션 | 없음 |
 | 크기 | `app/` +184 −16(10개 파일, spec 예상 약 181과 비슷, 400 미만). 커밋 경계: 브리핑 칸(+R-3) / 이용 안내 / KAN-55 후속 |
