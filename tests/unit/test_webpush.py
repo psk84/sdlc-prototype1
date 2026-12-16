@@ -193,7 +193,6 @@ def test_status_mapping(status, outcome, caplog):
     ("error", "reason"),
     [
         (TimeoutError("timed out"), "timeout"),
-        (TimeoutError("timed out"), "timeout"),
         (urllib.error.URLError(TimeoutError("timed out")), "timeout"),
         (urllib.error.URLError("no route"), "network"),
         (ConnectionResetError(), "network"),
