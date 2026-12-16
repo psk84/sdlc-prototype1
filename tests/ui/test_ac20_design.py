@@ -477,7 +477,8 @@ def test_ac20_5_keyboard_only(page: Page, live_server):
     page.locator("#tab-chat").focus()
     page.keyboard.press("End")
     _expect_selected(page, "tab-records")
-    _tab_until(page, "#upcoming-reminders li.reminder-row button", limit=3)
+    # 알림 칸 앞에 아침 브리핑 칸(받기·시각·저장, KAN-54 8.1)이 있어 Tab 수가 늘었다
+    _tab_until(page, "#upcoming-reminders li.reminder-row button", limit=6)
     page.keyboard.press("Enter")
     expect(upcoming_rows(page)).to_have_count(0)
     expect(page.locator("#upcoming-title")).to_be_focused()  # 줄이 없으면 목록 제목 (3.8)

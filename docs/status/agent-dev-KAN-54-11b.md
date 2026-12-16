@@ -6,7 +6,7 @@
 | 담은 것 | spec 8.1(아침 브리핑 묶음)·8.6(받기·시각 13개·저장, 상태 글자는 서버 값으로만, 앱 밖 알림 안내)·8.8(이용 안내 두 줄)·8.9·8.10(가·다), 8.11 KAN-55 후속 둘(KAN-55 spec 6.1 R-7 기준 목록 읽기 `view-chat.js`, 6.2 본 알림 정리 `format.js` `pruneSeen`·`view-reminders.js` `Map`). 11a 리뷰 R-3(`app.js` `start()` 세대 비교) |
 | AC | `AC25-5`(화면), `AC26-7`, `AC26-8` |
 | 테스트 | `uv run pytest -m "not ui and not perf and not pg" -q`: 3681 passed, 3 skipped, 937 deselected, 2 xfailed. 새 화면 테스트 `tests/ui/test_ac25_brief_settings.py` 16개(파라미터 포함), `tests/ui/test_ac26_7_send_right_after_select.py` 5개, `tests/ui/test_ac26_8_seen_pruning.py` 1개, `tests/ui/test_ac24_push_screen.py`에 R-3 1개. 이 세션은 브라우저를 설치할 수 없어 화면 테스트는 CI `ui`로 판단 |
-| CI | (첫 실행 뒤 채움) |
+| CI | 첫 실행(a3c62dd): build·test(3681 passed, 커버리지 99.56%)·pg·allure-report 성공, ui 2개 실패(495 passed) → 기존 화면 테스트 두 개 준비만 바꿈(아래 기록할 것). 다시 실행 결과는 PR 본문 |
 | 마이그레이션 | 없음 |
 | 크기 | `app/` +184 −16(10개 파일, spec 예상 약 181과 비슷, 400 미만). 커밋 경계: 브리핑 칸(+R-3) / 이용 안내 / KAN-55 후속 |
 | 남은 일 | QA(`AC25-5` 화면, `AC26-7`, `AC26-8`), 리뷰 |
@@ -23,5 +23,7 @@
 | 2026-12-16 | 11a 리뷰 R-4(워커 메시지로 연 대화가 404면 첫 대화로 가지 않음): spec 8.5가 메시지 경로의 404 뒤 동작을 정하지 않아 고치지 않음. 정하려면 spec 8.5에 한 줄 | 리드 ① (spec 결정) | 리뷰 11a R-4 |
 | 2026-12-16 | KAN-55 6.1-4 "세대가 바뀌었으면 그만둔다"와 6.4 (가) "다른 대화를 고름 → 세대가 바뀌어 그만둠": 화면의 세대(`state.generation`)는 사용자 바꾸기에만 바뀌어, 기준 읽기 뒤 `state.selectedId !== conversationId`도 함께 보고 그만둔다(POST 없음, 입력 그대로). 화면 테스트 `test_baseline_read_dropped_when_other_conversation_chosen` | 리드 ① | KAN-55 spec 6.1·6.4 |
 | 2026-12-16 | `AC26-7` 404 테스트: 실제 서버에는 대화를 지우는 길이 없어, 기준 읽기를 404로 바꾸고 다시 읽는 대화 목록에서 그 대화를 빼는 가로채기로 "그새 지워진 대화"를 만든다 | 리드 ① (QA 참고) | KAN-55 spec 6.1 테스트 표 |
+| 2026-12-16 | 기존 화면 테스트 `tests/ui/test_ac20_design.py::test_ac20_5_keyboard_only`: "알림과 기록" 탭에서 다가오는 알림 "끄기"까지 Tab 한도 3 → 6. 알림 칸 앞에 브리핑 칸(받기·시각·저장, 8.1)이 생겨 Tab이 셋 늘었다. 준비만 바뀜. spec 15.1은 `test_ac20_*`를 "그대로"로 적어 빠뜨림 | 리드 ① (spec 15.1 표에 한 줄) | spec 8.1, 15.1 |
+| 2026-12-16 | QA 화면 테스트 `tests/ui/test_qa_ac21_6b2_reminder_section.py::test_spec_3_3_reminder_texts_contrast_including_new_highlight`: 두 번째 가짜 응답(now 03:00:30)이 since(02:59:01) 앞의 "old"(02:50:00)를 다시 돌려줘, 본 알림 정리(KAN-55 6.2-3 "지운 항목이 다시 와도 새것으로 센다") 뒤 새 알림이 2개가 됐다. 서버(`fired_at > since`)처럼 두 번째 응답에서 "old"를 뺌. "old" 줄은 화면이 모아 둔 목록에 남아 대비 검사는 그대로. 준비만 바뀜(QA 파일) | 리드 ① (KAN-55 spec 11장 표에 한 줄, QA 참고) | KAN-55 spec 6.2 |
 | 2026-12-16 | `static/`에 새 파일 없음. QA 정적 파일 허용 목록(KAN-54 spec 2장 읽기)은 그대로 | 기록 | 리드 지시 |
 | 2026-12-16 | 이 세션은 화면 브라우저를 설치할 수 없어 화면 테스트를 CI `ui`로만 확인 | 리드 ① | 개발자 skill 3장 8, D-14 |
