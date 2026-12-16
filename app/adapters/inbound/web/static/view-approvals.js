@@ -110,6 +110,7 @@ export async function decideApproval(approvalId, choice) {
   clearApprovalNotice();
   setApprovalBusy(true);
   let decided = false;
+  const kind = state.approvals.find((a) => a.id === approvalId)?.kind;
   let reload = false;
   try {
     const result = await api.decideApproval(approvalId, choice);
@@ -139,5 +140,6 @@ export async function decideApproval(approvalId, choice) {
   const work = [];
   if (reload) work.push(loadApprovals());
   if (decided) work.push(hooks.refreshTodoArea(), hooks.loadReminders()); // + 다가오는 알림 (KAN-48 spec 10.1)
+  if (decided && kind === "CALL") work.push(hooks.findActiveCall()); // 통화 창 (KAN-56 spec 9.5)
   await Promise.all(work);
 }

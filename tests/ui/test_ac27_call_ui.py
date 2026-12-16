@@ -13,16 +13,26 @@ from tests.ui.ac6_helpers import open_with_stored_id
 from tests.ui.call_helpers import (
     AT_EIGHT,
     BEFORE_EIGHT,
+    CALL_URL,
+    CALLS_URL,
     HANGUP_URL,
     TAKEOVER_URL,
     ask_call,
     call_card,
     call_choice,
+    call_lines,
     call_panel,
     card_field,
+    run_calls,
     telephony,
 )
-from tests.ui.kan42_helpers import approval_rows, error_route, pending_approvals, wait_until
+from tests.ui.kan42_helpers import (
+    approval_rows,
+    decide_via_api,
+    error_route,
+    pending_approvals,
+    wait_until,
+)
 
 pytestmark = pytest.mark.ui
 
@@ -130,6 +140,13 @@ def _allow(page: Page, live_server) -> dict:
     return approval["call"]
 
 
+def _change_user(page: Page, user_id: str) -> None:
+    page.locator("#change-user").click()
+    page.get_by_label("사용자 ID", exact=True).fill(user_id)
+    page.get_by_role("button", name="시작하기", exact=True).click()
+    expect(page.locator("#user-id-label")).to_have_text(user_id)
+
+
 def _buttons(page: Page):
     return page.locator("#call-hangup"), page.locator("#call-takeover"), page.locator("#call-close")
 
@@ -229,3 +246,166 @@ def test_takeover_503_keeps_state_and_unlocks_buttons(page: Page, live_server_ca
     expect(page.locator("#call-status")).to_have_text(TEXT_IN_PROGRESS)
     expect(takeover).to_be_enabled()
     expect(hangup).to_be_enabled()
+
+
+# ---- 폴링: 줄, 끝, 요약 (AC27-2, spec 8장·9.5) ----
+
+
+def test_ac27_2_lines_arrive_by_polling_and_summary_when_ended(page: Page, live_server_calling):
+    _allow(page, live_server_calling)
+
+    lines = call_lines(page)
+    expect(lines.first).to_have_attribute("data-speaker", "AI")  # 첫 줄은 AI 밝힘 문장 (POL-57)
+    expect(lines.first).to_have_attribute("data-seq", "1")
+    expect(lines.first.locator(".call-speaker")).to_have_text("AI 비서")
+    expect(page.locator("#call-summary")).to_be_hidden()
+
+    run_calls(live_server_calling, 11)  # 각본 answer: 연결 뒤 11초에 COMPLETED
+    expect(page.locator("#call-status")).to_have_text("끝남 · 통화를 마쳤어요.")
+    summary = page.locator("#call-summary")
+    expect(summary).to_be_visible()
+    expect(summary).to_contain_text("[연습 통화] 정비소 · 문의")
+    expect(summary).to_contain_text("결과: 통화를 마쳤어요.")
+    expect(page.locator("#call-lines li.call-line[data-speaker=CALLEE]").first).to_be_visible()
+    expect(page.locator("#call-close")).to_be_visible()
+    expect(page.locator("#call-hangup")).to_be_hidden()
+    # 같은 대화에 요약 알림이 다시 읽혀 보인다 (9.5)
+    expect(page.locator("#message-list .message.notice").last).to_contain_text("[연습 통화]")
+    seqs = [int(x) for x in lines.evaluate_all("els => els.map(e => e.dataset.seq)")]
+    assert seqs == sorted(set(seqs))  # 같은 줄을 두 번 그리지 않는다
+
+
+def test_polling_asks_only_for_new_lines_and_stops_after_end(page: Page, live_server_calling):
+    urls: list[str] = []
+    page.on("request", lambda r: urls.append(r.url) if CALL_URL.search(r.url) else None)
+    _allow(page, live_server_calling)
+    expect(call_lines(page)).to_have_count(1)
+    wait_until(lambda: any(u.endswith("after_seq=1") for u in urls), page, 6000, "after_seq=1 폴링")
+    assert urls[0].endswith("after_seq=0")
+
+    run_calls(live_server_calling, 11)
+    expect(page.locator("#call-close")).to_be_visible()
+    count = len(urls)
+    page.wait_for_timeout(4500)  # 2초 폴링 두 번 넘게
+    assert len(urls) == count  # 끝난 뒤에는 폴링하지 않는다
+
+
+def test_takeover_line_shows_as_system(page: Page, live_server_calling):
+    _allow(page, live_server_calling)
+    page.locator("#call-takeover").click()
+    system = page.locator("#call-lines li.call-line[data-speaker=SYSTEM]")
+    expect(system).to_have_count(1)
+    expect(system.locator(".call-speaker")).to_have_text("안내")
+    expect(system.locator(".call-text")).to_have_text(
+        "사용자가 통화를 받았어요(연습 통화라 실제로 연결되지는 않아요)."
+    )
+
+
+def test_open_page_finds_call_in_progress(page: Page, live_server_calling):
+    # 9.2: 화면을 열 때 GET /v1/calls?limit=1의 첫 항목이 진행 중이면 창을 연다
+    _, approval = ask_call(live_server_calling)
+    decide_via_api(live_server_calling, approval["id"], "ONCE")
+    open_with_stored_id(page, live_server_calling.url)
+
+    expect(call_panel(page)).to_be_visible()
+    expect(page.locator("#call-status")).to_have_text(TEXT_IN_PROGRESS)
+    expect(call_lines(page).first).to_have_attribute("data-speaker", "AI")
+
+
+def test_open_page_with_only_ended_call_shows_no_window(page: Page, live_server_calling):
+    _, approval = ask_call(live_server_calling)
+    decide_via_api(live_server_calling, approval["id"], "ONCE")
+    run_calls(live_server_calling, 11)
+    open_with_stored_id(page, live_server_calling.url)
+    page.wait_for_load_state("networkidle")
+    expect(call_panel(page)).to_be_hidden()
+
+
+def test_user_switch_closes_window_and_stops_polling(page: Page, live_server_calling):
+    # 9.5 사용자 바꿈: 창 닫고 폴링 멈춤, 새 사용자로 진행 중 통화 찾기
+    _, approval = ask_call(live_server_calling)
+    decide_via_api(live_server_calling, approval["id"], "ONCE")
+    open_with_stored_id(page, live_server_calling.url)
+    expect(call_panel(page)).to_be_visible()
+
+    urls: list[str] = []
+    page.on("request", lambda r: urls.append(r.url) if CALL_URL.search(r.url) else None)
+    finds: list[str] = []
+    page.on(
+        "request",
+        lambda r: finds.append(r.headers.get("x-user-id", "")) if CALLS_URL.search(r.url) else None,
+    )
+    _change_user(page, "bob")
+    expect(call_panel(page)).to_be_hidden()
+    wait_until(lambda: "bob" in finds, page, what="bob의 진행 중 통화 찾기")
+    count = len(urls)
+    page.wait_for_timeout(4500)
+    assert len(urls) == count
+
+
+# ---- 9.6 경합 꼴 ----
+
+
+def test_race_a_b_late_poll_after_hangup_changes_nothing(page: Page, live_server_calling):
+    # (가) 늦게 온 폴링 응답은 버리고 (나) 상태가 뒤로 가지 않는다. 줄은 두 번 그리지 않는다.
+    held: list[Route] = []
+
+    def hold_first(route: Route) -> None:
+        if not held:
+            held.append(route)
+        else:
+            route.continue_()
+
+    page.route(CALL_URL, hold_first)
+    _allow(page, live_server_calling)
+    wait_until(lambda: len(held) == 1, page, what="붙잡은 첫 폴링")
+    stale = held[0].fetch()  # 아직 진행 중일 때의 응답
+
+    page.locator("#call-hangup").click()
+    expect(page.locator("#call-status")).to_have_text("끝남 · 사용자가 끊었어요.")
+    expect(page.locator("#call-summary")).to_be_visible()
+    before = call_lines(page).count()
+
+    held[0].fulfill(response=stale)
+    held[0].request.response()
+    page.wait_for_timeout(300)
+    expect(page.locator("#call-status")).to_have_text("끝남 · 사용자가 끊었어요.")
+    expect(page.locator("#call-close")).to_be_visible()
+    expect(call_lines(page)).to_have_count(before)
+
+
+def test_race_c_already_ended_polls_once_and_shows_end(page: Page, live_server_calling):
+    # (다) 서버가 409를 주면 "이미 끝난 통화예요."를 보이고 한 번 폴링해 끝난 상태를 그린다
+    _allow(page, live_server_calling)
+    expect(call_lines(page)).to_have_count(1)
+    held: list[Route] = []
+    page.route(CALL_URL, lambda route: held.append(route))  # 화면은 아직 진행 중으로 둔다
+    wait_until(lambda: len(held) == 1, page, 6000, "붙잡은 다음 폴링")
+    run_calls(live_server_calling, 11)  # 서버에서는 끝남
+    page.route(HANGUP_URL, error_route(409, "CALL_ALREADY_ENDED"))
+
+    page.locator("#call-hangup").click()
+    expect(page.locator("#call-notice")).to_have_text("이미 끝난 통화예요.")
+    wait_until(lambda: len(held) >= 2, page, 6000, "끊기 뒤 한 번 폴링")
+    for route in held:
+        route.continue_()
+    expect(page.locator("#call-status")).to_have_text("끝남 · 통화를 마쳤어요.")
+    expect(page.locator("#call-summary")).to_be_visible()
+
+
+def test_race_d_poll_response_after_user_switch_is_dropped(page: Page, live_server_calling):
+    # (라) 사용자 A의 폴링 응답이 B로 바꾼 뒤 오면 버린다
+    _, approval = ask_call(live_server_calling)
+    decide_via_api(live_server_calling, approval["id"], "ONCE")
+    held: list[Route] = []
+    page.route(CALL_URL, lambda route: held.append(route))
+    open_with_stored_id(page, live_server_calling.url)
+    wait_until(lambda: len(held) == 1, page, what="붙잡은 alice 폴링")
+
+    _change_user(page, "bob")
+    expect(page.locator("#user-id-label")).to_have_text("bob")
+    held[0].continue_()
+    held[0].request.response()
+    page.wait_for_timeout(300)
+    expect(call_panel(page)).to_be_hidden()
+    expect(call_lines(page)).to_have_count(0)

@@ -19,7 +19,7 @@ import {
   setRailOpen,
   stopStream,
 } from "./view-chat.js";
-import { bindCall, openCall, resetCall } from "./view-call.js";
+import { bindCall, findActiveCall, openCall, resetCall } from "./view-call.js";
 import { closeGuide, openGuide, renderGuide } from "./view-guide.js";
 import { loadIdeas, renderIdeaTexts } from "./view-ideas.js";
 import { bindViewNav, renderViewTabs, showView } from "./view-nav.js";
@@ -105,7 +105,7 @@ function clearScreen() {
   resetReminders(); // 폴링을 멈추고 알림 칸·배지를 비운다. start()가 새 사용자로 다시 시작한다 (7.4)
   resetPush(); // 알림 받기 칸을 "loading"으로. start()가 GET v1/push를 다시 읽는다 (KAN-54 spec 8.9)
   resetBrief(); // 아침 브리핑 칸도 비운다. start()가 GET v1/morning-brief를 다시 읽는다 (8.9)
-  resetCall(); // 통화 창을 닫는다 (KAN-56 spec 9.5)
+  resetCall(); // 통화 창을 닫고 폴링을 멈춘다. start()가 새 사용자로 진행 중 통화를 찾는다 (KAN-56 spec 9.5)
   render();
 }
 
@@ -125,6 +125,7 @@ async function start() {
   startReminderPolling();
   loadPush();
   loadBrief();
+  findActiveCall(); // 진행 중 통화가 있으면 통화 창 (KAN-56 spec 9.2)
   await Promise.all([loadConversations({ reset: true }), refreshTodoArea(), loadApprovals()]);
   if (generation !== state.generation) return;
   // 목록 첫 쪽에 없어도 연다. 없거나 다른 사용자의 것이면(404) 기존 처리 뒤 첫 대화로 간다.
@@ -157,6 +158,9 @@ Object.assign(hooks, {
   loadReminders,
   // 통화 승인 결정 응답이 걸린 통화면 통화 창을 연다 (KAN-56 spec 9.1).
   openCall,
+  findActiveCall,
+  // 통화가 끝나면 그 대화가 열려 있을 때 메시지(요약 알림)를 다시 읽는다 (KAN-56 spec 9.5).
+  callEnded: (conversationId) => reloadOpenConversation([conversationId]),
   // 폴링 응답에 새 알림: 대화 목록, 열린 대화가 그 알림의 대화면 메시지 목록, 할 일 영역 (spec 7.4).
   remindersFired: (conversationIds) =>
     Promise.all([
