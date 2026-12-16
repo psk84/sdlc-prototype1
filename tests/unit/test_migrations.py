@@ -12,7 +12,8 @@ from app.adapters.outbound.persistence.orm import Base
 from app.adapters.outbound.persistence.repositories import build_engine
 
 # 기대 바뀜(I-28): 0009 → 0010_push_subscriptions(KAN-54 7a) → 0011_call_lines(KAN-56 10a)
-HEAD = "0011_call_lines"
+# → 0012_morning_brief_settings(KAN-54 8a)
+HEAD = "0012_morning_brief_settings"
 REMINDER_COLUMNS = {"remind_at", "reminder_state", "reminder_conversation_id", "reminder_fired_at"}
 USAGE_COLUMNS = {
     "usage_input_tokens",
@@ -358,4 +359,54 @@ def test_0010_adds_push_subscriptions_and_downgrade_drops_it(tmp_path):
         command.downgrade(alembic_config(conn), "0009_todo_user_reminder_index")
     assert "push_subscriptions" not in inspect(engine).get_table_names()
     assert _head_revision(engine) == "0009_todo_user_reminder_index"
+    engine.dispose()
+
+
+def test_0012_adds_morning_brief_settings_and_downgrade_drops_it(tmp_path):
+    """0011 DB에 0012가 morning_brief_settings와 인덱스를 더하고, 내리면 지운다 (spec 9.1)."""
+    engine = build_engine(f"sqlite:///{tmp_path}/a.db")
+    with engine.begin() as conn:
+        command.upgrade(alembic_config(conn), "0011_call_lines")
+        conn.execute(
+            text(
+                "INSERT INTO todos (id, user_id, title, status, created_at) "
+                "VALUES ('t1', 'alice', '보고서', 'OPEN', '2026-12-12 03:00:00')"
+            )
+        )
+    assert "morning_brief_settings" not in inspect(engine).get_table_names()
+    run_migrations(engine)
+    assert _head_revision(engine) == HEAD
+    columns = {c["name"]: c for c in inspect(engine).get_columns("morning_brief_settings")}
+    assert list(columns) == [
+        "user_id",
+        "enabled",
+        "minute",
+        "last_date",
+        "last_result",
+        "updated_at",
+    ]
+    assert [n for n, c in columns.items() if c["nullable"]] == ["last_date", "last_result"]
+    pk = inspect(engine).get_pk_constraint("morning_brief_settings")
+    assert pk["constrained_columns"] == ["user_id"]
+    indexes = {i["name"]: i for i in inspect(engine).get_indexes("morning_brief_settings")}
+    assert set(indexes) == {"ix_morning_brief_due"}
+    assert indexes["ix_morning_brief_due"]["column_names"] == ["enabled", "minute"]
+    assert not indexes["ix_morning_brief_due"]["unique"]
+    assert _diff(engine) == []
+    with engine.begin() as conn:
+        # 기본값: 꺼짐, 08:00 (spec 9.1)
+        conn.execute(
+            text(
+                "INSERT INTO morning_brief_settings (user_id, updated_at) "
+                "VALUES ('alice', '2026-12-12 03:00:00')"
+            )
+        )
+        row = conn.execute(text("SELECT enabled, minute, last_date FROM morning_brief_settings"))
+        assert tuple(row.one()) == (0, 480, None)
+        assert conn.execute(text("SELECT count(*) FROM todos")).scalar_one() == 1
+        command.downgrade(alembic_config(conn), "0011_call_lines")
+    assert "morning_brief_settings" not in inspect(engine).get_table_names()
+    assert _head_revision(engine) == "0011_call_lines"
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM todos")).scalar_one() == 1
     engine.dispose()
