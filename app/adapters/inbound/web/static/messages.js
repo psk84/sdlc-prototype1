@@ -57,6 +57,26 @@ export const REMINDER_TEXTS = Object.freeze({
   newCount: (n) => `새 알림 ${n}개`,
 });
 
+// 알림 받기 칸 (KAN-54 spec 8.1~8.3, 8.7). 8.2 상태 글자는 #push-state[data-state] 값마다 하나.
+// 아침 브리핑 글자는 11b가 더한다. tests/api/test_web_static.py가 spec 문장과 대조한다.
+export const NOTIFY_TEXTS = Object.freeze({
+  title: "알림 받기",
+  pushTitle: "앱 밖 알림",
+  turnOn: "켜기",
+  turnOff: "끄기",
+  pushStates: Object.freeze({
+    loading: "",
+    unavailable: "이 서버에서는 앱 밖 알림을 쓸 수 없어요. 알림은 대화 안에서만 와요.",
+    unsupported:
+      "이 브라우저에서는 앱 밖 알림을 쓸 수 없어요. 아이폰·아이패드는 홈 화면에 추가한 앱에서만 될 수 있어요.",
+    on: "켜짐: 이 브라우저로 리마인더와 아침 브리핑을 보내요.",
+    off: "꺼짐",
+  }),
+  pushBlocked: "브라우저에서 이 사이트의 알림이 막혀 있어요. 브라우저 설정에서 허용한 뒤 다시 켜 주세요.",
+  pushNotAllowed: "알림 권한을 허용하지 않아 켜지 않았어요. 브라우저 설정에서 허용한 뒤 다시 눌러 주세요.",
+  pushFailed: "이 브라우저에서 앱 밖 알림을 켜지 못했어요. 잠시 뒤 다시 시도해 주세요.",
+});
+
 // 도구의 사람용 이름 (KAN-42 spec 5.4, KAN-36 SQ-3). 서버 app/application/notices.py의 TOOL_LABELS와
 // 같은 표다. tests/unit/test_tool_labels.py가 두 표를 대조한다. 표에 없는 이름은 그대로 보인다 (W-6).
 export const TOOL_LABELS = Object.freeze({
