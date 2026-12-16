@@ -136,6 +136,7 @@ export const APPROVAL_CHOICES = Object.freeze([
 // 이용 안내 (KAN-42 spec 5.2, POL-40). 정적 문구다.
 // 숫자 100(하루 메시지), 90(활동 기록 보관 일수), 24(승인 만료 시간)는 서버 설정 기본값
 // (app/config.py daily_message_limit, activity_retention_days, approval_ttl_hours)과 같다.
+// 5(앱 밖 알림 브라우저 수)는 app/domain/models.py PUSH_MAX_PER_USER와 같다 (KAN-54 spec 8.8).
 // 설정 기본값을 바꾸면 이 문구도 바꿔야 한다. tests/unit/test_guide_numbers.py가 대조한다 (SQ-1).
 export const GUIDE_SECTIONS = Object.freeze([
   {
@@ -144,6 +145,7 @@ export const GUIDE_SECTIONS = Object.freeze([
       "대화로 할 일을 추가하고, 조회하고, 고치고, 완료하고, 지워요.",
       "오늘 브리핑과 다가오는 일을 보여 줘요.",
       "할 일에 알림 시각을 정하면 그 시각에 대화로 알려 줘요.",
+      "아침 브리핑을 켜면 정한 시각에 오늘 할 일을 대화로 알려 줘요. 할 일 정리는 AI가 아니라 정해진 규칙으로 해요.",
     ],
   },
   {
@@ -158,6 +160,7 @@ export const GUIDE_SECTIONS = Object.freeze([
     items: [
       "대화와 메시지, 할 일, 활동 기록을 저장해요.",
       "활동 기록은 90일이 지나면 지워요.",
+      "앱 밖 알림을 켜면 그 브라우저의 알림 주소를 저장하고, 끄면 지워요. 브라우저는 5개까지예요.",
     ],
   },
   {

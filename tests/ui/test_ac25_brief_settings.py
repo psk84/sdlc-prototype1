@@ -18,7 +18,7 @@ from playwright.sync_api import Locator, Page, Request, Route, expect
 from tests.ui.ac6_helpers import api, open_with_stored_id, show_view
 from tests.ui.kan42_helpers import error_route
 from tests.ui.push_helpers import TEXT_OFF, TEXT_ON, install_fake_push, push_state, push_toggle
-from tests.ui.qa_kan42_helpers import change_user
+from tests.ui.qa_kan42_helpers import change_user, guide_dialog, guide_sections
 
 pytestmark = pytest.mark.ui
 
@@ -321,3 +321,21 @@ def test_late_read_does_not_overwrite_edited_inputs(page: Page, live_server):
     expect(brief_state(page)).to_have_text(TEXT_BRIEF_OFF)
     _expect_inputs(page, False, "10:00")
     assert _api_brief(live_server) == {"enabled": False, "time": "10:00"}
+
+
+# ---- 8.8 이용 안내 ----
+
+
+def test_guide_tells_brief_rule_and_push_storage(page: Page, live_server):
+    open_with_stored_id(page, live_server.url)
+    page.locator("#open-guide").click()
+    expect(guide_dialog(page)).to_be_visible()
+    sections = guide_sections(page)
+    expect(sections).to_have_count(5)
+    expect(sections.nth(0).locator("li").last).to_have_text(
+        "아침 브리핑을 켜면 정한 시각에 오늘 할 일을 대화로 알려 줘요. "
+        "할 일 정리는 AI가 아니라 정해진 규칙으로 해요."
+    )
+    expect(sections.nth(2).locator("li").last).to_have_text(
+        "앱 밖 알림을 켜면 그 브라우저의 알림 주소를 저장하고, 끄면 지워요. 브라우저는 5개까지예요."
+    )
