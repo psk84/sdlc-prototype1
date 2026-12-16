@@ -481,3 +481,15 @@ def test_notify_view_asks_permission_only_in_turn_on():
         other = (STATIC_DIR / name).read_text(encoding="utf-8")
         if name != "view-notify.js":
             assert "requestPermission" not in other, name
+
+
+def test_app_opens_conversation_from_query_and_worker_message():
+    # KAN-54 spec 8.5: ?conversation=<id>를 읽고 질의를 지운 뒤, 서비스 워커 메시지로도 대화를 연다
+    js = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    assert 'new URLSearchParams(location.search).get("conversation")' in js
+    assert 'history.replaceState(null, "", location.pathname)' in js
+    assert 'navigator.serviceWorker.addEventListener("message"' in js
+    assert 'data?.type !== "aibo-open-conversation"' in js
+    assert "if (state.userId === null) return;" in js
+    sw = (STATIC_DIR / "sw.js").read_text(encoding="utf-8")
+    assert "?conversation=${encodeURIComponent(conversationId)}" in sw

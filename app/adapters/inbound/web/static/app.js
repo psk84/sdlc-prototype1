@@ -44,6 +44,10 @@ import {
 const USER_ID_KEY = "aibo.userId";
 const USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
+// 알림을 눌러 연 주소의 대화 (KAN-54 spec 8.5, AC24-7, W-22). 읽은 뒤 질의는 바로 지운다.
+let pendingConversationId = new URLSearchParams(location.search).get("conversation");
+if (location.search) history.replaceState(null, "", location.pathname);
+
 function render() {
   el.userLabel.textContent = state.userId || "";
   renderApprovals();
@@ -114,6 +118,10 @@ async function start() {
   startReminderPolling();
   loadPush();
   await Promise.all([loadConversations({ reset: true }), refreshTodoArea(), loadApprovals()]);
+  // 목록 첫 쪽에 없어도 연다. 없거나 다른 사용자의 것이면(404) 기존 처리 뒤 첫 대화로 간다.
+  const wanted = pendingConversationId;
+  pendingConversationId = null;
+  if (wanted) await selectConversation(wanted);
   if (state.selectedId === null && state.conversations.length > 0) {
     await selectConversation(state.conversations[0].id);
   }
@@ -290,6 +298,19 @@ el.skipToInput.addEventListener("click", (event) => {
   showView("chat");
   el.messageInput.focus();
 });
+
+// 서비스 워커가 알림 누름을 알리면 그 대화를 연다 (KAN-54 spec 8.5, 8.9). 사용자 ID 대화 상자 중이면 무시한다.
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", (event) => {
+    const data = event.data;
+    if (data?.type !== "aibo-open-conversation" || typeof data.conversation_id !== "string") return;
+    if (state.userId === null) return;
+    showView("chat");
+    loadConversations({ reset: true });
+    selectConversation(data.conversation_id);
+  });
+  navigator.serviceWorker.startMessages(); // 워커가 화면을 다루지 않아도 메시지를 받는다
+}
 
 renderViewTabs();
 renderGuide();

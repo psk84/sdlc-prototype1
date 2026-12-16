@@ -13,7 +13,14 @@ import base64
 import pytest
 from playwright.sync_api import Page, Request, Route, expect
 
-from tests.ui.ac6_helpers import api, open_with_stored_id, show_view
+from tests.ui.ac6_helpers import (
+    api,
+    api_create_conversation,
+    id_dialog,
+    notice,
+    open_with_stored_id,
+    show_view,
+)
 from tests.ui.kan42_helpers import error_route
 from tests.ui.push_helpers import (
     PUSH_URL,
@@ -393,3 +400,78 @@ def test_late_push_read_of_previous_user_is_dropped(page: Page, live_server):
     held[0].fulfill(json={"available": False, "public_key": None, "subscriptions": []})
     page.wait_for_timeout(500)
     _expect_view(page, "off", TEXT_OFF)
+
+
+# ---- AC24-7 알림을 눌러 대화로 (8.5) ----
+
+TEXT_CONVERSATION_NOT_FOUND = "대화를 찾을 수 없어요. 목록을 새로 고쳤어요."
+
+
+def _two_conversations(live_server) -> tuple[str, str]:
+    """대화 A(오래됨)와 B(최근). 목록 첫 줄은 B다."""
+    a = api_create_conversation(live_server.url, "대화 A")
+    live_server.clock.advance(seconds=1)
+    b = api_create_conversation(live_server.url, "대화 B")
+    return a, b
+
+
+def _expect_open(page: Page, conversation_id: str, title: str) -> None:
+    expect(page.locator("#view-chat")).to_be_visible()
+    current = page.locator('#conversation-list li.conversation[aria-current="true"]')
+    expect(current).to_have_attribute("data-id", conversation_id)
+    expect(page.locator("#chat-title")).to_have_text(title)
+
+
+def test_ac24_7_open_url_opens_that_conversation_and_clears_query(page: Page, live_server):
+    a, b = _two_conversations(live_server)
+    page.add_init_script("localStorage.setItem('aibo.userId', 'alice')")
+    page.goto(f"{live_server.url}/?conversation={a}")
+    expect(page.locator("#conversation-list li.conversation").first).to_have_attribute("data-id", b)
+    _expect_open(page, a, "대화 A")
+    assert page.url == f"{live_server.url}/"  # 질의를 지움
+
+
+def test_ac24_7_unknown_conversation_falls_back_to_first(page: Page, live_server):
+    # W-22: 없거나 다른 사용자의 것이면 기존 404 처리 뒤 평소처럼 첫 대화
+    _, b = _two_conversations(live_server)
+    page.add_init_script("localStorage.setItem('aibo.userId', 'alice')")
+    page.goto(f"{live_server.url}/?conversation=nope")
+    _expect_open(page, b, "대화 B")
+    expect(notice(page)).to_have_text(TEXT_CONVERSATION_NOT_FOUND)
+    assert page.url == f"{live_server.url}/"
+
+
+def test_ac24_7_query_kept_until_user_id_entered(page: Page, live_server):
+    a, _ = _two_conversations(live_server)
+    page.goto(f"{live_server.url}/?conversation={a}")
+    expect(id_dialog(page)).to_be_visible()
+    page.get_by_label("사용자 ID", exact=True).fill("alice")
+    page.get_by_role("button", name="시작하기", exact=True).click()
+    _expect_open(page, a, "대화 A")
+
+
+def test_ac24_7_worker_message_opens_conversation_in_open_screen(page: Page, live_server):
+    a, b = _two_conversations(live_server)
+    open_with_stored_id(page, live_server.url)
+    _expect_open(page, b, "대화 B")
+    show_view(page, "알림과 기록")
+    worker = register_worker(page)
+    # 알림 누름 처리(8.4)와 같은 함수: 열린 화면을 찾아 postMessage 뒤 focus(실패해도 넘어감)
+    worker.evaluate("(id) => aiboOpenConversation(id).then(() => true)", a)
+    _expect_open(page, a, "대화 A")
+    expect(page.get_by_role("tab", name="대화", exact=True)).to_have_attribute(
+        "aria-selected", "true"
+    )
+
+
+def test_ac24_7_worker_message_ignored_before_user_id(page: Page, live_server):
+    a, _ = _two_conversations(live_server)
+    v1: list[str] = []
+    page.on("request", lambda r: v1.append(r.url) if "/v1/" in r.url else None)
+    page.goto(live_server.url + "/")
+    expect(id_dialog(page)).to_be_visible()
+    worker = register_worker(page)
+    worker.evaluate("(id) => aiboOpenConversation(id).then(() => true)", a)
+    page.wait_for_timeout(500)
+    expect(id_dialog(page)).to_be_visible()
+    assert v1 == []  # AC6-1: ID 전에는 /v1 요청 없음
