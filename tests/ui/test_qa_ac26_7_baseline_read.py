@@ -144,7 +144,13 @@ def _expect_idle(page: Page) -> None:
     expect(drafts(page)).to_have_count(0)
     expect(avatar(page)).to_have_attribute("data-state", "idle")
     assert not input_read_only(page)
+    # 보내기 버튼은 빈 입력에서 잠긴다(기존 AC6-4). 글자가 있으면 다시 눌린다
+    kept = input_box(page).input_value()
+    if not kept:
+        input_box(page).fill("다음 문장")
     expect(send_btn(page)).to_be_enabled()
+    if not kept:
+        input_box(page).fill("")
 
 
 def _select_x_with_first_read_held(page: Page, live_server, x: str, **kw) -> MessageReads:
