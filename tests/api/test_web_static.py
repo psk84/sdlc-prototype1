@@ -238,6 +238,9 @@ def test_screen_texts_match_policy_table():
         "INTERNAL_ERROR",
         "APPROVAL_NOT_FOUND",
         "APPROVAL_ALREADY_DECIDED",
+        "CALL_NOT_FOUND",  # KAN-56 spec 5.7·9.8, 화면 PR 12a
+        "CALL_ALREADY_ENDED",
+        "CALL_CONTROL_FAILED",
     }
     js = (STATIC_DIR / "messages.js").read_text(encoding="utf-8")
     for code, text in texts.items():
@@ -269,6 +272,7 @@ SPEC_STATIC_FILES = {
     "view-activity.js", "view-guide.js", "view-nav.js", "stream.js", "avatar.js",
     "view-ideas.js", "view-reminders.js",
     "sw.js", "view-notify.js",  # KAN-54 spec 2장, 15.1 (11a)
+    "view-call.js",  # KAN-56 spec 2장, 9.2 (12a)
 }  # fmt: skip
 
 

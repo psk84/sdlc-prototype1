@@ -62,6 +62,9 @@ export const hooks = {
   loadIdeas: null,
   loadReminders: null,
   remindersFired: null,
+  openCall: null,
+  findActiveCall: null,
+  callEnded: null,
 };
 
 // ---- 에러 처리 ----

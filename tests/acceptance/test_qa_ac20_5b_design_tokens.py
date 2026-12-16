@@ -117,9 +117,16 @@ UP_TO_5B = {"기존", "5a", "5b"}
 
 
 def _later_spec_new_files() -> set[str]:
-    """뒤 스프린트 spec이 `static/` 바로 아래에 더한 새 파일(KAN-54 spec 2장 "새:" 줄, PR 11a)."""
+    """뒤 스프린트 spec이 `static/` 바로 아래에 더한 새 파일.
+
+    KAN-54 spec 2장 "새:" 줄(PR 11a)과
+    KAN-56 spec 2장 `inbound/web/static/` 줄의 `이름(새)`(PR 12a·12b).
+    """
     text = (ROOT / "docs" / "specs" / "KAN-54" / "spec.md").read_text(encoding="utf-8")
-    return set(re.findall(r"^\s*adapters/inbound/web/static/([\w.-]+)\s+새:", text, re.M))
+    kan54 = set(re.findall(r"^\s*adapters/inbound/web/static/([\w.-]+)\s+새:", text, re.M))
+    text = (ROOT / "docs" / "specs" / "KAN-56" / "spec.md").read_text(encoding="utf-8")
+    line = re.search(r"^\s*inbound/web/static/\s+#(.*)$", text, re.M).group(1)
+    return kan54 | set(re.findall(r"([\w.-]+)\(새\)", line))
 
 
 TEXT_MIN = 4.5  # POL-54, AC20-5

@@ -77,6 +77,17 @@ export const el = {
   approvalArea: $("approval-area"),
   approvalNotice: $("approval-notice"),
   approvalList: $("approval-list"),
+  // KAN-56 spec 9.2: 통화 창.
+  callPanel: $("call-panel"),
+  callTitle: $("call-title"),
+  callPractice: $("call-practice"),
+  callStatus: $("call-status"),
+  callLines: $("call-lines"),
+  callSummary: $("call-summary"),
+  callNotice: $("call-notice"),
+  callHangup: $("call-hangup"),
+  callTakeover: $("call-takeover"),
+  callClose: $("call-close"),
 };
 
 export function textElement(tag, className, text) {

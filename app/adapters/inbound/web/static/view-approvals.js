@@ -2,7 +2,7 @@
 import { ApiError } from "./api.js";
 import { el, textElement } from "./dom.js";
 import { formatKstDateTime } from "./format.js";
-import { APPROVAL_CHOICES, messageFor, toolLabel } from "./messages.js";
+import { APPROVAL_CHOICES, CALL_CARD_TEXTS, CALL_PURPOSES, messageFor, toolLabel } from "./messages.js";
 import { api, guarded, hooks, state } from "./state.js";
 
 // 승인 오류는 승인 영역 안 #approval-notice에 보인다. 문구가 있으면 영역도 보인다.
@@ -33,9 +33,16 @@ export function renderApprovals() {
         `요청 ${formatKstDateTime(a.created_at)} · ${formatKstDateTime(a.expires_at)}까지`,
       ),
     );
+    if (a.kind === "CALL" && a.call) {
+      li.dataset.kind = "CALL";
+      if (a.call.practice) li.prepend(textElement("span", "call-practice-badge", CALL_CARD_TEXTS.practice));
+      li.append(callCard(a.call));
+    }
     const actions = document.createElement("div");
     actions.className = "approval-actions";
-    for (const [choice, label] of APPROVAL_CHOICES) {
+    // 버튼은 응답의 choices에서 만든다(통화는 "한 번 허용"·"거부" 둘, KAN-56 spec 9.1). 글자는 기존 표.
+    const choices = a.choices ?? APPROVAL_CHOICES.map(([choice]) => choice);
+    for (const [choice, label] of APPROVAL_CHOICES.filter(([c]) => choices.includes(c))) {
       const button = textElement("button", "approval-choice", label);
       button.type = "button";
       button.dataset.choice = choice;
@@ -47,6 +54,28 @@ export function renderApprovals() {
   el.approvalList.replaceChildren(...rows);
   el.approvalArea.hidden = state.userId === null || (rows.length === 0 && el.approvalNotice.hidden);
   applyApprovalBusy();
+}
+
+// 통화 승인 카드의 칸 (KAN-56 spec 9.1). 값은 모두 textContent로 넣는다 (POL-22).
+function callCard(call) {
+  const purpose = CALL_PURPOSES[call.purpose] ?? call.purpose;
+  const values = {
+    phone: call.phone_number,
+    callee: call.callee_name,
+    purpose: `${purpose} · ${call.task}`,
+    share: call.share.length ? call.share.map((s) => `${s.label}: ${s.value}`).join("\n") : CALL_CARD_TEXTS.shareNone,
+    caller: call.caller_name ?? CALL_CARD_TEXTS.callerNone,
+    opening: call.opening,
+    estimate: CALL_CARD_TEXTS.estimate(call.expected_minutes, call.estimated_cost_won),
+  };
+  const card = document.createElement("dl");
+  card.className = "call-card";
+  for (const [field, name] of CALL_CARD_TEXTS.fields) {
+    const dd = textElement("dd", null, values[field]);
+    dd.dataset.field = field;
+    card.append(textElement("dt", null, name), dd);
+  }
+  return card;
 }
 
 function applyApprovalBusy() {
@@ -81,6 +110,7 @@ export async function decideApproval(approvalId, choice) {
   clearApprovalNotice();
   setApprovalBusy(true);
   let decided = false;
+  const kind = state.approvals.find((a) => a.id === approvalId)?.kind;
   let reload = false;
   try {
     const result = await api.decideApproval(approvalId, choice);
@@ -90,6 +120,11 @@ export async function decideApproval(approvalId, choice) {
     state.approvals = state.approvals.filter((a) => a.id !== approvalId);
     renderApprovals();
     hooks.appendNoticeMessage(result);
+    // 통화 승인 (KAN-56 spec 9.1): 걸었으면 통화 창을 열고, 막혔으면 응답 알림(6.7)을 승인 영역에 보인다.
+    const call = result.approval.call;
+    if (call?.status === "DIALING" || call?.status === "IN_PROGRESS") {
+      hooks.openCall({ ...call, conversation_id: result.approval.conversation_id });
+    } else if (call?.status === "BLOCKED") showApprovalNotice(result.notice_message.content);
   } catch (error) {
     if (generation !== state.generation) return;
     const code = error instanceof ApiError ? error.code : "INTERNAL_ERROR";
@@ -105,5 +140,6 @@ export async function decideApproval(approvalId, choice) {
   const work = [];
   if (reload) work.push(loadApprovals());
   if (decided) work.push(hooks.refreshTodoArea(), hooks.loadReminders()); // + 다가오는 알림 (KAN-48 spec 10.1)
+  if (decided && kind === "CALL") work.push(hooks.findActiveCall()); // 통화 창 (KAN-56 spec 9.5)
   await Promise.all(work);
 }

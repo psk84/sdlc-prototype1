@@ -83,15 +83,6 @@ button.primary:hover:not(:disabled), button.primary:active:not(:disabled) { back
   font-weight: var(--weight-bold);
 }
 .topbar-notices { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-/* 연습 모드 (KAN-48 spec 8장). /health가 practice일 때만 보인다. */
-.practice-badge {
-  font-size: var(--text-xs);
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--color-info-bg);
-  color: var(--color-info-text);
-  font-weight: var(--weight-bold);
-}
 /* 입력창으로 건너뛰기 (KAN-48 spec 3.8, W-20). 화면 밖에 두고 초점을 받을 때만 보인다. */
 .skip-link {
   position: absolute;
@@ -129,6 +120,40 @@ button.primary:hover:not(:disabled), button.primary:active:not(:disabled) { back
 .approval-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-left: auto; }
 .approval-actions button { font-size: var(--text-s); padding: 2px var(--space-3); }
 .approval-actions [data-choice="DENY"] { color: var(--color-danger); }
+/* 연습 모드 (KAN-48 spec 8장, /health가 practice일 때만)와 통화 승인 카드의 연습 통화 배지 (KAN-56 spec 9.1). */
+.practice-badge, .call-practice-badge {
+  font-size: var(--text-xs);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+  font-weight: var(--weight-bold);
+}
+.call-card { flex: 1 0 100%; display: grid; grid-template-columns: max-content 1fr; gap: 2px var(--space-3); margin: 0; font-size: var(--text-s); }
+.call-card dt { color: var(--color-text-muted); }
+.call-card dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* 통화 창 (KAN-56 spec 9.2). 승인 영역 바로 아래, 통화가 있을 때만 보인다. */
+.call-panel {
+  margin: var(--space-3) var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-m);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.call-panel h2 { font-size: var(--text-l); line-height: var(--leading-tight); margin: 0; }
+.call-practice { margin: 0; font-size: var(--text-s); color: var(--color-info-text); }
+.call-status { margin: 0; font-weight: var(--weight-bold); }
+.call-lines { list-style: none; margin: 0; padding: 0; max-height: 30vh; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-1); }
+.call-line { display: flex; gap: var(--space-2); }
+.call-speaker { flex: none; font-size: var(--text-s); font-weight: var(--weight-bold); color: var(--color-text-muted); }
+.call-text { overflow-wrap: anywhere; }
+.call-summary { margin: 0; white-space: pre-line; padding: var(--space-2) var(--space-3); border-radius: var(--radius-s); background: var(--color-band-bg); color: var(--color-band-text); }
+.call-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+#call-hangup { color: var(--color-danger); }
 
 /* 보기 탭 (KAN-48 spec 3.6). 넓은 화면은 상단 바 아래 알약 묶음. */
 .view-nav { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3) var(--space-3) 0; }

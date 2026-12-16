@@ -59,7 +59,7 @@ def _free_port() -> int:
 
 
 @contextmanager
-def _serve(tmp_path: Path, fake_push: FakePush) -> Iterator[LiveServer]:
+def _serve(tmp_path: Path, fake_push: FakePush, calling: bool = False) -> Iterator[LiveServer]:
     fake_llm = FakeLlm()
     clock = FixedClock(DEFAULT_NOW)
     settings = Settings(
@@ -67,6 +67,7 @@ def _serve(tmp_path: Path, fake_push: FakePush) -> Iterator[LiveServer]:
         database_url=f"sqlite:///{tmp_path / 'ui.db'}",
         llm_provider="fake",
         log_level="WARNING",
+        calling_enabled=calling,
     )
     app = create_app(settings=settings, llm=fake_llm, clock=clock, push=fake_push)
     port = _free_port()
@@ -102,4 +103,15 @@ def live_server(tmp_path: Path) -> Iterator[LiveServer]:
 def live_server_push_off(tmp_path: Path) -> Iterator[LiveServer]:
     """웹 푸시 키가 없는 서버 (KAN-54 `AC24-5` 화면). `GET /v1/push`가 `available: false`."""
     with _serve(tmp_path, FakePush(available=False)) as server:
+        yield server
+
+
+@pytest.fixture
+def live_server_calling(tmp_path: Path) -> Iterator[LiveServer]:
+    """통화 스위치를 켠 서버 (KAN-56 화면 12a). 통화 작업은 돌지 않는다(`CALL_TICK_SECONDS=0`).
+
+    진행은 `live_server.clock.advance(seconds=…)` 뒤
+    `live_server.app.state.container.calls.run_due()`.
+    """
+    with _serve(tmp_path, FakePush(), calling=True) as server:
         yield server
