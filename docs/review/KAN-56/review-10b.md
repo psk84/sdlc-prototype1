@@ -120,7 +120,7 @@ merge 방법: squash 권장(`KAN-56: 통화 끊기·내가 받기, 통화 기록
 | 무엇 | 링크 |
 | --- | --- |
 | CI (리뷰 전 head `ddea963`) | `test`, `pg`, `ui`, `allure-report`, `build` 모두 success |
-| CI (리뷰 커밋) | 아래 커밋 뒤 채움 |
+| CI (리뷰 커밋 `ee96b46`, main 합침 `813a292` 포함) | https://github.com/psk84/sdlc-prototype1/actions/runs/49700643284 (`test`, `pg`, `ui`, `allure-report` success), 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49700643425 (`image-build` success). 이 줄을 더한 커밋도 CI를 다시 확인 |
 | main 워크플로 최근 결과 (I-27) | `CI`·`deploy` `82d2c2e` success (그 앞 `1a1a03b` success) |
 | 테스트 리포트 | CI `allure-report` 잡 산출물 |
 
