@@ -35,7 +35,7 @@ NEW_PATHS = (
     "stream",
     "reminder",
     "brief",
-    pytest.param("call", marks=pytest.mark.xfail(strict=True, reason="PR 4b")),
+    "call",
 )
 
 

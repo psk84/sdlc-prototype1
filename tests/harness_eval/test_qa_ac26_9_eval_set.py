@@ -6,7 +6,7 @@
 2. 기대(또는 단계)를 하나 틀리게 바꾸면 그 시나리오가 실패한다(검사가 헛되이 통과하지 않음).
 3. 새 시나리오는 가짜 LLM만 쓰고 네트워크를 쓰지 않으며, 평가 파일에 실제 모델 이름이 없다.
 4. 경로 검사는 시나리오가 하나뿐인 경로와 모르는 경로를 막고, `brief`·`call`은 PR 4b까지
-   strict xfail이라 4b에서 시나리오가 생기면 xfail을 지워야 한다.
+   strict xfail이라 4b에서 시나리오가 생기면 xfail을 지워야 한다(PR 4b에서 지움, Dev).
 """
 
 from __future__ import annotations
@@ -296,21 +296,17 @@ def test_ac26_9_path_check_rejects_unknown_path_name(monkeypatch):
 
 
 def test_ac26_9_brief_and_call_are_strict_xfail_until_pr_4b(monkeypatch):
-    params = {
-        p.values[0]: p.marks for p in test_eval.NEW_PATHS if isinstance(p, type(pytest.param(0)))
-    }
-    # PR 4b(Dev): 브리핑 시나리오가 생겨 `brief`의 xfail을 지웠다. `call`은 아직 strict xfail
-    assert set(params) == {"call"}
-    for marks in params.values():
-        (mark,) = marks
-        assert mark.name == "xfail" and mark.kwargs.get("strict") is True
-    plain = {p for p in test_eval.NEW_PATHS if isinstance(p, str)}
-    assert plain == {"stream", "reminder", "brief"}
-    # 4b에서 시나리오 2개씩이 생기면 검사가 통과해 strict xfail이 XPASS(실패)가 된다
-    extra = (_one("brief", "E-91"), _one("brief", "E-92"), _one("call", "E-93"))
-    monkeypatch.setattr(test_eval, "SCENARIOS", (*SCENARIOS, *extra, _one("call", "E-94")))
-    test_eval.test_ac26_9_each_new_path_has_two_scenarios("brief")
-    test_eval.test_ac26_9_each_new_path_has_two_scenarios("call")
+    # PR 4b(Dev): 브리핑·통화 시나리오가 생겨 `brief`·`call`의 strict xfail을 지웠다(spec 5.6.2).
+    # 이제 네 경로 모두 xfail 없는 실제 검사이고, 각각 시나리오 2개 이상으로 통과한다
+    assert not [p for p in test_eval.NEW_PATHS if not isinstance(p, str)]
+    assert set(test_eval.NEW_PATHS) == {"stream", "reminder", "brief", "call"}
+    for path in ("brief", "call"):
+        test_eval.test_ac26_9_each_new_path_has_two_scenarios(path)
+    # 한 경로가 시나리오 하나로 줄면 실패한다(헛된 통과 없음)
+    one_call = tuple(s for s in SCENARIOS if s.path != "call" or s.id == "E-32")
+    monkeypatch.setattr(test_eval, "SCENARIOS", one_call)
+    with pytest.raises(AssertionError):
+        test_eval.test_ac26_9_each_new_path_has_two_scenarios("call")
 
 
 # ---- 5. 맞는 기대는 통과한다 (할 일 여러 개의 알림 상태) ----
