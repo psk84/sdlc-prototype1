@@ -34,7 +34,7 @@ def test_eval_set_has_at_least_16_unique_scenarios():
 NEW_PATHS = (
     "stream",
     "reminder",
-    pytest.param("brief", marks=pytest.mark.xfail(strict=True, reason="PR 4b")),
+    "brief",
     pytest.param("call", marks=pytest.mark.xfail(strict=True, reason="PR 4b")),
 )
 

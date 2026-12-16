@@ -86,7 +86,32 @@ class RunReminders:
     advance_minutes: int
 
 
-Action = Send | Decide | Advance | DeleteTodo | StreamSend | SetReminder | RunReminders
+@dataclass(frozen=True)
+class SetBrief:
+    """API `PUT /v1/morning-brief`로 아침 브리핑을 켜거나 끈다 (KAN-54 spec 4.4, PR 4b)."""
+
+    enabled: bool
+    time: str = "08:00"  # 한국 시간 "HH:MM"
+
+
+@dataclass(frozen=True)
+class RunBriefs:
+    """가상 시계를 `advance_minutes`분 옮기고 `container.morning_briefs.run_due()`를 한 번."""
+
+    advance_minutes: int
+
+
+Action = (
+    Send
+    | Decide
+    | Advance
+    | DeleteTodo
+    | StreamSend
+    | SetReminder
+    | RunReminders
+    | SetBrief
+    | RunBriefs
+)
 
 
 @dataclass(frozen=True)
@@ -101,6 +126,8 @@ class Expect:
     reminders: tuple[tuple[str, str | None], ...] | None = None  # (제목, 알림 상태) 할 일별
     llm_calls: int | None = None  # 시나리오 동안 가짜 LLM 호출 수
     messages: tuple[str, ...] | None = None  # 대화 1의 메시지 종류(role) 순서
+    # 사용자의 모든 대화에 있는 알림 메시지의 첫 줄(정렬해서 비교, PR 4b)
+    notice_heads: tuple[str, ...] | None = None
 
 
 PATHS = ("chat", "stream", "reminder", "brief", "call")
@@ -119,6 +146,7 @@ class Scenario:
 
 R = "{todo:보고서}"
 DONE_TEXT = "처리했어요."
+BRIEF_NEXT_DAY = 20 * 60  # 12:00 KST에서 다음 날 08:00 KST까지(분). 단계마다 1초가 더 간다
 
 
 def _one_tool(sid: str, tool: str, args: dict, decision: str) -> Scenario:
@@ -474,5 +502,28 @@ SCENARIOS: tuple[Scenario, ...] = (
             notices=0,
             llm_calls=2,
         ),
+    ),
+    # ---- 아침 브리핑 (KAN-55 spec 5.6.3, PR 4b, KAN-54 spec 6장) ----
+    # 켠 시각(12:00 KST)이 브리핑 시각(08:00)보다 늦어 그날은 잡혀(W-10) 다음 날 08:00에 보낸다
+    Scenario(
+        id="E-30",
+        title="브리핑 켬 + OPEN 2개 → 다음 날 확인 두 번: 알림 하나, LLM·활동 기록 없음",
+        path="brief",
+        seed_todos=("보고서", "장보기"),
+        steps=(SetBrief(True), RunBriefs(BRIEF_NEXT_DAY), RunBriefs(30)),
+        expect=Expect(
+            todos_left=("보고서", "장보기"),
+            decisions=(),
+            notice_heads=("아침 브리핑: 오늘 할 일 2개",),
+            llm_calls=0,
+        ),
+    ),
+    Scenario(
+        id="E-31",
+        title="브리핑 켰다가 끔 + OPEN 2개 → 다음 날 확인: 알림 없음",
+        path="brief",
+        seed_todos=("보고서", "장보기"),
+        steps=(SetBrief(True), SetBrief(False), RunBriefs(BRIEF_NEXT_DAY)),
+        expect=Expect(todos_left=("보고서", "장보기"), notice_heads=(), llm_calls=0),
     ),
 )

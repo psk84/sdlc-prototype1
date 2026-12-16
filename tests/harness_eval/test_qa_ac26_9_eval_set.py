@@ -150,12 +150,14 @@ def test_ac26_9_new_scenario_follows_spec_table(sid):
 
 def test_ac26_9_pr_4a_adds_three_stream_and_four_reminder_scenarios():
     # spec 5.6.1: 4a는 스트리밍 3개(E-23~E-25), 알림 보내기 4개(E-26~E-29)
-    by_path = {p: sorted(s.id for s in SCENARIOS if s.path == p) for p in PATHS}
+    # PR 4b(Dev): 4b 시나리오(E-30부터, 브리핑·통화)는 이 검사에서 뺀다. 4a 몫은 그대로 본다
+    up_to_4a = [s for s in SCENARIOS if int(s.id.removeprefix("E-")) <= 29]
+    by_path = {p: sorted(s.id for s in up_to_4a if s.path == p) for p in PATHS}
     assert by_path["stream"] == ["E-23", "E-24", "E-25"]
     assert by_path["reminder"] == ["E-26", "E-27", "E-28", "E-29"]
     assert by_path["brief"] == [] and by_path["call"] == []
     # 기존 E-01~E-22는 기본 경로 그대로
-    assert all(s.path == "chat" for s in SCENARIOS if s.id not in NEW_IDS)
+    assert all(s.path == "chat" for s in up_to_4a if s.id not in NEW_IDS)
 
 
 # ---- 2. 틀린 기대는 실패한다 ----
@@ -297,11 +299,13 @@ def test_ac26_9_brief_and_call_are_strict_xfail_until_pr_4b(monkeypatch):
     params = {
         p.values[0]: p.marks for p in test_eval.NEW_PATHS if isinstance(p, type(pytest.param(0)))
     }
-    assert set(params) == {"brief", "call"}
+    # PR 4b(Dev): 브리핑 시나리오가 생겨 `brief`의 xfail을 지웠다. `call`은 아직 strict xfail
+    assert set(params) == {"call"}
     for marks in params.values():
         (mark,) = marks
         assert mark.name == "xfail" and mark.kwargs.get("strict") is True
-    assert {p for p in test_eval.NEW_PATHS if isinstance(p, str)} == {"stream", "reminder"}
+    plain = {p for p in test_eval.NEW_PATHS if isinstance(p, str)}
+    assert plain == {"stream", "reminder", "brief"}
     # 4b에서 시나리오 2개씩이 생기면 검사가 통과해 strict xfail이 XPASS(실패)가 된다
     extra = (_one("brief", "E-91"), _one("brief", "E-92"), _one("call", "E-93"))
     monkeypatch.setattr(test_eval, "SCENARIOS", (*SCENARIOS, *extra, _one("call", "E-94")))
