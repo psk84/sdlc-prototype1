@@ -1,0 +1,27 @@
+# agent/dev-KAN-54-11b (KAN-54, PR 11b)
+
+| 항목 | 값 |
+| --- | --- |
+| 단계 | Dev 끝 (2026-12-16), PR 열림. CI 결과는 아래 "CI" 줄 |
+| 담은 것 | spec 8.1(아침 브리핑 묶음)·8.6(받기·시각 13개·저장, 상태 글자는 서버 값으로만, 앱 밖 알림 안내)·8.8(이용 안내 두 줄)·8.9·8.10(가·다), 8.11 KAN-55 후속 둘(KAN-55 spec 6.1 R-7 기준 목록 읽기 `view-chat.js`, 6.2 본 알림 정리 `format.js` `pruneSeen`·`view-reminders.js` `Map`). 11a 리뷰 R-3(`app.js` `start()` 세대 비교) |
+| AC | `AC25-5`(화면), `AC26-7`, `AC26-8` |
+| 테스트 | `uv run pytest -m "not ui and not perf and not pg" -q`: 3681 passed, 3 skipped, 937 deselected, 2 xfailed. 새 화면 테스트 `tests/ui/test_ac25_brief_settings.py` 17개(파라미터 포함), `tests/ui/test_ac26_7_send_right_after_select.py` 5개, `tests/ui/test_ac26_8_seen_pruning.py` 1개, `tests/ui/test_ac24_push_screen.py`에 R-3 1개. 이 세션은 브라우저를 설치할 수 없어 화면 테스트는 CI `ui`로 판단 |
+| CI | (첫 실행 뒤 채움) |
+| 마이그레이션 | 없음 |
+| 크기 | `app/` +184 −16(10개 파일, spec 예상 약 181과 비슷, 400 미만). 커밋 경계: 브리핑 칸(+R-3) / 이용 안내 / KAN-55 후속 |
+| 남은 일 | QA(`AC25-5` 화면, `AC26-7`, `AC26-8`), 리뷰 |
+
+## 기록할 것
+
+| 시각 | 무엇 | 분류 (사람 결정 / 리드 ① 문서·코드 맞추기 ② 기술 결정 ③ 크기 예외) | 근거 |
+| --- | --- | --- | --- |
+| 2026-12-16 | 8.6 앱 밖 알림 안내: 이 사용자가 이 화면에서 **저장한 뒤**에만, 브리핑이 켜져 있고 앱 밖 알림 상태가 `off`일 때만 `#brief-state` 뒤에 한 칸 띄고 붙인다(`loading`·`unavailable`·`unsupported`·`on`이면 안 붙임). 앱 밖 알림을 켜면 바로 빠지고 끄면 다시 붙는다. 다시 열면(저장 전) 붙이지 않음 | 리드 ① | spec 8.6 "켠 상태로 저장하면", `loading`은 정하지 않음 |
+| 2026-12-16 | 8.1 HTML 예시의 라벨 글자 자리: 받기 라벨 안 `<span id="brief-enabled-text">`, 시각 라벨 `id="brief-time-label"`을 두고 JS가 `NOTIFY_TEXTS`에서 넣음(11a R-1과 같은 방식). 접근 이름은 그대로 `아침 브리핑 받기`·`시각` | 리드 ① | spec 8.1·8.7 |
+| 2026-12-16 | 저장 중에는 체크 상자·시각에 더해 `#brief-save`도 막음(두 번 저장 방지). 저장을 보낼 때 읽기 순번을 늘려 앞서 보낸 GET의 늦은 응답을 버림 | 리드 ① | spec 8.6, 8.10 (가) |
+| 2026-12-16 | 첫 `GET v1/morning-brief` 전에는 입력이 기본값(꺼짐, 08:00)이고 막지 않으며 상태 글자는 비움. GET 실패는 `#brief-notice`에 `messageFor(code)`(401은 사용자 ID 대화 상자), 상태 글자 비움 | 리드 ① | spec 8.6에 없음 |
+| 2026-12-16 | 11a 리뷰 R-3: `start()`가 처음에 세대를 잡고 알림 주소의 대화 id를 바로 꺼내 둔다. 첫 목록을 읽는 동안 사용자가 바뀌면 앞 `start()`는 아무것도 열지 않고, 새 사용자도 그 id를 열지 않는다(그 id는 앞 사용자의 것). 화면 테스트 `test_query_conversation_not_opened_for_user_changed_during_first_read` | 리드 ① | 리뷰 11a R-3, spec 8.5·8.10 (라) |
+| 2026-12-16 | 11a 리뷰 R-4(워커 메시지로 연 대화가 404면 첫 대화로 가지 않음): spec 8.5가 메시지 경로의 404 뒤 동작을 정하지 않아 고치지 않음. 정하려면 spec 8.5에 한 줄 | 리드 ① (spec 결정) | 리뷰 11a R-4 |
+| 2026-12-16 | KAN-55 6.1-4 "세대가 바뀌었으면 그만둔다"와 6.4 (가) "다른 대화를 고름 → 세대가 바뀌어 그만둠": 화면의 세대(`state.generation`)는 사용자 바꾸기에만 바뀌어, 기준 읽기 뒤 `state.selectedId !== conversationId`도 함께 보고 그만둔다(POST 없음, 입력 그대로). 화면 테스트 `test_baseline_read_dropped_when_other_conversation_chosen` | 리드 ① | KAN-55 spec 6.1·6.4 |
+| 2026-12-16 | `AC26-7` 404 테스트: 실제 서버에는 대화를 지우는 길이 없어, 기준 읽기를 404로 바꾸고 다시 읽는 대화 목록에서 그 대화를 빼는 가로채기로 "그새 지워진 대화"를 만든다 | 리드 ① (QA 참고) | KAN-55 spec 6.1 테스트 표 |
+| 2026-12-16 | `static/`에 새 파일 없음. QA 정적 파일 허용 목록(KAN-54 spec 2장 읽기)은 그대로 | 기록 | 리드 지시 |
+| 2026-12-16 | 이 세션은 화면 브라우저를 설치할 수 없어 화면 테스트를 CI `ui`로만 확인 | 리드 ① | 개발자 skill 3장 8, D-14 |
