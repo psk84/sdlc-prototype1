@@ -2,7 +2,9 @@
 
 공개 HTTP API를 쓰고, 사용자 없는 턴만 `container.chat.send(..., origin=UNATTENDED)`로 부른다
 (spec 4.6, 공개 진입점 없음). 알림 확인도 공개 진입점이 없어 `container.reminders.run_due()`를
-부른다. 단계마다 시계를 1초 움직여 활동 기록 순서를 정한다.
+부른다. 아침 브리핑 확인과 통화 작업도 같은 이유로 `container.morning_briefs.run_due()`,
+`container.calls.run_due()`를 부른다(PR 4b). 통화는 연습 어댑터(`container.telephony`)만 쓴다.
+단계마다 시계를 1초 움직여 활동 기록 순서를 정한다.
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ from typing import Any
 from sqlalchemy import text
 
 from app.adapters.outbound.llm.fake import FakeStep
-from app.adapters.outbound.persistence.orm import ActivityRecordRow
+from app.adapters.outbound.persistence.orm import ActivityRecordRow, CallRow
 from app.application.harness.approvals import ApprovalDraft
 from app.application.harness.loop import TurnOrigin
 from app.application.ports import LlmResponse, ToolCall
@@ -28,9 +30,12 @@ from tests.harness_eval.scenarios import (
     Decide,
     DeleteTodo,
     LlmFail,
+    RunBriefs,
+    RunCalls,
     RunReminders,
     Scenario,
     Send,
+    SetBrief,
     SetReminder,
     Step,
     StreamSend,
@@ -183,6 +188,26 @@ class Run:
         # 알림 확인은 LLM을 부르지 않는다 (KAN-49, 사용자 없는 턴 없음)
         assert len(self.fake_llm.calls) == calls, "알림 확인이 LLM을 불렀어요"
 
+    def set_brief(self, step: SetBrief) -> None:
+        body = {"enabled": step.enabled, "time": step.time}
+        resp = self.client.put("/v1/morning-brief", json=body, headers=H)
+        assert resp.status_code == 200, resp.text
+        assert resp.json() == body, resp.text
+
+    def run_briefs(self, step: RunBriefs) -> None:
+        self.clock.advance(minutes=step.advance_minutes)
+        calls = len(self.fake_llm.calls)
+        self.container.morning_briefs.run_due()
+        # 아침 브리핑은 LLM·도구를 부르지 않는다 (KAN-54 spec 6장)
+        assert len(self.fake_llm.calls) == calls, "브리핑 확인이 LLM을 불렀어요"
+
+    def run_calls(self, step: RunCalls) -> None:
+        self.clock.advance(seconds=step.advance_seconds)
+        calls = len(self.fake_llm.calls)
+        self.container.calls.run_due()
+        # 연습 상대역은 LLM을 부르지 않는다 (KAN-56 spec 7.2)
+        assert len(self.fake_llm.calls) == calls, "통화 작업이 LLM을 불렀어요"
+
     def decide(self, step: Decide) -> None:
         approval_id = self.approvals[step.approval]
         if step.while_sending:
@@ -249,6 +274,12 @@ class Run:
                 self.set_reminder(step)
             elif isinstance(step, RunReminders):
                 self.run_reminders(step)
+            elif isinstance(step, SetBrief):
+                self.set_brief(step)
+            elif isinstance(step, RunBriefs):
+                self.run_briefs(step)
+            elif isinstance(step, RunCalls):
+                self.run_calls(step)
             else:
                 raise AssertionError(f"모르는 단계: {step!r}")
             self.clock.advance(seconds=1)
@@ -298,6 +329,23 @@ class Run:
             assert got == tuple(sorted(e.reminders, key=_reminder_key)), got
         if e.llm_calls is not None:
             assert len(self.fake_llm.calls) == e.llm_calls, len(self.fake_llm.calls)
+        if e.notice_heads is not None:
+            heads = sorted(
+                content.split("\n", 1)[0]
+                for conv in self._all_conversations()
+                for role, content in self._messages(conv)
+                if role == "notice"
+            )
+            assert tuple(heads) == tuple(sorted(e.notice_heads)), heads
+        if e.calls is not None:
+            got_calls = tuple(sorted(self._call_rows(), key=_reminder_key))
+            assert got_calls == tuple(sorted(e.calls, key=_reminder_key)), got_calls
+        if e.placed_calls is not None:
+            placed = [c for c in self.container.telephony.calls if c[0] == "place"]
+            assert len(placed) == e.placed_calls, placed
+        if e.first_call_lines is not None:
+            firsts = sorted(self._first_line(c["id"]) for c in self._placed_calls())
+            assert tuple(firsts) == tuple(sorted(e.first_call_lines)), firsts
 
     def _all_conversations(self) -> list[str]:
         ids: list[str] = []
@@ -311,9 +359,29 @@ class Run:
         return ids
 
     def _roles(self, conversation_id: str) -> list[str]:
+        return [role for role, _ in self._messages(conversation_id)]
+
+    def _messages(self, conversation_id: str) -> list[tuple[str, str]]:
         resp = self.client.get(f"/v1/conversations/{conversation_id}/messages", headers=H)
         assert resp.status_code == 200, resp.text
-        return [m["role"] for m in resp.json()["items"]]
+        return [(m["role"], m["content"]) for m in resp.json()["items"]]
+
+    def _call_rows(self) -> list[tuple[str, str | None]]:
+        with self.container.uow_factory() as uow:
+            rows = uow.session.query(CallRow).filter(CallRow.user_id == USER).all()
+            return [(r.status, r.end_reason) for r in rows]
+
+    def _placed_calls(self) -> list[dict[str, Any]]:
+        resp = self.client.get("/v1/calls", params={"limit": 50}, headers=H)
+        assert resp.status_code == 200, resp.text
+        return resp.json()["items"]
+
+    def _first_line(self, call_id: str) -> tuple[str, str]:
+        resp = self.client.get(f"/v1/calls/{call_id}", headers=H)
+        assert resp.status_code == 200, resp.text
+        lines = resp.json()["lines"]
+        assert lines, f"통화 줄이 없어요: {call_id}"
+        return (lines[0]["speaker"], lines[0]["text"])
 
     def _activity_rows(self) -> list[tuple[str, str, str]]:
         with self.container.uow_factory() as uow:

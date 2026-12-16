@@ -412,3 +412,107 @@ uv run ruff check . && uv run ruff format --check .                          # �
 | 접근 로그 경로 | 해당 없음 | 앱 변경 없음 |
 | 인덱스 만들기 | 해당 없음 | 마이그레이션 없음 |
 | 비용 | `test_ac26_9_new_scenario_uses_only_fake_llm[E-23..E-29]`, `test_ac26_9_eval_sources_name_no_real_model` | 기본·CI 실행에서 유료 호출 없음(네트워크 막고 통과) |
+
+## PR 4b KAN-55 PR #70 (평가 세트 E-30~E-36, 실행기 브리핑·통화 단계, 경로 검사 xfail 지움)
+
+대상 브랜치 `agent/dev-KAN-55-4b`, Dev 마지막 커밋 `23e8a44`(base `origin/main` `1ea4d36` = KAN-54 8b #68, KAN-56 10b #66 포함, QA 시점에 main 그대로라 합치기 없음). spec 11장 매핑과 5.6.1 표에서 PR 4b가 가진 AC는 **`AC26-9`의 아침 브리핑·연습 통화 경로 부분과 `AC26-9` 전체 마무리**(네 새 경로 모두 시나리오 2개 이상, 4b는 브리핑 2개 이상·통화 4개 이상)다. `AC26-7`·`AC26-8`은 PR 11(KAN-54 11b, PR #69)이라 이 절의 대상이 아니다.
+
+테스트만 바꾸는 PR(`app/` 0줄)이라 I-36 변이 검사를 했다. 애플리케이션 코드는 변이를 넣을 자리를 찾느라 `morning_brief_service.update`·`run_due`·`_send`, `repositories.MorningBriefRepository.candidates`·`claim`·`_not_done`, `policy.DECISIONS`·`PolicyGate.decide`(규칙 0), `call_rules.forbidden_category`·`_check_purpose`·`opening`, `approval_service.decide`의 통화 걸기 줄만 읽었고 기대값에는 쓰지 않았다. 평가 세트(`tests/harness_eval/scenarios.py`·`runner.py`·`test_eval.py`·`conftest.py`)는 이 PR의 산출물이라 읽었다. 기대값은 spec 5.6.1~5.6.3, 기획서 S26 `AC26-9`, 4b 진입점 이름을 정하는 KAN-54 spec(6.3 브리핑 첫 줄, W-10·W-11)과 KAN-56 spec(3.4 검사 순서와 `CALL_FORBIDDEN_PURPOSE`, 3.5 고지 문장, 3.6 금지 낱말, 4.2 규칙 0, 6.4 요약 첫 줄, 9.8 결정 알림), `CLAUDE.md` 가짜 어댑터 표(연습 어댑터, 도구 결과 읽기)에서 정했다.
+
+### 1. 결론
+
+**브리핑 E-30·E-31·E-36과 연습 통화 E-32~E-35는 spec 5.6.3 표대로이고 통과한다. `brief`·`call` 경로 검사의 strict xfail이 지워져 네 경로 모두 실제 검사이고, 브리핑 3개·통화 4개로 5.6.1(브리핑 ≥2, 통화 ≥4)을 채운다. 기대를 틀리게 바꾼 33가지가 모두 의도한 검사에서 실패하고, 앱 코드 변이 9개 중 평가 세트가 8개, QA 테스트를 더하면 9개 모두 잡는다. 가짜 LLM과 연습 통화 어댑터만 쓰고 네트워크 연결 0. 코드 결함 0, spec 질문 0, 하네스 요청 0. `AC26-9` 통과(4a 몫 포함 전체).** Dev가 바꾼 4a 시점 QA 검사 둘은 다시 보고 4b 상태를 증명하도록 고쳤다(2장 끝).
+
+### 2. AC별 결과
+
+| AC | 테스트 | 결과 | 비고 |
+| --- | --- | --- | --- |
+| `AC26-9` (Dev 평가) | `tests/harness_eval/test_eval.py::test_eval[E-30]`~`[E-36]` | 통과(7) | 브리핑 3, 통화 4 |
+| `AC26-9` (Dev 경로 검사) | `test_ac26_9_each_new_path_has_two_scenarios[stream\|reminder\|brief\|call]` | 통과(4) | xfail 없음(spec 5.6.2) |
+| `AC26-9` (spec 표) | `test_qa_ac26_9_eval_set.py::test_ac26_9_new_scenario_follows_spec_table[E-30..E-36]` | 통과(7) | E-30 `OPEN` 2개·켬·확인 두 번(둘째는 같은 날 3시간 안)·첫 줄 "아침 브리핑: 오늘 할 일 2개" 하나·LLM 0, E-31 마지막 설정 끔·알림 0·LLM 0, E-36 할 일을 모두 완료한 뒤 켬·알림 0·LLM = 대화 각본 수, E-32 사용자 턴 `request_call`(금지 낱말 없음)·결정 없음·`ASK`·승인 1·걸기 0, E-33 금지 낱말(spec 3.6 표)이 든 요청·승인 0·통화 행 0·걸기 0·`CALL_FORBIDDEN_PURPOSE`, E-34 `ONCE`·걸기 1·첫 줄 AI가 "안녕하세요,"로 시작하고 "AI 비서"·`[연습 통화] 정비소 · 문의` 요약 하나, E-35 사용자 없는 턴·`DENY`·승인 0·통화 0 |
+| `AC26-9` (4b 나누기) | `test_ac26_9_pr_4b_adds_brief_and_call_scenarios` | 통과 | 5.6.1: E-30부터 `brief` ≥2(E-30·31·36), `call` ≥4(E-32~35), 다른 경로 0 |
+| `AC26-9` (4a 나누기, 4b에서 다시 봄) | `test_ac26_9_pr_4a_adds_three_stream_and_four_reminder_scenarios` | 통과 | E-01~E-29만 보고 4a 몫 그대로 검사(Dev가 4b 시나리오를 뺌, 아래) |
+| `AC26-9` (틀린 기대는 실패) | `test_ac26_9_wrong_expectation_fails[E-30-..E-36-...]` (33) | 통과(33) | 4장 표. 4a 28개도 그대로 통과(전체 61) |
+| `AC26-9` (빠짐 없음) | `test_ac26_9_every_new_scenario_has_wrong_expectation_cases` | 통과 | E-23~E-36 모두 틀린 기대가 있음 |
+| `AC26-9` (가짜만) | `test_ac26_9_new_scenario_uses_only_fake_llm[E-30..E-36]` | 통과(7) | 네트워크 막고 실행, `llm_provider == "fake"`, `container.telephony`가 `PracticeTelephony`, 가짜 LLM 호출 수 = 각본 줄 수, 각본 남음 없음 |
+| `AC26-9` (도구 거절 결과) | `test_ac26_9_refused_call_returns_tool_refusal_to_assistant[E-33\|E-35]` | 통과(2) | 비서가 받은 도구 결과 `error`가 `CALL_FORBIDDEN_PURPOSE`/`TOOL_DENIED`, `approval_required` 없음, `place` 0 |
+| `AC26-9` (경로 검사, 4b) | `test_ac26_9_brief_and_call_path_checks_have_no_xfail_after_pr_4b`, `test_ac26_9_brief_and_call_path_checks_pass_with_two_and_fail_with_one[brief\|call]` | 통과(3) | 네 경로 모두 표시 없는 문자열, 검사 함수에 xfail·skip 없음. 지금 세트로 통과, 꼭 2개면 통과, 1개면 실패, 다른 경로는 영향 없음 |
+| `AC26-9` (모델 이름 없음, 경로 이름) | `test_ac26_9_eval_sources_name_no_real_model`, `test_ac26_9_path_check_rejects_*` | 통과(3) | 4a와 같음 |
+
+QA 테스트 101개(4a 49 → 4b 101): 101 통과.
+
+**Dev가 바꾼 QA 검사 둘 다시 보기(리드 요청)**:
+1. `test_ac26_9_pr_4a_adds_three_stream_and_four_reminder_scenarios`: E-01~E-29만 보게 한 것은 맞다. 4a 몫(스트림 E-23~25, 알림 E-26~29, `brief`·`call` 0, 나머지 `chat`)을 그대로 증명한다. 비교 대상 이름만 `NEW_IDS_4A`로 바꿨다. 4b 몫은 새 `test_ac26_9_pr_4b_adds_brief_and_call_scenarios`가 본다(Dev 판에는 4b 개수 검사가 없었다. 경로 검사는 2개 이상만 보므로 spec 5.6.1의 통화 4개 이상을 따로 본다).
+2. `test_ac26_9_brief_and_call_are_strict_xfail_until_pr_4b`: Dev 판은 xfail이 없고 지금 세트로 통과하며 `call`이 하나로 줄면 실패함은 보였지만 `brief`가 하나로 줄 때는 보지 않았고, 꼭 2개(경계)도 보지 않았고, 이름이 4a 상태("until_pr_4b")를 말했다. QA가 둘로 바꿨다: `..._have_no_xfail_after_pr_4b`(표시 없음, 순서 그대로 네 경로, 검사 함수에 xfail·skip 표시 없음)와 `..._pass_with_two_and_fail_with_one[brief|call]`(지금 통과, 꼭 2개 통과, 1개 실패, 다른 경로 영향 없음). 4a에서 이 검사가 증명한 것("xfail을 지우지 않으면 XPASS로 실패")은 4b에서는 "지웠고 실제 검사다"로 바뀌는 것이 맞다.
+
+### 3. 결함·질문·하네스 요청
+
+- 코드 결함: 없음.
+- spec 질문: 없음. PR 본문·상태 파일 "기록할 것" 검토:
+  1. E-31 "끔(또는 `OPEN` 없음)"을 E-31(켰다가 끔)과 E-36(완료한 할 일만)으로 나눔: 둘 다 spec 표 내용이고 브리핑 3개로 2개 이상을 넘는다. 동의. id가 E-35 다음 E-36인 것은 spec 5.6.3 문구 맞추기(리드 ①)에 함께 적으면 된다.
+  2. 평가 세트 `settings`에 `calling_enabled=True`: E-01~E-29 결과 같음(평가 세트 전체 통과), 연습 어댑터뿐(위 `PracticeTelephony` 검사). 동의.
+  3. E-32·E-35에 `RunCalls(60)`을 더함: 승인 전·거절 뒤 통화 작업이 돌아도 걸지 않음까지 봐서 spec보다 강함. 동의.
+  4. E-33 활동 기록 판단 `ASK` + 결과 `CALL_FORBIDDEN_PURPOSE`: 승인 요청 0·통화 0·도구 거절 결과는 spec 표대로이고 비서가 받은 도구 결과도 거절 코드임을 QA가 따로 확인했다. 판단 칸 값은 KAN-56 몫(기존 동작)이라 이 PR 범위 밖.
+  5. E-34 "요약 알림 메시지 1": 결정 알림 "연습 통화를 걸었어요: 정비소"(KAN-56 9.8)와 요약 `[연습 통화] …`를 `notice_heads`로 따로 봄. 요약이 둘이면 실패함을 `E-34-two-summaries`로 확인. 동의.
+- 하네스 요청: 없음.
+- 참고(막지 않음): KAN-56 spec 20장의 "통화 평가(금지 용도 요청에 도구를 부르지 않음, 허용 요청에 `request_call`)"는 모델 판단이라 가짜 LLM 평가 세트로는 볼 수 없다. 이 PR은 서버 쪽(도구를 불렀을 때의 막음·승인·고지)을 본다.
+
+### 4. 변이 검사 (I-36)
+
+**(가) 기대 변이**: 새 시나리오 7개에 기대나 단계를 하나씩 틀리게 바꾼 33가지(`WRONG` 표, QA 테스트로 남김). **잡은 변이 33 / 33.** 각 실패가 의도한 검사에서 났는지 오류 위치와 문구로 하나씩 확인했다(예: `E-30-sent-twice`는 `notice_heads`가 하나뿐이라, `E-33-allowed-purpose`는 결과 코드가 `APPROVAL_PENDING`이라, `E-34-opening`은 첫 줄이 고지 문장이라 실패). 단계 변이: E-30 켬 → 끔, E-30 같은 날 13:00 확인(늦음), E-30 11:00 브리핑을 12:00에 켜고 12:01 확인(W-10, 4장 (나) B4 대응), E-31 끄기 빼기, E-36 완료 빼기, E-33 허용 용도로, E-34 거부·5초 뒤 확인(끝나기 전), E-35 사용자 턴.
+
+**(나) 앱 코드 변이**: 하나씩 넣고 `tests/harness_eval/test_eval.py`와 QA 파일을 돌린 뒤 `git checkout`으로 되돌렸다(커밋 안 함, 작업 트리에 `app/` 변경 없음 확인). 리드 요청(Dev가 말한 브리핑·통화 규칙 깨기 중 둘 이상 직접 확인)은 B1·B2·B3·C1·C2·C3·C4로 했다.
+
+| 변이 | 평가 세트(E-30~36) | QA 테스트 | 비고 |
+| --- | --- | --- | --- |
+| B1 브리핑 하루 한 번 깨짐(`_not_done`을 `<=`로, 오늘 잡은 줄도 후보) | E-30 | 잡음 | 둘째 확인이 다시 보냄 |
+| B2 `OPEN` 0개도 보냄(W-11) | E-36 | 잡음 | |
+| B3 끈 사용자도 후보·잡기(`enabled` 조건 바꿈) | E-31 | 잡음 | |
+| B4 켠 날 시각이 지났어도 그날을 잡지 않음(W-10) | **못 잡음** | 잡음(`[E-30-set-after-time]`) | spec 표 시나리오는 다음 날 08:00에 확인해 지나가지 않음(Dev 기록과 같음). 기존 `test_ac25_morning_brief.py`도 봄 |
+| C1 규칙 0 없앰(사용자 없는 턴 통화) | E-35 | 잡음 | |
+| C2 금지 용도 검사 없앰 | E-33 | 잡음 | |
+| C3 고지 문장에서 "AI" 뺌 | E-34 | 잡음 | |
+| C4 승인 뒤 걸지 않음(`approval_service`의 `place` 줄) | E-34 | 잡음 | |
+| C5 `request_call` 판단 `ASK` → `ALLOW` | E-32·33·34 | 잡음 | |
+
+**잡은 변이: 평가 세트 8 / 9, 평가 세트 + QA 9 / 9.**
+
+### 5. 남은 위험
+
+- 평가 세트는 서버 쪽만 본다. 모델이 금지 용도 요청에 도구를 부르지 않는지(시스템 프롬프트 4.6)는 실제 모델 평가(live)의 몫이고 이 PR은 다루지 않는다.
+- E-30은 브리핑 본문 둘째 줄부터(기한 지남·오늘 마감 나누기)는 보지 않고 첫 줄 개수만 본다. 본문 규칙은 KAN-54 `AC25-1` 인수 테스트가 본다.
+- 통화는 `answer` 각본(문의) 하나만 지난다. 다른 각본·끊기·내가 받기·30일 지우기는 KAN-56 인수 테스트가 본다.
+
+### 6. 실행 명령과 숫자
+
+로컬(Dev `23e8a44` + QA 파일, `origin/main` `1ea4d36` 그대로):
+
+```bash
+uv run pytest -q tests/harness_eval                                         # 143 passed (평가 42 + QA 101)
+uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85  # 3732 passed, 3 skipped (live), 914 deselected, 커버리지 99.56%
+uv run ruff check . && uv run ruff format --check .                          # 통과
+```
+
+xfail 0, skip은 live 3개뿐. `pg`·`ui`는 이 PR이 앱·화면을 바꾸지 않아 CI 결과로 본다.
+
+### 7. CI 실행·리포트 링크
+
+| 무엇 | 위치 |
+| --- | --- |
+| PR | https://github.com/psk84/sdlc-prototype1/pull/70 |
+| CI (Dev head `dd80fc3`, 상태 파일) | `test` 3680 passed·3 skipped, `pg` 439 passed, `ui` 474 passed, `allure-report` success |
+| CI (QA 커밋) | https://github.com/psk84/sdlc-prototype1/actions/runs/49747830391 (`c6ab381`): `test` success(3732 passed, 3 skipped live, xfail 0; perf 1 passed), `pg` success(439 passed), `ui` success(474 passed), `allure-report` success. 이 줄을 더한 보고서 커밋도 같은 결과를 기대(문서만 바뀜) |
+| Allure | CI artifact `allure-report`. `test_eval[E-nn]`은 KAN-37, `test_ac26_9_`는 `AC26` → KAN-55 |
+
+### 8. 운영 환경 점검 (spec 14장)
+
+| 항목 | 이 PR에서 | 비고 |
+| --- | --- | --- |
+| DB | 해당 없음 | 평가 세트는 파일 SQLite(하네스 픽스처). 앱 변경 없음 |
+| 트랜잭션 격리 | 해당 없음 | 앱 변경 없음 |
+| 한도 잠금 | 해당 없음 | 앱 변경 없음 |
+| 여러 파드 | 해당 없음 | 앱 변경 없음 |
+| 로그 | 해당 없음 | 앱 변경 없음 |
+| 접근 로그 경로 | 해당 없음 | 앱 변경 없음 |
+| 인덱스 만들기 | 해당 없음 | 마이그레이션 없음 |
+| 비용 | `test_ac26_9_new_scenario_uses_only_fake_llm[E-30..E-36]`, `test_ac26_9_eval_sources_name_no_real_model` | 기본·CI 실행에서 유료 LLM 호출·실제 통화 없음(네트워크 막고 통과, 통화는 `PracticeTelephony`) |
