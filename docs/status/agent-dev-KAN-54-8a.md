@@ -1,0 +1,26 @@
+# agent/dev-KAN-54-8a (KAN-54, PR 8a)
+
+| 항목 | 값 |
+| --- | --- |
+| 단계 | Dev 끝 (2026-12-16), PR 올림. G3 확인 대기(CI) |
+| 담은 것 | spec 3.3·3.4(`MorningBrief`, `BriefResult`, 브리핑 시각 상수, `"HH:MM"` 글자), 4.4(`GET`·`PUT /v1/morning-brief`), 6.4(`MorningBriefService.update`, 켠 때 이미 지난 시각이면 `SET_AFTER`, W-10·W-18), 9.1~9.3 브리핑(테이블 `morning_brief_settings`·마이그레이션 `0012_morning_brief_settings`·저장소 `get`·`save_settings`·`candidates`·`claim`), 9.4 브리핑 설정 경합 둘, 10장 `kst_minute`·`kst_at` |
+| AC | `AC25-4`(GET), `AC25-5`(API) |
+| 테스트 | `uv run pytest -m "not ui and not perf and not pg" --cov`: 3164 passed, 3 skipped, 743 deselected, 2 xfailed, 커버리지 99%(새·바뀐 파일 100%). `-m pg`(로컬 PostgreSQL 16, `TEST_PG_URL`): 335 passed, 건너뜀 0. 화면은 바뀌지 않음 |
+| 마이그레이션 | `0012_morning_brief_settings`(down_revision `0011_call_lines`, 리드 결정). 사슬 0010 → 0011 → 0012. KAN-56 10b가 0013 |
+| 크기 | `app/` +319 −5(10개 파일, spec 예상 약 246의 1.3배, 400 미만). 커밋 경계: 모델·저장소·마이그레이션 +201 / 서비스 +85 / API +33 |
+| 남은 일 | 8b(`run_due`, 브리핑 문장, 확인 작업 `*more`, 시스템 프롬프트 한 줄, 브리핑 푸시). 8b 전에는 켜도 브리핑이 가지 않는다(설정만 저장). 화면은 11b |
+
+## 기록할 것
+
+| 시각 | 무엇 | 분류 (사람 결정 / 리드 ① 문서·코드 맞추기 ② 기술 결정 ③ 크기 예외) | 근거 |
+| --- | --- | --- | --- |
+| 2026-12-16 | 마이그레이션 번호 `0012_morning_brief_settings`(down_revision `0011_call_lines`). spec 9.2 예상 0010과 다름 | 리드 ① | 리드 지시, spec 9.2·SQ-1 |
+| 2026-12-16 | 기존 테스트 기대 바뀜(I-28) 셋: `tests/unit/test_migrations.py`·`tests/acceptance/test_qa_ac26_6_reminder_overview_query.py`·`tests/acceptance/test_qa_ac24_push_storage.py`의 `HEAD`를 `0012_morning_brief_settings`로. 마지막 파일은 0009로 내릴 때 함께 지워지는 `LATER_TABLES`에 `morning_brief_settings`를 더함. QA 파일 둘은 spec 15.1에 없던 줄(spec보다 늦게 생긴 테스트) | 리드 ① (I-28) | 리드 지시, spec 15.1 |
+| 2026-12-16 | 보수적 해석: `time`의 숫자는 ASCII `0`~`9`만(spec 정규식 `\d`는 파이썬에서 전각·아랍 숫자도 받음), 전체 일치(`$`는 끝 줄바꿈을 받음). `time`이 숫자·목록이면 몸통 형식 400(`StrictStr`) | 리드 ① (보수적 해석) | spec 3.4·4.4 |
+| 2026-12-16 | "지금 KST 시각 ≥ 오늘의 minute"(6.4-3)은 초를 버린 KST 분으로 비교: 08:00 설정을 08:00:30에 켜면 오늘은 `SET_AFTER`. 6.1 후보 조건 `minute <= now_minute`와 같은 기준 | 리드 ① | spec 6.1·6.4 |
+| 2026-12-16 | spec이 이름을 정하지 않은 것: 보기 메서드 `MorningBriefService.settings(user)`(줄 없으면 기본값, 쓰지 않음), 시각 변환 `parse_brief_time`·`format_brief_time`·`TIME_MESSAGE`(`morning_brief_service.py`), 컨테이너 칸 `container.morning_briefs`(spec 15.2 이름), 스키마 `MorningBriefIn`·`MorningBriefOut` | 리드 ① | spec 4.4·6.4·15.2 |
+| 2026-12-16 | 8b가 쓸 것을 spec 배정대로 8a에 넣음: 저장소 `candidates`(9.3), `BriefCandidate`, 상수 `BRIEF_LATE_LIMIT`(3.3), `kst_at`(10장). 지금은 테스트만 부른다 | 리드 ① | spec 17장 8a "3.3·3.4, 9 브리핑 테이블·메서드" |
+| 2026-12-16 | 테이블 기본값을 DB에도 둠: `enabled` `server_default false`, `minute` `server_default 480`(spec 9.1 "기본"). 앱은 늘 값을 넣는다. `compare_metadata`는 서버 기본값을 비교하지 않아 `_diff == []` 그대로 | 리드 ① | spec 9.1 |
+| 2026-12-16 | `save_settings`·`claim`은 SQL 문(`INSERT … ON CONFLICT DO UPDATE`, 조건부 `UPDATE`)이라 저장소 `get`은 같은 세션에서도 늘 다시 읽음(`populate_existing`). 6.4가 한 트랜잭션에서 읽기 → 저장 → 잡기 → 읽기를 하기 때문 | 리드 ① | spec 6.4·9.3 |
+| 2026-12-16 | 9.4 경합 테스트: `tests/api/test_morning_brief_api.py`의 `TestRaces`(`test_put_does_not_overwrite_claimed_day`, `test_saved_first_then_claim_misses`, `test_first_put_twice_concurrently`, 파일 SQLite + `[pg]`)와 `TestRacesTwoSessionsPg::test_put_waits_for_claim_and_keeps_it`(`pg`, 커밋 전 잡기를 붙잡고 저장이 잠금을 기다림을 `wait_for_lock_wait`로 확인). 확인 쪽은 `run_due`(8b) 대신 저장소 `claim`으로 재현 | 리드 ① | spec 9.4, I-43 |
+| 2026-12-16 | `CLAUDE.md` 가짜 어댑터 표의 아침 브리핑 줄(spec 15.2)은 8b 뒤 리드가 merge 때. 8a에서 쓸 수 있는 부분: `PUT /v1/morning-brief {"enabled": true}`, 상태 `with container.uow_factory() as uow: uow.morning_briefs.get("alice").last_result` | 리드 ① | spec 15.2, I-39 |
