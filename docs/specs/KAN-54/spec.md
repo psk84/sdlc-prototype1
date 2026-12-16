@@ -201,6 +201,7 @@ items: list[PushItem(user_id, message: PushMessage)]
 ```
 
 - `port.send`가 예외를 내면(어댑터 버그) `FAILED`로 세고 다음 등록으로 간다. 2-c가 실패하면 로그만 남긴다(다음 푸시 때 다시 `GONE`이 와서 지운다).
+- 2-a(한 사용자의 등록 읽기)가 예외를 내면 WARNING 한 줄(12장, 예외 이름만) 뒤 그 사용자를 건너뛰고 다음 사용자로 간다. 그 사용자는 `PushRunResult`에 세지 않는다(7b 리뷰 R-1, PR 8b).
 - `PushMessage`(예시): `kind`(`"reminder"`·`"brief"`), `title`, `body`, `conversation_id`, `tag`. `payload()`는 `{"v": 1, "kind", "title", "body", "conversation_id", "tag"}`를 `json.dumps(…, ensure_ascii=False, separators=(",", ":"))`로 UTF-8 바이트. 이 여섯 칸 밖은 넣지 않는다.
 - TTL·급함(W-7): 리마인더 `ttl_s = 3600`, `urgency = "high"`. 브리핑 `ttl_s = 10800`, `urgency = "normal"`.
 
@@ -230,16 +231,21 @@ items: list[PushItem(user_id, message: PushMessage)]
    (enabled AND minute <= now_minute AND (last_date IS NULL OR last_date < today), minute·user_id 오름차순)
 ② 후보마다 쓰기 트랜잭션 하나 (uow_factory(write=True)):
    1. t = clock.now(), today = kst_today(t), scheduled = (today, minute)의 KST 시각을 UTC로
-   2. t < scheduled → 롤백, "not_yet" (①과 ② 사이 설정이 바뀐 경우. 세지만 로그 없음)
-   3. t − scheduled > 3시간 → claim(user, today, minute, LATE). 커밋. "late" (메시지 없음)
+      (minute은 ①에서 읽은 후보의 값. 설정을 다시 읽지 않는다)
+   2. t < scheduled → 롤백, "not_yet" (세지만 로그 없음). ①의 후보는 minute <= now_minute라
+      ②가 ①과 같은 한국 날짜면 생기지 않는다. ①과 ② 사이에 한국 날짜가 바뀐 경우(이론상)를 거른다.
+      ①과 ② 사이에 설정을 끄거나 시각을 바꾼 경우는 여기가 아니라 3·6·7의 조건부 갱신이 0행으로 거른다
+   3. t − scheduled > 3시간 → claim(user, today, minute, LATE). 0행이면 롤백, "skipped".
+      1행이면 커밋. "late" (메시지 없음)
    4. uow.send_leases.active(user, t) → 롤백, "deferred" (W-12)
    5. b = briefing_service.briefing(uow, user, today); total = b.overdue.count + b.due_today.count + b.rest_count
-   6. total == 0 → claim(..., EMPTY). 커밋. "empty" (W-11)
+   6. total == 0 → claim(..., EMPTY). 0행이면 롤백, "skipped". 1행이면 커밋. "empty" (W-11)
    7. claim(..., SENT)가 False → 롤백, "skipped"
    8. 대화 = notice_conversation(uow, user, None, t)  (가장 최근 대화, 없으면 "새 대화". KAN-47 6.3의 2·3)
    9. 메시지: role NOTICE, content = 6.3 문장, seq = next_seq(대화), created_at = t
   10. conversations.touch(대화, t). 커밋. "sent", PushItem("brief", …) 모음
-③ notifier.send(모은 것). 결과 BriefRunResult(sent, empty, late, deferred, skipped, failed)
+③ notifier.send(모은 것). 결과 BriefRunResult(sent, empty, late, deferred, skipped, failed, not_yet)
+   (not_yet은 세지만 12장 `morning brief run` 로그 줄에는 넣지 않는다)
 ```
 
 - **정확히 한 번**(`AC25-2`): `claim`은 조건부 갱신 하나다.
@@ -280,7 +286,7 @@ items: list[PushItem(user_id, message: PushMessage)]
 
 쓰기 트랜잭션 하나:
 
-1. `current = repo.get(user)` (없으면 기본값). `minute = parse(time)` 또는 `current.minute`.
+1. `current = repo.get(user, lock=True)` (없으면 기본값). `minute = parse(time)` 또는 `current.minute`. `lock`은 PostgreSQL에서 `SELECT … FOR UPDATE`라 같은 사용자의 저장 둘이 겹치면 뒤의 것이 앞의 커밋을 기다린 뒤 읽는다(SQLite는 쓰기 트랜잭션이 이미 `BEGIN IMMEDIATE`라 SQL에 나오지 않음, 8a 리뷰 R-4·PR 8b). 줄이 없으면 잠글 것이 없지만 두 저장 모두 "새로 켬"으로 보고 3의 잡기가 조건부라 결과가 같다.
 2. `repo.save_settings(user, enabled, minute, now)`: 없으면 넣고 있으면 `enabled`·`minute`·`updated_at`만 바꾼다(`INSERT … ON CONFLICT (user_id) DO UPDATE`, 9.3). **`last_date`·`last_result`는 여기서 쓰지 않는다**(확인 작업이 쓴 값을 덮지 않게, 9.4).
 3. 새로 켰거나(`current.enabled`가 거짓 → 참) 시각을 바꿨고(`minute != current.minute`), `enabled`가 참이고, 지금 KST 시각 ≥ 오늘의 `minute`이면(`kst_minute(now) >= minute`. 초를 버려도 `minute`이 정수라 `now >= kst_at(today, minute)`과 같다. 6.1 ① `minute <= now_minute`와 같은 기준, Review 정리 R-2) `repo.claim(user, today, minute, SET_AFTER)`(6.1과 같은 조건부 갱신, 이미 오늘 처리했으면 0행이라 그대로) → 오늘은 보내지 않고 내일부터(W-10).
 4. 커밋. 응답은 저장된 `enabled`·`time`.
@@ -578,7 +584,7 @@ ES 모듈이 아닌 보통 스크립트(모든 브라우저의 서비스 워커�
 | | `delete(id, user_id) -> bool` | 바뀐 행 1이면 `True` |
 | | `delete_ids(ids) -> int` | 만료 등록 지우기(5.2) |
 | | `trim(user_id, keep) -> int` | 새것부터 `keep`개를 남기고 나머지를 지움 |
-| `MorningBriefRepository` (`uow.morning_briefs`) | `get(user_id) -> MorningBrief \| None` | |
+| `MorningBriefRepository` (`uow.morning_briefs`) | `get(user_id, lock=False) -> MorningBrief \| None` | `lock`이면 PostgreSQL `SELECT … FOR UPDATE`(6.4-1). SQLite는 같은 읽기 |
 | | `save_settings(user_id, enabled, minute, at)` | 방언별 `insert(...).on_conflict_do_update(index_elements=["user_id"], set_={enabled, minute, updated_at})`(`sqlalchemy.dialects.postgresql`·`sqlite`). `last_*`는 넣을 때만 `NULL` |
 | | `candidates(today, now_minute, limit) -> list[BriefCandidate(user_id, minute)]` | 6.1 ① |
 | | `claim(user_id, today, minute, result) -> bool` | 6.1 조건부 갱신 |
@@ -595,7 +601,7 @@ ES 모듈이 아닌 보통 스크립트(모든 브라우저의 서비스 워커�
 | 브리핑 확인과 설정 저장(끄기·시각 바꿈)이 겹침 | 저장이 먼저면 조건(`enabled`, `minute`)이 틀려 0행, 건너뜀. 확인이 먼저면 그날은 보냄, 저장은 `last_*`를 덮지 않음 | 6.1, 6.4-2 | `tests/api/test_morning_brief_api.py::test_put_does_not_overwrite_claimed_day`(파일 SQLite + `pg`) |
 | 처음 저장 둘이 동시에(줄 없음) | `ON CONFLICT DO UPDATE`라 한 줄, 나중 값 | 9.3 | 같은 파일 `test_first_put_twice_concurrently`(`pg`) |
 | 브리핑 확인과 사용자의 메시지 전송 | 전송 표시가 있으면 미룸, 다음 확인에서 | 6.1-4 | SQLite로 충분(조건 읽기만). `pg` 없음 |
-| 브리핑·리마인더 메시지 순번이 다른 파드의 메시지와 충돌 | 그 트랜잭션 롤백 뒤 한 번 다시 | 6.1 | `pg`에서 재현 어려움 → 단위 테스트(`SeqConflictError` 주입)로만, "확인 못 함: 두 파드 타이밍" |
+| 브리핑·리마인더 메시지 순번이 다른 파드의 메시지와 충돌 | 그 트랜잭션 롤백 뒤 한 번 다시 | 6.1 | 브리핑: `tests/acceptance/test_ac25_concurrency.py::test_ac25_1_brief_seq_conflict_retries_once_pg`(`pg`, `tests.pg.hold_message_insert`로 다른 세션이 다음 순번을 쥔 채 커밋·되돌림 두 꼴, PR 8b QA). 단위 `tests/unit/test_morning_brief_run.py::test_seq_conflict_is_retried_once`(`SeqConflictError` 주입). 리마인더: 단위 테스트로만(기존) |
 | 같은 사용자가 6번째를 동시에 둘 등록(이미 4개 이상) | `lock_user`로 차례가 되어 5개 | 9.3 | `tests/api/test_push_api.py::test_concurrent_registration_keeps_five`(`pg`, 스레드 둘 + `Barrier`). 0개에서 동시에 6개 이상만 5를 넘을 수 있다(W-24) |
 | 같은 주소를 동시에 둘 등록(두 탭) | 하나는 201, 하나는 유일 위반 뒤 다시 해서 200 같은 id | 9.3 | 같은 파일 `test_same_endpoint_twice_concurrently`(`pg`) |
 | 푸시 보내기와 끄기가 겹침 | 읽은 뒤 지워진 등록으로 한 번 더 갈 수 있음(W-9 아님, 받아들임). 만료 지우기와 끄기는 둘 다 지우기라 0행이어도 괜찮음 | 5.2 | 해당 없음(외부 호출) |
@@ -634,6 +640,7 @@ ES 모듈이 아닌 보통 스크립트(모든 브라우저의 서비스 워커�
 | `push run sent=<n> gone=<n> failed=<n> dropped=<n>` | INFO | 하나라도 0이 아닐 때 |
 | `push send failed subscription=<id> reason=<http_<상태>\|timeout\|network\|error>` | WARNING | 등록마다 |
 | `push subscription removed subscription=<id> reason=gone` | INFO | 만료 지움 |
+| `push subscriptions read failed reason=<예외 이름>` | WARNING | 5.2-2a 등록 읽기 실패, 그 사용자 건너뜀(사용자·주소 없음, 7b 리뷰 R-1·PR 8b) |
 | `morning brief sent user=<user_id>` (`app.morning_brief`) | INFO | |
 | `morning brief skipped user=<user_id> reason=<empty\|late>` | INFO | |
 | `morning brief deferred user=<user_id> reason=send_in_progress` | INFO | |
@@ -714,6 +721,7 @@ Dev 필수 단위 테스트:
 | `tests/unit/test_reminder_service.py`, `tests/acceptance/test_ac21_*.py` | 그대로 | `ReminderService(factory, clock)`는 `notifier` 없이 그대로, `RunResult` 그대로 |
 | `tests/unit/test_reminder_job.py` | 그대로 | `ReminderJob(service, interval_s=…)` 그대로, 로그 `reminder job error reason=RuntimeError` 그대로 |
 | `tests/unit/test_time_and_prompt.py::test_system_prompt_has_briefing_rules`, `tests/acceptance/test_ac10_briefing.py` AC10-5 | 그대로 (8b) | "물을 때만" 문장을 지우지 않음. 6.6 줄을 더하기만 |
+| `tests/unit/test_time_and_prompt.py::test_system_prompt_has_reminder_rules_after_delete_rule` | 기대 바뀜 (8b) | 알림 줄들 바로 뒤에 `- 도구 결과에 error가…`를 기대했다. 6.6 줄이 그 사이에 들어가 알림 줄들 → 6.6 줄 → `- 도구 결과에 error가…`가 이어짐을 본다(검사 범위는 그대로, Review 정리 PR 8b) |
 | `tests/unit/test_architecture.py` `FORBIDDEN` | 기대 바뀜 (7a) | `"cryptography"` 추가 |
 | `tests/api/test_web_static.py::test_screen_texts_match_policy_table` | 그대로 | 새 코드 두 줄이 `(`로 시작(4.5) |
 | `tests/api/test_web_static.py` `SPEC_STATIC_FILES` | 기대 바뀜 (11a) | `sw.js`, `view-notify.js` 추가 |
@@ -843,3 +851,4 @@ uv run python scripts/make_vapid_keys.py       # 사람: 키 한 쌍(표준 출�
 | 2026-12-15 | 처음 작성(Spec Agent). G2 위임 검토 전 |
 | 2026-12-15 | G2 위임 검토: 6.5·19.3 통화 작업 공유를 KAN-56에 맞춤, 11b에 `format.js` 더함(약 181줄), 15.1 `JIRA_KEYS` 기존 KAN-24·KAN-25 테스트 경로 예외 (sprint6-g2-review.md G-1·G-3·G-5) |
 | 2026-12-16 | Review 정리(R-1~R-3, PR 8a): 3.4 숫자는 ASCII·전체 일치, 분 칸을 따로 봄(QA D-1)·경계 예 더함, 6.4-3 비교 기준(`kst_minute`, 동작 같음), 9.2 실제 마이그레이션 번호, 15.1 `create_all` 테스트 행을 "그대로"로·QA 테스트 `HEAD` 행 더함. 동작 변경 없음 |
+| 2026-12-16 | Review 정리(R-1~R-4, PR 8b): 6.1 ②-1·2 `scheduled`는 ①의 분, `not_yet`은 ①과 ② 사이 한국 날짜가 바뀐 경우만(설정 변경은 조건부 갱신이 거름, QA 참고 2), ③ `BriefRunResult`에 `not_yet`(로그 제외), ②-3·6 `LATE`·`EMPTY` 잡기가 0행이면 `skipped`. 리뷰 이월 반영: 5.2·12장 `push subscriptions read failed`(7b R-1), 6.4-1·9.3 `get(user, lock=True)` `FOR UPDATE`(8a R-4). 9.4 순번 충돌 행 확인 방법을 QA `pg` 테스트로(QA 참고 1), 15.1 프롬프트 테스트 기대 바뀜 행. 동작 변경 없음 |
