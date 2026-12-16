@@ -213,3 +213,73 @@ def test_claim_while_another_call_is_active_raises_conflict(uow_factory):
     with pytest.raises(ActiveCallConflictError), uow_factory(write=True) as uow:
         uow.calls.claim("call-2", NOW)
     assert _status(uow_factory, "call-2") is CallStatus.REQUESTED
+
+
+# ---- 받아쓰기 줄과 통화 작업 (PR 10a, spec 6.3·10.3) ----
+
+
+def _line(call_id: str, seq: int, speaker=None, text: str = "줄", check=None):
+    from app.domain.models import CallLine, CallSpeaker
+
+    return CallLine(
+        call_id, seq, speaker or CallSpeaker.AI, text, NOW + timedelta(seconds=seq), check
+    )
+
+
+def test_lines_round_trip_in_seq_order_and_after_seq_filters(uow_factory):
+    from app.domain.models import CallSpeaker
+
+    _add(uow_factory, make_call(1, status=CallStatus.IN_PROGRESS))
+    lines = [
+        _line("call-1", 2, CallSpeaker.CALLEE, "상대 줄", "확인 필요"),
+        _line("call-1", 1, CallSpeaker.AI, "첫 줄"),
+        _line("call-1", 3, CallSpeaker.SYSTEM, "안내"),
+    ]
+    with uow_factory(write=True) as uow:
+        assert uow.calls.next_line_seq("call-1") == 1
+        uow.calls.add_lines(lines)
+        uow.commit()
+    with uow_factory() as uow:
+        assert list(uow.calls.lines("call-1", 0)) == sorted(lines, key=lambda line: line.seq)
+        assert [line.seq for line in uow.calls.lines("call-1", 2)] == [3]
+        assert uow.calls.next_line_seq("call-1") == 4
+        assert uow.calls.lines("call-2", 0) == []
+
+
+def test_same_line_seq_twice_is_refused_by_the_primary_key(uow_factory):
+    _add(uow_factory, make_call(1, status=CallStatus.IN_PROGRESS))
+    with uow_factory(write=True) as uow:
+        uow.calls.add_lines([_line("call-1", 1)])
+        uow.commit()
+    with pytest.raises(IntegrityError), uow_factory(write=True) as uow:
+        uow.calls.add_lines([_line("call-1", 1)])
+
+
+def test_advance_seq_moves_only_from_the_old_value_while_in_progress(uow_factory):
+    _add(
+        uow_factory,
+        make_call(1, status=CallStatus.IN_PROGRESS, event_seq=2),
+        make_call(2, user="bob", status=CallStatus.TAKEN_OVER, event_seq=2),
+    )
+    with uow_factory(write=True) as uow:
+        assert uow.calls.advance_seq("call-1", 2, 5) is True
+        assert uow.calls.advance_seq("call-1", 2, 6) is False  # 다른 작업이 먼저 옮김
+        assert uow.calls.advance_seq("call-2", 2, 3) is False  # 진행(IN_PROGRESS)이 아님
+        uow.commit()
+    with uow_factory() as uow:
+        assert uow.calls.get("alice", "call-1").event_seq == 5
+        assert uow.calls.get("bob", "call-2").event_seq == 2
+
+
+def test_in_progress_all_crosses_users_in_placed_order_and_limits(uow_factory):
+    _add(
+        uow_factory,
+        make_call(1, status=CallStatus.IN_PROGRESS, placed_at=NOW + timedelta(seconds=2)),
+        make_call(2, user="bob", status=CallStatus.DIALING, placed_at=NOW),
+        make_call(3, user="carol", status=CallStatus.TAKEN_OVER, placed_at=NOW + timedelta(1)),
+        make_call(4, user="dave", status=CallStatus.ENDED, placed_at=NOW),
+        make_call(5, user="erin"),
+    )
+    with uow_factory() as uow:
+        assert [c.id for c in uow.calls.in_progress_all(10)] == ["call-2", "call-1", "call-3"]
+        assert [c.id for c in uow.calls.in_progress_all(1)] == ["call-2"]

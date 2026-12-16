@@ -177,6 +177,24 @@ def test_default_app_turns_reminder_job_off(check_llm, no_env, monkeypatch):
         app.state.container.engine.dispose()
 
 
+def test_default_app_turns_call_job_off(check_llm, no_env, monkeypatch):
+    """통화 작업(KAN-56 spec 6.3)도 같은 까닭으로 끈다. `.env`가 1초여도 끈다 (Review 10a R-1)."""
+    import threading
+
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setenv("CALL_TICK_SECONDS", "1")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", w.TEST_KEY)
+    monkeypatch.setenv("ASSISTANT_LLM_MODEL", w.TEST_MODEL)
+    app = check_llm.build_app()
+    try:
+        assert app.state.container.settings.call_tick_seconds == 0
+        with TestClient(app):
+            assert not [t for t in threading.enumerate() if t.name == "call-job"]
+    finally:
+        app.state.container.engine.dispose()
+
+
 def test_main_without_key_names_missing_variables_only(check_llm, no_env, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET)
     out = io.StringIO()

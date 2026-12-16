@@ -2,6 +2,8 @@
 
 시작하면 바로 한 번(서버가 꺼졌던 동안의 늦은 알림, AC21-5), 그 뒤 간격마다 `run_due()`를 부른다.
 파드가 여럿이어도 잡기가 조건부 갱신이라 한 번만 간다(SQ-3).
+같은 꼴로 다른 서비스(통화 작업, KAN-56 spec 6.3)를 돌릴 때는 `name`·`label`로 스레드 이름과
+예외 로그 문구를 따로 준다(sprint6 G2 G-8 리드 결정). 기본값은 리마인더의 것 그대로다.
 """
 
 from __future__ import annotations
@@ -20,14 +22,23 @@ class _Runs(Protocol):
 
 
 class ReminderJob:
-    def __init__(self, service: _Runs, interval_s: float) -> None:
+    def __init__(
+        self,
+        service: _Runs,
+        interval_s: float,
+        *,
+        name: str = "reminder-job",
+        label: str = "reminder job",
+    ) -> None:
         self._service = service
         self._interval_s = interval_s
+        self._name = name
+        self._label = label
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
     def start(self) -> None:
-        self._thread = threading.Thread(target=self._loop, name="reminder-job", daemon=True)
+        self._thread = threading.Thread(target=self._loop, name=self._name, daemon=True)
         self._thread.start()
 
     def stop(self) -> None:
@@ -40,5 +51,5 @@ class ReminderJob:
             try:
                 self._service.run_due()
             except Exception as exc:  # 잡아서 남기고 계속 돈다
-                logger.warning("reminder job error reason=%s", type(exc).__name__)
+                logger.warning("%s error reason=%s", self._label, type(exc).__name__)
             self._stop.wait(self._interval_s)

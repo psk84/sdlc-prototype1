@@ -2,8 +2,9 @@
 
 9b: 요청 검사(`check_request`)와 승인 카드·통화 행에 쓰는 정리된 요청(`CallCard`).
 9c: 승인 응답의 통화 칸(`CallView`, spec 5.1), 승인 때 다시 검사(`recheck`, spec 6.1),
-걸기(`place`, spec 6.2)와 걸기 실패 끝내기(`_end`의 `PLACE_FAILED`, spec 6.4).
-진행·받아쓰기·요약(10a), 제어·기록·지우기(10b)는 다음 PR에서 더한다.
+걸기(`place`, spec 6.2).
+10a: 통화 작업 한 번(`run_due`·`advance`, spec 6.3), 서비스 가드(spec 7.3), 끝내기와 요약(`_end`,
+spec 6.4). 제어·기록·지우기는 10b에서 더한다.
 
 로그에는 까닭·예외 이름만 남긴다. 번호, 이름, 용건, 요약, 표식은 남기지 않는다 (spec 13장).
 """
@@ -11,15 +12,17 @@
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from app.application import call_rules, notices
 from app.application.harness.activity import RESULT_OK
 from app.application.ids import new_id
 from app.application.ports import (
     CallBrief,
+    CallEvent,
     Clock,
     SeqConflictError,
     TelephonyError,
@@ -32,8 +35,10 @@ from app.domain.models import (
     Approval,
     Call,
     CallEndReason,
+    CallLine,
     CallMode,
     CallPurpose,
+    CallSpeaker,
     CallStatus,
     Message,
     Role,
@@ -42,6 +47,19 @@ from app.domain.models import (
 
 logger = logging.getLogger("app.call")
 END_ATTEMPTS = 2  # 알림 순번 충돌이면 한 번 다시 (spec 6.4의 3, KAN-55 5.2.3)
+TICK_CALLS_MAX = 100  # 통화 작업 한 번이 보는 진행 중 통화 수 (사용자당 1통)
+ADAPTER_FAILURES_MAX = 3  # 사건 읽기가 이어서 실패하면 ADAPTER_ERROR (W-18)
+LINE_TEXT_MAX = 500
+LINE_CHECK_MAX = 200
+
+
+@dataclass(frozen=True)
+class TickResult:
+    """통화 작업 한 번의 개수 (로그·테스트용, 본문 없음)."""
+
+    active: int = 0
+    advanced: int = 0
+    ended: int = 0
 
 
 @dataclass(frozen=True)
@@ -120,6 +138,8 @@ class CallService:
         self.clock = clock
         self._enabled = enabled  # CALLING_ENABLED (POL-64)
         self._port = telephony
+        self._failures: dict[str, int] = {}  # 통화별 이어진 사건 읽기 실패 (파드 메모리)
+        self._failures_lock = threading.Lock()
 
     def recheck(self, uow: UnitOfWork, call: Call, now: datetime) -> str:
         """승인 때 다시 검사 (spec 6.1 3-2): 저장된 통화로 3.4의 1, 3~8. 통과면 `OK`, 아니면 코드.
@@ -165,6 +185,148 @@ class CallService:
             self._port.hang_up(ref, now)
         elif current is not None and current.status is CallStatus.TAKEN_OVER:
             self._port.take_over(ref, now)
+        elif current is not None:
+            self.advance(current)  # 첫 문장이 바로 보이게 한 번 (spec 6.2의 5)
+
+    # ---- 통화 작업 (spec 6.3) ----
+
+    def run_due(self) -> TickResult:
+        """진행 중 통화마다 `advance`. 파드마다 돌아도 조건부 UPDATE로 한 번만 적용된다."""
+        with self._uow() as uow:
+            calls = list(uow.calls.in_progress_all(TICK_CALLS_MAX))
+        advanced = ended = 0
+        for call in calls:
+            try:
+                stored, done = self.advance(call)
+            except Exception as exc:  # 한 통의 뜻밖의 오류가 다른 통화를 막지 않게
+                logger.warning("call advance error type=%s", type(exc).__name__)
+                continue
+            advanced += stored > 0
+            ended += done
+        if calls:
+            logger.debug("call tick active=%d advanced=%d ended=%d", len(calls), advanced, ended)
+        return TickResult(len(calls), advanced, ended)
+
+    def advance(self, call: Call) -> tuple[int, bool]:
+        """진행 중 통화 하나를 한 번 처리한다. (저장한 줄 수, 이 호출이 끝냈는지)."""
+        now = self.clock.now()
+        if not self._enabled:  # 1. 스위치가 꺼짐 (POL-64)
+            line = (CallSpeaker.AI, notices.CALL_LINE_DISABLED)
+            return 0, self._stop(call, CallEndReason.DISABLED, line)
+        if call.status is CallStatus.DIALING:  # 2. 연결 표식 없이 60초 (W-17)
+            waited = call.placed_at is not None and now - call.placed_at >= call_rules.DIAL_TIMEOUT
+            timed_out = call.provider_ref is None and waited
+            return 0, timed_out and self._end(call, CallEndReason.DIAL_TIMEOUT)
+        started = call.started_at or call.placed_at or now
+        limit_at = started + timedelta(seconds=call_rules.CALL_MAX_SECONDS)
+        stored = 0
+        if call.status is CallStatus.IN_PROGRESS:  # 3. 내가 받았으면 사건을 읽지 않는다
+            stored, done = self._apply(call, started, min(now, limit_at))
+            if done:
+                return stored, True
+        if now < limit_at:
+            return stored, False
+        if call.status is CallStatus.IN_PROGRESS:  # 8. 5분 (POL-60)
+            line = (CallSpeaker.AI, notices.CALL_LINE_TIME_LIMIT)
+            return stored, self._stop(call, CallEndReason.TIME_LIMIT, line)
+        line = (CallSpeaker.SYSTEM, notices.CALL_LINE_TIME_LIMIT_TAKEN_OVER)  # W-13
+        return stored, self._end(call, CallEndReason.TIME_LIMIT, line)
+
+    def _apply(self, call: Call, started: datetime, until: datetime) -> tuple[int, bool]:
+        """4~7: 새 사건을 읽고 가드를 거쳐 줄로 옮기고, 끝 사건이나 가드 위반이면 끝낸다."""
+        if call.provider_ref is None:  # IN_PROGRESS는 늘 표식이 있다(set_placed). 5분만 본다
+            return 0, False
+        try:
+            events = self._port.events(
+                call.provider_ref, self.brief(call), started, call.event_seq, until
+            )
+        except Exception as exc:
+            logger.warning("call adapter error type=%s", type(exc).__name__)
+            if self._failed(call.id) < ADAPTER_FAILURES_MAX:
+                return 0, False
+            return 0, self._stop(call, CallEndReason.ADAPTER_ERROR)
+        with self._failures_lock:
+            self._failures.pop(call.id, None)
+        accepted, violated = self._guard(call, events)
+        stored = 0
+        if accepted:
+            stored = self._store(call, accepted)
+            if stored < 0:  # 다른 작업이 먼저 옮겼다 (10.4 #5)
+                return 0, False
+        if violated:  # 7.3 가드: 그 사건부터 버리고 끊는다
+            line = (CallSpeaker.SYSTEM, notices.CALL_LINE_POLICY_STOP)
+            return stored, self._stop(call, CallEndReason.POLICY_STOP, line)
+        last = accepted[-1] if accepted else None
+        if last is not None and last.kind == "ended":
+            reason = _end_reason(last.end_reason)
+            return stored, self._end(call, reason, outcome=last.outcome)
+        return stored, False
+
+    def _guard(self, call: Call, events: Sequence[CallEvent]) -> tuple[list[CallEvent], bool]:
+        """서비스 가드 (spec 7.3). (받을 사건, 위반 여부). seq 빈틈 앞까지만 받는다."""
+        labels = {item.label for item in call.share}
+        opening = call_rules.opening(call.caller_name)
+        first_line = call.event_seq == 0  # 줄이 하나라도 옮겨졌으면 첫 줄 검사는 끝났다
+        accepted: list[CallEvent] = []
+        for event in events:
+            if event.seq != call.event_seq + len(accepted) + 1:
+                break  # 빈틈: 다음 작업에서 다시 읽는다
+            if event.kind == "line":
+                if event.speaker not in CallSpeaker.__members__:
+                    return accepted, True
+                is_opening = event.speaker == "AI" and event.text == opening
+                if first_line and not is_opening:  # 첫 줄은 AI의 밝힘 문장 (POL-57)
+                    return accepted, True
+                if event.speaker == "AI" and not set(event.disclosed) <= labels:  # POL-58
+                    return accepted, True
+                first_line = False
+            accepted.append(event)
+            if event.kind == "ended":
+                break
+        return accepted, False
+
+    def _store(self, call: Call, events: Sequence[CallEvent]) -> int:
+        """6: 조건부 `event_seq` 옮기기가 이길 때만 줄을 넣는다. 저장한 줄 수, 졌으면 -1."""
+        with self._uow(write=True) as uow:
+            if not uow.calls.advance_seq(call.id, call.event_seq, events[-1].seq):
+                return -1
+            first = uow.calls.next_line_seq(call.id)
+            said = [e for e in events if e.kind == "line"]
+            lines = [
+                CallLine(
+                    call.id,
+                    first + i,
+                    CallSpeaker(e.speaker),
+                    (e.text or "")[:LINE_TEXT_MAX],
+                    e.at,
+                    (e.needs_user_check or "")[:LINE_CHECK_MAX] or None,
+                )
+                for i, e in enumerate(said)
+            ]
+            uow.calls.add_lines(lines)
+            uow.commit()
+        return len(lines)
+
+    def _failed(self, call_id: str) -> int:
+        with self._failures_lock:
+            self._failures[call_id] = self._failures.get(call_id, 0) + 1
+            return self._failures[call_id]
+
+    def _stop(
+        self, call: Call, reason: CallEndReason, line: tuple[CallSpeaker, str] | None = None
+    ) -> bool:
+        """서비스가 끊는다: 연결된 통화면 포트에 먼저 알리고(실패해도 끝냄) `_end`.
+
+        AI 줄은 AI가 말하고 있을 때(`IN_PROGRESS`)만 더한다. 내가 받은 뒤·연결 전에는 뺀다.
+        """
+        if call.status is CallStatus.IN_PROGRESS and call.provider_ref is not None:
+            try:
+                self._port.hang_up(call.provider_ref, self.clock.now())
+            except Exception as exc:
+                logger.warning("call adapter error type=%s", type(exc).__name__)
+        elif line is not None and line[0] is CallSpeaker.AI:
+            line = None
+        return self._end(call, reason, line)
 
     def brief(self, call: Call) -> CallBrief:
         """어댑터에 넘기는 통화 내용. 허용 정보(share)만 담는다 (POL-58)."""
@@ -179,19 +341,31 @@ class CallService:
             max_seconds=call_rules.CALL_MAX_SECONDS,
         )
 
-    def _end(self, call: Call, reason: CallEndReason) -> None:
+    def _end(
+        self,
+        call: Call,
+        reason: CallEndReason,
+        line: tuple[CallSpeaker, str] | None = None,
+        outcome: str | None = None,
+    ) -> bool:
         """끝내기 (spec 6.4). 진행 중일 때만 `ENDED`로 바꾸고, 이긴 쪽만 요약 알림을 한 번 남긴다.
 
-        9c는 걸기 실패(받아쓰기 없음)만 부른다. 알림 순번 충돌이면 새 트랜잭션으로 한 번만 다시
-        하고, 두 번째도 충돌이면 롤백하고 예외 이름만 남긴다(통화는 진행 중 그대로).
+        같은 트랜잭션에서 마무리 줄을 넣고 줄 전체로 요약을 만든다. 알림 순번 충돌이면 새
+        트랜잭션으로 한 번만 다시 하고, 두 번째도 충돌이면 롤백하고 예외 이름만 남긴다(통화는
+        진행 중 그대로라 다음 작업 회차가 다시 끝낸다). 이 호출이 끝냈으면 True.
         """
-        summary = notices.call_summary(call.callee_name, call.purpose.value, reason.value)
+        with self._failures_lock:
+            self._failures.pop(call.id, None)
         for attempt in range(1, END_ATTEMPTS + 1):
             try:
                 with self._uow(write=True) as uow:
                     now = self.clock.now()
                     if not uow.calls.end(call.id, reason, now):
-                        return  # 다른 쪽이 이미 끝냈다
+                        return False  # 다른 쪽이 이미 끝냈다
+                    if line is not None:
+                        seq = uow.calls.next_line_seq(call.id)
+                        uow.calls.add_lines([CallLine(call.id, seq, line[0], line[1], now)])
+                    summary = _summary(call, reason, uow.calls.lines(call.id, 0), outcome)
                     message = Message(
                         id=new_id(),
                         conversation_id=call.conversation_id,
@@ -208,11 +382,12 @@ class CallService:
             except SeqConflictError:
                 if attempt == END_ATTEMPTS:
                     logger.warning("call end failed reason=SeqConflictError")
-                    return
+                    return False
                 logger.info("call end retry reason=seq_conflict")
                 continue
             logger.info("call ended reason=%s", reason.value)
-            return
+            return True
+        return False  # pragma: no cover - 위 반복이 늘 돌려준다
 
     def view(self, call: Call) -> CallView:
         return CallView(
@@ -265,3 +440,21 @@ class CallService:
             caller_name=request.caller_name,
             expected_minutes=request.expected_minutes,
         )
+
+
+def _end_reason(value: str | None) -> CallEndReason:
+    """포트 끝 사건의 까닭. 모르는 값은 어댑터 문제로 본다."""
+    try:
+        return CallEndReason(value or "")
+    except ValueError:
+        return CallEndReason.ADAPTER_ERROR
+
+
+def _summary(
+    call: Call, reason: CallEndReason, lines: Sequence[CallLine], outcome: str | None
+) -> str:
+    """요약 (spec 6.4 표): 상대 답은 끝 사건의 outcome, 없으면 마지막 상대 줄."""
+    callee = [line.text for line in lines if line.speaker is CallSpeaker.CALLEE]
+    checks = tuple(line.needs_user_check for line in lines if line.needs_user_check)
+    answer = outcome or (callee[-1] if callee else None)
+    return notices.call_summary(call.callee_name, call.purpose.value, reason.value, answer, checks)

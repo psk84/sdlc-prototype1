@@ -299,9 +299,10 @@ class ApprovalService:
         return DecisionResult(approval, notice)
 
     def _requested_call(self, uow: UnitOfWork, approval: Approval) -> Call:
+        """걸기를 여는 유일한 문: 통화가 이 승인 요청의 것인지도 맞춰 본다 (리뷰 9c S-1)."""
         call_id = call_id_of(approval)
         call = uow.calls.get(approval.user_id, call_id) if call_id is not None else None
-        if call is None:
+        if call is None or call.approval_id != approval.id:
             raise ApprovalAlreadyDecidedError()
         return call
 
