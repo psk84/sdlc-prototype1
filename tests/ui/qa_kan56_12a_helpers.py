@@ -195,12 +195,13 @@ def notice_messages(page: Page) -> Locator:
 
 def screen_lines(page: Page) -> list[tuple[int, str, str, str]]:
     """화면 받아쓰기 줄: (data-seq, data-speaker, 말한 이 글자, 문장)."""
-    return page.evaluate(
+    rows = page.evaluate(
         """() => Array.from(document.querySelectorAll('#call-lines li.call-line')).map(li => [
             Number(li.dataset.seq), li.dataset.speaker,
             (li.querySelector('.call-speaker') || {}).textContent?.trim() ?? null,
             (li.querySelector('.call-text') || {}).textContent?.trim() ?? null])"""
     )
+    return [tuple(r) for r in rows]
 
 
 # ---- 준비 데이터 (공개 API, FakeLlm, 연습 어댑터) ----
