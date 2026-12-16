@@ -54,6 +54,15 @@ def test_get_without_row_is_none(uow_factory):
     assert get(uow_factory) is None
 
 
+def test_locked_get_reads_the_same_row(uow_factory):
+    """`lock=True`는 PostgreSQL에서 `FOR UPDATE`(8a 리뷰 R-4), SQLite에서는 같은 읽기."""
+    with uow_factory(write=True) as uow:
+        assert uow.morning_briefs.get("alice", lock=True) is None
+    save(uow_factory, "alice", True, 450)
+    with uow_factory(write=True) as uow:
+        assert uow.morning_briefs.get("alice", lock=True) == MorningBrief("alice", True, 450)
+
+
 def test_save_inserts_one_row_with_no_last_result(uow_factory):
     save(uow_factory, "alice", True, 450)
     assert get(uow_factory) == MorningBrief("alice", True, 450, None, None)

@@ -1033,9 +1033,12 @@ class SqlMorningBriefRepository:
     def __init__(self, session: Session) -> None:
         self._s = session
 
-    def get(self, user_id: str) -> MorningBrief | None:
-        # save_settings·claim은 SQL 문으로 바꾸므로 같은 세션에서도 늘 다시 읽는다
-        row = self._s.get(MorningBriefRow, user_id, populate_existing=True)
+    def get(self, user_id: str, lock: bool = False) -> MorningBrief | None:
+        # save_settings·claim은 SQL 문으로 바꾸므로 같은 세션에서도 늘 다시 읽는다.
+        # `FOR UPDATE`는 SQLite에서 SQL에 나오지 않는다(쓰기 트랜잭션이 이미 BEGIN IMMEDIATE)
+        row = self._s.get(
+            MorningBriefRow, user_id, populate_existing=True, with_for_update=True if lock else None
+        )
         if row is None:
             return None
         return MorningBrief(

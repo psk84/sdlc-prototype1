@@ -223,3 +223,32 @@ def test_target_carries_stored_keys(factory):
 
     PushNotifier(factory, Port()).send([PushItem("alice", REMINDER)])
     assert seen == [PushTarget("sub-7", endpoint(7), "p-7", "a-7")]
+
+
+def test_one_users_read_failure_does_not_skip_the_others(factory, caplog, monkeypatch):
+    """7b 리뷰 R-1: 한 사용자의 등록 읽기가 실패하면 로그 한 줄(예외 이름만), 다음 사용자로 간다."""
+    from app.adapters.outbound.persistence.repositories import SqlPushSubscriptionRepository
+
+    add_subs(factory, "alice", 1)
+    add_subs(factory, "bob", 2)
+    add_subs(factory, "carol", 3)
+    real_list = SqlPushSubscriptionRepository.list
+
+    def flaky_list(self, user_id):
+        if user_id == "bob":
+            raise RuntimeError(f"db down for {endpoint(2)}")
+        return real_list(self, user_id)
+
+    monkeypatch.setattr(SqlPushSubscriptionRepository, "list", flaky_list)
+    push = FakePush()
+    with caplog.at_level(logging.DEBUG, logger="app.push"):
+        result = PushNotifier(factory, push).send(
+            [PushItem("alice", REMINDER), PushItem("bob", BRIEF), PushItem("carol", BRIEF)]
+        )
+    assert result == PushRunResult(sent=2)
+    assert [s.endpoint for s in push.sent] == [endpoint(1), endpoint(3)]
+    lines = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert lines == ["push subscriptions read failed reason=RuntimeError"]
+    assert "fcm.googleapis.com" not in caplog.text
+    monkeypatch.undo()
+    assert sub_ids(factory, "bob") == ["sub-2"]  # 지우지 않는다
