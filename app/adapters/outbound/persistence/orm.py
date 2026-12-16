@@ -220,6 +220,21 @@ class CallRow(Base):
     )
 
 
+class CallLineRow(Base):
+    """받아쓰기 한 줄 (KAN-56 spec 3.1·10.1, 0011_call_lines). 줄 번호는 통화 안에서 1부터."""
+
+    __tablename__ = "call_lines"
+
+    call_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("calls.id", ondelete="CASCADE"), primary_key=True
+    )
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True)
+    speaker: Mapped[str] = mapped_column(String(8), nullable=False)
+    text: Mapped[str] = mapped_column(String(500), nullable=False)
+    at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+    needs_user_check: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+
 class PushSubscriptionRow(Base):
     """브라우저 푸시 등록 (KAN-54 spec 9.1, POL-66, 0010_push_subscriptions).
 

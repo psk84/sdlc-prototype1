@@ -28,9 +28,11 @@ DEFAULT_NOW = datetime(2026, 12, 12, 3, 0, tzinfo=UTC)
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    """리마인더 확인 작업을 끈다 (KAN-47 spec 6.5). `Settings(...)`를 직접 만드는 테스트도
-    환경 변수를 읽으므로 함께 꺼진다. 테스트는 `container.reminders.run_due()`를 직접 부른다."""
+    """리마인더 확인 작업(KAN-47 spec 6.5)과 통화 작업(KAN-56 spec 6.3)을 끈다. `Settings(...)`를
+    직접 만드는 테스트도 환경 변수를 읽으므로 함께 꺼진다. 테스트는 `container.reminders.run_due()`,
+    `container.calls.run_due()`를 직접 부른다."""
     os.environ.setdefault("REMINDER_CHECK_INTERVAL_SECONDS", "0")
+    os.environ.setdefault("CALL_TICK_SECONDS", "0")
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:

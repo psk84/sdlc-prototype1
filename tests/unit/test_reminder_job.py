@@ -73,3 +73,29 @@ def test_interval_setting_default_and_tests_turn_it_off():
     # tests/conftest.py pytest_configure (spec 6.5)
     assert os.environ["REMINDER_CHECK_INTERVAL_SECONDS"] == "0"
     assert Settings(_env_file=None).reminder_check_interval_seconds == 0
+
+
+def test_named_job_uses_its_own_thread_name_and_error_line(caplog):
+    # 통화 작업(KAN-56 spec 6.3)은 같은 꼴로 돌되 스레드 이름·예외 로그가 따로다 (G2 G-8 리드 결정)
+    service = _Service(fail_first=1)
+    service.target = 2
+    job = ReminderJob(service, interval_s=0.01, name="call-job", label="call job")
+    with caplog.at_level(logging.WARNING, logger="app.reminder"):
+        job.start()
+        try:
+            assert job._thread is not None and job._thread.name == "call-job"
+            assert service.reached.wait(2)
+        finally:
+            job.stop()
+    assert "call job error reason=RuntimeError" in caplog.text
+    assert "reminder job error" not in caplog.text
+    assert not job._thread.is_alive()
+
+
+def test_default_name_and_error_line_stay_the_reminders():
+    job = ReminderJob(_Service(), interval_s=3600)
+    job.start()
+    try:
+        assert job._thread is not None and job._thread.name == "reminder-job"
+    finally:
+        job.stop()

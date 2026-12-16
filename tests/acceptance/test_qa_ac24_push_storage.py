@@ -34,7 +34,10 @@ from app.config import Settings
 from tests.acceptance.helpers import h, todos
 from tests.push_keys import subscription_body, ua_keys
 
-HEAD = "0010_push_subscriptions"
+# 기대 바뀜(I-28): head가 0010 → 0011_call_lines (KAN-56 10a가 0010 뒤에 이어짐). 0009로 내리면
+# 0011이 만든 call_lines도 함께 내려간다
+HEAD = "0011_call_lines"
+LATER_TABLES = {"call_lines"}
 PREV = "0009_todo_user_reminder_index"
 TABLE = "push_subscriptions"
 UNIQUE = "ux_push_endpoint"
@@ -121,7 +124,7 @@ def test_ac24_migration_down_and_up_only_touches_push_table(client, container, c
     with engine.begin() as conn:
         command.downgrade(alembic_config(conn), PREV)
     assert version(engine) == PREV
-    assert set(inspect(engine).get_table_names()) == tables_before - {TABLE}
+    assert set(inspect(engine).get_table_names()) == tables_before - {TABLE} - LATER_TABLES
     assert client.get(f"/v1/conversations/{conv}/messages", headers=h()).status_code == 200
     assert len(todos(client)) == 1
 
