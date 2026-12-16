@@ -501,7 +501,7 @@ xfail 0, skip은 live 3개뿐. `pg`·`ui`는 이 PR이 앱·화면을 바꾸지 
 | --- | --- |
 | PR | https://github.com/psk84/sdlc-prototype1/pull/70 |
 | CI (Dev head `dd80fc3`, 상태 파일) | `test` 3680 passed·3 skipped, `pg` 439 passed, `ui` 474 passed, `allure-report` success |
-| CI (QA 커밋) | QA_CI_PLACEHOLDER |
+| CI (QA 커밋) | https://github.com/psk84/sdlc-prototype1/actions/runs/49747830391 (`c6ab381`): `test` success(3732 passed, 3 skipped live, xfail 0; perf 1 passed), `pg` success(439 passed), `ui` success(474 passed), `allure-report` success. 이 줄을 더한 보고서 커밋도 같은 결과를 기대(문서만 바뀜) |
 | Allure | CI artifact `allure-report`. `test_eval[E-nn]`은 KAN-37, `test_ac26_9_`는 `AC26` → KAN-55 |
 
 ### 8. 운영 환경 점검 (spec 14장)
