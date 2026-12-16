@@ -353,6 +353,24 @@ def test_user_switch_closes_dialog_and_clears_list(page: Page, live_server_calli
     expect(_rows(page)).to_have_count(0)
 
 
+def test_user_switch_leaves_no_previous_record_in_closed_dialog(page: Page, live_server_calling):
+    # 리뷰 12b R-1: 닫힌 창(DOM)에도 앞 사용자의 번호·받아쓰기·요약이 남지 않는다
+    call_id = _ended_call(live_server_calling)
+    open_with_stored_id(page, live_server_calling.url)
+    _open_records(page)
+    _row(page, call_id).locator("button.call-open").click()
+    expect(_dialog(page).locator('dd[data-field="phone"]')).to_have_text("010-1234-5678")
+
+    _change_user(page, "bob")
+    expect(_dialog(page)).to_be_hidden()
+    text = _dialog(page).evaluate("(d) => d.textContent")
+    assert "010-1234-5678" not in text
+    assert "정비소" not in text
+    expect(_dialog(page).locator("dl.call-card")).to_have_count(0)
+    expect(page.locator("#call-dialog-lines li")).to_have_count(0)
+    expect(page.locator("#call-dialog-summary")).to_have_text("")
+
+
 # ---- 실패 (I-16) ----
 
 

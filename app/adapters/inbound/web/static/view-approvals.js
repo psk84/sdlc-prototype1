@@ -56,7 +56,6 @@ export function renderApprovals() {
   applyApprovalBusy();
 }
 
-
 function applyApprovalBusy() {
   for (const button of el.approvalList.querySelectorAll("button[data-choice]")) button.disabled = state.approvalBusy;
 }

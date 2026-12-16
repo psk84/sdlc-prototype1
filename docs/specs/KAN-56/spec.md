@@ -75,7 +75,7 @@ app/
     outbound/persistence/migrations/versions/NNNN_call_lines.py   (10a, 접근 기록 테이블은 10b 마이그레이션 NNNN_call_access_logs)
     inbound/http/schemas.py, routers.py   # ApprovalOut 칸 (9c), /v1/calls (10b)
     inbound/jobs/reminder_job.py           # 재사용(서비스만 다름) — 파일·클래스 이름은 그대로, 스레드 이름·예외 로그 문구·로거 인자 `name`·`label`(G-8, 10a)·`logger_name`(10b)만 더함
-    inbound/web/static/                    # index.html, view-approvals.js, view-call.js(새), view-call-records.js(새), api.js, state.js, app.js, messages.js, styles.css (12a·12b)
+    inbound/web/static/                    # index.html, view-approvals.js, view-call.js(새), view-call-records.js(새), api.js, state.js, app.js, messages.js, styles.css (12a·12b). 12b는 dom.js(공통 조각 옮김)·format.js(통화 시각)·view-guide.js도
   container.py, main.py         # 조립, 통화 작업 lifespan (9b·9c·10a)
 tests/conftest.py               # pytest_configure: CALL_TICK_SECONDS=0 (10a)
 tests/allure_support.py         # JIRA_KEYS "AC27": "KAN-56" (9b)
@@ -520,7 +520,7 @@ class TelephonyPort(Protocol):
 | SSE로 하려면 | 새 GET 스트림 + 서버가 DB를 몇 초마다 다시 읽어 밀어줌(결국 서버 안 폴링) + 최대 5분 열린 연결(로드밸런서 idle 시간, 파드 재배포 때 끊김) | 필요 없음 |
 | 화면 쪽 선례 | — | 리마인더 10초 폴링(KAN-48, `view-reminders.js`) |
 
-**결정: 폴링.** 화면은 진행 중 통화가 있을 때만 2초마다(`CALL_POLL_MS = 2000`, 화면 상수) 부른다. 응답을 받은 뒤 다음 타이머를 건다(겹치지 않음), 탭이 숨으면 멈추고 보이면 바로 한 번 부른다. 5분 통화면 최대 150번이며 응답은 새 줄만 담아 작다. 열람 기록이 폴링마다 남는 점은 W-11.
+**결정: 폴링.** 화면은 진행 중 통화가 있을 때만 2초마다(`CALL_POLL_MS = 2000`, 화면 상수) 부른다. 응답을 받은 뒤 다음 타이머를 건다(겹치지 않음), 탭이 숨으면 멈추고 보이면 바로 한 번 부른다. 끝난 통화는 `ENDED`가 담긴 통화 한 건 응답(5.4)을 한 번 받은 뒤 멈춘다: "끊기" 응답(5.5, 요약 없음)으로 끝났는데 그 뒤 읽기가 실패했거나 탭이 숨어 멈췄으면 다음 회차·탭이 보일 때 다시 읽는다(PR 12a 리뷰 S-1, 12b). 5분 통화면 최대 150번이며 응답은 새 줄만 담아 작다. 열람 기록이 폴링마다 남는 점은 W-11.
 
 ## 9. 화면 (PR 12a·12b)
 
@@ -551,10 +551,18 @@ KAN-48 spec의 화면 구조(대화 화면의 승인 영역, 기록 보기, 안�
 기록 보기(`#view-records`)에 `section#call-section`을 리마인더 절 다음에 둔다.
 
 - `#call-records-title` "통화 기록", 설명 "연습 통화 기록이에요. 받아쓰기와 요약은 통화가 끝나고 30일 뒤 지워져요. 녹음은 하지 않아요."
-- `ul#call-list` > `li.call-row[data-call-id]` > `button.call-open`: "{상대 이름} · {용건 이름} · {상태 문구}" + 시각(`placed_at`, 한국 시간 "12월 12일 오후 12:00"), 각 줄에 "연습 통화" 배지(`span.call-practice-badge`).
-- `#call-empty` "아직 건 통화가 없어요.", `#call-more` "더 보기"(`next_cursor`가 있을 때), `#call-records-notice`(`role="alert"`).
-- 줄을 누르면 `dialog#call-dialog`(기존 `side-dialog` 꼴): `#call-dialog-title` "{상대 이름} 통화", `dl.call-card`(9.1과 같은 칸, 번호 포함), `ol#call-dialog-lines`, `#call-dialog-summary`, 지운 통화면 `[data-testid="call-content-deleted"]` "받아쓰기와 요약은 30일이 지나 지웠어요.", `#close-call-dialog`(`aria-label="통화 기록 닫기"`). 창은 `GET /v1/calls/{id}`를 한 번 부른다(열람 기록 한 줄).
+- `ul#call-list` > `li.call-row[data-call-id]` > `button.call-open`: "{상대 이름} · {용건 이름} · {상태 문구}" + 시각(`placed_at`, 한국 시간 "12월 12일 오후 12:00"), 각 줄에 "연습 통화" 배지(`span.call-practice-badge`). 상태 문구는 통화 창의 9.4 문구와 같다(끝난 통화는 "끝남 · {끝난 까닭 문구}", 9.8). 시각은 월·일·시에 0을 채우지 않고 연도가 없다(예: KST 09:05 → "12월 12일 오전 9:05", 자정 → "1월 1일 오전 12:00"). 목록에는 번호가 없다(5.3).
+- `#call-empty` "아직 건 통화가 없어요.", `#call-more` "더 보기"(`next_cursor`가 있을 때, 다음 쪽을 뒤에 붙임), `#call-records-notice`(`role="alert"`).
+- 목록 GET 실패(처음 쪽·더 보기 모두)는 `#call-records-notice`에 에러 문구(5.7, 정책서 8장)를 보이고 줄은 그대로 둔다: 앞서 읽은 줄이 남고, 처음 읽기였으면 줄도 빈 목록 문구도 없다. 더 보기는 커서가 그대로라 다시 누를 수 있다. 기록 보기를 다시 열면 문구를 지우고 처음부터 읽는다(활동 기록 칸과 같은 꼴, PR 12b 리뷰).
+- 줄을 누르면 `dialog#call-dialog`(기존 `side-dialog` 꼴): `#call-dialog-title` "{상대 이름} 통화", `dl.call-card`, `ol#call-dialog-lines`, `#call-dialog-summary`, 지운 통화면 `[data-testid="call-content-deleted"]` "받아쓰기와 요약은 30일이 지나 지웠어요.", `#close-call-dialog`(`aria-label="통화 기록 닫기"`).
+  - `dl.call-card`는 9.1의 칸 가운데 5.4 응답에 있는 다섯 칸 — 상대 번호(`phone`), 상대 이름(`callee`), 용건(`purpose`), 말해도 되는 정보(`share`), 상대에게 말할 내 이름(`caller`) — 을 9.1의 순서·`dt` 이름·값 꼴 그대로 보인다. 5.4 응답에는 `opening`·`estimated_cost_won`이 없어 첫 문장(`opening`)과 예상 시간·비용(`estimate`) 칸은 없다. API는 바꾸지 않는다(리드 ① D-12, PR 12b). 두 칸을 보이려면 5.4에 두 칸을 더하는 바뀜이 필요하다(후속 후보).
+  - 번호는 이 창의 `dd[data-field="phone"]`에만 보인다(POL-56·62).
+  - 줄을 누를 때마다 `GET /v1/calls/{id}`를 한 번 부르고(열람 기록 한 줄, 5.4), 목록 GET은 열람 기록이 없다(W-10). 열린 창은 다시 읽지 않는다(진행 중 통화를 열었으면 연 때의 내용 그대로, 다시 누르면 새로 읽음).
+  - 상세 GET 실패는 `#call-records-notice`에 에러 문구(5.7, 정책서 8장)를 보이고 창은 열지 않는다.
+  - 창은 닫기·Esc, 기록 보기를 떠날 때, 사용자를 바꿀 때 닫힌다. 닫은 뒤 늦게 온 상세 응답과 나중에 누른 줄보다 앞선 응답은 버린다(9.6 가·라 꼴). 사용자를 바꾸면 창 안의 내용(번호, 받아쓰기, 요약)도 지운다(PR 12b 리뷰 R-1).
+- 30일 지우기(6.6) 뒤에도 목록 줄은 그대로 남는다(번호·상대 이름·용건·상태·시각은 통화 기록 목록을 위해 남김, 5.3·6.6의 3). 그 줄의 창에는 지운 안내가 보이고, 받아쓰기·요약은 없으며, 말해도 되는 정보 칸은 "없음", 번호 칸은 남는다. 목록에서 빠지는 것은 걸지 않은 요청뿐이다(처음부터 목록에 없음, 5.3).
 - 기록 보기를 열 때 목록을 다시 읽는다. 진행 중 통화가 끝나면(9.5) 목록도 다시 읽는다.
+- 코드 자리: 승인 카드·통화 창·안내 창·기록 창이 함께 쓰는 조각(`callCard`, 받아쓰기 줄 `callLineItem`, 창 위치 `placeBelowTopbar`)은 `dom.js`에 둔다(보기끼리 가져오지 않음). `callCard`는 응답에 없는 칸을 건너뛴다(PR 12b Dev 해석).
 
 ### 9.4 상태별 표시 (I-23)
 
@@ -565,6 +573,8 @@ KAN-48 spec의 화면 구조(대화 화면의 승인 영역, 기록 보기, 안�
 | `TAKEN_OVER` | "사용자가 받음 (연습 통화라 실제로 연결되지는 않아요)" | 보임·눌림 | 숨김 | 숨김 | 함 |
 | `ENDED` | "끝남 · {끝난 까닭 문구}" (9.8) | 숨김 | 숨김 | 보임 | 멈춤 |
 | 버튼 요청 중 | 그대로 | 막힘 | 막힘 | — | 함 |
+
+`ENDED`의 폴링 "멈춤"은 `ENDED`가 담긴 통화 한 건 응답을 한 번 받은 뒤다(8장, PR 12a 리뷰 S-1).
 
 ### 9.5 상태를 바꾸는 동작 → 다시 읽는 목록 (I-30)
 
@@ -739,7 +749,7 @@ KAN-48 spec의 화면 구조(대화 화면의 승인 영역, 기록 보기, 안�
 | `AC27-5` | UI: `#call-hangup` → `#call-status` "끝남 · 사용자가 끊었어요.", `#call-takeover` → "사용자가 받음…" | 12a | CI만 |
 | `AC27-6` | `test_ac27_call_run.py`: 각본 `asks_private`, share 없음 → AI 줄에 생년월일 값 없음, "확인하고 다시 연락드릴게요" 문장, 요약 `사용자 확인 필요: 상대가 생년월일을 물었어요`. share에 생년월일 → 그 값만 말함. 가짜 포트가 share 밖 label을 `disclosed`로 주면 `POLICY_STOP`, 첫 줄이 밝힘 문장이 아니면 `POLICY_STOP` | 10a | |
 | `AC27-7` | `tests/acceptance/test_ac27_call_records.py`: 끝난 뒤 시계 +30일 + 1분, `run_due()` → 줄 0개, `summary` null, `content_deleted`, 요약 알림 본문 고정 문장. +29일은 그대로. 다른 사용자 `GET /v1/calls/{id}` 404, 목록에 없음. 볼 때마다 `call_access_logs` +1(목록은 +0). 통화 칼럼·테이블에 녹음 칸이 없음(스키마 검사). `caplog`에 번호·이름·받아쓰기·요약 없음 | 10b | |
-| `AC27-7` | UI: 기록 보기 `#call-list` 줄 → `dialog#call-dialog`에 줄·요약, 지운 통화는 `[data-testid=call-content-deleted]` | 12b | CI만 |
+| `AC27-7` | UI `tests/ui/test_ac27_call_records_ui.py`: 기록 보기 `#call-list` 줄 → `dialog#call-dialog`에 줄·요약, 지운 통화는 `[data-testid=call-content-deleted]` | 12b | CI만 |
 | `AC27-8` | `test_ac27_call_request.py`: 스위치 끔(기본) → 도구 결과 `CALLING_DISABLED`, 승인 요청 0개, 비서가 걸 수 없다고 답함 | 9b | |
 | `AC27-8` | 같은 파일: 켠 상태로 요청을 만든 뒤 끈 설정의 서비스로 허용 → `BLOCKED` + `CALLING_DISABLED`, `place` 0번. `test_ac27_call_run.py`: 진행 중에 끄면 다음 `run_due()`에서 `DISABLED` | 9c, 10a | |
 | `AC27-9` | `test_ac27_call_request.py`: 도구 스키마 `properties` 키 = 4.1의 7개, `caller_id`를 넣어도 저장된 통화·카드에 없음. `container.chat.send(..., origin=TurnOrigin.UNATTENDED)`에서 `request_call` → 승인 요청 0개, 통화 0개, 활동 기록 판단 `DENY` | 9b | |
@@ -760,6 +770,9 @@ KAN-48 spec의 화면 구조(대화 화면의 승인 영역, 기록 보기, 안�
 | `tests/unit/test_call_service.py`, `test_call_tools.py`, `test_registry.py`의 `CallService(...)` | 준비만 바뀜 | 9c | 생성자에 통화 포트(`PracticeTelephony()`) |
 | `tests/unit/test_tool_labels.py` 45행 `== 7` | 기대 바뀜 (7 → 8) | 12b | `request_call` 이름 |
 | `tests/unit/test_guide_numbers.py::test_guide_has_no_other_numbers` | 기대 바뀜 | 12b | 기대 숫자 집합에 `call_rules` 상수(5, 9, 8, 30)를 더함. 절 제목 테스트는 그대로 |
+| `tests/unit/test_approval_service.py::test_tool_labels_cover_registered_tools` | 기대 바뀜 | 12b | 등록 도구 이름 = 할 일 도구 ∪ 통화 도구(`call_tools.definitions`). `set(notices.TOOL_LABELS) == 등록 도구 이름` 비교는 그대로(PR 12b Dev가 찾음, 리뷰에서 이 표에 더함) |
+| `tests/unit/test_guide_numbers.py::test_guide_has_brief_and_push_lines_from_spec` | 기대 바뀜 | 12b | "AI가 하는 일" 끝이 9.9 전화 걸기 문단이라 아침 브리핑 줄은 끝에서 둘째(`[-1]` → `[-2]`). 새 `test_guide_has_call_line_from_spec_at_end_of_ai_section`이 끝 줄을 고정 |
+| `tests/ui/test_ac25_brief_settings.py::test_guide_tells_brief_rule_and_push_storage` | 기대 바뀜 | 12b | 같은 까닭으로 첫 절 마지막 `li` → 끝에서 둘째 `li`(PR 12b 첫 CI `ui`에서 찾음) |
 | `tests/unit/test_time_and_prompt.py` | 바뀜 없음(확인) | 9b | 프롬프트 앞부분은 그대로, 끝에 고정 문장만 |
 | `tests/harness_eval/*` | 바뀜 없음 | — | 평가 시나리오 추가는 KAN-55 PR 4(20.3) |
 | 새 테스트를 위한 준비 | 준비만 바뀜 | 10a | `tests/conftest.py` `pytest_configure`에 `CALL_TICK_SECONDS=0` |
@@ -810,9 +823,10 @@ CALLING_ENABLED=true uv run uvicorn app.main:app --reload       # 손으로 연�
 | 4 | 10a `agent/dev-KAN-56-4` | 6.2의 5(`place` 끝에 `advance` 한 번), 6.3·6.4(9c의 `_end` 최소판을 일반화), 7.2 각본, 7.3 가드, `call_lines`, 통화 작업, `pytest_configure` | `AC27-2`(통화), `AC27-5`(5분), `AC27-6`, `AC27-8`(진행 중) | 9c | 중간 PR, D-4 |
 | 5 | 10b `agent/dev-KAN-56-5` | 5.3~5.7, 6.5·6.6, `call_access_logs`, 정책 8장 새 코드 3행 | `AC27-5`(끊기·받기), `AC27-7` | 10a | 중간 PR, D-4 |
 | 6 | 12a `agent/dev-KAN-56-6` | 9.1·9.2·9.4~9.6, 9.8 | `AC27-1`·`2`·`4`·`5` 화면 | 10b, 계획서 PR 11(KAN-54·55 화면 a, KAN-54 spec의 11a·11b) | 중간 PR, D-4 |
-| 7 | 12b `agent/dev-KAN-56-7` | 9.3, 9.9 공용 화면 바뀜(도구 이름, 안내), 16.1 12b 행 | `AC27-7` 화면 | 12a | **스프린트 마지막 PR, D-6·D-13** |
+| 7 | 12b `agent/dev-KAN-56-7` | 9.3, 9.9 공용 화면 바뀜(도구 이름, 안내), 16.1 12b 행, PR 12a 리뷰 S-1(통화 창의 끝난 뒤 요약 다시 읽기, 8장) | `AC27-7` 화면 | 12a | **스프린트 마지막 PR, D-6·D-13** |
 
 - 각 PR은 앞 PR이 merge된 main에서 시작한다(I-5). 계획서 PR 11은 12a 앞이다.
+- 12b 크기: `app/` 339줄 추가·59줄 삭제로 예상 약 197의 1.72배(400 안). 리드 ③ 크기 예외(D-12, PR 12b). 까닭: `view-call-records.js` 167줄(예상 약 130), 공통 조각을 `dom.js`로 옮김(+64·-51), `app.js` 연결 24, S-1 약 15. 나눌 경계는 커밋(기록 화면 / 공용 화면 / S-1).
 - 9c~12a 사이에는 기존 화면이 통화 승인 카드를 일반 카드(버튼 셋)로 그린다. "이 대화 동안 허용"은 400이 된다(5.2). 9b에서는 승인 분기가 없어 "한 번 허용"·"이 대화 동안 허용" 모두 200이지만 걸지 않는다(결과 코드 `CALLING_DISABLED`, 통화는 `REQUESTED` 그대로, 대화 범위 허용은 다음 통화 요청에 쓰이지 않음, 4.2). 스위치가 기본 꺼짐이라 배포 환경에서 통화 요청이 생기지 않으므로 문제없다(중간 PR, D-4).
 - 커밋 단위(예시): (9a) 모델·에러 → 규칙 → 포트·설정 / (9b) 저장소·마이그레이션 → 게이트·레지스트리 → 도구·미리 보기 → 대화 저장·프롬프트 / (9c) 스키마 → 승인 분기 → 걸기 / (10a) 줄 저장 → 각본 → 작업·끝·요약 / (10b) 제어 API → 목록·한 건·열람 기록 → 지우기 / (12a) 카드 → 통화 창 → 폴링 / (12b) 기록 → 공용.
 
@@ -887,3 +901,4 @@ CALLING_ENABLED=true uv run uvicorn app.main:app --reload       # 손으로 연�
 | 2026-12-15 | Review 정리(PR 10a, 리드 ② G-8 결정): 2장 `reminder_job.py` 줄, 6.3 마지막 문단과 13장 — 통화 작업 스레드 이름 `call-job`, 예외 로그 `call job error reason=<예외 이름>`(`ReminderJob`의 `name`·`label` 인자, 기본값은 리마인더 그대로) |
 | 2026-12-16 | Review 정리(PR 10b, 리드 ① 문서·코드 맞춤, Dev 해석·QA 질문 셋): 6.3의 8·9 — 작업이 끝내는 길은 읽은 상태일 때만 끝내고 0행이면 한 번만 다시 고름, 서비스가 끊는 끝의 포트 `hang_up`은 끝내기 커밋 뒤 이긴 경우만(리뷰 10a S-1, QA 질문 1). 10.4 #4 기대 결과에 받은 통화는 끊지 않음. 5.4 `last_seq`의 뜻과 지운 뒤 값(QA 질문 3). 5.5 요약 알림 저장 두 번 실패면 503. 5.6 응답 모양(5.5와 같음)과 다시 받기(포트·줄·시각 그대로, QA 질문 2). 2장·6.3 끝 `logger_name`(통화 작업 로거 `app.call`, 리뷰 10a S-3). 동작 바뀜 없음(코드가 이미 이렇게 함) |
 | 2026-12-16 | Review 정리(PR 12a, 리드 ① 문서·코드 맞춤, Dev 해석 넷·QA 질문 둘): 9.1 카드 위 줄은 12b 전까지 "request_call · {상대 이름}". 9.2 통화 창은 승인 영역과 같은 층이라 세 보기 모두에서 보임. 9.5 결정 뒤 대화 메시지는 결정 응답의 알림을 붙임(다시 읽지 않음, QA 질문 1), 진행 중 → `ENDED`는 폴링 응답이든 끊기 응답이든 바뀌는 첫 응답 하나에서 대화를 다시 읽음(QA 질문 2, 리뷰 R-1 화면 테스트), 버튼 실패 처리(409 한 번 폴링, 그 밖은 문구만). 9.6 순번은 폴링만·버튼은 순위만, 폴링 실패는 조용히 다음 회차. 동작 바뀜 없음(코드가 이미 이렇게 함) |
+| 2026-12-16 | Review 정리(PR 12b, 리드 ① 문서·코드 맞춤 D-12, Dev 해석·QA 메모): 9.3 기록 창 칸은 5.4 응답에 있는 다섯 칸(`opening`·`estimate` 없음, API 그대로, 5.4에 두 칸을 더하는 것은 후속 후보), 줄 상태 문구는 9.4 문구(끝난 까닭 포함), 시각 꼴 예, 목록 GET 실패 처리(지금 동작 기록), 상세 GET 실패는 문구만·창 안 열림, 줄을 누를 때마다 상세 한 번·열람 기록 한 줄(목록 0), 창은 보기 떠남·사용자 바꿈에 닫힘(사용자 바꿈은 내용도 지움, 리뷰 R-1), 30일 지우기 뒤 목록 줄은 남고 창에 지운 안내(5.3·6.6과 맞춤), 공통 조각 `dom.js`. 8장·9.4 끝난 통화 폴링은 `ENDED` 한 건 응답을 받은 뒤 멈춤(12a 리뷰 S-1). 16.1에 12b가 바꾼 기존 테스트 셋. 16장 `AC27-7` UI 파일. 18장 순서 7에 S-1, 12b 크기 예외(③). 2장 화면 줄에 `dom.js`·`format.js`·`view-guide.js`. 동작 바뀜은 R-1(사용자 바꿈 때 닫힌 기록 창 내용 지움) 하나 |

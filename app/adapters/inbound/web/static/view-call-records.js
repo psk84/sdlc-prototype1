@@ -94,8 +94,13 @@ export function closeCallRecords() {
   closeCallDialog();
 }
 
+// 사용자를 바꾸면 닫은 창에 남은 앞 사용자의 번호·받아쓰기·요약도 지운다(통화 창이 줄을 지우는 것과 같음).
 export function resetCallRecords() {
   closeCallRecords();
+  el.callDialogTitle.textContent = "";
+  el.callDialogCard.replaceChildren();
+  el.callDialogLines.replaceChildren();
+  el.callDialogSummary.textContent = "";
   Object.assign(rec, { items: [], cursor: null, loaded: false });
   clearRecordsNotice();
   renderCallRecords();
