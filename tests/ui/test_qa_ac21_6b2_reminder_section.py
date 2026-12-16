@@ -521,10 +521,9 @@ def test_spec_3_3_reminder_texts_contrast_including_new_highlight(page: Page, li
     feed.body = body(
         "2026-12-12T03:00:30Z",
         upcoming=[upcoming_item("u1", "다가올 일")],
-        fired=[
-            item("new", "새로 온 알림", fired_at="2026-12-12T03:00:20Z", late=True),
-            item("old", "지난 알림", fired_at="2026-12-12T02:50:00Z"),
-        ],
+        # 서버는 since(02:59:01) 뒤에 보낸 것만 준다. "old"는 화면이 모아 둔 목록에 남는다.
+        # 본 알림 정리(KAN-55 6.2) 뒤 다시 오면 새것으로 세므로 서버처럼 빼 둔다
+        fired=[item("new", "새로 온 알림", fired_at="2026-12-12T03:00:20Z", late=True)],
     )
     next_poll(page, reqs)
     open_records(page)

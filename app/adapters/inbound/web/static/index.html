@@ -120,6 +120,14 @@
           <button type="button" id="push-toggle" hidden></button>
           <p id="push-notice" class="notice" role="alert" hidden></p>
         </div>
+        <div class="notify-brief" role="group" aria-labelledby="brief-title">
+          <h3 id="brief-title"></h3>
+          <label><input type="checkbox" id="brief-enabled"> <span id="brief-enabled-text"></span></label>
+          <label for="brief-time" id="brief-time-label"></label> <select id="brief-time"></select>
+          <button type="button" id="brief-save"></button>
+          <p id="brief-state" role="status"></p>
+          <p id="brief-notice" class="notice" role="alert" hidden></p>
+        </div>
       </section>
       <section id="reminder-section" class="panel reminders" aria-labelledby="reminder-title">
         <h2 id="reminder-title">알림</h2>

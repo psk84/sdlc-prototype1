@@ -110,6 +110,13 @@ export function createApi(getUserId) {
     deletePushSubscription(subscriptionId) {
       return request("DELETE", `v1/push/subscriptions/${encodeURIComponent(subscriptionId)}`);
     },
+    // KAN-54 spec 4.4. { enabled, time("HH:MM") }
+    getMorningBrief() {
+      return request("GET", "v1/morning-brief");
+    },
+    saveMorningBrief(enabled, time) {
+      return request("PUT", "v1/morning-brief", { enabled, time });
+    },
     // KAN-36 spec 5.2. { approval, notice_message }
     decideApproval(approvalId, choice) {
       return request("POST", `v1/approvals/${encodeURIComponent(approvalId)}/decision`, { choice });

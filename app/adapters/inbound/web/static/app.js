@@ -22,7 +22,7 @@ import {
 import { closeGuide, openGuide, renderGuide } from "./view-guide.js";
 import { loadIdeas, renderIdeaTexts } from "./view-ideas.js";
 import { bindViewNav, renderViewTabs, showView } from "./view-nav.js";
-import { bindNotify, loadPush, resetPush } from "./view-notify.js";
+import { bindNotify, loadBrief, loadPush, resetBrief, resetPush } from "./view-notify.js";
 import {
   bindReminders,
   loadReminders,
@@ -103,6 +103,7 @@ function clearScreen() {
   closeGuide();
   resetReminders(); // 폴링을 멈추고 알림 칸·배지를 비운다. start()가 새 사용자로 다시 시작한다 (7.4)
   resetPush(); // 알림 받기 칸을 "loading"으로. start()가 GET v1/push를 다시 읽는다 (KAN-54 spec 8.9)
+  resetBrief(); // 아침 브리핑 칸도 비운다. start()가 GET v1/morning-brief를 다시 읽는다 (8.9)
   render();
 }
 
@@ -114,15 +115,19 @@ function resetUser(errorText) {
 }
 
 async function start() {
+  // 알림 주소의 대화는 이 사용자의 첫 시작에서만 연다. 읽는 동안 사용자가 바뀌면 열지 않는다 (11a 리뷰 R-3).
+  const generation = state.generation;
+  const wanted = pendingConversationId;
+  pendingConversationId = null;
   render();
   startReminderPolling();
   loadPush();
+  loadBrief();
   await Promise.all([loadConversations({ reset: true }), refreshTodoArea(), loadApprovals()]);
+  if (generation !== state.generation) return;
   // 목록 첫 쪽에 없어도 연다. 없거나 다른 사용자의 것이면(404) 기존 처리 뒤 첫 대화로 간다.
-  const wanted = pendingConversationId;
-  pendingConversationId = null;
   if (wanted) await selectConversation(wanted);
-  if (state.selectedId === null && state.conversations.length > 0) {
+  if (generation === state.generation && state.selectedId === null && state.conversations.length > 0) {
     await selectConversation(state.conversations[0].id);
   }
 }

@@ -1,17 +1,18 @@
 // 알림과 기록 보기의 알림 칸 (KAN-48 spec 7.3, 7.4): 다가오는 알림, 최근 알림, 10초 폴링, 새 알림 배지.
 import { ApiError } from "./api.js";
 import { el, textElement } from "./dom.js";
-import { formatReminderTime } from "./format.js";
+import { formatReminderTime, pruneSeen } from "./format.js";
 import { REMINDER_STATE_LABELS, REMINDER_TEXTS } from "./messages.js";
 import { api, handleError, hooks, state } from "./state.js";
 
 export const REMINDER_POLL_MS = 10000; // SQ-3. 확인 작업 15초 + 10초 + 그리기 여유 = 30초 안
 const SINCE_BACK_MS = 60000; // since = 앞서 받아들인 응답의 now − 60초 (커밋 전 경합 여유)
+const SEEN_KEEP_MS = SINCE_BACK_MS + 60000; // 본 알림은 now − 120초까지 둔다 (KAN-55 spec 6.2, W-8)
 const RECENT_MAX = 20;
 
 // seq: 요청 순번(경합 가). since가 null이면 첫 읽기라 그때 온 fired는 새 알림으로 치지 않는다.
-// seen: 이미 본 알림(todo_id와 fired_at). unseen: 배지 수. 모두 메모리에만 둔다 (W-16).
-const rem = { seq: 0, since: null, loaded: false, upcoming: [], fired: [], seen: new Set(), unseen: 0 };
+// seen: 이미 본 알림(todo_id와 fired_at → fired_at 밀리초). unseen: 배지 수. 모두 메모리에만 둔다 (W-16).
+const rem = { seq: 0, since: null, loaded: false, upcoming: [], fired: [], seen: new Map(), unseen: 0 };
 const poll = { run: 0, timer: null };
 let clearing = null; // 끄기 요청 중인 할 일 id
 let readFailed = false; // #reminder-notice가 읽기 실패 문구인지
@@ -64,7 +65,7 @@ export function stopReminderPolling() {
 export function resetReminders() {
   stopReminderPolling();
   Object.assign(rem, { seq: rem.seq + 1, since: null, loaded: false, upcoming: [], fired: [], unseen: 0 });
-  rem.seen = new Set();
+  rem.seen = new Map();
   clearing = null;
   clearReminderNotice();
   renderReminders();
@@ -83,9 +84,10 @@ export async function loadReminders({ quiet = false } = {}) {
     rem.upcoming = data.upcoming;
     if (readFailed) clearReminderNotice();
     const fresh = first ? [] : data.fired.filter((r) => !rem.seen.has(seenKey(r)));
-    for (const r of data.fired) rem.seen.add(seenKey(r));
+    for (const r of data.fired) rem.seen.set(seenKey(r), Date.parse(r.fired_at));
     mergeFired(data.fired, first ? null : fresh);
     if (fresh.length > 0 && state.view !== "records") rem.unseen += fresh.length;
+    pruneSeen(rem.seen, data.now, SEEN_KEEP_MS); // 다시 오지 않을 것만 지운다. 개수는 다시 세지 않는다
     renderReminders();
     if (fresh.length > 0) await hooks.remindersFired(fresh.map((r) => r.conversation_id));
   } catch (error) {

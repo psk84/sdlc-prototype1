@@ -58,7 +58,7 @@ export const REMINDER_TEXTS = Object.freeze({
 });
 
 // 알림 받기 칸 (KAN-54 spec 8.1~8.3, 8.7). 8.2 상태 글자는 #push-state[data-state] 값마다 하나.
-// 아침 브리핑 글자는 11b가 더한다. tests/api/test_web_static.py가 spec 문장과 대조한다.
+// 아침 브리핑 글자는 8.6. tests/api/test_web_static.py가 spec 문장과 대조한다.
 export const NOTIFY_TEXTS = Object.freeze({
   title: "알림 받기",
   pushTitle: "앱 밖 알림",
@@ -75,6 +75,13 @@ export const NOTIFY_TEXTS = Object.freeze({
   pushBlocked: "브라우저에서 이 사이트의 알림이 막혀 있어요. 브라우저 설정에서 허용한 뒤 다시 켜 주세요.",
   pushNotAllowed: "알림 권한을 허용하지 않아 켜지 않았어요. 브라우저 설정에서 허용한 뒤 다시 눌러 주세요.",
   pushFailed: "이 브라우저에서 앱 밖 알림을 켜지 못했어요. 잠시 뒤 다시 시도해 주세요.",
+  briefTitle: "아침 브리핑",
+  briefEnabled: "아침 브리핑 받기",
+  briefTime: "시각",
+  save: "저장",
+  briefOn: (time) => `매일 ${time}에 오늘 할 일을 대화로 보내요. 할 일이 없는 날은 보내지 않아요.`,
+  briefOff: "꺼져 있어요.",
+  briefPushHint: "앱 밖 알림을 켜면 브라우저 알림으로도 받아요.",
 });
 
 // 도구의 사람용 이름 (KAN-42 spec 5.4, KAN-36 SQ-3). 서버 app/application/notices.py의 TOOL_LABELS와
@@ -129,6 +136,7 @@ export const APPROVAL_CHOICES = Object.freeze([
 // 이용 안내 (KAN-42 spec 5.2, POL-40). 정적 문구다.
 // 숫자 100(하루 메시지), 90(활동 기록 보관 일수), 24(승인 만료 시간)는 서버 설정 기본값
 // (app/config.py daily_message_limit, activity_retention_days, approval_ttl_hours)과 같다.
+// 5(앱 밖 알림 브라우저 수)는 app/domain/models.py PUSH_MAX_PER_USER와 같다 (KAN-54 spec 8.8).
 // 설정 기본값을 바꾸면 이 문구도 바꿔야 한다. tests/unit/test_guide_numbers.py가 대조한다 (SQ-1).
 export const GUIDE_SECTIONS = Object.freeze([
   {
@@ -137,6 +145,7 @@ export const GUIDE_SECTIONS = Object.freeze([
       "대화로 할 일을 추가하고, 조회하고, 고치고, 완료하고, 지워요.",
       "오늘 브리핑과 다가오는 일을 보여 줘요.",
       "할 일에 알림 시각을 정하면 그 시각에 대화로 알려 줘요.",
+      "아침 브리핑을 켜면 정한 시각에 오늘 할 일을 대화로 알려 줘요. 할 일 정리는 AI가 아니라 정해진 규칙으로 해요.",
     ],
   },
   {
@@ -151,6 +160,7 @@ export const GUIDE_SECTIONS = Object.freeze([
     items: [
       "대화와 메시지, 할 일, 활동 기록을 저장해요.",
       "활동 기록은 90일이 지나면 지워요.",
+      "앱 밖 알림을 켜면 그 브라우저의 알림 주소를 저장하고, 끄면 지워요. 브라우저는 5개까지예요.",
     ],
   },
   {

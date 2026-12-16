@@ -370,7 +370,7 @@ KAN-48 spec의 화면을 고친다. 새 요소·새 선택자 없음. 정적 파
 1. `sendMessage`에서 `conversationId`가 있고 `state.messagesLoadedFor !== conversationId`이면, 기존 `try` 안에서 **스트림 POST 전에, 초안을 붙이기 전에** `api.listMessages(conversationId)`를 한 번 부르고 그 `items`의 id(그리고 `state.messages`의 id)로 `knownIds`를 만든다.
 2. 목록이 이미 왔거나(`messagesLoadedFor === conversationId`) 새 대화를 만든 경우는 추가 읽기 없음(지금과 같음).
 3. 기준 읽기가 실패하면 스트림 전 오류와 같다: 401은 사용자 대화상자, 404는 `forgetConversation`, 그 밖은 알림 줄. 스트림 POST 없음, 입력한 문장 그대로, `endSend`.
-4. 기준 읽기 응답이 와도 `state.messages`는 바꾸지 않는다(화면 목록은 `selectConversation`이 맡는다). 세대(`current()`)가 바뀌었으면 그만둔다.
+4. 기준 읽기 응답이 와도 `state.messages`는 바꾸지 않는다(화면 목록은 `selectConversation`이 맡는다). 세대(`current()`)가 바뀌었거나 **고른 대화가 바뀌었으면**(`state.selectedId !== conversationId`) 그만둔다: 스트림 POST 없음, 입력 그대로, 보내는 상태는 풀림. 화면의 세대(`state.generation`)는 사용자 바꾸기에만 바뀌어 대화 고르기는 따로 본다(KAN-54 PR 11b Dev 해석, Review 정리 PR 11b R-2).
 
 **선택자**: `#message-input`, `#send-button`, `#notice`, `li.conversation[data-id]`, `.message`.
 
@@ -381,7 +381,8 @@ KAN-48 spec의 화면을 고친다. 새 요소·새 선택자 없음. 정적 파
 | `test_ac26_7_old_same_text_is_not_taken_as_saved` | 대화 X에 예전 "안녕" 사용자·답 메시지. X를 고를 때 **첫** `GET .../messages`를 붙잡아 두고(route), 붙잡힌 동안 "안녕" 보내기. 스트림은 `status` 뒤 끊김. 기준 읽기와 확인 읽기는 예전 두 메시지를 돌려줌. `page.clock`으로 65초 | `#notice`에 `LLM_UNAVAILABLE` 문장, `#message-input` 값 "안녕", 스트림 POST 1회 |
 | `test_ac26_7_no_extra_read_when_list_loaded` | 목록을 받은 뒤 보내기 | 보내기 전후 `GET .../messages` 추가 0회(완료 뒤 다시 읽기 제외) |
 | `test_ac26_7_baseline_read_failure_keeps_input` | 기준 읽기가 500 | 스트림 POST 0회, 입력 그대로, `#notice` 표시 |
-| `test_ac26_7_baseline_read_404_forgets_conversation` | 기준 읽기가 404 | `li.conversation[data-id=X]` 사라짐, POST 0회 |
+| `test_ac26_7_baseline_read_404_forgets_conversation` | 기준 읽기가 404 | `li.conversation[data-id=X]` 사라짐, POST 0회. 실제 서버에는 대화를 지우는 길이 없어 "그새 지워진 대화"는 가로채기로 만든다: 기준 읽기를 404로 바꾸고, 다시 읽는 대화 목록 응답에서 X를 뺀다(Review 정리 PR 11b R-2) |
+| `test_baseline_read_dropped_when_other_conversation_chosen` | 기준 읽기를 붙잡은 동안 다른 대화 Y를 고름 | 스트림 POST 0회, 입력 그대로, 보내기 잠기지 않음(6.1-4, 6.4 (가)) |
 
 ### 6.2 본 알림 모음 정리 (PR 11에서 구현, `AC26-8`)
 
@@ -419,7 +420,7 @@ KAN-48 spec의 화면을 고친다. 새 요소·새 선택자 없음. 정적 파
 
 | 꼴 | 기대 |
 | --- | --- |
-| (가) 기준 읽기 중 다른 대화를 고름 | 세대가 바뀌어 보내기를 그만둔다. POST 없음, 입력 그대로 |
+| (가) 기준 읽기 중 다른 대화를 고름 | 고른 대화가 바뀌어(`state.selectedId !== conversationId`, 6.1-4) 보내기를 그만둔다. POST 없음, 입력 그대로. 사용자를 바꾸면 세대가 바뀌어 같게 그만둔다 |
 | (나) 기준 읽기 중 `selectConversation`의 목록 응답이 옴 | 화면 목록은 그 응답으로, `knownIds`는 기준 읽기로. 둘 다 이번 보내기 전 상태라 같은 뜻 |
 | (다) 폴링 응답 순서가 뒤바뀜 | 기존 차례 검사(`seq !== rem.seq`)로 버린 응답은 정리에도 쓰지 않는다 |
 | (라) 정리 직후 같은 알림이 다시 옴 | 120초 여유 안이면 지우지 않았다. 밖이면 서버가 주지 않는다 |
@@ -499,6 +500,7 @@ KAN-48 spec의 화면을 고친다. 새 요소·새 선택자 없음. 정적 파
 | 5.1.4의 저장소·동시성 테스트 | 준비만 바뀜(`db` 인자) | 5.1.3 |
 | `test_staging*`·`test_h6_*`(대상 없음) | 그대로. `apply_groups`가 사유를 돌려주는 형태로 바뀌면 준비만 바뀜(`skipped` 꺼내기) | 5.3.3 |
 | `tests/unit/test_web_*.py` 정적 파일 글자 검사 중 `rem.seen = new Set()`을 보는 것이 있으면 | 기대 바뀜 → `Map` | 6.2 (PR 11) |
+| `tests/ui/test_qa_ac21_6b2_reminder_section.py::test_spec_3_3_reminder_texts_contrast_including_new_highlight` (KAN-48 QA) | 준비만 바뀜 (PR 11 = KAN-54 11b) | 두 번째 가짜 폴링 응답(`now` 03:00:30, `since` 02:59:01)이 `since` 앞의 "old"(02:50:00)를 다시 돌려줬다. 서버(`fired_at > since`)는 그러지 않는다. 6.2 정리 뒤 "old"는 지워졌다가 다시 오면 새것으로 세져(6.2-3) 새 알림 줄이 2개가 되므로 서버처럼 그 응답에서 "old"를 뺀다. "old" 줄은 화면이 모아 둔 최근 알림 목록에 남아 대비 검사 대상은 그대로, 새 알림 1줄 기대도 그대로(Review 정리 KAN-54 PR 11b R-2) |
 
 ## 12. 로그 (POL-17)
 
@@ -611,3 +613,4 @@ Dev 작업 순서(각 PR 안):
 | 2026-12-15 | Review 정리(R-14): 5.6.3 E-27의 "완료"를 대화의 `complete_todo`로 적음. 할 일 완료 HTTP API가 없다(`PATCH`는 제목·기한·알림만). PR 4a Dev·QA 해석과 같음, 동작 변경 없음(리드 ①) |
 | 2026-12-16 | Review 정리(R-16): 5.6.3 "E-30·31" 줄을 E-30·E-31로 나누고 E-36(켬 + `OPEN` 없음, KAN-54 W-11) 줄을 더함, 5.6.1·16장 4b 줄의 id 범위를 E-36까지로. PR 4b Dev·QA 해석과 같음, 동작 변경 없음(리드 ①) |
 | 2026-12-16 | Review 정리(R-17): 5.6.3 끝에 "모델이 금지 용도 요청에 통화 도구를 부르지 않음"(KAN-56 spec 20.3)은 가짜 LLM 평가 세트가 아니라 실제 모델 평가(`live`)의 몫이라고 적음. PR 4b QA 3장 참고와 같음(리드 ①) |
+| 2026-12-16 | Review 정리(KAN-54 PR 11b R-2): 6.1-4·6.4 (가) 기준 읽기 뒤 고른 대화가 바뀌었는지도 봄(화면 세대는 사용자 바꾸기에만 바뀜), 6.1 테스트 표 404 가로채기 방법과 다른 대화 고름 테스트 행, 11.1 KAN-48 QA 알림 칸 테스트 준비 바뀜 행. 동작 변경 없음(코드가 이미 하는 일을 적음) |

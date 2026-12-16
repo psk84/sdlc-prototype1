@@ -306,12 +306,12 @@ dialog input { font: inherit; padding: var(--space-1) var(--space-2); border: 1p
 .reminder-time, .reminder-state { font-size: var(--text-s); color: var(--color-text-muted); }
 .reminder-row button { font-size: var(--text-s); padding: 2px var(--space-2); }
 .reminder-row.is-new { background: var(--color-success-bg); }
-/* 알림 받기 칸 (KAN-54 spec 8.1). 상태 글자 옆에 켜기·끄기 버튼. */
+/* 알림 받기 칸 (KAN-54 spec 8.1). 상태 글자 옆에 켜기·끄기 버튼, 아침 브리핑은 받기·시각·저장 한 줄. */
 .notify h3 { font-size: var(--text-m); margin: var(--space-2) 0 0; }
-.notify-push { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
-.notify-push h3, .notify-push .notice { flex: 1 0 100%; }
-#push-state { margin: 0; }
-#push-state:empty { display: none; }
+.notify-push, .notify-brief { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.notify-push h3, .notify-push .notice, .notify-brief h3, .notify-brief .notice, #brief-state { flex: 1 0 100%; }
+#push-state, #brief-state { margin: 0; }
+#push-state:empty, #brief-state:empty { display: none; }
 .reminder-new { font-size: var(--text-xs); font-weight: var(--weight-bold); color: var(--color-success-text); }
 
 .sr-only {

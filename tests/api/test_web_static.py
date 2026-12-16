@@ -493,3 +493,80 @@ def test_app_opens_conversation_from_query_and_worker_message():
     assert "if (state.userId === null) return;" in js
     sw = (STATIC_DIR / "sw.js").read_text(encoding="utf-8")
     assert "?conversation=${encodeURIComponent(conversationId)}" in sw
+
+
+# ---- KAN-54 11b: 아침 브리핑 칸 (spec 8.1·8.6·8.7) ----
+
+
+def test_index_has_brief_group_after_push_group(client):
+    # spec 8.1: 알림 받기 칸 안, 앱 밖 알림 다음. 글자는 messages.js에서 넣는다(8.7)
+    html = client.get("/").text
+    section = html[html.index('id="notify-section"') : html.index('id="reminder-section"')]
+    assert section.index('class="notify-push"') < section.index('class="notify-brief"')
+    for part in (
+        '<div class="notify-brief" role="group" aria-labelledby="brief-title">',
+        '<h3 id="brief-title"></h3>',
+        '<label><input type="checkbox" id="brief-enabled"> '
+        '<span id="brief-enabled-text"></span></label>',
+        '<label for="brief-time" id="brief-time-label"></label> <select id="brief-time"></select>',
+        '<button type="button" id="brief-save"></button>',
+        '<p id="brief-state" role="status"></p>',
+        '<p id="brief-notice" class="notice" role="alert" hidden></p>',
+    ):
+        assert part in section, part
+
+
+def test_brief_texts_match_spec_sentences():
+    # spec 8.6·8.7: 아침 브리핑 칸의 고정 글자와 상태 글자는 NOTIFY_TEXTS에, spec 문장 그대로
+    spec = KAN54_SPEC.read_text(encoding="utf-8")
+    js = (STATIC_DIR / "messages.js").read_text(encoding="utf-8")
+    block = js[js.index("export const NOTIFY_TEXTS") :]
+    block = block[: block.index("\n});")]
+    texts = {
+        "briefTitle": "아침 브리핑",
+        "briefEnabled": "아침 브리핑 받기",
+        "briefTime": "시각",
+        "save": "저장",
+        "briefOff": "꺼져 있어요.",
+        "briefPushHint": "앱 밖 알림을 켜면 브라우저 알림으로도 받아요.",
+    }
+    for key, text in texts.items():
+        assert f"`{text}`" in spec, key
+        assert re.search(rf'^  {key}: "{re.escape(text)}",$', block, re.M), key
+    on = "매일 {time}에 오늘 할 일을 대화로 보내요. 할 일이 없는 날은 보내지 않아요."
+    assert f"`{on}`" in spec
+    assert f"  briefOn: (time) => `{on.replace('{time}', '${time}')}`," in block
+
+
+def test_brief_time_options_match_domain_constants():
+    # spec 3.3·8.1: 05:00부터 11:00까지 30분마다 13개. 서버 상수와 같아야 한다
+    from app.domain import models
+
+    js = (STATIC_DIR / "view-notify.js").read_text(encoding="utf-8")
+    assert f"const BRIEF_MINUTE_MIN = {models.BRIEF_MINUTE_MIN};" in js
+    assert f"const BRIEF_MINUTE_MAX = {models.BRIEF_MINUTE_MAX};" in js
+    assert f"const BRIEF_MINUTE_STEP = {models.BRIEF_MINUTE_STEP};" in js
+    default = models.BRIEF_MINUTE_DEFAULT
+    assert f'const BRIEF_TIME_DEFAULT = "{default // 60:02d}:{default % 60:02d}";' in js
+
+
+def test_api_wrapper_has_morning_brief_paths():
+    js = (STATIC_DIR / "api.js").read_text(encoding="utf-8")
+    assert 'request("GET", "v1/morning-brief")' in js
+    assert 'request("PUT", "v1/morning-brief", { enabled, time })' in js
+
+
+def test_start_reads_brief_and_drops_query_conversation_after_user_change():
+    # spec 8.9: 시작·사용자 바꾸기 때 GET v1/morning-brief.
+    # 11a 리뷰 R-3: 첫 목록을 읽는 동안 사용자가 바뀌면 알림 주소의 대화를 새 사용자로 열지 않는다
+    js = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    start = js[js.index("async function start()") :]
+    start = start[: start.index("\n}\n")]
+    assert "loadBrief();" in start
+    assert start.index("const wanted = pendingConversationId;") < start.index("await Promise.all(")
+    after = start[start.index("await Promise.all(") :]
+    assert after.index("if (generation !== state.generation) return;") < after.index(
+        "selectConversation(wanted)"
+    )
+    clear = js[js.index("function clearScreen()") :]
+    assert "resetBrief();" in clear[: clear.index("\n}\n")]
