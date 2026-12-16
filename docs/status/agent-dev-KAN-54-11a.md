@@ -9,6 +9,7 @@
 | 마이그레이션 | 없음 |
 | 크기 | `app/` +378 −0(8개 파일, spec 예상 약 285의 1.33배, 400 미만). 커밋 경계: `sw.js` 63 / 칸과 켜기·끄기 290 / 대화 열기 25 |
 | 남은 일 | QA(`AC24-1`·`AC24-4`·`AC24-5`·`AC24-7` 화면), 리뷰. 사람: VAPID 키를 배포 비밀값으로 등록(이 PR merge 전), HTTPS·443·휴대폰 확인(SQ-3~5) |
+| QA | 2026-12-16 QA 끝, 결함 0. 인수 테스트 41개 더함: 화면 `tests/ui/test_qa_ac24_11a_push_screen.py` 36개(CI `ui`, 도우미 `tests/ui/qa_kan54_11a_helpers.py`), 로컬 `tests/acceptance/test_qa_ac24_11a_static.py` 5개. `AC24-1`(누르기 전 묻지 않음, 켜기 등록·`on`, 거부·닫음·막힘, 잠김, 서버 키 바뀜, 실패 갈래, 다시 열기, 경합 (가)·(라)), `AC24-4`(끄기 DELETE·구독 풀기·푸시 안 감, 404 성공, 500 `on`, 다른 사용자, 주소 옮김), `AC24-5`(`unavailable` 우선, 켜는 중 409, `unsupported`, `loading`), `AC24-7`(워커 안에서 `push`·`notificationclick` 이벤트를 보내 실제 리스너로: 알림 인자, 열린 화면에서 그 대화, 창 없으면 `openWindow(<서버>/?conversation=<id>)`, 첫 쪽 밖 대화, W-22) 모두 통과. Dev의 `aiboOpenConversation` 직접 호출만으로는 리스너 연결을 못 봐 QA가 이벤트로 보강했다(실제 OS 알림 누름은 사람 확인). Dev가 고친 QA 정적 테스트 둘은 의미 유지로 판단(고칠 것 없음, 새 파일 있음 검사는 QA 로컬 테스트가 채움). 세션에 브라우저가 없어(다운로드 막힘) CI `ui`로 판정: 첫 실행 1 실패(QA 테스트 결함, ID 바꾸기 뒤 보기) → 고친 뒤 `ui` 474 passed. `not ui and not perf and not pg`: 3224 passed, 3 skipped, 777 deselected, 2 xfailed. 하네스 요청 0, spec 질문 0. 보고서 `docs/qa/KAN-54/qa-report-11a.md` |
 
 ## 기록할 것
 
@@ -24,3 +25,6 @@
 | 2026-12-16 | `AC24-7` 합성 `notificationclick`은 하지 않음(스크립트 이벤트는 `isTrusted` 거짓이라 `waitUntil` 예외, 알림 표시는 실제 권한 필요). 같은 처리 함수 `aiboOpenConversation(id)`를 워커 안에서 직접 불러 확인 | 리드 ① (QA 참고) | spec 15장 `AC24-7` |
 | 2026-12-16 | 이 세션은 `playwright install chromium` 다운로드가 막혀 화면 테스트를 CI `ui`로만 확인 | 리드 ① | 개발자 skill 3장 8, D-14 |
 | 2026-12-16 | 사용법 갱신: `CLAUDE.md` 7장 가짜 어댑터 표에 "앱 밖 알림 화면 (KAN-54 11a)" 줄. 3장은 고치지 않음 | 리드 ① | I-38·I-39 |
+| 2026-12-16 | QA: 이 세션은 브라우저를 받지 못해 화면 인수 테스트를 CI `ui`로만 판정. skill I-42의 "push 전 바뀐 화면 테스트 파일만 CI에서"는 못 함(CI가 `pull_request`·main push로만 돌고 수동 실행·경로 필터 없음, 임시 브랜치는 PR이 하나 더 필요). 첫 CI에서 QA 테스트 1개 결함을 잡아 고침 | 리드 ① (CI에 `workflow_dispatch` 검토) | qa skill I-42, D-14 |
+| 2026-12-16 | QA: `test_qa_kan48_6b2_static.py`·`test_qa_ac20_5b_design_tokens.py`의 정적 파일 허용 목록은 KAN-54 spec 2장만 읽는다. KAN-56 PR 12 등이 `static/`에 새 파일을 더하면 같은 함수에 그 spec을 더해야 함 | 리드 ① | QA 보고서 11a 5장 |
+| 2026-12-16 | QA 제안(막지 않음): 하네스 가짜 구독이 다시 열기 뒤 사라져 QA 도우미가 `localStorage`로 되살림(`restore_fake_subscription`). 하네스에 넣을지 | 리드 ① | QA 보고서 11a 4장 |
