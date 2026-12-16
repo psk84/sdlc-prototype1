@@ -237,6 +237,22 @@ class CallLineRow(Base):
     needs_user_check: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
 
+class CallAccessLogRow(Base):
+    """통화 기록 열람 한 번 (KAN-56 spec 5.4·10.1, POL-62, 0013_call_access_logs).
+
+    통화 FK는 없다: 통화 행이 지워져도 남는다. 이번 스프린트에는 지우지 않는다(20.2 제안 2).
+    """
+
+    __tablename__ = "call_access_logs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    call_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    viewed_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+
+    __table_args__ = (Index("ix_call_access_logs_call_viewed", "call_id", "viewed_at"),)
+
+
 class PushSubscriptionRow(Base):
     """브라우저 푸시 등록 (KAN-54 spec 9.1, POL-66, 0010_push_subscriptions).
 

@@ -29,17 +29,22 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     """리마인더 확인 작업(KAN-47 spec 6.5)과 통화 작업(KAN-56 spec 6.3)을 켜고 끈다.
 
     간격이 0이면 그 작업은 켜지 않는다. 통화 작업은 같은 `ReminderJob` 꼴로 따로 하나 돈다(SQ-2,
-    스레드 `call-job`, 예외 로그 `call job error`).
+    스레드 `call-job`, 로거 `app.call`, 예외 로그 `call job error`). 30일 지우기(spec 6.6)도
+    이 작업 안이다.
     """
     container = app.state.container
     settings = container.settings
     jobs: list[ReminderJob] = []
     if settings.reminder_check_interval_seconds > 0:
         jobs.append(ReminderJob(container.reminders, settings.reminder_check_interval_seconds))
-    if settings.call_tick_seconds > 0:  # 스레드 이름·예외 로그를 따로 (G2 G-8 리드 결정)
+    if settings.call_tick_seconds > 0:  # 스레드 이름·예외 로그·로거를 따로 (G2 G-8, 리뷰 10a S-3)
         jobs.append(
             ReminderJob(
-                container.calls, settings.call_tick_seconds, name="call-job", label="call job"
+                container.calls,
+                settings.call_tick_seconds,
+                name="call-job",
+                label="call job",
+                logger_name="app.call",
             )
         )
     for job in jobs:
