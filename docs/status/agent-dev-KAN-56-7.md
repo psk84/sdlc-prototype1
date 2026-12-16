@@ -9,6 +9,7 @@
 | 크기 | `app/` 339줄 추가, 59줄 삭제 (spec 예상 약 197, 1.72배). 400 안. 까닭은 "기록할 것" |
 | 마이그레이션 | 없음 |
 | 남은 일 | QA(`AC27-7` 화면, 9.9), 리뷰 |
+| QA | 2026-12-16 QA 끝(Dev `1b9f9cb` 기준). 화면 인수 테스트 31개 더함: 새 `tests/ui/test_qa_ac27_12b_call_records.py`(23), `tests/ui/test_qa_ac27_12b_shared_and_window.py`(8), 도우미 `tests/ui/qa_kan56_12b_helpers.py`. `AC27-7` 화면(절 자리·제목·설명, 빈 목록, 줄 배지·문구·한국 시각, 진행 셋·끝남 아홉 문구, 다시 읽기·순서, 더 보기, 기록 창 다섯 칸(D-12 ①)·받아쓰기·요약, 번호는 창 번호 칸에만, 열람 기록 상세마다 1줄·목록 0, 닫기·Esc·보기 떠남·사용자 바꿈에 닫힘, 본인 것만, 상세 실패 문구·창 안 열림, 30일 지우기 뒤 줄은 남고 지운 안내, 29일은 그대로), 9.6 (가)(라), 9.5 통화 끝 → 기록 목록 다시 읽기, 9.9 "전화 걸기"(카드 위 줄·활동 기록)·안내 문단 순서, 12a 리뷰 S-1(실패·낡은 응답 뒤 다음 회차, 숨은 탭은 보일 때) 모두 통과. `dom.js` 옮김 뒤 12a 화면 회귀 없음(QA 12a 47개 등 CI `ui` 통과). Dev가 바꾼 기존 테스트 셋은 뜻 그대로. 코드 결함 0, 하네스 요청 0, spec 질문 0(메모 2: 30일 뒤 목록 줄은 spec대로 남음, 시각의 한 자리 시 꼴). 로컬 브라우저 설치 실패로 CI `ui`로 판정, 첫 CI에서 모두 통과. `uv run pytest -m "not ui and not perf and not pg"`: 3756 passed, 3 skipped(live). CI(QA 커밋 `202e24f`): https://github.com/psk84/sdlc-prototype1/actions/runs/49805054336 `test`·`pg`·`ui`(651 passed)·`allure-report` success, `build` success. 보고서 `docs/qa/KAN-56/qa-report-12b.md` |
 
 ## 기록할 것
 
