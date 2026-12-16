@@ -98,6 +98,18 @@ export function createApi(getUserId) {
     listApprovals() {
       return request("GET", "v1/approvals?status=PENDING");
     },
+    // KAN-54 spec 4.1. { available, public_key, subscriptions: [{ id, created_at }] }
+    getPush() {
+      return request("GET", "v1/push");
+    },
+    // KAN-54 spec 4.2. 몸통은 브라우저 PushSubscription.toJSON() 그대로. { id, created_at }
+    subscribePush(subscription) {
+      return request("POST", "v1/push/subscriptions", subscription);
+    },
+    // KAN-54 spec 4.3. 성공은 204 → null. 없거나 다른 사용자의 것이면 404.
+    deletePushSubscription(subscriptionId) {
+      return request("DELETE", `v1/push/subscriptions/${encodeURIComponent(subscriptionId)}`);
+    },
     // KAN-36 spec 5.2. { approval, notice_message }
     decideApproval(approvalId, choice) {
       return request("POST", `v1/approvals/${encodeURIComponent(approvalId)}/decision`, { choice });

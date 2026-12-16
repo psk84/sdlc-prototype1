@@ -22,6 +22,7 @@ import {
 import { closeGuide, openGuide, renderGuide } from "./view-guide.js";
 import { loadIdeas, renderIdeaTexts } from "./view-ideas.js";
 import { bindViewNav, renderViewTabs, showView } from "./view-nav.js";
+import { bindNotify, loadPush, resetPush } from "./view-notify.js";
 import {
   bindReminders,
   loadReminders,
@@ -97,6 +98,7 @@ function clearScreen() {
   closeActivity();
   closeGuide();
   resetReminders(); // 폴링을 멈추고 알림 칸·배지를 비운다. start()가 새 사용자로 다시 시작한다 (7.4)
+  resetPush(); // 알림 받기 칸을 "loading"으로. start()가 GET v1/push를 다시 읽는다 (KAN-54 spec 8.9)
   render();
 }
 
@@ -110,6 +112,7 @@ function resetUser(errorText) {
 async function start() {
   render();
   startReminderPolling();
+  loadPush();
   await Promise.all([loadConversations({ reset: true }), refreshTodoArea(), loadApprovals()]);
   if (state.selectedId === null && state.conversations.length > 0) {
     await selectConversation(state.conversations[0].id);
@@ -292,6 +295,7 @@ renderViewTabs();
 renderGuide();
 renderIdeaTexts();
 bindReminders();
+bindNotify();
 
 // 연습 모드 표시 (KAN-48 spec 8장, W-18). 사용자 ID와 상관없이 페이지를 열 때 한 번 읽는다.
 // /v1이 아니고 X-User-Id도 붙이지 않는다(AC6-1). practice가 아니거나 실패하면 숨긴 채로 둔다.

@@ -8,7 +8,7 @@
   (`tests.push_keys.ua_keys`, repo에 키 없음)라 서버 검사를 통과하고, 주소는 허용 목록 호스트다.
   푸시 서비스로는 아무것도 나가지 않는다.
 - `fake_push_state(page)`: 묻은 수 `asks`, `permission`, `subscribes`, `unsubscribes`, `has_sub`,
-  `key_len`(구독에 넘긴 서버 공개 키 바이트 수).
+  `key`(구독에 넘긴 서버 공개 키 바이트 목록).
 """
 
 from __future__ import annotations
@@ -55,6 +55,7 @@ _FAKE_PUSH = """
   });
   Notification.requestPermission = async () => {
     fake.asks += 1;
+    if (config.hold) await new Promise((resolve) => (fake.release = resolve));
     fake.permission = fake.answer;
     return fake.answer;
   };
@@ -70,6 +71,8 @@ _FAKE_PUSH = """
       return true;
     },
   });
+  // 서버 키가 바뀐 경우(8.3-5): 다른 키(0 바이트 65개)로 만든 구독이 이미 있다.
+  if (config.stale) fake.sub = makeSub(new Uint8Array(65).buffer);
   PushManager.prototype.getSubscription = async function () {
     return fake.sub;
   };
@@ -85,11 +88,21 @@ _FAKE_PUSH = """
 """
 
 
-def install_fake_push(page: Page, answer: str = "granted", permission: str = "default") -> None:
+def install_fake_push(
+    page: Page,
+    answer: str = "granted",
+    permission: str = "default",
+    hold: bool = False,
+    stale: bool = False,
+) -> None:
+    """`hold`: 권한 질문이 `release_permission(page)` 전까지 끝나지 않는다.
+    `stale`: 다른 서버 키로 만든 브라우저 구독이 이미 있다."""
     keys = ua_keys()
     config = {
         "answer": answer,
         "permission": permission,
+        "hold": hold,
+        "stale": stale,
         "endpoint": FAKE_ENDPOINT,
         "keys": {"p256dh": keys.p256dh, "auth": keys.auth},
     }
@@ -103,10 +116,20 @@ def fake_push_state(page: Page) -> dict:
           return {
             asks: f.asks, permission: f.permission, subscribes: f.subscribes,
             unsubscribes: f.unsubscribes, has_sub: f.sub !== null,
-            key_len: f.key ? f.key.byteLength : 0,
+            key: f.key ? Array.from(new Uint8Array(f.key)) : [],
           };
         }"""
     )
+
+
+def release_permission(page: Page) -> None:
+    page.evaluate("() => window.__fakePush.release()")
+
+
+def stored_record(page: Page) -> dict | None:
+    """`localStorage` `aibo.push` (spec 8.2)."""
+    raw = page.evaluate("() => localStorage.getItem('aibo.push')")
+    return json.loads(raw) if raw is not None else None
 
 
 def register_worker(page: Page) -> Worker:

@@ -49,6 +49,12 @@ export const el = {
   recentTitle: $("recent-title"),
   recentReminders: $("recent-reminders"),
   recentRemindersEmpty: $("recent-reminders-empty"),
+  // KAN-54 spec 8.1: 알림 받기 칸(앱 밖 알림).
+  notifyTitle: $("notify-title"),
+  pushTitle: $("push-title"),
+  pushState: $("push-state"),
+  pushToggle: $("push-toggle"),
+  pushNotice: $("push-notice"),
   // KAN-42 spec 5장: 이용 안내, 활동 기록(KAN-48 5c부터 "알림과 기록" 보기 안). KAN-36: 승인 영역.
   openGuide: $("open-guide"),
   openGuideFromIntro: $("open-guide-from-intro"),

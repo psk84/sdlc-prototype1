@@ -10,6 +10,7 @@ import socket
 import threading
 import time
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -57,11 +58,10 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
-@pytest.fixture
-def live_server(tmp_path: Path) -> Iterator[LiveServer]:
+@contextmanager
+def _serve(tmp_path: Path, fake_push: FakePush) -> Iterator[LiveServer]:
     fake_llm = FakeLlm()
     clock = FixedClock(DEFAULT_NOW)
-    fake_push = FakePush()
     settings = Settings(
         _env_file=None,
         database_url=f"sqlite:///{tmp_path / 'ui.db'}",
@@ -90,3 +90,16 @@ def live_server(tmp_path: Path) -> Iterator[LiveServer]:
         server.should_exit = True
         thread.join(timeout=10)
         app.state.container.engine.dispose()
+
+
+@pytest.fixture
+def live_server(tmp_path: Path) -> Iterator[LiveServer]:
+    with _serve(tmp_path, FakePush()) as server:
+        yield server
+
+
+@pytest.fixture
+def live_server_push_off(tmp_path: Path) -> Iterator[LiveServer]:
+    """웹 푸시 키가 없는 서버 (KAN-54 `AC24-5` 화면). `GET /v1/push`가 `available: false`."""
+    with _serve(tmp_path, FakePush(available=False)) as server:
+        yield server

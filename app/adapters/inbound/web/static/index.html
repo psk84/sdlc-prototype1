@@ -112,6 +112,15 @@
     </section>
 
     <section id="view-records" class="view view-single" role="tabpanel" aria-labelledby="tab-records" hidden>
+      <section id="notify-section" class="panel notify" aria-labelledby="notify-title">
+        <h2 id="notify-title"></h2>
+        <div class="notify-push" role="group" aria-labelledby="push-title">
+          <h3 id="push-title"></h3>
+          <p id="push-state" data-state="loading" role="status"></p>
+          <button type="button" id="push-toggle" hidden></button>
+          <p id="push-notice" class="notice" role="alert" hidden></p>
+        </div>
+      </section>
       <section id="reminder-section" class="panel reminders" aria-labelledby="reminder-title">
         <h2 id="reminder-title">알림</h2>
         <p id="reminder-notice" class="notice" role="alert" hidden></p>
