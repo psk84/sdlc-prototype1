@@ -12,6 +12,8 @@ QA는 애플리케이션 코드(`app/**`)와 Dev 테스트(`tests/api/test_morni
 
 **8a 범위 AC 2개 중 `AC25-4`(GET) 통과, `AC25-5`(API)는 실패(코드 결함 D-1). 새 인수 테스트 90개(로컬 83 + `pg` 7), 실패 4(모두 D-1), 코드 결함 1, 하네스 요청 0, spec 질문 0. G4 못 채움(열린 코드 결함) → 멈춤.**
 
+2026-12-16 D-1 재확인 통과(Dev `335b133`, Review가 맡음, 4장 "D-1 재확인"): 열린 코드 결함 0 → **G4 통과.**
+
 | 확인할 것 | 결과 | 테스트 |
 | --- | --- | --- |
 | 줄 없는 사용자 GET은 기본값, 아무것도 안 씀 | 통과. `{"enabled": false, "time": "08:00"}`, 두 번 읽어도 줄 없음 | `test_ac25_4_user_without_settings_sees_default_and_nothing_is_written` |
@@ -56,6 +58,8 @@ QA는 애플리케이션 코드(`app/**`)와 Dev 테스트(`tests/api/test_morni
 | D-1 | 낮음 (계약 위반, 저장 값은 범위 안의 다른 시각) | 분이 `00`·`30`이 아닌데 `HH*60+MM`이 30의 배수이고 300~660이면 받아서 다른 시각으로 저장한다. `"05:60"` → 200 `06:00`, `"07:90"` → `08:30`, `"04:60"` → `05:00`, `"10:60"` → `11:00`. 사용자가 보낸 값과 다른 시각에 브리핑이 가게 되고, 범위 밖 시(`04`)도 통과한다 | `test_ac25_5_invalid_time_is_400_and_nothing_changes[minute_60]`, `[minute_90]`, `[minute_60_to_0500]`, `[minute_60_to_1100]` | spec 3.4 "정규식 → **분이 `00`이나 `30`** → 300 ≤ minute ≤ 660. 하나라도 어기면 `INVALID_REQUEST`(400) `time은 05:00부터 11:00까지 30분 단위로 적어 주세요.`" |
 
 D-1은 실패하는 테스트를 그대로 커밋했다(건너뛰기·xfail 없음). 고친 뒤 같은 테스트를 다시 돌린다.
+
+**D-1 재확인** (2026-12-16, Review가 G4 재확인을 맡음, 리드 ② 한 번 왕복을 줄이려고): Dev 고침 `335b133`(head `66be1c8`, main `82d2c2e` 합친 뒤) 위에서 QA 테스트를 손대지 않고 다시 돌렸다. 원인 고침이 맞다: `parse_brief_time`이 분 칸(`MM`)을 먼저 따로 보고(60 미만이고 00이나 30) 그다음 합친 분의 범위(300~660)를 본다. `uv run pytest -q tests/acceptance/test_ac25_morning_brief.py tests/acceptance/test_qa_ac25_brief_storage.py` → 83 passed, 7 deselected(실패 0, QA 때 79 passed·4 failed). D-1 네 꼴 `[minute_60]`·`[minute_90]`·`[minute_60_to_0500]`·`[minute_60_to_1100]`만 따로 → 4 passed, 모두 400 `INVALID_REQUEST`·저장 그대로. 다른 것이 깨지지 않음: `uv run pytest -m "not ui and not perf and not pg" -q` → 3406 passed, 3 skipped(live), 753 deselected, 2 xfailed. `TEST_PG_URL=… uv run pytest -m pg -rs -q`(로컬 PostgreSQL 16) → 345 passed, 건너뜀 0. CI(`66be1c8`) https://github.com/psk84/sdlc-prototype1/actions/runs/49699876763: `test`(3406 passed)·`pg`(345 passed)·`ui`(407 passed)·`allure-report` success, 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49699876802 `build` success. **D-1 재확인 통과. 열린 코드 결함 0 → G4 통과.**
 
 - 하네스 요청: 없음. PR 본문 "QA에 넘길 것"(`get`, `claim`, `BriefResult`)과 spec 9.3 `candidates`로 모두 재현했다.
 - spec 질문: 없음.
