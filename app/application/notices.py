@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from app.application.briefing_service import Briefing, BriefingGroup
 from app.application.harness.activity import RESULT_OK, RESULT_TARGET_MISSING
 from app.application.ports import PushMessage
 from app.application.time_utils import KST
@@ -69,6 +70,45 @@ PUSH_REMINDER_LATE_TITLE = "AI 비서 늦은 알림"
 def reminder_push(todo_id: str, title: str, conversation_id: str, late: bool) -> PushMessage:
     heading = PUSH_REMINDER_LATE_TITLE if late else PUSH_REMINDER_TITLE
     return PushMessage("reminder", heading, title, conversation_id, f"reminder-{todo_id}")
+
+
+# ---- 아침 브리핑 (KAN-54 spec 6.3·5.3, POL-30·67, W-14). 규칙 문장, LLM 없음 ----
+
+PUSH_BRIEF_TITLE = "AI 비서 아침 브리핑"
+
+
+def _brief_line(label: str, group: BriefingGroup) -> str:
+    """`기한 지남 {n}개: 제목, 제목 외 {more}개`. 0개면 쌍점과 제목 없이."""
+    if group.count == 0:
+        return f"{label} 0개"
+    titles = ", ".join(t.title for t in group.items)
+    more = f" 외 {group.more}개" if group.more > 0 else ""
+    return f"{label} {group.count}개: {titles}{more}"
+
+
+def brief_total(b: Briefing) -> int:
+    return b.overdue.count + b.due_today.count + b.rest_count
+
+
+def morning_brief(b: Briefing) -> str:
+    """아침 브리핑 메시지 (spec 6.3). 묶음 셋의 개수는 늘 보인다. 늦게 보내도 표시 없음(W-14)."""
+    return "\n".join(
+        [
+            f"아침 브리핑: 오늘 할 일 {brief_total(b)}개",
+            _brief_line("기한 지남", b.overdue),
+            _brief_line("오늘 마감", b.due_today),
+            f"남은 일 {b.rest_count}개",
+        ]
+    )
+
+
+def brief_push(b: Briefing, conversation_id: str) -> PushMessage:
+    """브리핑 푸시 글 (spec 5.3, AC25-7). 본문은 개수만, 할 일 제목은 넣지 않는다."""
+    body = (
+        f"오늘 할 일 {brief_total(b)}개: 기한 지남 {b.overdue.count}, "
+        f"오늘 마감 {b.due_today.count}, 남은 일 {b.rest_count}"
+    )
+    return PushMessage("brief", PUSH_BRIEF_TITLE, body, conversation_id, f"brief-{b.today}")
 
 
 # ---- 통화 (KAN-56 spec 6.7, 고정 문장) ----

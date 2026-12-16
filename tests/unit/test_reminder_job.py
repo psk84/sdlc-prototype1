@@ -101,6 +101,73 @@ def test_default_name_and_error_line_stay_the_reminders():
         job.stop()
 
 
+class _Recorder:
+    """회차마다 부른 차례를 함께 적는 가짜 확인."""
+
+    def __init__(self, name: str, order: list[str], fail: bool = False) -> None:
+        self.name = name
+        self.order = order
+        self.fail = fail
+        self.reached = threading.Event()
+
+    def run_due(self) -> None:
+        self.order.append(self.name)
+        self.reached.set()
+        if self.fail:
+            raise ValueError("secret title")
+
+
+class MorningBriefService(_Recorder):  # 로그의 runner=<클래스 이름>을 보려고 같은 이름
+    pass
+
+
+def test_more_runners_are_called_in_order_each_round():
+    # KAN-54 spec 6.5: 회차마다 service 다음 more를 차례로
+    order: list[str] = []
+    first, second, third = (_Recorder(n, order) for n in ("reminders", "brief", "other"))
+    job = ReminderJob(first, 3600, second, third)
+    job.start()
+    try:
+        assert third.reached.wait(2)
+    finally:
+        job.stop()
+    assert order == ["reminders", "brief", "other"]
+
+
+def test_one_failure_does_not_block_the_others_and_logs_two_forms(caplog):
+    order: list[str] = []
+    first = _Recorder("reminders", order, fail=True)
+    brief = MorningBriefService("brief", order, fail=True)
+    last = _Recorder("other", order)
+    job = ReminderJob(first, 3600, brief, last)
+    with caplog.at_level(logging.WARNING, logger="app.reminder"):
+        job.start()
+        try:
+            assert last.reached.wait(2)
+        finally:
+            job.stop()
+    assert order == ["reminders", "brief", "other"]
+    lines = [r.getMessage() for r in caplog.records]
+    assert lines == [
+        "reminder job error reason=ValueError",
+        "background job error runner=MorningBriefService reason=ValueError",
+    ]
+    assert "secret" not in caplog.text
+
+
+def test_without_more_it_is_the_old_single_service_job():
+    # KAN-56 통화 작업은 more 없이 같은 꼴을 쓴다 (spec 6.5, G2 G-1)
+    service = _Service()
+    job = ReminderJob(service, interval_s=3600, name="call-job", label="call job")
+    assert job._more == ()
+    job.start()
+    try:
+        assert service.reached.wait(2)
+    finally:
+        job.stop()
+    assert service.calls == 1
+
+
 def test_call_job_logs_under_its_own_logger(caplog):
     # 리뷰 10a S-3: 통화 작업의 예외 로그는 `app.call` 로거 (로그 수집에서 이름으로 거를 수 있게)
     service = _Service(fail_first=1)

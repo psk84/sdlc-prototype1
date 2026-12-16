@@ -567,7 +567,10 @@ class BriefCandidate:
 class MorningBriefRepository(Protocol):
     """아침 브리핑 설정, 사용자당 한 줄 (KAN-54 spec 9.3)."""
 
-    def get(self, user_id: str) -> MorningBrief | None: ...
+    def get(self, user_id: str, lock: bool = False) -> MorningBrief | None:
+        """`lock`이면 PostgreSQL에서 그 줄을 `FOR UPDATE`로 읽는다(설정 저장 둘이 차례로, 8a R-4).
+        SQLite는 쓰기 트랜잭션이 이미 DB 전체를 잠가 두어 아무것도 더 하지 않는다."""
+        ...
 
     def save_settings(self, user_id: str, enabled: bool, minute: int, at: datetime) -> None:
         """없으면 넣고 있으면 `enabled`·`minute`·`updated_at`만 바꾼다.

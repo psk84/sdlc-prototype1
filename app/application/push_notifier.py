@@ -53,14 +53,21 @@ class PushNotifier:
         self._monotonic = monotonic
 
     def send(self, items: Sequence[PushItem]) -> PushRunResult:
-        """모은 푸시를 차례로 보낸다 (spec 5.2). 꺼져 있거나 보낼 것이 없으면 DB도 읽지 않는다."""
+        """모은 푸시를 차례로 보낸다 (spec 5.2). 꺼져 있거나 보낼 것이 없으면 DB도 읽지 않는다.
+
+        한 사용자의 등록 읽기가 실패해도 로그 한 줄(예외 이름만)을 남기고 다음 사용자로 간다.
+        """
         result = PushRunResult()
         if not self._port.available or not items:
             return result
         started = self._monotonic()
         for item in items:
-            with self._uow() as uow:  # 읽기만, 보내기 전에 닫는다
-                subs = list(uow.push_subscriptions.list(item.user_id))
+            try:
+                with self._uow() as uow:  # 읽기만, 보내기 전에 닫는다
+                    subs = list(uow.push_subscriptions.list(item.user_id))
+            except Exception as exc:  # 그 사용자만 건너뛰고 다음 사용자로 (7b 리뷰 R-1)
+                logger.warning("push subscriptions read failed reason=%s", type(exc).__name__)
+                continue
             ttl_s, urgency = DELIVERY[item.message.kind]
             gone_ids: list[str] = []
             for sub in subs:

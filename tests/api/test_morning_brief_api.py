@@ -269,3 +269,23 @@ class TestRacesTwoSessionsPg:
         assert result["res"].status_code == 200
         assert result["res"].json() == {"enabled": True, "time": "10:00"}
         assert stored(container) == MorningBrief("alice", True, 600, TODAY, BriefResult.SENT)
+
+    def test_turn_on_waits_for_an_uncommitted_turn_off_and_starts_tomorrow(
+        self, client, container, clock, pg_admin, pg_url
+    ):
+        """8a 리뷰 R-4: 같은 사용자의 저장 둘이 겹침(탭 X가 끄는 중, 탭 Y가 같은 시각으로 켬).
+        Y는 X의 커밋을 기다린 뒤 꺼진 값을 읽어 "새로 켬"으로 보고, 지난 시각이라 `SET_AFTER`."""
+        assert put(client, {"enabled": True, "time": "08:00"}).status_code == 200
+        clock.set(AT_0900)
+        result: dict = {}
+        with container.uow_factory(write=True) as uow:
+            uow.morning_briefs.save_settings("alice", False, 480, AT_0900)  # 탭 X, 커밋 전
+            worker = threading.Thread(
+                target=lambda: result.update(res=put(client, {"enabled": True, "time": "08:00"}))
+            )
+            worker.start()
+            wait_for_lock_wait(pg_admin, database_name(pg_url))  # Y가 X의 줄을 기다린다
+            uow.commit()
+        worker.join(20)
+        assert result["res"].status_code == 200
+        assert stored(container) == MorningBrief("alice", True, 480, TODAY, BriefResult.SET_AFTER)

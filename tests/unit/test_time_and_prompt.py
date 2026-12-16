@@ -91,6 +91,20 @@ def test_system_prompt_has_reminder_rules_after_delete_rule():
         "REMINDER_LIMIT이면 보내기 전 알림이 꽉 찼다고 알려.",
         "- 알림은 정한 시각에 서비스가 대화에 남겨. 네가 나중에 먼저 말을 걸 수는 없어.",
     ]
-    block = "승인됐다고 말하지 마.\n" + "\n".join(lines) + "\n- 도구 결과에 error가 있으면"
-    assert block in stable
+    # 알림 줄들 뒤에 아침 브리핑 한 줄(KAN-54 spec 6.6, W-16), 그다음 기존 줄
+    block = "승인됐다고 말하지 마.\n" + "\n".join(lines) + "\n" + BRIEF_LINE
+    assert block + "\n- 도구 결과에 error가 있으면" in stable
     assert stable == system_prompt.build(date(2027, 1, 1)).stable
+
+
+BRIEF_LINE = (
+    '- 아침 브리핑과 앱 밖 알림은 화면의 "알림과 기록"에서 켜고 끌 수 있어. '
+    "대화로는 켜거나 바꿀 수 없다고 알려."
+)
+
+
+def test_system_prompt_says_brief_is_turned_on_in_the_screen_only():
+    """KAN-54 spec 6.6(W-16): 한 줄을 더하고, "물을 때만" 브리핑 문장은 그대로(AC10-5)."""
+    stable = system_prompt.build(date(2026, 12, 13)).stable
+    assert stable.count(BRIEF_LINE) == 1
+    assert "- 브리핑은 사용자가 물을 때만 해. 묻지 않았는데 먼저 브리핑하지 마." in stable

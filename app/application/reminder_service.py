@@ -162,7 +162,9 @@ class ReminderService:
             todo = uow.todos.get(item.todo_id, item.user_id)
             if todo is None:  # 잡은 트랜잭션 안이라 생기지 않는다
                 raise LookupError("claimed todo is missing")
-            conversation_id = _conversation(uow, item.user_id, todo.reminder_conversation_id, t)
+            conversation_id = notice_conversation(
+                uow, item.user_id, todo.reminder_conversation_id, t
+            )
             is_late = late >= LATE_AFTER
             uow.messages.add(
                 Message(
@@ -183,7 +185,7 @@ class ReminderService:
         return ("late" if is_late else "sent"), PushItem(item.user_id, push)
 
 
-def _conversation(uow: UnitOfWork, user_id: str, preferred: str | None, at: datetime) -> str:
+def notice_conversation(uow: UnitOfWork, user_id: str, preferred: str | None, at: datetime) -> str:
     """메시지를 남길 대화 (spec 6.3): 정해 둔 대화 → 가장 최근 대화 → 새 대화 (W-9)."""
     if preferred is not None and uow.conversations.get(preferred, user_id) is not None:
         return preferred

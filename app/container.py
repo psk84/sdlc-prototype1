@@ -176,7 +176,7 @@ def build_container(
         calls=calls,
         push=push,
         push_subscriptions=PushService(uow_factory, clock, push),
-        morning_briefs=MorningBriefService(uow_factory, clock),
+        morning_briefs=MorningBriefService(uow_factory, clock, briefing_service, push_notifier),
         push_notifier=push_notifier,
         telephony=telephony,
         llm_mode="real" if isinstance(llm, AnthropicLlm) else "practice",
