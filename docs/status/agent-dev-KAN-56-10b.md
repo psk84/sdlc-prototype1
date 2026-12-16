@@ -9,6 +9,7 @@
 | 크기 | `app/` 613줄 추가, 25줄 삭제 (spec 예상 약 295, 2.08배, 400 넘음). 아래 "기록할 것" ③ |
 | 마이그레이션 | `0013_call_access_logs`(리드 배정 번호), `down_revision = "0011_call_lines"`(지금 main head). 8a(0012)가 먼저 merge되면 리드가 merge 때 `0012…`로 고친다. HEAD 상수 셋(`tests/unit/test_migrations.py`, QA `test_qa_ac26_6_reminder_overview_query.py`, QA `test_qa_ac24_push_storage.py`, 마지막 것은 `LATER_TABLES`에 `call_access_logs`)을 0013으로 |
 | 남은 일 | QA(`AC27-5` 끊기·받기, `AC27-7`), 리뷰. 화면은 12a·12b |
+| QA | 2026-12-16 QA 끝(Dev `7c57e77` 기준). 인수 테스트 90개 더함: 새 `tests/acceptance/test_ac27_call_control.py`(로컬 38 + `pg` 8), `tests/acceptance/test_ac27_call_records.py`(로컬 40 + `pg` 4). `AC27-5` 끊기·받기(200·409·404·503, W-12·W-13), `AC27-7`(목록·한 건·열람 기록·30일 지우기·W-15·녹음 없음·로그), 경합 10.4 #4(끊기·받기·두 파드 작업 동시, 작업 도중 받기·끊기)·#6 모두 통과, `[sqlite]` 파일·`[pg]` 경합 20개 × 11번 흔들림 없음. 받기 대 작업(6.3의 9 바뀐 순서): 받은 통화에 포트 `hang_up` 0번, AI 마무리 줄 없음 확인. I-28: Dev가 좁힌 `test_ac27_3_there_is_no_api_to_create_an_approval`은 맞다고 판단, QA가 강화(POST 집합 정확히 둘, 제어 경로로 통화·승인 0, 걸지 않은 통화 404). 코드 결함 0, 하네스 요청 0, QA spec 질문 3(막지 않음, 아래 "기록할 것"). `uv run pytest -m "not ui and not perf and not pg" --cov`: 3213 passed, 3 skipped(live), 765 deselected, 2 xfailed, 99.55%. `-m pg -rs`(로컬 PostgreSQL 16): 357 passed, 건너뜀 0. CI(QA 커밋): 아래 줄. 보고서 `docs/qa/KAN-56/qa-report-10b.md` |
 
 ## 기록할 것
 
@@ -24,3 +25,6 @@
 | 2026-12-16 | 끊기·내가 받기 응답 모양: 둘 다 5.3 목록 한 줄 모양(5.6은 모양을 정하지 않아 5.5와 맞춤). 끊기 뒤 요약 알림 저장이 두 번 다 순번 충돌로 실패해 통화가 진행 중 그대로면 503 `CALL_CONTROL_FAILED`(다시 누를 수 있음). 포트 오류는 예외 종류와 상관없이 503, 로그는 `call adapter error type=<이름>`만 | ② | spec 5.5·5.6·6.4의 3 |
 | 2026-12-16 | 30일 지우기는 작업이 처음 도는 회차에 바로 한 번, 그 뒤 파드마다 10분에 한 번(마지막 실행 시각은 지우기가 실패해도 갱신 — 실패 때 매초 다시 하지 않음, 예외는 `call job error`로 남음). 한 회차는 100개씩 트랜잭션을 나눠 남은 것이 없을 때까지. 경계는 `ended_at < now − 30일`(꼭 30일은 그대로) | ② | spec 6.3 끝, 6.6, 14장 |
 | 2026-12-16 | 10b 뒤 운영 메모: 끊기·내가 받기·기록 API가 생겼지만 화면은 12a·12b. 계속 `CALLING_ENABLED=false` 권장 | 운영 메모 | spec 18장 |
+| 2026-12-16 | QA spec 질문 1: 6.3의 9·10.4 #4에 "작업이 `ADAPTER_ERROR`·`POLICY_STOP`·`DISABLED`·`TIME_LIMIT`로 끝내려는 사이 받은 통화는 끊지 않는다(포트 `hang_up` 없음, `TAKEN_OVER`로 남거나 5분이면 SYSTEM 줄 + `TIME_LIMIT`)" 한 줄. Dev ① 요청과 같은 건, QA는 그대로 기대값으로 삼음 | ① | qa-report-10b 4장 |
+| 2026-12-16 | QA spec 질문 2: 5.6 응답 모양을 "5.5와 같은 모양(5.3 항목)"으로, "이미 `TAKEN_OVER`면 그대로 200"은 SYSTEM 줄·`taken_over_at`을 더하지 않음으로 적기 | ① | spec 5.5·5.6, W-12 |
+| 2026-12-16 | QA spec 질문 3: 5.4 "지운 뒤 `last_seq` 그대로"는 Dev 질문과 같은 건. QA는 폴링 꼴(`after_seq` = 앞 `last_seq`)만 테스트 | ① | spec 5.4, 10.1 |

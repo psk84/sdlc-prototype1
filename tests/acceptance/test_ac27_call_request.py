@@ -494,17 +494,30 @@ def test_ac27_3_rejection_is_a_tool_result_on_the_stream_path_too(client, fake_l
     assert approval_count(container) == 0 and call_count(container) == 0
 
 
-def test_ac27_3_there_is_no_api_to_create_an_approval(client):
+def test_ac27_3_there_is_no_api_to_create_an_approval(client, container):
     # AC27-3 둘째 문장: 승인 API로 이런 요청을 만들 길도 없다 (405 또는 404)
     body = {"tool_name": "request_call", "tool_input": {"phone_number": "112"}}
     resp = client.post("/v1/approvals", json=body, headers=h())
     assert resp.status_code in (404, 405), resp.text
+    call_body = {**CALL_ARGS, "phone_number": "112"}
+    for path in ("/v1/calls", "/v1/calls/new", "/v1/calls/new/place"):
+        resp = client.post(path, json=call_body, headers=h())
+        assert resp.status_code in (404, 405), (path, resp.text)
     openapi = client.get("/openapi.json").json()["paths"]
     assert "post" not in openapi.get("/v1/approvals", {})
-    # 10b의 끊기·내가 받기(spec 5.5·5.6)는 이미 건 통화를 제어할 뿐 통화를 만들지 않는다 (I-28)
+    # 기대 바뀜(I-28, 10b QA 확인): spec 5.5·5.6이 POST 둘을 더했다. 둘은 `{call_id}`로 이미 건
+    # 통화(placed_at 있음)를 제어할 뿐이다. 그 밖의 /v1/calls POST는 여전히 없고, 둘로 통화·승인
+    # 요청을 만들 수 없다(없는 id·걸지 않은 통화는 404, 행 그대로 — test_ac27_call_control.py의
+    # `test_ac27_5_requested_call_is_404_and_control_never_places_or_approves`도 봄)
     control = {"/v1/calls/{call_id}/hangup", "/v1/calls/{call_id}/takeover"}
     posts = {p for p in openapi if p.startswith("/v1/calls") and "post" in openapi[p]}
-    assert posts <= control
+    assert posts == control
+    for path in control:
+        resp = client.post(path.format(call_id=str(uuid.uuid4())), json=call_body, headers=h())
+        assert resp.status_code == 404, resp.text
+        assert resp.json()["error"]["code"] == "CALL_NOT_FOUND"
+    assert approval_count(container) == 0 and call_count(container) == 0
+    assert container.telephony.calls == []
 
 
 # --- AC27-4 요청 때 진행 중·하루 5통·시간대 ---------------------------------------
