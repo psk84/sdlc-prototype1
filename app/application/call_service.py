@@ -6,7 +6,7 @@
 10a: 통화 작업 한 번(`run_due`·`advance`, spec 6.3), 서비스 가드(spec 7.3), 끝내기와 요약(`_end`,
 spec 6.4).
 10b: 끊기·내가 받기(`hang_up`·`take_over`, spec 5.5·5.6·6.5), 통화 기록 목록·한 건과 열람 기록
-(`list_calls`·`detail`, spec 5.3·5.4).
+(`list_calls`·`detail`, spec 5.3·5.4), 30일 지우기(`purge`, spec 6.6, 통화 작업 안 10분마다).
 
 로그에는 까닭·예외 이름만 남긴다. 번호, 이름, 용건, 요약, 표식은 남기지 않는다 (spec 13장).
 """
@@ -62,6 +62,8 @@ LINE_TEXT_MAX = 500
 LINE_CHECK_MAX = 200
 LIST_LIMIT_DEFAULT = 20  # 통화 기록 목록 (spec 5.3)
 LIST_LIMIT_MAX = 50
+PURGE_EVERY = timedelta(minutes=10)  # 30일 지우기 간격 (spec 6.3 끝, 파드마다)
+PURGE_BATCH = 100
 
 
 @dataclass(frozen=True)
@@ -179,6 +181,7 @@ class CallService:
         self._port = telephony
         self._failures: dict[str, int] = {}  # 통화별 이어진 사건 읽기 실패 (파드 메모리)
         self._failures_lock = threading.Lock()
+        self._last_purge: datetime | None = None  # 30일 지우기 마지막 실행 (파드 메모리)
 
     def recheck(self, uow: UnitOfWork, call: Call, now: datetime) -> str:
         """승인 때 다시 검사 (spec 6.1 3-2): 저장된 통화로 3.4의 1, 3~8. 통과면 `OK`, 아니면 코드.
@@ -244,7 +247,52 @@ class CallService:
             ended += done
         if calls:
             logger.debug("call tick active=%d advanced=%d ended=%d", len(calls), advanced, ended)
+        now = self.clock.now()
+        if self._last_purge is None or now - self._last_purge >= PURGE_EVERY:
+            self._last_purge = now  # 지우기가 실패해도 매초 다시 하지 않는다 (예외는 작업이 남김)
+            if len(calls) < TICK_CALLS_MAX:  # 진행 중 목록이 다 읽혔을 때만 (리뷰 10a S-2)
+                self._forget_failures({c.id for c in calls})
+            self.purge(now)
         return TickResult(len(calls), advanced, ended)
+
+    def _forget_failures(self, active_ids: set[str]) -> None:
+        """진행 중이 아닌 통화(다른 파드가 끝냄)의 읽기 실패 수를 지운다 (리뷰 10a S-2)."""
+        with self._failures_lock:
+            for call_id in [k for k in self._failures if k not in active_ids]:
+                del self._failures[call_id]
+
+    def purge(self, now: datetime) -> tuple[int, int]:
+        """30일 지우기 (spec 6.6, POL-62). (내용을 지운 통화 수, 지운 걸지 않은 통화 행 수).
+
+        끝난 지 30일 지난 통화의 받아쓰기·요약·정보 값을 지우고 요약 알림 본문을 고정 문장으로
+        바꾼다. 번호·이름·용건·상태·시각은 목록을 위해 남긴다. 만든 지 30일 지난 걸지 않은 통화
+        행은 지운다(W-15). 100개씩 트랜잭션 하나. 두 파드가 같이 돌아도 조건부라 결과가 같다.
+        열람 기록은 그대로 둔다(20.2 제안 2).
+        """
+        before = now - call_rules.CALL_CONTENT_RETENTION
+        content = rows = 0
+        while True:
+            with self._uow(write=True) as uow:
+                done = uow.calls.purge_content(before, now, PURGE_BATCH)
+                for call in done:
+                    if call.summary_message_id is not None:
+                        uow.messages.replace_content(
+                            call.summary_message_id, notices.CALL_SUMMARY_DELETED
+                        )
+                uow.commit()
+            content += len(done)
+            if len(done) < PURGE_BATCH:
+                break
+        while True:
+            with self._uow(write=True) as uow:
+                deleted = uow.calls.delete_unplaced(before, PURGE_BATCH)
+                uow.commit()
+            rows += deleted
+            if deleted < PURGE_BATCH:
+                break
+        if content or rows:
+            logger.info("call purge content=%d rows=%d", content, rows)
+        return content, rows
 
     def advance(self, call: Call) -> tuple[int, bool]:
         """진행 중 통화 하나를 한 번 처리한다. (저장한 줄 수, 이 호출이 끝냈는지).

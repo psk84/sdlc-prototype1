@@ -232,6 +232,10 @@ class MessageRepository(Protocol):
 
     def next_seq(self, conversation_id: str) -> int: ...
 
+    def replace_content(self, message_id: str, content: str) -> None:
+        """메시지 본문만 바꾼다 (KAN-56 spec 6.6, 30일 지난 통화 요약 알림). 없으면 그대로."""
+        ...
+
     def count_user_messages(self, user_id: str, start: datetime, end: datetime) -> int: ...
 
 
@@ -457,6 +461,19 @@ class CallRepository(Protocol):
 
     def log_access(self, log_id: str, user_id: str, call_id: str, now: datetime) -> None:
         """열람 기록 한 줄 (spec 5.4, POL-62). 통화 한 건 조회와 같은 트랜잭션에서 쓴다."""
+        ...
+
+    def purge_content(self, before: datetime, now: datetime, limit: int) -> Sequence[Call]:
+        """`ended_at < before`인 끝난 통화 중 아직 안 지운 것을 `limit`개까지 지운다 (spec 6.6).
+
+        받아쓰기 줄 삭제, `summary = NULL`, `share = []`, `content_deleted_at = now`. 조건부라 다른
+        파드가 먼저 지운 통화는 빠진다. 이 호출이 지운 통화(지우기 전 `summary_message_id` 그대로)를
+        돌려준다.
+        """
+        ...
+
+    def delete_unplaced(self, before: datetime, limit: int) -> int:
+        """`created_at < before`인 걸지 않은 통화(`REQUESTED`·`DENIED`·`BLOCKED`) 행 삭제 (W-15)."""
         ...
 
 

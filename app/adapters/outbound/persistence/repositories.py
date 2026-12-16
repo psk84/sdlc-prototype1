@@ -284,6 +284,14 @@ class SqlMessageRepository:
         )
         return (current or 0) + 1
 
+    def replace_content(self, message_id: str, content: str) -> None:
+        self._s.execute(
+            update(MessageRow)
+            .where(MessageRow.id == message_id)
+            .values(content=content)
+            .execution_options(synchronize_session=False)
+        )
+
     def count_user_messages(self, user_id: str, start: datetime, end: datetime) -> int:
         bind_start = start
         bind_end = end
@@ -942,6 +950,52 @@ class SqlCallRepository:
     def log_access(self, log_id: str, user_id: str, call_id: str, now: datetime) -> None:
         self._s.add(CallAccessLogRow(id=log_id, user_id=user_id, call_id=call_id, viewed_at=now))
         self._s.flush()
+
+    def purge_content(self, before: datetime, now: datetime, limit: int) -> Sequence[Call]:
+        rows = list(
+            self._s.scalars(
+                select(CallRow)
+                .where(
+                    CallRow.status == CallStatus.ENDED.value,
+                    CallRow.ended_at < before,
+                    CallRow.content_deleted_at.is_(None),
+                )
+                .order_by(CallRow.ended_at, CallRow.id)
+                .limit(limit)
+            )
+        )
+        done: list[Call] = []
+        for row in rows:
+            call = _to_call(row)
+            won = self._s.execute(
+                update(CallRow)
+                .where(CallRow.id == call.id, CallRow.content_deleted_at.is_(None))
+                .values(summary=None, share="[]", content_deleted_at=now)
+                .execution_options(synchronize_session=False)
+            )
+            if won.rowcount == 1:  # 다른 파드가 먼저 지웠으면 0행
+                self._s.execute(delete(CallLineRow).where(CallLineRow.call_id == call.id))
+                done.append(call)
+        return done
+
+    def delete_unplaced(self, before: datetime, limit: int) -> int:
+        unplaced = (CallStatus.REQUESTED.value, CallStatus.DENIED.value, CallStatus.BLOCKED.value)
+        ids = list(
+            self._s.scalars(
+                select(CallRow.id)
+                .where(CallRow.status.in_(unplaced), CallRow.created_at < before)
+                .order_by(CallRow.created_at, CallRow.id)
+                .limit(limit)
+            )
+        )
+        if not ids:
+            return 0
+        result = self._s.execute(
+            delete(CallRow)
+            .where(CallRow.id.in_(ids), CallRow.status.in_(unplaced))
+            .execution_options(synchronize_session=False)
+        )
+        return int(result.rowcount)
 
     def _move(self, call_id: str, to: CallStatus, **values: object) -> bool:
         """`REQUESTED`일 때만 바꾸는 조건부 UPDATE. 영향 1행이면 True."""

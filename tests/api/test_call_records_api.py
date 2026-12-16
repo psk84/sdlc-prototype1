@@ -13,6 +13,7 @@ from tests.api.call_helpers import (
     ask_call,
     decide,
     new_conversation,
+    notices_of,
     only_approval_id,
     settings_on,
 )
@@ -179,3 +180,23 @@ def test_request_log_has_the_path_template_without_the_query(client, fake_llm, c
     assert "path=/v1/calls/{call_id} status=200" in caplog.text
     assert call_id not in caplog.text
     assert "after_seq" not in caplog.text
+
+
+def test_after_30_days_the_record_keeps_only_the_list_fields(client, fake_llm, container, clock):
+    cid, call_id = _call(client, fake_llm)
+    clock.advance(seconds=11)
+    container.calls.run_due()
+    clock.advance(days=30, minutes=1)
+    container.calls.run_due()
+    body = _get(client, f"/v1/calls/{call_id}").json()
+    assert (body["lines"], body["summary"], body["share"]) == ([], None, [])
+    assert body["content_deleted"] is True
+    assert (body["status"], body["end_reason"], body["callee_name"]) == (
+        "ENDED",
+        "COMPLETED",
+        "정비소",
+    )
+    assert body["phone_number"] == "010-1234-5678"
+    (item,) = _get(client, "/v1/calls").json()["items"]
+    assert item["content_deleted"] is True
+    assert notices_of(client, cid)[-1] == "통화 요약은 30일이 지나 지웠어요."
