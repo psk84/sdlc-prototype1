@@ -2,13 +2,13 @@
 
 | 항목 | 값 |
 | --- | --- |
-| 단계 | Dev 끝 (2026-12-16), PR 올림. CI 확인 뒤 G3 |
+| 단계 | Dev 끝 (2026-12-16), PR #67. CI 모두 통과(`test`·`ui`·`pg`·`allure-report`·`build`), G3 조건 충족 |
 | 담은 것 | spec 8.1(앱 밖 알림 칸)·8.2~8.5·8.7·8.9·8.10·8.12: 서비스 워커 `static/sw.js`, 알림 받기 칸 `static/view-notify.js`(켜기·끄기, 권한은 켜기 때만), `NOTIFY_TEXTS`, `api.js` 푸시 세 경로, `/?conversation=<id>`와 서비스 워커 메시지로 대화 열기 |
 | AC | `AC24-1`(화면), `AC24-4`(화면), `AC24-5`(화면), `AC24-7` |
-| 테스트 | `uv run pytest -m "not ui and not perf and not pg" --cov`: 3219 passed, 3 skipped, 741 deselected, 2 xfailed, 커버리지 99%. 화면 `tests/ui/test_ac24_push_screen.py` 31개(이 세션은 브라우저 설치가 막혀 CI `ui`로 확인) |
+| 테스트 | `uv run pytest -m "not ui and not perf and not pg" --cov`: 3219 passed, 3 skipped, 741 deselected, 2 xfailed, 커버리지 99%. 화면 `tests/ui/test_ac24_push_screen.py` 31개(이 세션은 브라우저 설치가 막혀 CI `ui`로 확인). CI `ui`: 438 passed(첫 실행은 1 실패: 테스트의 `page.unroute`가 붙잡은 요청을 놓음 → 테스트만 고침 `c85e475`) |
 | 마이그레이션 | 없음 |
 | 크기 | `app/` +378 −0(8개 파일, spec 예상 약 285의 1.33배, 400 미만). 커밋 경계: `sw.js` 63 / 칸과 켜기·끄기 290 / 대화 열기 25 |
-| 남은 일 | CI `ui` 확인, QA(`AC24-1`·`AC24-4`·`AC24-5`·`AC24-7` 화면), 리뷰. 사람: VAPID 키를 배포 비밀값으로 등록(이 PR merge 전), HTTPS·443·휴대폰 확인(SQ-3~5) |
+| 남은 일 | QA(`AC24-1`·`AC24-4`·`AC24-5`·`AC24-7` 화면), 리뷰. 사람: VAPID 키를 배포 비밀값으로 등록(이 PR merge 전), HTTPS·443·휴대폰 확인(SQ-3~5) |
 
 ## 기록할 것
 
