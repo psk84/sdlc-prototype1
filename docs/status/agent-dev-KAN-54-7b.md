@@ -9,6 +9,7 @@
 | 마이그레이션 | 없음 |
 | 크기 | `app/` +487 −20 = 507줄(11개 파일, spec 예상 약 332의 1.53배, 400 넘음). 커밋 경계: R-2 4 / 7b-1 보내기(가짜) 271 / 7b-2 실제 어댑터·설정·조립 232 |
 | 남은 일 | QA(`AC24-2`·`AC24-3`·`AC24-4`·`AC24-5` 인수 테스트), 리뷰. 사람: VAPID 키를 만들어 배포 비밀값으로 등록(화면 PR 11a merge 전), 배포 HTTPS·443 나가는 길 확인(SQ-4·SQ-5) |
+| QA | 2026-12-16 QA 끝, 결함 0. PR이 main과 `CLAUDE.md`에서 충돌해 CI가 돌지 않아 `origin/main` `1a1a03b`(KAN-56 PR 10a)를 merge(`ac2110c`, 가짜 어댑터 표의 10a 줄과 이 PR의 푸시 줄을 둘 다 살림). 인수 테스트 69개 더함: `tests/acceptance/test_ac24_push.py` 7b 장(로컬 22), 새 `tests/acceptance/test_qa_ac24_push_sending.py`(로컬 45 + `pg` 2: 실제 어댑터를 기록용 `transport`로 끝까지 보내 브라우저 키로 풀어 봄, 응답 대응 13꼴, 리다이렉트 안 따름, 30초 예산, 키 설정·시작 로그, 키 스크립트, 트랜잭션 쥐지 않음, 동시 확인). `AC24-2`·`AC24-3`·`AC24-4`(보내지 않음)·`AC24-5`(메시지만)와 7a가 넘긴 `AC24-6`(밀린 주소) 모두 통과. 12장 로그 줄 꼴과 값 없음 확인. 푸시 서비스로 요청 0, 키는 실행 때 만듦. 하네스 요청 0, spec 질문 0. `not ui and not perf and not pg`: 3211 passed, 3 skipped, 710 deselected, 2 xfailed. `-m pg -rs`(로컬 PostgreSQL 16): 302 passed, 건너뜀 0. 보고서 `docs/qa/KAN-54/qa-report-7b.md` |
 
 ## 기록할 것
 
