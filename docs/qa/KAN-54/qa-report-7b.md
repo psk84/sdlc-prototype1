@@ -104,5 +104,5 @@ merge 전(Dev `73b70d6` + QA 테스트)에는 `not ui and not perf and not pg` 3
 
 | 무엇 | 링크 |
 | --- | --- |
-| CI (QA 커밋) | (push 뒤 채움) |
+| CI (QA 커밋 `f7b0bfa`) | https://github.com/psk84/sdlc-prototype1/actions/runs/49688542055: `test` success, `pg` success, `ui` success, `allure-report` success. 이미지 https://github.com/psk84/sdlc-prototype1/actions/runs/49688542128 `build` success |
 | 테스트 리포트 | CI `allure-report` 잡 산출물 |
