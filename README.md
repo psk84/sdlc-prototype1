@@ -25,6 +25,7 @@ agent 기반 SDLC 파이프라인을 검증하는 샘플 프로젝트입니다. 
 | spec (Allure 리포트) | [docs/specs/KAN-33/spec.md](docs/specs/KAN-33/spec.md) |
 | 벤치마킹 / 심화 벤치마킹 | [02-benchmark.md](docs/planning/02-benchmark.md), [03-benchmark-deep.md](docs/planning/03-benchmark-deep.md) |
 | AI 통화 조사 (스프린트 6) | [04-ai-calling.md](docs/planning/04-ai-calling.md) |
+| 토큰 효율화 지침 (파이프라인 repo) | [psk84/sdlc-ax-pipeline `docs/token-efficiency.md`](https://github.com/psk84/sdlc-ax-pipeline/blob/main/docs/token-efficiency.md) |
 | 스프린트 3 진행 기록 / 회고 브리핑 | [sprint3-progress.md](docs/sprints/sprint3-progress.md), [sprint3-retro.html](docs/briefs/sprint3-retro.html) |
 
 ## 진행 상황
