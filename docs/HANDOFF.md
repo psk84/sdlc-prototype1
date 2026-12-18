@@ -81,6 +81,7 @@
 
 ### 0-6. 작업 방식 (스프린트 3에서 쓰던 그대로)
 
+- 토큰 효율화(2026-12-18): 작업 전 psk84/sdlc-ax-pipeline `docs/token-efficiency.md` "2. 바로 적용"을 따른다. 결정 대기 T-1~T-5는 사람이 정하기 전까지 규칙이 아니다.
 - 오케스트레이터(메인 세션)는 Jira·문서·merge·리뷰를 하고, Dev·QA는 백그라운드 agent에 worktree(`../sdlc-prototpy1-<키>`)를 줘서 맡긴다. QA agent는 `app/`를 읽지 않는다.
 - PR merge 직후 main 상태 커밋은 한 번에 묶는다(열린 PR이 BEHIND 되는 것을 줄임). BEHIND면 `gh pr update-branch` → CI 재확인 → merge.
 - Jira 댓글: AC·POL·SQ·H·R 번호는 백틱, `~` 대신 "A부터 B까지", 백틱 안 밑줄 금지(`*`로 깨짐).

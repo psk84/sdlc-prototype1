@@ -26,6 +26,7 @@
 1. 이 파일의 **3. 현재 상태**를 읽고 지금 단계와 다음 할 일을 확인한다.
 2. 기획은 `docs/planning/`, spec은 `docs/specs/KAN-4/spec.md`를 읽는다. 정책 번호(POL-n)와 수용 기준(AC)은 이 문서들이 기준이다.
 3. 지금 단계의 skill(`.claude/skills/<단계>/SKILL.md`)을 읽고 그 절차를 따른다.
+4. 토큰 효율화: 파이프라인 repo psk84/sdlc-ax-pipeline의 `docs/token-efficiency.md` "2. 바로 적용"을 따른다(2026-12-18, 사이클 1~6 분석). 확인은 묶어서 한 번에, 큰 출력은 `--jq`·`tail`·`rg`로 줄여서 보기, spec은 필요한 장만, 리뷰 8KB·QA 6KB 안. "3. 결정 대기"(T-1~T-5)는 사람이 정하기 전까지 규칙이 아니다.
 
 ## 2. 파이프라인
 
