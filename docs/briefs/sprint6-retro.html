@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스프린트 6 회고</title>
+<meta name="claude:search" content="AI 비서 프로토타입의 스프린트 6 회고 브리핑. 네 트랙(쓸 수 있는 상태, 먼저 찾아오는 비서, 품질, AI 통화)으로 거를 수 있는 진행 시간표, 여섯 사이클 지표 막대 비교, 사이클 1부터 6까지 자동화 단계, PR 크기 예상과 실제, 뮤즈·피클 기능 비교표, 문제를 누르면 이어지는 개선, 결정을 고르면 답장 문장이 만들어지는 칸, 확인 목록이 있다. 스프린트 회고, 레트로스펙티브 보고서.">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mute:light-dark(#555c66,#a3abb6);
+--line:light-dark(#d9dde3,#2a303a);--soft:light-dark(#f4f6f9,#161b22);
+--red:#e6261f;--blue:light-dark(#0a5cff,#4d8bff);--amber:#d99a00;--green:light-dark(#00a05a,#2cc47e);--purple:light-dark(#7a3cff,#a37bff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.alt{background:var(--soft)}
+.in{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,48px);line-height:1.1;margin:0 0 12px;font-weight:800;letter-spacing:-.01em}
+h2{font-size:clamp(22px,2.6vw,30px);line-height:1.2;margin:0 0 8px;font-weight:800}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:72ch}
+.lede{font-size:18px;color:var(--mute)}
+.sub{color:var(--mute);margin-bottom:20px}
+nav{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;align-items:center}
+nav a{color:var(--ink);text-decoration:none;padding:7px 12px;border-radius:999px;font-size:14px;font-weight:600}
+nav a:hover,nav a:focus-visible{background:var(--soft);outline:2px solid var(--blue)}
+html{scroll-padding-top:60px}
+code{font-size:.92em;background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+button{font:inherit;cursor:pointer;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600}
+button:hover,button:focus-visible{outline:2px solid var(--blue)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0}
+@media(max-width:800px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg)}
+.kpi b{display:block;font-size:clamp(28px,3.4vw,40px);line-height:1.05;font-weight:800}
+.kpi span{font-size:14px;color:var(--mute)}
+.kpi.good b{color:var(--green)}.kpi.warn b{color:var(--amber)}
+.callout{border-left:6px solid var(--blue);padding:12px 16px;background:var(--soft);border-radius:0 8px 8px 0;margin:14px 0}
+.callout.red{border-color:var(--red)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+.scroll{overflow-x:auto}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap;font-weight:600}
+.t-f{color:var(--red)}.t-h{color:var(--blue)}.t-q{color:var(--amber)}.t-p{color:var(--purple)}.t-s{color:var(--mute)}.t-g{color:var(--green)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.tl{list-style:none;margin:0;padding:0;border-left:3px solid var(--line);margin-left:8px}
+.tl li{position:relative;padding:0 0 4px 22px}
+.tl li::before{content:"";position:absolute;left:-8px;top:14px;width:13px;height:13px;border-radius:50%;background:var(--bg);border:3px solid currentColor}
+.tl li.person::before{background:currentColor}
+.tl details{padding:8px 10px;border-radius:8px}
+.tl details[open]{background:var(--soft)}
+.tl summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.tl summary::-webkit-details-marker{display:none}
+.tl time{font-variant-numeric:tabular-nums;font-weight:700;min-width:7.5em;color:var(--ink)}
+.tl .what{color:var(--ink)}
+.tl .body{color:var(--mute);font-size:15px;margin:6px 0 0}
+.tl li[hidden]{display:none}
+.bars{display:grid;gap:10px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr);gap:10px;align-items:center;font-size:14px}
+.bar .fill{height:32px;border-radius:6px;display:flex;align-items:center;padding:0 10px;color:#fff;font-weight:700;white-space:nowrap;transition:width .4s ease;min-width:3.5em}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,3vw,36px)}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+.plist{display:grid;gap:8px}
+.pitem{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);text-align:left;width:100%;border-radius:10px;font-weight:400}
+.pitem b{font-weight:700}
+.pitem.on{outline:2px solid var(--blue)}
+.fix{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--bg);transition:background .2s}
+.fix.hl{background:color-mix(in srgb,var(--blue) 14%,var(--bg));border-color:var(--blue)}
+.dec{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px;background:var(--bg)}
+.dec .opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.dec small{color:var(--mute);display:block;margin-top:6px}
+.out{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.out output{font-weight:700;background:var(--soft);padding:8px 12px;border-radius:8px;border:1px dashed var(--line)}
+.check{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.check label{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+.check input{margin-top:5px;width:18px;height:18px;flex:none}
+.check input:checked+span{text-decoration:line-through;color:var(--mute)}
+.prog{height:10px;border-radius:999px;background:var(--line);overflow:hidden;margin:10px 0}
+.prog div{height:100%;background:var(--green);width:0;transition:width .3s}
+footer{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<nav aria-label="목차">
+<a href="#top">요약</a><a href="#timeline">시간표</a><a href="#compare">비교</a><a href="#ladder">1→6 사이클</a><a href="#size">PR 크기</a><a href="#proto">뮤즈·피클</a><a href="#gaps">부족한 것</a><a href="#problems">문제와 개선</a><a href="#decide">결정</a><a href="#next">다음 스프린트</a><a href="#check">확인 목록</a>
+</nav>
+
+<header class="band" id="top"><div class="in">
+<p class="sub">AI 비서 프로토타입(prototype1) · 2026-12-15 17:24 ~ 12-17 00:09 KST · 파이프라인 0.8.3 · Jira KAN-57</p>
+<h1>스프린트 6 회고: "추천대로" 한마디 뒤 27시간 동안 Gate가 한 번도 오지 않았다</h1>
+<p class="lede">G1에서 G2 위임과 마지막 PR 사전 허락을 함께 켠 뒤, 네 트랙의 개발 PR 20개가 사람 대기 없이 main에 들어갔어요. 웹 푸시, 아침 브리핑, PostgreSQL CI, 연습 통화가 생겼고 리뷰 주요 지적은 처음으로 0건이었어요. 대신 PR 크기 예상이 다시 빗나갔고 CI 시간이 두 배 넘게 늘었어요.</p>
+<div class="kpis">
+<div class="kpi"><b>22개</b><span>merge한 PR (#51~#72), 개발 20개 + 기록 #73</span></div>
+<div class="kpi good"><b>4번</b><span>사람 개입, 개입 1번당 PR 5.5 (스프린트 5는 4.0)</span></div>
+<div class="kpi good"><b>0건</b><span>리뷰 주요 지적 (스프린트 5는 7건), QA 결함 3건 모두 고침</span></div>
+<div class="kpi warn"><b>9건</b><span>PR 크기 예외, 최대 2.46배 (9c). CI 작업 약 12분</span></div>
+</div>
+<div class="callout"><b>회고 결정 다섯 가지(D-16~D-20)는 사람 결정 대기예요.</b> <a href="#decide">결정</a> 칸에서 고르면 답장 문장이 만들어져요. 답을 받기 전까지 파이프라인은 0.8.3 그대로이고, 개선 I-49~I-60은 다음 스프린트 시작 때 0.8.4 후보로 넣어요.</div>
+<div class="callout red"><b>사람 손을 기다리는 것:</b> VAPID 키와 <code>WEB_PUSH_SUBJECT</code> 배포 비밀값 등록, 배포 확인과 실제 모델 확인(<code>AC23-2</code>, <code>AC18-1</code>, <code>AC18-8</code>), 운영 PostgreSQL 버전과 <code>pg</code> 필수 검사, 실제 통화 전 결정(KAN-62). <code>CALLING_ENABLED</code>는 꺼 둔 채로 두세요(HANDOFF 0-4).</div>
+</div></header>
+
+<section class="band alt" id="timeline"><div class="in">
+<h2>시간표: 20:40 G1 뒤로는 Gate 대기가 0이었다</h2>
+<p class="sub">줄을 누르면 자세한 내용이 열려요. 색이 채워진 점은 사람 개입이에요. 네 트랙이 나란히 돌았어요.</p>
+<div class="filters" role="group" aria-label="트랙 거르기">
+<button type="button" data-f="all" aria-pressed="true">전체</button>
+<button type="button" data-f="u" aria-pressed="false">쓸 수 있는 상태 KAN-53</button>
+<button type="button" data-f="b" aria-pressed="false">먼저 찾아오는 비서 KAN-54</button>
+<button type="button" data-f="q" aria-pressed="false">품질 KAN-55</button>
+<button type="button" data-f="c" aria-pressed="false">AI 통화 KAN-56</button>
+<button type="button" data-f="p" aria-pressed="false">사람 개입만</button>
+</div>
+<ol class="tl" id="tl"></ol>
+</div></section>
+
+<section class="band" id="compare"><div class="in">
+<h2>비교: 일은 가장 많았고 개입은 그대로였다</h2>
+<div class="filters" role="group" aria-label="지표 고르기">
+<button type="button" data-m="ivt" aria-pressed="true">사람 개입</button>
+<button type="button" data-m="ratio" aria-pressed="false">개입 1번당 PR</button>
+<button type="button" data-m="pr" aria-pressed="false">merge한 PR</button>
+<button type="button" data-m="time" aria-pressed="false">경과 시간</button>
+<button type="button" data-m="rev" aria-pressed="false">리뷰 주요 지적</button>
+<button type="button" data-m="qa" aria-pressed="false">QA 코드 결함</button>
+</div>
+<div class="bars" id="bars" aria-live="polite"></div>
+<p class="sub" id="barnote" style="margin-top:12px"></p>
+<div class="scroll"><table>
+<thead><tr><th>지표</th><th>스프린트 6</th><th>스프린트 5</th><th>스프린트 4</th><th>스프린트 3</th><th>스프린트 2</th><th>첫 사이클</th></tr></thead>
+<tbody>
+<tr><td>경과 시간</td><td>약 30시간 12분 (기록 merge까지 30시간 45분)</td><td>약 19시간 50분</td><td>5시간</td><td>약 4시간</td><td>2시간 22분</td><td>약 15시간</td></tr>
+<tr><td>merge한 PR</td><td>22개 (#51~#72) + 기록 #73</td><td>16개</td><td>9개</td><td>14개</td><td>7개</td><td>2개</td></tr>
+<tr><td>사람 개입</td><td>4번</td><td>4번 (+ 회고 결정 1번)</td><td>4번</td><td>8번 + 세션 교체 1번</td><td>6번</td><td>9번</td></tr>
+<tr><td>Gate 없이 이어서 돈 가장 긴 구간</td><td>약 26시간 56분</td><td>약 13시간 40분</td><td>약 3시간 45분</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><td>Gate 대기</td><td>G1 약 2시간 33분, G2 0 (위임)</td><td>G1 약 3시간 55분, G2 약 15분</td><td>약 22분</td><td>약 40분</td><td>약 1시간 10분</td><td>대부분</td></tr>
+<tr><td>merge 사이 평균</td><td>약 77분</td><td>약 53분</td><td colspan="4">재지 않음</td></tr>
+<tr><td>테스트 (화면 밖 / 화면)</td><td>3,756 / 652 (+ pg 439)</td><td>1,784 / 407</td><td>795 / 148</td><td>624 / 84</td><td>236 / 45</td><td>159 / 24</td></tr>
+<tr><td>QA 결함 / 리뷰 주요</td><td>3 / 0</td><td>1 / 7</td><td>0 / 2</td><td>0 / 2</td><td>0 / 1</td><td>0 / 1</td></tr>
+<tr><td>main CI (test / ui)</td><td>4분 36초 / 6분 51초 → 11분 51초 / 12분 54초</td><td>약 3분 / 약 4분 35초</td><td colspan="4">재지 않음</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band alt" id="ladder"><div class="in">
+<h2>사이클 1→6: 자동화 사다리가 "기본값"까지 올라왔다</h2>
+<p class="sub">칸을 누르면 그 사이클에서 무엇을 근거로 무엇을 바꿨는지 보여요. 자동화할 때마다 독립된 눈을 하나씩 붙였어요.</p>
+<div class="filters" role="group" aria-label="사이클 고르기" id="ladbtns"></div>
+<div class="dec" id="ladout" aria-live="polite"></div>
+</div></section>
+
+<section class="band" id="size"><div class="in">
+<h2>PR 크기: 새 영역에서 예상이 다시 1.4배 안팎으로 빗나갔다</h2>
+<p class="sub">테스트를 뺀 <code>app/</code> 변경 줄이에요. 회색은 spec 예상, 색 막대는 실제예요. 기준선은 400줄(D-9). <code>app/</code> 변경이 없는 PR 1·4a·4b·5·6은 뺐어요. 일부 예상값은 리뷰가 적은 배수로 거꾸로 셈한 대략값이에요.</p>
+<div class="bars" id="sizebars"></div>
+</div></section>
+
+<section class="band alt" id="proto"><div class="in">
+<h2>뮤즈·피클과 비교: 먼저 찾아오기는 따라잡았고, 쓸 수 있는 상태는 설계까지</h2>
+<p class="sub">상태를 눌러 거를 수 있어요. 굵은 이름은 이번 스프린트에서 바뀐 곳이에요. 뮤즈·피클 칸은 심화 벤치마킹(<code>docs/planning/03-benchmark-deep.md</code>)과 통화 조사서(<code>04-ai-calling.md</code>)를 따랐어요.</p>
+<div class="filters" role="group" aria-label="상태 거르기" id="pfil">
+<button type="button" data-s="all" aria-pressed="true">전체</button>
+<button type="button" data-s="완료" aria-pressed="false">완료</button>
+<button type="button" data-s="대부분" aria-pressed="false">대부분</button>
+<button type="button" data-s="일부" aria-pressed="false">일부</button>
+<button type="button" data-s="설계" aria-pressed="false">설계</button>
+<button type="button" data-s="아직" aria-pressed="false">아직</button>
+<button type="button" data-s="안 함" aria-pressed="false">안 함</button>
+</div>
+<div class="scroll"><table>
+<thead><tr><th>영역</th><th>뮤즈</th><th>피클</th><th>prototype1 (스프린트 6 뒤)</th><th>상태</th></tr></thead>
+<tbody id="ptab"></tbody></table></div>
+<div class="two" style="margin-top:18px">
+<div><h3>따라잡은 것</h3><p>두 서비스의 공통 장점인 "앱을 닫아도 돌아온다"를 웹 푸시와 아침 브리핑으로 넣었어요. 비서(모델)가 먼저 말하지는 않고 규칙 문장만 보내요(POL-31). 처음으로 대신 실행에 발을 들여, 전화만 좁게 열고 정책 → 연습 통화 → 승인·끊기·기록·지우기 순서로 신뢰 장치를 먼저 세웠어요.</p></div>
+<div><h3>아직 먼 것</h3><p>실제 통화는 0통이고, 로그인·원장은 설계 문서, 배포는 확인 스크립트까지예요. 실제 사용자는 여전히 0명이에요. 실제 연결(모델 키, 푸시 키, 통화 가입, 운영 DB)마다 직접 하셔야 할 일이 하나씩 늘었어요. 캘린더·기억·목표 보드도 아직이에요.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="gaps"><div class="in">
+<h2>부족한 것 (사용자 가치 순)</h2>
+<div class="scroll"><table>
+<thead><tr><th>순위</th><th>빈틈</th><th>왜</th><th>크기</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><b>실제로 쓸 수 있는 상태</b>: 배포 확인 실행, 로그인 R2 구현, 실제 모델 확인, 처리방침 확정</td><td>사이클 5와 같은 1순위. 설계는 끝났고 구현과 직접 확인이 남았어요</td><td>M~L</td></tr>
+<tr><td>2</td><td><b>실제 통화</b>(안 B, R14)와 그 전 점검(KAN-58·60·62)</td><td>이번에 만든 통화의 가치는 실제 통화부터 생겨요. 가입·본인인증·결제가 먼저예요</td><td>M</td></tr>
+<tr><td>3</td><td>사용량 보기와 원장 구현</td><td>수익화 전제, 피클 불만 1순위. 설계 문서가 있어요</td><td>S~M</td></tr>
+<tr><td>4</td><td>캘린더 읽기 연동</td><td>브리핑·제안의 재료. 커넥터 계약(A-12) 먼저</td><td>M</td></tr>
+<tr><td>5</td><td>기억</td><td>뮤즈의 신뢰 장치. 로그인 뒤</td><td>M</td></tr>
+<tr><td>6</td><td>목표 보드·목표 나누기</td><td>뮤즈다운 특징</td><td>M</td></tr>
+<tr><td>7</td><td>모바일(PWA 설치)과 음성</td><td>서비스 워커가 생겨 PWA 설치는 가까워졌어요</td><td>M~L</td></tr>
+</tbody></table></div>
+<p style="margin-top:14px"><b>수익화 준비도:</b> 전제 9개 중 갖춤 2개(AI 고지, 하루 한도)는 그대로예요. "아직"이던 로그인·처리방침·배포가 설계·초안·일부로 올라왔어요. 로그인과 원장을 구현하면 단건 이용권(옵션 C)까지 결제 하나만 남아요(추정). 실제 통화를 열기 전에 원장에 통화 비용 칸이 필요해요.</p>
+</div></section>
+
+<section class="band alt" id="problems"><div class="in">
+<h2>문제와 개선: 문제를 누르면 이어지는 조치가 표시된다</h2>
+<p class="sub">I는 사람 결정 없이 넣을 개선(다음 스프린트 시작 때 0.8.4 후보), D는 사람 결정이에요(모두 대기).</p>
+<div class="two">
+<div class="plist" id="plist"></div>
+<div id="fixes"></div>
+</div>
+</div></section>
+
+<section class="band" id="decide"><div class="in">
+<h2>결정: 다섯 가지 모두 사람 결정 대기</h2>
+<p class="sub">고르면 아래에 답장 문장이 만들어져요. 이 페이지에서 고른 것은 어디에도 보내지지 않아요. 문장을 복사해 직접 답해 주세요.</p>
+<div id="decs"></div>
+<div class="out"><output id="reply"></output><button type="button" id="copy">문장 복사</button></div>
+</div></section>
+
+<section class="band alt" id="next"><div class="in">
+<h2>다음 스프린트 제안 (스프린트 7)</h2>
+<div class="scroll"><table>
+<thead><tr><th>트랙</th><th>작업</th><th>첫 Gate</th></tr></thead>
+<tbody>
+<tr><td><span class="tag t-h">쓸 수 있는 상태</span></td><td>로그인 R2 구현(1단계), 사용량 원장 R12 구현과 남은 사용량 표시, 배포 확인 결과 반영(직접 실행 뒤) (D-17)</td><td>G1</td></tr>
+<tr><td><span class="tag t-f">AI 통화</span></td><td>실제 통화 전 점검(KAN-58·60·62) → 가입·본인인증·결제·키 준비가 끝났으면 한국AI통신 어댑터(R14) (D-16, 조건부)</td><td>G1</td></tr>
+<tr><td><span class="tag t-q">품질</span></td><td>흔들리는 테스트(KAN-59), CI 수동 실행(KAN-61), CI 시간 줄이기(I-56)</td><td>G2</td></tr>
+<tr><td><span class="tag t-p">파이프라인</span></td><td>0.8.4: I-49~I-60과 채택한 D-16~D-20</td><td>회고 결정</td></tr>
+</tbody></table></div>
+<p style="margin-top:14px">측정 목표: 개입 4번 이하, 크기 예외 3건 이하, merge 사이 평균 60분 이하, main CI 작업별 10분 이하, 실제 사용자 수 0 → 1.</p>
+</div></section>
+
+<section class="band" id="check"><div class="in">
+<h2>확인 목록</h2>
+<p class="sub">확인한 것에 체크하면 진행 막대가 차요(이 브라우저에만 남아요).</p>
+<div class="prog" aria-hidden="true"><div id="progbar"></div></div>
+<p id="progtxt" class="sub"></p>
+<ul class="check" id="checks"></ul>
+<div class="callout"><b>확인하지 못한 것</b>: 환경·작업자 재시작 횟수와 멈춘 시간, #58 밖의 merge 대기, 실제 모델·실제 푸시·배포(클라우드 세션에서 못 함), agent 실행 비용. 개입 ④의 시각 약 17:56은 대략값이에요.</div>
+</div></section>
+
+<footer class="band alt"><div class="in">
+<p>원본: psk84/sdlc-ax-pipeline <code>docs/retros/2026-12-prototype1-cycle6.md</code> · 이 브리핑: 같은 repo <code>docs/retros/2026-12-prototype1-cycle6.html</code>, prototype1 <code>docs/briefs/sprint6-retro.html</code> · 사본: Confluence SDLC 자동화 "스프린트 6 회고 (사이클 6)"(페이지 3047434), Notion SDLC AX 같은 제목(4389a8f1-9c98-8165-b207-dce51112e3a2). 교훈 메모: Jira SDLC-25 메모 47. 시각은 PR·커밋·계획서 기록 기준의 대략값(KST)이에요.</p>
+</div></footer>
+<script>
+(function(){
+function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+
+/* 시간표 */
+var TL=[
+ ['12-15 17:24','p',1,'① 시작: 후보 목록 기준 + AI 통화 기능','사이클 5 회고의 스프린트 6 후보 넷(쓸 수 있는 상태, 먼저 찾아오는 비서, 품질, 파이프라인 0.8.3)에 전화를 거는 기능을 더하자는 요청.'],
+ ['17:31','p',1,'② 통화는 한국AI통신 블로그 글을 참고해 기획','통화 조사서 docs/planning/04-ai-calling.md. 안 A(연습 통화만), 안 B(실제 통화), 안 C를 비교.'],
+ ['17:31–18:07','s',0,'준비와 기획, G1 묶음 보고','0.8.3 반영 확인, Jira KAN-52~57. 정책 POL-55~67, 기획 F19~F23·S23~S27, 질문 Q-34~Q-46, 로드맵 R14.'],
+ ['20:40','p',1,'③ G1 "추천대로"','보고 뒤 약 2시간 33분. 통화 안 A, Q-34~Q-46 기본값, G2 위임 켜기, D-6·D-13 켜기, 전체 진행. 기획 #51 merge 20:51.'],
+ ['21:01–21:30','s',0,'spec 넷과 G2 위임 통과','spec KAN-53~56(21:01~21:12). 검토 에이전트 "승인 가능, 사람만 정할 일 없음", 맞물림 수정 7건(21:21). spec #52 merge 21:30. 개발 PR 20개로 나눔.'],
+ ['23:10','q',0,'PR 1 PostgreSQL CI (#56)','CI 작업 pg와 db fixture. 이 뒤로 경합 테스트가 PostgreSQL에서 돌아요.'],
+ ['23:41','u',0,'PR 5 배포 확인 스크립트 (#54)','읽기 전용 scripts/check_deploy.py와 docs/deploy.md. 실행은 직접 맥북에서.'],
+ ['23:41','c',0,'9a 통화 규칙·모델·포트 (#55)','금지 낱말 검사가 서식 문자·구두점 우회도 막음(R-1). 413줄, 예상 260의 1.59배.'],
+ ['12-16 00:22','u',0,'PR 6 설계 문서 (#53)','로그인 R2(메일 일회용 코드 + 세션 쿠키, 다음 패스키), 사용량 원장 R12, 처리방침·약관 초안(게시 안 함).'],
+ ['01:02','q',0,'PR 2 분석 높음 2건 (#57)','PostgreSQL에서 먼저 재현한 뒤 고침. 40줄.'],
+ ['03:09','c',0,'9b 통화 저장·요청 도구 (#58)','0008_calls. 리뷰 merge 가능(01:18) 뒤 약 1시간 51분 merge를 기다림. 496줄.'],
+ ['05:39','q',0,'PR 3 리마인더 한도 잠금·인덱스 (#59)','9b가 0008을 먼저 써서 0009가 됨. 281줄, 예상의 1.76배.'],
+ ['06:28','c',0,'9c 승인과 연습 통화 걸기 (#60)','614줄, 예상 250의 2.46배로 가장 큼. spec에 나눌 곳이 없었어요.'],
+ ['08:34','q',0,'PR 4a 평가 세트 E-23~E-29 (#61)','QA 결함 D-1(실행기 정렬 기준) → Dev 고침 → 리뷰어가 G4 재확인. 이 방식을 7a·8a에도 썼어요.'],
+ ['08:35','b',0,'7a 웹 푸시 등록 (#62)','0010. QA 결함 D-1(잘못된 주소가 400 대신 500) → 고침. 573줄.'],
+ ['09:37','c',0,'10a 통화 진행·요약·연습 각본 (#63)','merge 때 리드가 마이그레이션 0012 → 0011_call_lines로 바꿈. 472줄.'],
+ ['11:04','b',0,'7b 웹 푸시 보내기 (#64)','VAPID·RFC 8291, 공개 시험 벡터. 보낼 때 주소 재검사·타임아웃은 KAN-60. 507줄.'],
+ ['12:43','b',0,'8a 아침 브리핑 설정 (#65)','0012. QA 결함 D-1(분 칸 60 이상이 통과) → 고침.'],
+ ['14:52','c',0,'10b 끊기·받기·기록·30일 지우기 (#66)','0013, 리드가 down_revision을 고침. DIALING 중 경합은 KAN-58. 613줄, 2.08배.'],
+ ['15:04','b',0,'11a 앱 밖 알림 화면·서비스 워커 (#67)','화면 테스트는 CI ui로만 확인(브라우저 다운로드 차단).'],
+ ['15:15','b',0,'8b 아침 브리핑 보내기 (#68)','리드가 10b와 reminder_job.py 충돌을 손으로 풂.'],
+ ['약 17:56','p',1,'④ Jira 스프린트 6 상태 맞추기','KAN-52 완료, KAN-53~56 진행 중, KAN-57 할 일. 스프린트 6은 직접 만드셨어요.'],
+ ['18:03','q',0,'PR 4b 평가 세트 E-30~E-36 (#70)','브리핑·연습 통화 시나리오. 평가 세트가 36개가 됨.'],
+ ['18:24','b',0,'11b 브리핑 설정 화면·이용 안내 (#69)','이용 안내에 푸시·브리핑 줄. 198줄.'],
+ ['20:54','c',0,'12a 통화 승인 카드·통화 창 (#71)','2초 폴링, 끊기·내가 받기.'],
+ ['23:36','c',0,'12b 통화 기록 화면, 마지막 PR (#72)','분석 에이전트 "이상 없음, merge 해도 됨" → merge 3994d33. test 3,756, pg 439, ui 652.'],
+ ['12-17 00:09','s',0,'기록 PR #73과 회고','기록 표·CLAUDE.md 3장·README를 이때 한 번에 씀(I-38·I-39를 merge 직후에 지키지 못함). 회고 결정 D-16~D-20은 사람 결정 대기.']
+];
+var COLOR={u:'t-h',b:'t-g',q:'t-q',c:'t-f',p:'t-p',s:'t-s'};
+var NAME={u:'쓸 수 있는 상태',b:'먼저 찾아오는 비서',q:'품질',c:'AI 통화',p:'사람',s:'공통'};
+var tl=document.getElementById('tl');
+TL.forEach(function(r){
+  var li=document.createElement('li');
+  li.className=COLOR[r[1]]+(r[2]?' person':'');
+  li.dataset.t=r[1];li.dataset.p=r[2];
+  li.innerHTML='<details><summary><time>'+esc(r[0])+'</time><span class="tag '+COLOR[r[1]]+'">'+NAME[r[1]]+'</span><span class="what">'+esc(r[3])+'</span></summary><p class="body">'+esc(r[4])+'</p></details>';
+  tl.appendChild(li);
+});
+document.querySelectorAll('[data-f]').forEach(function(b){
+  b.addEventListener('click',function(){
+    document.querySelectorAll('[data-f]').forEach(function(x){x.setAttribute('aria-pressed',x===b)});
+    var f=b.dataset.f;
+    tl.querySelectorAll('li').forEach(function(li){
+      li.hidden=!(f==='all'||(f==='p'?li.dataset.p==='1':li.dataset.t===f));
+    });
+  });
+});
+
+/* 비교 막대 */
+var M={
+ ivt:{v:[9,6,9,4,4,4],l:['9번','6번','8 + 1번','4번','4번','4번'],n:'세 스프린트째 4번이에요. 이번 넷 중 Gate는 G1 하나뿐이고, 나머지는 시작 요청 둘과 Jira 상태 맞추기였어요.'},
+ ratio:{v:[0.2,1.2,1.8,2.3,4.0,5.5],l:['0.2','1.2','1.8','2.3','4.0','5.5'],n:'사람 개입이 일의 양과 완전히 따로 움직여요.'},
+ pr:{v:[2,7,14,9,16,22],l:['2개','7개','14개','9개','16개','22개'],n:'개발 PR 20개를 G2 단계에서 미리 나눴어요. 그래도 크기 예외가 9건 나왔어요.'},
+ time:{v:[15,2.37,4,5,19.8,30.2],l:['약 15시간','2시간 22분','약 4시간','5시간','약 19시간 50분','약 30시간 12분'],n:'가장 길었지만 그중 약 27시간은 Gate 없이 돈 시간이에요. 이제 속도를 정하는 것은 CI 시간과 PR 크기예요.'},
+ rev:{v:[1,1,2,2,7,0],l:['1건','1건','2건','2건','7건','0건'],n:'처음으로 0건이에요. spec의 운영 환경 장(I-45)과 PostgreSQL CI(I-43)가 결함을 더 앞에서 잡았다고 봐요.'},
+ qa:{v:[0,0,0,0,1,3],l:['0건','0건','0건','0건','1건','3건'],n:'셋 모두 경계 값(정렬 기준, 잘못된 주소 꼴, 분 칸 범위)이고, Dev가 고친 뒤 리뷰어가 같은 QA 테스트로 닫혔음을 확인했어요.'}
+};
+var NAMES=['첫 사이클','스프린트 2','스프린트 3','스프린트 4','스프린트 5','스프린트 6'];var COLS=['#8a929c','#7a3cff','#00a05a','#d99a00','#0a5cff','#e6261f'];
+function draw(k){
+  var m=M[k],max=Math.max.apply(null,m.v)||1;
+  document.getElementById('bars').innerHTML=m.v.map(function(v,i){
+    return '<div class="bar"><span>'+NAMES[i]+'</span><div class="fill" style="width:'+Math.max(8,v/max*100)+'%;background:'+COLS[i]+'">'+m.l[i]+'</div></div>';
+  }).join('');
+  document.getElementById('barnote').textContent=m.n;
+}
+document.querySelectorAll('[data-m]').forEach(function(b){
+  b.addEventListener('click',function(){
+    document.querySelectorAll('[data-m]').forEach(function(x){x.setAttribute('aria-pressed',x===b)});
+    draw(b.dataset.m);
+  });
+});
+draw('ivt');
+
+/* 사이클 사다리 */
+var L=[
+ ['사이클 1','12-12~13, 약 15시간, PR 2, 개입 9(+환경 4)','agent 5개와 Gate 5개를 처음 끝까지 돌림. 경과 대부분이 Gate 대기.','D-1 G3·G4 자동 통과 (G3·G4가 네 번 모두 고칠 것 없이 승인된 것이 근거)'],
+ ['사이클 2','12-13, 2시간 22분, PR 7, 개입 6','사이클 = Jira 스프린트 하나로 처음 운영.','D-4 중간 PR 자동 merge, D-5 여러 트랙·Gate 묶음 보고'],
+ ['사이클 3','12-13, 약 4시간, PR 14, 개입 8(+세션 교체 1)','트랙 셋. 세션이 끊겨 HANDOFF 0장 절차를 만듦.','D-6 마지막 PR 사전 허락 merge, D-7 작은 범위 추가'],
+ ['사이클 4','12-14, 5시간, PR 9, 개입 4','신뢰 장치 마무리. 처음으로 개입 목표 달성.','D-9 PR 크기 400줄, D-10 겹치는 화면은 마지막 PR로, D-11 배포 끄기'],
+ ['사이클 5','12-14~15, 약 19시간 50분, PR 16, 개입 4','G2 위임과 분석 에이전트 판단을 처음 해 봄. 밤새 약 13시간 40분 무인.','D-12 G2 위임 정식 선택지, D-13 마지막 PR 분석 에이전트, D-14 화면 테스트 브라우저, D-15 쓸 수 있는 상태 트랙 (12-15 17:00 모두 채택, 0.8.3)'],
+ ['사이클 6','12-15~17, 약 30시간 12분, PR 22, 개입 4','G1에서 위임을 한 번에 켜고 약 27시간 Gate 없이 진행. 리뷰 주요 0, 크기 예외 9, CI 시간 2배, 리드 결정 46행(제품 변경 0).','제안(사람 결정 대기): D-16 실제 통화, D-17 로그인·원장 구현, D-18 위임 기본 켜짐, D-19 화면 테스트 환경, D-20 HTML 브리핑 표준']
+];
+var lb=document.getElementById('ladbtns'),lo=document.getElementById('ladout');
+function lad(i){
+  lb.querySelectorAll('button').forEach(function(x,j){x.setAttribute('aria-pressed',j===i)});
+  var r=L[i];
+  lo.innerHTML='<h3>'+r[0]+' · '+esc(r[1])+'</h3><p>'+esc(r[2])+'</p><small>회고 뒤 바꾼 것: '+esc(r[3])+'</small>';
+}
+L.forEach(function(r,i){var b=document.createElement('button');b.type='button';b.textContent=r[0];b.addEventListener('click',function(){lad(i)});lb.appendChild(b)});
+lad(5);
+
+/* PR 크기 */
+var S=[['9a',260,413],['PR 2',31,40],['9b',370,496],['PR 3',160,281],['9c',250,614],['7a',398,573],['10a',365,472],['7b',332,507],['8a',247,328],['10b',295,613],['11a',284,378],['8b',173,242],['11b',182,198],['12a',378,386],['12b',197,344]];
+var smax=640;
+document.getElementById('sizebars').innerHTML=S.map(function(s){
+  var r=(s[2]/s[1]).toFixed(2);
+  return '<div class="bar"><span>'+s[0]+'</span><div><div class="fill" style="height:20px;width:'+Math.max(4,s[1]/smax*100)+'%;background:#8a929c;font-size:12px">예상 약 '+s[1]+'</div>'+
+   '<div class="fill" style="margin-top:4px;width:'+Math.max(4,s[2]/smax*100)+'%;background:'+(s[2]>400?'#e6261f':(s[2]/s[1]>1.3?'#d99a00':'#0a5cff'))+'">실제 '+s[2]+'줄 · '+r+'배</div></div></div>';
+}).join('')+'<p class="sub" style="margin-top:8px">빨간 막대는 400줄을 넘은 PR(7개), 노란 막대는 예상의 1.3배를 넘은 PR이에요. 크기 예외(리드 ③)는 9a, 9b, 9c, 7a, 10a, PR 3, 7b, 10b, 12b의 9건. 22:10 계획은 "모두 400줄 이하"였어요.</p>';
+
+/* 뮤즈·피클 */
+var PT=[
+ ['할 일 기본','리마인더 중심','명시 기능 약함','대화·API·화면 모두','완료',0],
+ ['오늘·아침 브리핑','반복 작업으로 만듦(추정)','아침 브리핑, 추천 업무','요청 시 브리핑 + 정해진 시각 아침 브리핑(규칙 문장, 설정 화면, 푸시 함께). 모델이 쓰는 브리핑은 아님','대부분',1],
+ ['다가오는 일·반복','Upcoming, 반복·위치 리마인더','예약 실행·루틴','다가오는 일, 매일·매주 반복','완료',0],
+ ['A-5 리마인더','앱을 닫아도 알림','루틴·예약 실행','대화 안 알림 + 웹 푸시(앱을 닫아도). 키 등록·실기기 확인 전','대부분',1],
+ ['A-6 진행 상태','아바타 "일하는 중"','단계 표시, 통화 자막','SSE 단계, 아바타 상태','완료',0],
+ ['A-9 해볼 만한 일','Ideas 탭','먼저 제안','규칙 기반 칩 3개','완료',0],
+ ['화면·디자인','대화 중심, 마스코트','캐릭터·목소리','뮤즈 느낌 토큰·보기 탭, 통화 창·기록 화면 추가','완료',0],
+ ['실제 모델','자사 모델','외부 공급사 조합','공식 SDK 어댑터, 사용량 저장. 직접 확인 전','일부',0],
+ ['A-1 AI 사용 고지','대리 고지','시작 때 고지','첫 화면·답변 표시·이용 안내(통화·푸시 줄 추가)','완료',0],
+ ['A-2 활동 기록 보기','활동 기록','실패도 보고','API와 화면, 통화 열람 기록 추가','완료',0],
+ ['A-3 승인 대기열','다단계 허용','결제·전화 직전 승인','한 번 / 이 대화 동안 / 거부 + 통화 승인 카드','대부분',1],
+ ['A-7 평가 세트','상시 레드팀','비공개','시나리오 22 → 36개(스트리밍·알림·브리핑·연습 통화)','완료',1],
+ ['A-4 사용량 미터·원장','사용량 미터','하루 사용량 %','답변별 저장 + 원장 설계 문서','일부',1],
+ ['대신 실행: 전화','미국 업체 전화','핵심 기능(대신 전화)','POL-10 좁은 예외: 승인 뒤 연습 통화, 금지 용도·대표번호 규칙, 끊기·내가 받기, 30일 지우기. 실제 통화 0통','일부',1],
+ ['대신 실행: 브라우저·쇼핑','예약·양식','클라우드 브라우저','없음 (POL-10 유지)','안 함',0],
+ ['로그인·계정','Meta 계정','휴대폰 번호','X-User-Id 헤더 + R2 설계','설계',1],
+ ['처리방침·약관','있음','있음','초안(게시 안 함, 보관 기간 빈 곳 P-1~P-6)','설계',1],
+ ['배포·공개','웹·앱·기기','iOS·Android','배포 워크플로 + 확인 스크립트(실행 전)','일부',1],
+ ['A-8 기억','기억 파일, 잊게 하기','취향 추론','없음','아직',0],
+ ['A-10 목표 보드','Spaces','—','없음','아직',0],
+ ['A-12·13 커넥터·캘린더','메일·캘린더 등','캘린더, 국내 서비스','없음','아직',0],
+ ['기기·플랫폼','웹, iOS, Android 등','iOS, Android','웹 하나, 서비스 워커(앱 밖 알림). PWA 설치 없음','아직',0],
+ ['음성','음성 모드','통화·음성','통화 받아쓰기는 연습 각본 글자뿐','아직',0],
+ ['요금','무료 + 구독','하루 무료 + 초기화권','하루 메시지 100개 한도','일부',0]
+];
+var ST={'완료':'t-h','대부분':'t-p','일부':'t-q','설계':'t-g','아직':'t-f','안 함':'t-s'};
+var ptab=document.getElementById('ptab');
+ptab.innerHTML=PT.map(function(r){return '<tr data-s="'+r[4]+'"><td>'+(r[5]?'<b>'+esc(r[0])+'</b>':esc(r[0]))+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td><td>'+esc(r[3])+'</td><td><span class="tag '+ST[r[4]]+'">'+r[4]+'</span></td></tr>'}).join('');
+document.querySelectorAll('#pfil [data-s]').forEach(function(b){
+  b.addEventListener('click',function(){
+    document.querySelectorAll('#pfil [data-s]').forEach(function(x){x.setAttribute('aria-pressed',x===b)});
+    var f=b.dataset.s;
+    ptab.querySelectorAll('tr').forEach(function(tr){tr.hidden=!(f==='all'||tr.dataset.s===f)});
+  });
+});
+
+/* 문제와 개선 */
+var P=[
+ ['P1','크기 예외 9건, 최대 2.46배 (9c)','새 영역(통화 상태 머신, 웹 푸시 암호화)의 검사·에러 처리 분량을 낮게 봤다',['I-50','I-58']],
+ ['P2','마이그레이션 번호가 병렬 PR끼리 부딪힘','"브랜치를 자를 때 main의 다음 번호"는 병렬에서 늘 겹친다',['I-49']],
+ ['P3','리드 전용 기록을 마지막에 몰아 씀, 기록 시각이 약 50분 늦음','I-38·I-39에 "언제"를 강제하는 장치가 없었다',['I-53','I-57']],
+ ['P4','main CI test·ui가 약 12분으로 두 배 넘게','테스트가 두 배, 작업 하나가 순서대로 돈다',['I-56']],
+ ['P5','흔들린 화면 테스트가 main CI를 한 번 떨어뜨림','타이밍에 기대는 테스트, 격리 규칙 없음',['I-54']],
+ ['P6','화면 테스트를 여전히 CI에서만 판정','D-14 채택 뒤에도 환경이 다운로드를 막고, CI 수동 실행이 없다',['D-19','I-55']],
+ ['P7','merge 가능인 #58이 약 1시간 51분 기다림','병렬 PR 사이에서 merge 대기열을 놓쳤다',['I-51']],
+ ['P8','merge 사이 평균 53분 → 77분','CI 시간, 크기, QA 왕복, merge 대기가 겹쳤다',['I-50','I-51','I-56']],
+ ['P9','환경·작업자 재시작','긴 무인 진행',['I-59']],
+ ['P10','직접 하실 일이 쌓임(키, 계정, 환경, 결정)','실제 연결마다 사람만 할 수 있는 일이 는다',['I-60','D-16']],
+ ['P11','리드 결정 46행 (사이클 5는 10건)','PR과 spec 질문이 늘었다. 대부분 문서·코드 맞추기',['I-58']],
+ ['+','QA 결함 뒤 리뷰어 G4 재확인이 잘 됐다','이번엔 리드 판단으로만 했다',['I-52']],
+ ['+','위임·분석 에이전트가 두 번째도 문제없었다','지금은 스프린트마다 켜야 한다',['D-18']]
+];
+var F={
+ 'I-49':'G2 단계에서 PR마다 마이그레이션 번호를 미리 정하고, merge 전 "head 하나, 번호 이어짐" 검사 스크립트',
+ 'I-50':'새 영역은 층별 예상 × 1.5로 400과 비교, 280줄을 넘으면 spec에 나눌 곳을 반드시 적음',
+ 'I-51':'PR을 띄우거나 merge할 때마다 "merge 가능 + CI 통과인데 열린 PR"부터 확인, 리뷰 끝·merge 시각을 함께 기록',
+ 'I-52':'Dev가 QA 결함을 고친 뒤 리뷰어가 리뷰 0단계에서 QA 테스트를 다시 돌려 G4 재확인, 보고서에 칸',
+ 'I-53':'merge 다음 리드의 첫 일은 기록 커밋. 분석 에이전트가 merge와 기록 사이 간격을 점검',
+ 'I-54':'두 번 흔들린 테스트는 flaky 표시, CI에서 한 번만 다시 실행, 후속 티켓. main CI 실패는 기록 표에',
+ 'I-55':'CI에 workflow_dispatch(브랜치·테스트 경로 입력)로 바뀐 화면 테스트만 먼저 (KAN-61)',
+ 'I-56':'main CI 작업 하나가 10분을 넘으면 다음 스프린트 첫 PR에서 나누거나 병렬로',
+ 'I-57':'기록 표 시각은 근거 커밋·merge 시각, 늦게 적은 행은 "(기록 HH:MM)"',
+ 'I-58':'회고 지표에 리드 결정 수(①②③), merge 대기, CI 작업별 시간, 크기 배수 분포, 사람 할 일 수',
+ 'I-59':'상태 파일 끝에 "다음 할 일 한 줄"과 열린 PR·대기 merge를 늘 적어 재시작 뒤 이어가기',
+ 'I-60':'가짜 어댑터로 먼저 만드는 기능은 spec 단계에서 "실제 연결 전 점검" 티켓을 만들고 남은 위험을 모음',
+ 'D-16':'[대기] 스프린트 7에 실제 통화(안 B, R14). 가입·본인인증·결제·키 준비가 조건',
+ 'D-18':'[대기] G2 위임과 D-6·D-13을 기본 켜짐으로(끌 수 있음)',
+ 'D-19':'[대기] 화면 테스트 브라우저가 되는 환경으로 바꾸거나, CI 전용을 정식으로 + I-55'
+};
+var pl=document.getElementById('plist'),fx=document.getElementById('fixes');
+Object.keys(F).forEach(function(k){
+  var d=document.createElement('div');d.className='fix';d.id='fix-'+k;
+  d.innerHTML='<b>'+k+'</b> '+esc(F[k]);fx.appendChild(d);
+});
+P.forEach(function(p){
+  var b=document.createElement('button');b.type='button';b.className='pitem';
+  b.innerHTML='<b>'+p[0]+'</b> '+esc(p[1])+'<br><span style="color:var(--mute);font-size:14px">원인: '+esc(p[2])+' → '+p[3].join(', ')+'</span>';
+  b.addEventListener('click',function(){
+    pl.querySelectorAll('.pitem').forEach(function(x){x.classList.toggle('on',x===b)});
+    fx.querySelectorAll('.fix').forEach(function(x){x.classList.remove('hl')});
+    p[3].forEach(function(k,i){var el=document.getElementById('fix-'+k);if(!el)return;el.classList.add('hl');if(i===0&&innerWidth<800)el.scrollIntoView({behavior:'smooth',block:'center'});});
+  });
+  pl.appendChild(b);
+});
+
+/* 결정 */
+var D=[
+ ['D-16','스프린트 7에 실제 통화(안 B, R14)','같은 통화 포트에 한국AI통신 어댑터를 더해 실제 전화를 걸어요. 직접 가입·본인인증·결제를 하고 키를 맥북 .env에 두셔야 해요. 실제 연결 전 KAN-58·60·62를 먼저 닫아요.','준비가 끝나면 예','준비 전이면 D-17을 먼저 해요.'],
+ ['D-17','스프린트 7 주 트랙: 로그인 R2 + 사용량 원장 R12 구현','이번 설계(메일 일회용 코드 + 서버 세션 쿠키, 다음에 패스키 / 하루 사용량 다시 계산)를 구현해요.','예','프로토타입 빈틈 1순위이자 수익화의 첫 구현이에요.'],
+ ['D-18','G2 위임과 D-6·D-13을 기본 켜짐으로','G1에서 "위임 끄기"라고 하지 않으면 켜진 채로 가요. 제품 결정은 지금처럼 멈추고 물어요.','예','스프린트 5·6 두 번 모두 제품 변경 0, 마지막 PR 분석 "이상 없음"이었어요.'],
+ ['D-19','화면 테스트 브라우저 환경','D-14를 채택했지만 이 환경은 브라우저 다운로드를 계속 막아요. (a) 브라우저가 되는 환경으로 바꾸기 (b) CI 전용을 정식으로 받아들이고 CI 수동 실행(I-55)으로 보완.','(a)가 되면 (a), 아니면 (b)','여섯 사이클째 CI에서만 판정하고 있어요.'],
+ ['D-20','HTML 브리핑을 회고 표준 산출물로','회고 md와 함께 같은 내용의 HTML 브리핑(거르기·결정 버튼·확인 목록)을 두 repo에 둬요(메모 32 보류 건).','예','사이클 3부터 네 번 만들었고 결정 답을 모으기 쉬워요.']
+];
+var pick={};D.forEach(function(d){pick[d[0]]=''});
+var decs=document.getElementById('decs');
+function reply(){
+  var parts=D.map(function(d){return d[0]+' '+(pick[d[0]]||'?')});
+  document.getElementById('reply').textContent='스프린트 6 회고 결정: '+parts.join(', ');
+}
+D.forEach(function(d){
+  var box=document.createElement('div');box.className='dec';
+  box.innerHTML='<h3>'+d[0]+' · '+esc(d[1])+' <span class="tag t-q">사람 결정 대기</span></h3><p>'+esc(d[2])+'</p><small>추천: '+esc(d[3])+'. '+esc(d[4])+'</small><div class="opts" role="group" aria-label="'+d[0]+' 결정"></div>';
+  var g=box.querySelector('.opts');
+  var opts=d[0]==='D-19'?['(a) 환경 바꾸기','(b) CI 전용','보류']:['예','아니오','보류'];
+  opts.forEach(function(o){
+    var b=document.createElement('button');b.type='button';b.textContent=o;b.setAttribute('aria-pressed','false');
+    b.addEventListener('click',function(){
+      pick[d[0]]=o;g.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});reply();
+    });
+    g.appendChild(b);
+  });
+  decs.appendChild(box);
+});
+reply();
+document.getElementById('copy').addEventListener('click',function(){
+  var t=document.getElementById('reply').textContent,btn=this;
+  function done(){btn.textContent='복사함';setTimeout(function(){btn.textContent='문장 복사'},1500)}
+  if(navigator.clipboard){navigator.clipboard.writeText(t).then(done,function(){})}
+});
+
+/* 확인 목록 */
+var C=[
+ 'PR #51~#72 모두 merge (마지막 PR 3994d33), 기록 #73 (main 0492240)',
+ '회고 원본과 이 브리핑: sdlc-ax-pipeline docs/retros/2026-12-prototype1-cycle6.md·.html',
+ 'Confluence SDLC 자동화 "스프린트 6 회고 (사이클 6)"(3047434) + Notion SDLC AX 같은 제목, SDLC-25 메모 47',
+ 'SDLC-25 메모 47 (스프린트 6 교훈)',
+ '결정 D-16~D-20 답하기 (직접)',
+ 'VAPID 키와 WEB_PUSH_SUBJECT를 배포 비밀값으로 (직접)',
+ 'HTTPS·파드 밖 443·실제 푸시 도착 확인 (직접)',
+ '배포 확인과 실제 모델 확인: AC23-2, AC18-1, AC18-8 (직접, 맥북)',
+ '운영 PostgreSQL 주 버전과 pg 필수 검사 설정 (직접)',
+ '보관 기간 빈 곳 P-1~P-6과 실제 통화 전 결정 KAN-62 (직접)',
+ 'CALLING_ENABLED는 false 그대로',
+ 'Jira 스프린트 6 종료 (직접)',
+ 'Atlassian 연결을 새 엔드포인트로 다시 만들기, 2027-03-01 전 (직접)'
+];
+var KEY='sprint6-retro-checks';var saved={};
+try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+var ul=document.getElementById('checks');
+C.forEach(function(c,i){
+  var li=document.createElement('li');
+  li.innerHTML='<label><input type="checkbox" data-i="'+i+'"'+(saved[i]?' checked':'')+'><span>'+esc(c)+'</span></label>';
+  ul.appendChild(li);
+});
+function prog(){
+  var all=ul.querySelectorAll('input'),n=0;all.forEach(function(x){if(x.checked)n++});
+  document.getElementById('progbar').style.width=(n/all.length*100)+'%';
+  document.getElementById('progtxt').textContent=all.length+'개 중 '+n+'개 확인';
+}
+ul.addEventListener('change',function(e){
+  saved[e.target.dataset.i]=e.target.checked;
+  try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(err){}
+  prog();
+});
+prog();
+})();
+</script>
+</body>
+</html>
