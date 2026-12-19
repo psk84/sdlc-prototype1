@@ -1,6 +1,6 @@
 # 스프린트 7 (사이클 7): 로그인·사용량 원장 구현, 품질, 실제 통화 전 점검
 
-> 원본: repo `docs/sprints/sprint7-plan.md`. 사본: Confluence(prototype1 폴더), Notion(공부 › 27년도 공부 › AI › SDLC AX › prototype1).
+> 원본: repo `docs/sprints/sprint7-plan.md`. 사본: Confluence 3735554(prototype1 폴더), Notion 43b9a8f1-9c98-81ef-8169-d4bc7174d227(공부 › 27년도 공부 › AI › SDLC AX › prototype1). 사본은 범위 표기를 "～"로 적는다(Confluence 변환이 "~"를 취소선으로 바꿈).
 > 작성 2026-12-19 · 파이프라인 sdlc-ax-pipeline 0.8.3(0.8.4는 G1 뒤 반영) · 작업: Duet 클라우드 스레드. 토큰 지침 `docs/token-efficiency.md` 2장을 따라 이 계획서는 스프린트 6(50KB)보다 짧게 쓴다.
 > 이 페이지는 스프린트 7 계획서이자 G1 묶음 검토서다. 한 일은 끝의 기록 표에 이어 쓴다.
 
@@ -135,3 +135,4 @@
 | --- | --- | --- | --- | --- |
 | 12-19 20:50 | 스프린트 7 기획 시작 | 사람 요청 | 메인 채널 | 이 문서 |
 | 12-19 | Jira KAN-63 기획 티켓 | 리드 ① | 기획 시작 | Jira |
+| 12-19 | 계획서 사본: Confluence 3735554, Notion 43b9a8f1-9c98-81ef-8169-d4bc7174d227 | 리드 ① | 동일 기록 규칙 | 사본 |
