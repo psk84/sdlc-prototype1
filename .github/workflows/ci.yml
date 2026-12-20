@@ -250,6 +250,7 @@ jobs:
           set -uo pipefail
           fail() { echo "입력이 틀렸다: $1"; exit 1; }
           [[ "$REPEAT" =~ ^([1-9]|1[0-9]|20)$ ]] || fail "repeat는 1~20 정수"
+          [[ "$TESTS" != *$'\n'* ]] || fail "tests에 줄바꿈"
           read -ra PATHS <<< "$TESTS"
           (( ${#PATHS[@]} >= 1 && ${#PATHS[@]} <= 5 )) || fail "tests는 1~5개"
           for p in "${PATHS[@]}"; do

@@ -24,6 +24,7 @@ from tests.ui.ac6_helpers import (
     start_new_conversation,
     tool_call,
     type_and_send,
+    wait_sent,
     waiting_indicator,
 )
 from tests.ui.kan42_helpers import ask_delete, decide_via_api, pending_approvals, seed_todo
@@ -220,6 +221,8 @@ def test_ac16_4_allow_for_conversation_on_screen_skips_next_request(page: Page, 
     live_server.clock.advance(seconds=1)
     live_server.fake_llm.queue(tool_call("delete_todo", {"todo_id": second_id}), "지웠어요.")
     type_and_send(page, "회의록 지워줘")
+    # 준비 바뀜(KAN-59): 알림으로 먼저 통과하지 않게 보낸 메시지 저장을 기다린다
+    wait_sent(page, "회의록 지워줘")
     expect(messages(page).last).to_contain_text("지웠어요.")
     expect(todo_rows_titled(page, "회의록")).to_have_count(0)
     expect(approval_rows(page)).to_have_count(0)

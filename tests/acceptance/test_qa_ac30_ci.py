@@ -241,6 +241,24 @@ def test_ac30_2_bad_tests_input_fails_before_pytest(tmp_path, tests):
 
 
 @pytest.mark.parametrize(
+    "tests",
+    [
+        "tests/a.py\n$(touch /tmp/x)",
+        "tests/a.py\ntests/b.py",
+        "tests/a.py\n",
+        "\ntests/a.py",
+    ],
+)
+def test_ac30_2_newline_in_tests_fails_before_pytest(tmp_path, tests):
+    """C1 리뷰 R-1(C2에서 고침): 줄바꿈이 있으면 첫 줄만 돌리지 않고 바로 실패 (spec 3.1)."""
+    proc, calls, summary = _run_manual(tmp_path, tests)
+    assert proc.returncode != 0
+    assert calls == [], calls
+    assert "통과" not in summary
+    assert "줄바꿈" in proc.stdout
+
+
+@pytest.mark.parametrize(
     "repeat", ["0", "21", "05", "-1", "1.5", "abc", "", " 3", "3 ", "1e1", "20;id", "5\n6"]
 )
 def test_ac30_2_bad_repeat_fails_before_pytest(tmp_path, repeat):
