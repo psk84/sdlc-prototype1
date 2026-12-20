@@ -161,3 +161,6 @@
 | 12-20 | 트랙 E(F28·S32, PR E1·E2) 추가, 시험 번호 목록 안은 POL-71 제안으로 G2에서 확인 | 리드 ① | 안 3 | 기획서, 정책서 5-7장 |
 | 12-20 | 파이프라인 0.8.4(sdlc-ax-pipeline PR #3, 커밋 1b9039b)를 이 PR에 복사. Confluence 카탈로그 753676·Notion·SDLC-25 메모는 T-3에 따라 스프린트 끝에 한 번 | 리드 ① | G1 T-3·D-18 | `.claude/skills/`, `CLAUDE.md` 0장 |
 | 12-20 | 트랙 티켓: A KAN-64, B KAN-65, C KAN-59·KAN-61(I-56 포함), D KAN-58·KAN-60·KAN-62, E KAN-66, 회고 KAN-67 | 리드 ① | G1 | Jira, 기획서 추적 표 |
+| 12-20 | spec 다섯 개(KAN-61·62·64·65·66) | 리드 | G1 | `docs/specs/` |
+| 12-20 | G2 위임 검토: B·C·D 승인 가능, A·E는 사람만 정할 일 H-1~H-5로 사람 G2. 크기 예외 없음, PR 14개(나누면 최대 19) | 검토 에이전트 | D-12 | `docs/specs/sprint7-g2-review.md` |
+| 12-20 | I-60 실제 연결 전 점검 티켓 KAN-68 | 리드 ① | 0.8.4 I-60 | Jira |

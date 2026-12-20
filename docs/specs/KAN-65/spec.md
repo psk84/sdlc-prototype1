@@ -13,7 +13,7 @@
 | POL-16 하루 100개, 한국 자정, 429 문구 | 5장, 10장(화면) |
 | POL-48 답변별 사용량 저장, 연습 모드 0 | 4.1 |
 | 설계 `usage-ledger-r12.md` 2장 방법 B, `kind` 셋, 7장 크기 | 4장, 3.2 (바뀐 점: 원가를 테이블에 두지 않음, `kind`를 넷으로) |
-| 마지막 번호 확인 (I-37) | main 마이그레이션 마지막은 `0013_call_access_logs`(`tests/unit/test_migrations.py` `HEAD`). `0014`는 KAN-64 A1, 이 spec은 **`0015_usage_daily`** (리드 배정, I-49) |
+| 마지막 번호 확인 (I-37) | main 마이그레이션 마지막은 `0013_call_access_logs`(`tests/unit/test_migrations.py` `HEAD`). `0014_accounts_sessions`는 KAN-64 A1a, 이 spec은 **`0015_usage_daily`** (리드 배정, I-49) |
 | 정해야 했는데 입력에 없던 것 | 16장 SQ-1~SQ-7, 15장 AC보다 넓은 동작 |
 
 ## 1. 결정 요약
@@ -126,7 +126,7 @@ class TodayUsage:           # 사용자 응답
 
 ### 5.1 `GET /v1/usage/today`
 
-- 사용자: 기존 `UserId` 의존성(`X-User-Id`, POL-1). KAN-64 A1의 세션 모드가 들어오면 같은 의존성이 쿠키로 정하므로 이 라우터는 바뀌지 않는다.
+- 사용자: 기존 `UserId` 의존성(`X-User-Id`, POL-1). KAN-64 A1b의 세션 모드가 들어오면 같은 의존성이 쿠키로 정하므로 이 라우터는 바뀌지 않는다.
 - 질의 문자열: 받지 않는다. 와도 무시한다(기존 GET과 같음).
 - 200 응답(예: 시계 2026-12-20 10:00 KST, 오늘 30개, `DAILY_MESSAGE_LIMIT=100`):
 
@@ -186,7 +186,7 @@ class TodayUsage:           # 사용자 응답
 
 - 색인: `ix_usage_daily_day (day_kst)` (스크립트의 기간 읽기).
 - 외래 키 없음(원장은 메시지·대화보다 오래 둘 수 있게, 설계 2장).
-- `down_revision`은 KAN-64 A1의 `0014_…`. 다운그레이드는 테이블을 지운다.
+- `down_revision`은 KAN-64 A1a의 `0014_accounts_sessions`. 다운그레이드는 테이블을 지운다.
 - 기존 색인으로 충분: 메시지 집계는 `ix_messages_user_role_created`, 통화는 `ix_calls_status_ended (status, ended_at)`.
 
 ### 7.2 경합 (I-43)
@@ -232,7 +232,7 @@ uv run python scripts/usage_cost.py --month 2026-12 [--user ID] [--recompute --f
 | 문구 | `remaining > 0`: `오늘 남은 메시지 {remaining}개` (숫자는 `toLocaleString("ko-KR")`, 예 `1,000`) |
 | 0일 때 | `messages.js`의 `DAILY_LIMIT_EXCEEDED` 문구를 **그대로** 보인다(새 문구 없음, POL-16 8장 표와 같은 문장). 보내기 단추는 지금처럼 동작(눌러서 429를 받으면 기존 안내) |
 | 읽기 전·실패 | 비워 둔다(`hidden`). 실패 안내를 띄우지 않는다(메시지 보내기를 막지 않음) |
-| 상태 조건 (I-23) | 채팅 보기에서만 보인다. 사용자 ID가 없으면(`state.userId === null`) 숨김 |
+| 상태 조건 (I-23) | 채팅 보기에서만 보인다. 사용자 ID가 없으면(`state.userId === null`) 숨김. 세션 모드는 로그인 뒤 KAN-64 9.4대로 `state.userId`가 정해진다 |
 
 ### 10.2 상태를 바꾸는 동작 → 다시 읽는 목록 (I-30)
 
@@ -305,7 +305,7 @@ uv run python scripts/usage_cost.py --month 2026-12 [--user ID] [--recompute --f
 
 | 테스트 | 바뀜 |
 | --- | --- |
-| `tests/unit/test_migrations.py` `HEAD` | 기대 바뀜: `0015_usage_daily` (0014는 A1이 먼저 바꿈). `test_0015_adds_usage_daily_and_downgrade_drops_it` 추가 |
+| `tests/unit/test_migrations.py` `HEAD` | 기대 바뀜: `0015_usage_daily` (0014는 A1a가 먼저 바꿈). `test_0015_adds_usage_daily_and_downgrade_drops_it` 추가 |
 | `tests/unit/test_push_notifier.py` | 바뀌지 않음(`clock` 없이 만들면 원장에 쓰지 않음). 원장 더하기 테스트는 새로 추가 |
 | `tests/unit/test_migrations_pg.py` | 준비만 바뀜(머리 번호) |
 | 화면 테스트의 `.composer-bar` 스냅샷·배치(있으면) | 기대 바뀜: PR S에서 확인 |
@@ -340,10 +340,10 @@ uv run python scripts/usage_cost.py --month 2026-12 [--user ID] [--recompute --f
 | SQ-1 | 원장 "메시지 수"를 사용자 메시지로 셀지 비서 답변으로 셀지 | 사용자 메시지(한도와 같은 기준). 실패 턴은 둘 다 저장되지 않아 지금은 같은 수 | 리드 ② |
 | SQ-2 | 통화 `kind`를 모드별로 나눌지(설계는 `call` 하나) | `call_practice`·`call_real`로 나눔. 트랙 E의 모드 값이 `PRACTICE` 밖이면 모두 `call_real` | 리드 ② |
 | SQ-3 | 다시 계산 간격 | 3600초, 창은 어제·오늘 | 리드 ② |
-| SQ-4 | KAN-64 A3 연결 스크립트(옛 ID → 계정)가 `usage_daily.user_id`도 옮길지 | 옮김(A3 spec에 한 줄 요청). 안 옮기면 이틀보다 오래된 원장은 옛 ID로 남음 | 리드 ③ (KAN-64 spec과 맞춤) |
-| SQ-5 | 원장 보관 기간 | 정하지 않음, 지우지 않음(POL-70) | 사람 (공개 전) |
-| SQ-6 | 실패한 턴의 토큰을 원장에 넣을지 | 넣지 않음(지금 저장되지 않음, 설계 열린 질문 3) | 사람 |
-| SQ-7 | 실제 통화 과금 시작이 연결(`started_at`)인지 신호(`placed_at`)인지 | `started_at`. 트랙 E에서 한국AI통신 청구를 보고 바꿀 수 있음 | 사람 확인 (R14) |
+| SQ-4 | KAN-64 A3 연결 스크립트(옛 ID → 계정)가 `usage_daily.user_id`도 옮길지 | 옮길 것 없음. A3는 옛 user_id를 그대로 계정 키로 넣으므로(KAN-64 7장·8.1, 설계 6장 ㄴ) 원장 행이 그대로 이어진다. 그 메일이 이미 다른 user_id에 연결돼 있으면 A3가 거절(종료 코드 3) (G2 검토 수정) | 리드 ① |
+| SQ-5 | 원장 보관 기간 | 정하지 않음, 지우지 않음(POL-70 그대로라 이번에 정할 것 없음) | 사람 (공개 전, 기획서 Q-54·P-1) |
+| SQ-6 | 실패한 턴의 토큰을 원장에 넣을지 | 넣지 않음(지금 저장되지 않음, POL-48·70 그대로). 넣으려면 정책 바뀜이라 그때 사람 | 리드 ① (G2 검토 수정) |
+| SQ-7 | 실제 통화 과금 시작이 연결(`started_at`)인지 신호(`placed_at`)인지 | `started_at`(KAN-66 5.1과 같음). 운영자 원가 어림에만 쓰임. 청구 기준 확인은 KAN-66 12장 점검 티켓 | 리드 ② (G2 검토 수정) |
 
 결정 기록: (G2 뒤 이곳에 날짜와 함께)
 
@@ -351,7 +351,7 @@ uv run python scripts/usage_cost.py --month 2026-12 [--user ID] [--recompute --f
 
 | PR | 스토리 | 담는 것 | 층별 예상 `app/` 줄 (테스트 제외) | 합 | 마이그레이션 | 새 영역 (I-50) | QA·리뷰 (T-4) | 의존 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **B1** | KAN-65 (`AC29-1`,`2`,`4`,`5`) | 원장 테이블·다시 계산 작업·푸시 더하기·`GET /v1/usage/today`·`scripts/usage_cost.py` | 도메인 25 · 포트 20 · 서비스 70 · 저장소·마이그레이션 135(마이그레이션 35, ORM 20, 저장소 80) · 푸시 20 · 라우터·스키마 25 · 조립 15 | **약 310** (스크립트는 `app/` 밖, 약 90) | **`0015_usage_daily`**, `down_revision` = KAN-64 A1의 `0014`. A1이 먼저 merge되어야 한다. B1이 먼저 merge되면 리드가 B1을 `0014`로, A1을 `0015`로 다시 번호 매김(I-49) | 아님(기존 집계·간격 작업 꼴) → 1.5배 없음 | **따로** (150줄 넘음) | 없음(코드상). 번호만 A1 |
+| **B1** | KAN-65 (`AC29-1`,`2`,`4`,`5`) | 원장 테이블·다시 계산 작업·푸시 더하기·`GET /v1/usage/today`·`scripts/usage_cost.py` | 도메인 25 · 포트 20 · 서비스 70 · 저장소·마이그레이션 135(마이그레이션 35, ORM 20, 저장소 80) · 푸시 20 · 라우터·스키마 25 · 조립 15 | **약 310** (스크립트는 `app/` 밖, 약 90) | **`0015_usage_daily`**, `down_revision` = KAN-64 A1a의 `0014_accounts_sessions`. A1a가 먼저 merge되어야 한다. B1이 먼저 merge되면 리드가 B1을 `0014`로, A1a를 `0015`로 다시 번호 매김(I-49) | 아님(기존 집계·간격 작업 꼴) → 1.5배 없음 | **따로** (150줄 넘음) | 없음(코드상). 번호만 A1a |
 | **S** (공용 마지막) | KAN-65 (`AC29-3`) + 다른 트랙 화면 | 10장 남은 메시지 표시 | 화면 약 45 (S 전체는 계획서 약 300) | — | 없음 | 아님 | 따로 (화면 PR) | B1 merge 뒤 |
 
 - 커밋 순서(B1): ① 마이그레이션·ORM·저장소 → ② 서비스·작업 조립 → ③ 푸시 더하기 → ④ API → ⑤ 스크립트 → ⑥ `CLAUDE.md`·`README.md`·`docs/status/<브랜치>.md`(D-8·T-3 규칙대로 기록 표는 리드).
@@ -372,5 +372,5 @@ uv run python scripts/usage_cost.py --month 2026-12
 
 1. 기획서 S29 `AC29-1`의 "메시지 수"에 "(사용자 메시지, 한도와 같은 기준)"을 더한다(SQ-1).
 2. 설계 `usage-ledger-r12.md` 2장 원장 표: `cost_estimate` 칼럼 삭제(원가는 스크립트만, `AC29-4`), `kind`를 넷으로(SQ-2), `seconds` 칼럼 추가. 변경 이력에 KAN-65 한 줄.
-3. KAN-64 spec(A3 연결 스크립트)에 `usage_daily.user_id` 옮기기 한 줄(SQ-4).
-4. 계획서 계획 PR 표 B1 행에 마이그레이션 `0015`와 "A1 뒤" 표시.
+3. (G2 검토에서 뺌) KAN-64 spec은 바꿀 것 없음(SQ-4).
+4. 계획서 계획 PR 표 B1 행에 마이그레이션 `0015`와 "A1a 뒤" 표시.
