@@ -52,6 +52,8 @@ JIRA_KEYS: dict[str, str] = {
     "AC25": "KAN-54",
     "AC26": "KAN-55",  # 품질 보강 (KAN-55 spec 11장)
     "AC27": "KAN-56",  # AI 통화 (KAN-56 spec 16장). 없으면 규칙 ②가 KAN-27로 잇는다
+    # 품질: CI 수동 실행·샤드 (KAN-61 spec 4장). 없으면 규칙 ②가 KAN-30으로 잇는다
+    "AC30": "KAN-61",
     "H": "KAN-23",
     "E": "KAN-37",
 }

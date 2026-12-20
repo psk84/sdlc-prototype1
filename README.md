@@ -64,6 +64,7 @@ TEST_PG_URL=postgresql+psycopg://postgres:postgres@localhost:5432/postgres uv ru
 LLM_PROVIDER=anthropic ASSISTANT_LLM_MODEL=<모델> ANTHROPIC_API_KEY=<키> uv run uvicorn app.main:app
 curl -s localhost:8000/health              # {"status":"ok","llm_mode":"practice"} (실제 모델이면 "real")
 uv run pytest -m live -rs                  # 실제 API 호출은 이것으로만. .env나 환경 변수에 키·모델이 있을 때만 돈다(없으면 이유를 적고 건너뜀)
+gh workflow run CI -f branch=<브랜치> -f tests="tests/unit/test_call_rules.py" -f marker=default -f repeat=1   # CI 수동 실행: 고른 테스트만 n번(KAN-61). 결과 "통과 n/N"은 실행 요약에
 uv run python scripts/check_llm.py         # 로컬 실제 모델 확인: 할 일 추가, 두 번째 요청, 스트림 전송, 사용량, 캐시 적중 (--quiet면 답 글자 빼고)
 curl -N -X POST -H 'X-User-Id: alice' -H 'Content-Type: application/json' \
   -d '{"content":"안녕"}' http://127.0.0.1:8000/v1/conversations/<id>/messages/stream   # 스트림 전송(SSE, KAN-50)

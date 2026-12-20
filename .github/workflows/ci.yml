@@ -4,13 +4,37 @@ on:
   pull_request:
   push:
     branches: [main]
+  # 수동 실행 (KAN-61 spec 3.1, AC30-2). 이때는 `manual` 작업만 돈다. 입력은 env로만 넘긴다.
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "돌릴 브랜치"
+        required: true
+        default: main
+        type: string
+      tests:
+        description: "공백으로 나눈 1~5개 tests/… 경로 (::테스트이름 허용)"
+        required: true
+        type: string
+      marker:
+        description: "표시 (live는 고를 수 없다)"
+        required: true
+        default: default
+        type: choice
+        options: [default, ui, pg, perf]
+      repeat:
+        description: "반복 수 1~20"
+        required: true
+        default: "1"
+        type: string
 
+# 10분 넘던 test·ui를 샤드로 나눈다 (KAN-61 spec 3.2, AC30-3). 샤드 배정은 scripts/ci_shard.py.
+# `test`·`ui`는 샤드 결과를 모으는 집계 작업 이름으로 남겨 브랜치 보호·배포가 그대로 동작한다.
 jobs:
-  test:
+  lint:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
-    # Allure 결과 수집 (KAN-33 spec 2.4). 아래 `- run:` 줄은 그대로 두고 env로만 더한다.
-    env:
-      PYTEST_ADDOPTS: "--alluredir=allure-results --allure-link-pattern=issue:https://psk84.atlassian.net/browse/{}"
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -19,8 +43,75 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85
-      # p95 측정 (KAN-24 spec). 결과 파일은 아티팩트로 올린다.
+
+  test-part:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    # Allure 결과 수집 (KAN-33 spec 2.4). 커버리지는 샤드마다 파일로 남기고 coverage 작업이 합친다.
+    env:
+      PYTEST_ADDOPTS: "--alluredir=allure-results --allure-link-pattern=issue:https://psk84.atlassian.net/browse/{}"
+      COVERAGE_FILE: .coverage.${{ matrix.shard }}
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      # 배정이 실패하면(빈 샤드 등) 이 단계에서 멈춘다. 빈 목록으로 pytest를 부르면 전부 돌기 때문
+      - run: uv run python scripts/ci_shard.py --root tests/unit tests/api tests/acceptance tests/harness_eval --index "$SHARD" --total 2 > shard.txt
+      - run: uv run pytest -m "not ui and not perf and not pg" --cov --cov-report= $(cat shard.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.shard }}
+          path: .coverage.${{ matrix.shard }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: allure-results-test-${{ matrix.shard }}
+          path: allure-results/
+          if-no-files-found: warn
+          retention-days: 14
+
+  coverage:
+    if: github.event_name != 'workflow_dispatch'
+    needs: [test-part]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-*
+          merge-multiple: true
+      - run: uv run coverage combine
+      - run: uv run coverage report --fail-under=85
+
+  # p95 측정 (KAN-24 spec). 결과 파일은 아티팩트로 올린다.
+  perf:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTEST_ADDOPTS: "--alluredir=allure-results --allure-link-pattern=issue:https://psk84.atlassian.net/browse/{}"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
       - run: uv run pytest -m perf -p no:cacheprovider
       - uses: actions/upload-artifact@v4
         if: always()
@@ -31,16 +122,36 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: allure-results-test
+          name: allure-results-perf
           path: allure-results/
           if-no-files-found: warn
           retention-days: 14
 
-  ui:
+  test:
+    needs: [lint, test-part, coverage, perf]
+    if: ${{ always() && github.event_name != 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    # Allure 결과 수집 (KAN-33 spec 2.4). 아래 `- run:` 줄은 그대로 두고 env로만 더한다.
+    timeout-minutes: 20
+    steps:
+      - name: 필요한 작업이 모두 성공했는지
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for r in $RESULTS; do
+            if [ "$r" != success ]; then echo "성공이 아닌 작업이 있다: $RESULTS"; exit 1; fi
+          done
+
+  ui-part:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     env:
       PYTEST_ADDOPTS: "--alluredir=allure-results --allure-link-pattern=issue:https://psk84.atlassian.net/browse/{}"
+      SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -48,19 +159,36 @@ jobs:
           python-version: "3.12"
       - run: uv sync --locked
       - run: uv run playwright install --with-deps chromium
-      - run: uv run pytest -m ui
+      - run: uv run python scripts/ci_shard.py --root tests/ui --index "$SHARD" --total 3 > shard.txt
+      - run: uv run pytest -m ui $(cat shard.txt)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: allure-results-ui
+          name: allure-results-ui-${{ matrix.shard }}
           path: allure-results/
           if-no-files-found: warn
           retention-days: 14
 
+  ui:
+    needs: [ui-part]
+    if: ${{ always() && github.event_name != 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 필요한 작업이 모두 성공했는지
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for r in $RESULTS; do
+            if [ "$r" != success ]; then echo "성공이 아닌 작업이 있다: $RESULTS"; exit 1; fi
+          done
+
   # PostgreSQL에서 저장소·마이그레이션·동시성 테스트 (KAN-55 spec 5.1.1, AC26-1).
   # 운영 주 버전과 맞춘다(SQ-1). 암호는 이 서비스 컨테이너 안에서만 쓰는 버리는 값이다.
   pg:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16
@@ -89,10 +217,64 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # 수동 실행 (KAN-61 spec 3.1, AC30-2). 비밀값·커버리지·Allure 없음. 입력은 env로만 받아 셸에서 검사한다.
+  manual:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s
+          --health-timeout 5s --health-retries 30
+    env:
+      TESTS: ${{ inputs.tests }}
+      MARKER: ${{ inputs.marker }}
+      REPEAT: ${{ inputs.repeat }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - if: inputs.marker == 'ui'
+        run: uv run playwright install --with-deps chromium
+      - name: 고른 테스트를 반복해서 돌린다
+        run: |
+          set -uo pipefail
+          fail() { echo "입력이 틀렸다: $1"; exit 1; }
+          [[ "$REPEAT" =~ ^([1-9]|1[0-9]|20)$ ]] || fail "repeat는 1~20 정수"
+          read -ra PATHS <<< "$TESTS"
+          (( ${#PATHS[@]} >= 1 && ${#PATHS[@]} <= 5 )) || fail "tests는 1~5개"
+          for p in "${PATHS[@]}"; do
+            [[ "$p" =~ ^tests/[A-Za-z0-9_./-]+(::[A-Za-z0-9_-]+)?$ ]] || fail "경로 꼴: $p"
+            [[ "$p" != *..* ]] || fail "경로에 ..: $p"
+          done
+          case "$MARKER" in
+            default) EXPR="not ui and not perf and not live and not pg" ;;
+            ui|perf) EXPR="$MARKER" ;;
+            pg) EXPR="pg"; export TEST_PG_URL=postgresql+psycopg://postgres:postgres@localhost:5432/postgres ;;
+            *) fail "marker: $MARKER" ;;
+          esac
+          passed=0
+          for i in $(seq 1 "$REPEAT"); do
+            echo "::group::회차 $i/$REPEAT"
+            if uv run pytest -m "$EXPR" -p no:cacheprovider "${PATHS[@]}"; then passed=$((passed + 1)); fi
+            echo "::endgroup::"
+          done
+          echo "통과 $passed/$REPEAT ($MARKER: $TESTS)" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$passed" -eq "$REPEAT" ]
+
   # test·ui·pg 결과를 Allure 리포트 하나로 합친다 (KAN-33 spec 2.4). 체크아웃 없이 결과 파일만 쓴다.
   allure-report:
     needs: [test, ui, pg]
-    if: ${{ always() }}
+    if: ${{ always() && github.event_name != 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

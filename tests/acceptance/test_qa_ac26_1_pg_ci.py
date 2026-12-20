@@ -151,7 +151,10 @@ def test_ac26_1_pg_job_runs_pg_marked_tests_and_reports_skips() -> None:
     assert re.search(r"(^|\s)-rs(\s|$)", cmd), cmd
     # merge를 막으려면 실패가 잡 실패여야 한다(AC26-1 "통과해야 merge")
     assert "||" not in cmd and "continue-on-error" not in pg
-    assert not re.search(r"^    if:", pg, re.M), "pg 잡 자체에 실행 조건이 있으면 건너뛸 수 있다"
+    # 기대 바뀜(I-28): 수동 실행 때만 건너뛰는 조건 하나는 허용 (KAN-61 spec 3.1).
+    # PR·push에선 늘 돈다
+    conds = re.findall(r"^    if:\s*(.+)$", pg, re.M)
+    assert conds in ([], ["github.event_name != 'workflow_dispatch'"]), conds
 
 
 def test_ac26_1_pg_job_keeps_allure_results_14_days_and_report_waits_for_it() -> None:
@@ -168,10 +171,15 @@ def test_ac26_1_pg_job_keeps_allure_results_14_days_and_report_waits_for_it() ->
 
 def test_ac26_1_test_job_still_runs_sqlite_without_pg_marked_tests() -> None:
     """5.1.1: `test` 잡 실행 줄은 `not pg`가 붙은 채 SQLite로(커버리지 기준 그대로)."""
-    runs = run_lines(job_block("test"))
+    # 기대 바뀜(I-28): 실행은 test-part 샤드, 기준 85는 coverage 작업이 합친 뒤 본다
+    # (KAN-61 spec 3.2)
+    runs = run_lines(job_block("test-part"))
     main = [r for r in runs if r.startswith("uv run pytest") and "--cov" in r]
-    assert main == ['uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85']
-    assert "TEST_PG_URL" not in job_block("test")
+    assert main == [
+        'uv run pytest -m "not ui and not perf and not pg" --cov --cov-report= $(cat shard.txt)'
+    ]
+    assert "uv run coverage report --fail-under=85" in run_lines(job_block("coverage"))
+    assert "TEST_PG_URL" not in job_block("test-part")
 
 
 def test_ac26_1_pg_marker_is_registered_and_excluded_by_default() -> None:
