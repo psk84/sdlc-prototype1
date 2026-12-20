@@ -16,9 +16,10 @@
 | Notion 페이지 | 공부 › 27년도 공부 › AI › SDLC AX › prototype1 |
 | 문서 경로 | 기획 `docs/planning/`, spec `docs/specs/{에픽 키}/`, 분석 리포트 `docs/analysis/` |
 | PR 크기 기준 | 테스트를 뺀 `app/` 변경 400줄(D-9). 넘을 것 같으면 spec에서 미리 나누고, 못 나누면 G2에서 예외를 묻는다. 트랙들이 같은 화면 파일을 건드리면 화면은 마지막 PR 하나(D-10) |
-| skill 원본 | sdlc-ax-pipeline 0.8.3 (`.claude/skills/SOURCE.md`) |
-| D-6 사전 허락 | **꺼짐 (스프린트 6 끝)** 스프린트 6에서는 켜져 있었고(2026-12-15 G1 "추천대로"), 마지막 PR #72를 D-13 분석 에이전트 판단 뒤 리드가 merge했다. 다음 스프린트 시작 때 새로 묻는다 |
-| G2 위임 (D-12) | **꺼짐 (스프린트 6 끝)** 스프린트 6에서는 켜져 있었다(2026-12-15 G1 "추천대로"로 켬, spec 넷 통과). 다음 스프린트 시작 때 새로 묻는다 |
+| skill 원본 | sdlc-ax-pipeline 0.8.4 (`.claude/skills/SOURCE.md`) |
+| 실행 위치 (T-1) | 기획·spec·G2·마무리는 클라우드(Duet), Dev·QA·리뷰 PR 루프와 화면 테스트는 맥북 로컬 Claude Code (2026-12-20 G1) |
+| D-6 사전 허락 | **켜짐 (스프린트 7)** 2026-12-20 G1 "추천대로"(D-18 기본 켜짐). 마지막 PR은 D-13 분석 에이전트 "이상 없음" 뒤 agent merge |
+| G2 위임 (D-12) | **켜짐 (스프린트 7)** 2026-12-20 G1 "추천대로"(D-18 기본 켜짐). 검토 에이전트 "승인 가능, 사람만 정할 일 없음"일 때 G2 통과, 제품 결정은 사람 |
 
 ## 1. 새 세션이 가장 먼저 할 일
 
@@ -26,7 +27,7 @@
 1. 이 파일의 **3. 현재 상태**를 읽고 지금 단계와 다음 할 일을 확인한다.
 2. 기획은 `docs/planning/`, spec은 `docs/specs/KAN-4/spec.md`를 읽는다. 정책 번호(POL-n)와 수용 기준(AC)은 이 문서들이 기준이다.
 3. 지금 단계의 skill(`.claude/skills/<단계>/SKILL.md`)을 읽고 그 절차를 따른다.
-4. 토큰 효율화: 파이프라인 repo psk84/sdlc-ax-pipeline의 `docs/token-efficiency.md` "2. 바로 적용"을 따른다(2026-12-18, 사이클 1~6 분석). 확인은 묶어서 한 번에, 큰 출력은 `--jq`·`tail`·`rg`로 줄여서 보기, spec은 필요한 장만, 리뷰 8KB·QA 6KB 안. "3. 결정 대기"(T-1~T-5)는 사람이 정하기 전까지 규칙이 아니다.
+4. 토큰 효율화: 파이프라인 repo psk84/sdlc-ax-pipeline의 `docs/token-efficiency.md` "2. 바로 적용"을 따른다(2026-12-18, 사이클 1~6 분석). 확인은 묶어서 한 번에, 큰 출력은 `--jq`·`tail`·`rg`로 줄여서 보기, spec은 필요한 장만, 리뷰 8KB·QA 6KB 안. T-1·T-3~T-5는 2026-12-20 채택되어 파이프라인 `docs/gates.md` "0.8.4 규칙"에 있다(T-2 보류).
 
 ## 2. 파이프라인
 
@@ -50,8 +51,8 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 | 항목 | 값 |
 | --- | --- |
-| 지금 단계 | **스프린트 6 개발 끝, 기록·회고 중**(KAN-57). 개발 PR 20개 + 기획·spec 2개(#51~#72) 모두 merge, 마지막 12b #72는 D-13 분석 에이전트 "이상 없음" 뒤 리드 merge(main `3994d33`, 2026-12-16 23:36). Jira KAN-53~56 완료. 기록은 `docs/sprints/sprint6-plan.md` 기록 표, `docs/HANDOFF.md` 0장 |
-| 다음 할 일 | 회고 KAN-57(+ SDLC-25 메모), 사본 동기화(spec·계획서 Confluence·Notion). 스프린트 7 후보: 실제 통화(안 B, 사람의 가입·본인인증·결제·키 보관이 먼저), 로그인 R2 구현, 사용량 원장 구현, 후속 KAN-58~62 |
+| 지금 단계 | **스프린트 7 G2 통과**(2026-12-20, 사람 G1 안 3·G2 기본값대로). 계획 `docs/sprints/sprint7-plan.md`, spec `docs/specs/KAN-61·62·64·65·66`, 검토 `docs/specs/sprint7-g2-review.md`. 기획·spec PR merge(사람 "merge해줘") 대기 |
+| 다음 할 일 | merge 뒤 맥북 로컬(T-1)에서 PR 루프: C1→C2, D1→D2→E1→E2, A1a(0014)→A1b→A2a-1→A2a-2→A2b→A3, B1(0015, A1a 뒤), 마지막 화면 PR S(D-6+D-13). 실제 시험 통화는 사람 준비 뒤 맥북에서만 |
 | 테스트 | 2026-12-16 main `3994d33`(#72 CI 기준): CI `test` 3756개 통과, 3개 건너뜀(live), 커버리지 99.56%, `pg` 439개, 화면 652개(CI `ui`) |
 | 막힌 것 | 사람 할 일(기한·영향은 HANDOFF 0-4): ① 웹 푸시 VAPID 키·`WEB_PUSH_SUBJECT` 배포 비밀값 등록(없으면 앱 밖 알림 꺼짐) ② 배포에서 `CALLING_ENABLED=false` 유지(gitops 값 확인) ③ 맥북에서 배포 확인(`scripts/check_deploy.py`)과 실제 모델 확인 ④ HTTPS·파드 밖 443·실제 브라우저 푸시 확인 ⑤ 운영 PostgreSQL 버전, `pg` 필수 검사 ⑥ G2 검토 P-1~P-6, KAN-62 결정 ⑦ Jira 스프린트 6 정리 |
 

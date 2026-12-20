@@ -1,6 +1,6 @@
 ---
 name: qa
-version: 0.2.3
+version: 0.2.4
 source: sdlc-ax-pipeline/skills/qa
 description: SDLC 파이프라인 4단계 QA Agent(회사 역할: QA 엔지니어). G3 통과(자동 또는 승인) 후 spec과 기획서의 수용 기준(AC)만 보고 인수 테스트를 써서 Dev PR에 돌리고, 결함은 Dev에 되돌린 뒤 G4(리뷰 진행) 조건을 확인한다. 조건을 채우면 자동으로 Review로 넘기고, 못 채우면 멈춘다.
 ---
@@ -81,3 +81,9 @@ description: SDLC 파이프라인 4단계 QA Agent(회사 역할: QA 엔지니�
 ## 7. 작업 인계 규칙 (모든 agent 공통)
 
 작업 하나가 끝날 때마다 상태를 남긴다. PR 브랜치에서는 `docs/status/<브랜치>.md`에, merge 뒤에는 리드가 서비스 repo의 `CLAUDE.md`(현재 상태), `README.md`에 모은다(0.8.3, I-38). 관련 `.claude/skills/` 복사본 표시도 갱신한다. 다음 세션(클라우드 agent 또는 로컬 Claude Code)이 `CLAUDE.md`와 거기서 가리키는 상태 파일만 읽고 이어갈 수 있어야 한다. skill 내용을 고칠 때는 파이프라인 원본(sdlc-ax-pipeline)을 먼저 고치고 서비스 repo에 다시 복사한다.
+
+## 0.8.4 추가 (`docs/gates.md` "0.8.4 규칙")
+
+- (T-4) 150줄 이하이고 화면·새 영역이 아닌 PR은 QA와 리뷰를 한 agent가 한다. 보고서에 QA 칸과 리뷰 칸을 함께 둔다.
+- (I-54) 흔들린 테스트 규칙을 따른다(두 번이면 `flaky` 표시, CI 한 번 다시, 후속 티켓).
+- QA 보고서는 6KB 안: AC 표, 실패, 재현 방법만.

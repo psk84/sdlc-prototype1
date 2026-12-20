@@ -1,6 +1,6 @@
 # HANDOFF — 다음 세션이 이어받기
 
-갱신: 2026-12-16 KST. **스프린트 6(사이클 6)은 개발까지 끝났다.** 기획·spec 2개와 개발 PR 20개(#51~#72)가 모두 merge됐고, 마지막 PR #72는 D-13 분석 에이전트 판단 뒤 리드가 merge했다(main `3994d33`). 지금은 기록(이 문서, KAN-57 기록 PR)과 회고 KAN-57 단계이고, 그다음 스프린트 7을 계획한다. 새 세션은 0장(한 일, 할 일, 결정 대기, 사람 할 일)을 먼저 읽고, 9장의 시작 프롬프트로 시작한다. 현재 상태의 기준은 이 문서 0장 → `CLAUDE.md` 3장 → wiki 작업 메모리 순서다. 파이프라인 규칙은 psk84/sdlc-ax-pipeline `docs/gates.md`(0.8.3)다.
+갱신: 2026-12-19 KST. **스프린트 7 기획(KAN-63)을 올렸고 G1 답을 기다린다**(`docs/sprints/sprint7-plan.md`). 아래 0장의 스프린트 6 내용은 그대로 유효하다. (이전 갱신 2026-12-16) **스프린트 6(사이클 6)은 개발까지 끝났다.** 기획·spec 2개와 개발 PR 20개(#51~#72)가 모두 merge됐고, 마지막 PR #72는 D-13 분석 에이전트 판단 뒤 리드가 merge했다(main `3994d33`). 지금은 기록(이 문서, KAN-57 기록 PR)과 회고 KAN-57 단계이고, 그다음 스프린트 7을 계획한다. 새 세션은 0장(한 일, 할 일, 결정 대기, 사람 할 일)을 먼저 읽고, 9장의 시작 프롬프트로 시작한다. 현재 상태의 기준은 이 문서 0장 → `CLAUDE.md` 3장 → wiki 작업 메모리 순서다. 파이프라인 규칙은 psk84/sdlc-ax-pipeline `docs/gates.md`(0.8.3)다.
 
 사본: Confluence prototype1 폴더 "세션 인계"(786604), Notion prototype1 "세션 인계". 원본은 이 파일이다.
 
@@ -220,6 +220,17 @@ Atlassian 사이트 psk84 (cloudId `e5321f85-1043-4a4a-8fc0-1baf65a78d2c`), Conf
 | SDLC 자동화 폴더 | 65869 | 42d9a8f1-9c98-8126-bc97-f27c6edc5659 (SDLC AX) |
 
 원본은 repo이고 Confluence·Notion은 사본이다. 원본을 고치면 사본도 같이 고친다. 2026-12-14에 정책서, 기획서, 하네스 설계서, KAN-23·24·28·33 spec, 카탈로그, 운영 규칙 사본을 repo main(`6a7156b`)과 sdlc-ax-pipeline `e9597c8`에 맞췄다.
+
+## 9-0. 스프린트 7 맥북 로컬 시작 프롬프트 (2026-12-20, T-1)
+
+기획(PR #76)·spec(PR #77)·파이프라인 0.8.4가 main에 들어간 뒤, 이 repo 폴더에서 `claude`를 실행하고 붙여 넣는다.
+
+```text
+스프린트 7 개발 루프를 이어서 해줘. CLAUDE.md 3장, docs/sprints/sprint7-plan.md(G1 결과, 계획 PR, 기록 표), docs/specs/sprint7-g2-review.md(merge 순서)를 먼저 읽어.
+skill은 .claude/skills(0.8.4), 규칙은 sdlc-ax-pipeline docs/gates.md "0.8.4 규칙"과 docs/token-efficiency.md 2장을 따라.
+순서: C1→C2, D1→D2→E1→E2, A1a(0014)→A1b→A2a-1→A2a-2→A2b→A3, B1(0015, A1a 뒤), 마지막 화면 PR S. 중간 PR은 D-4, 마지막 PR은 D-6+D-13 분석 에이전트 뒤.
+PR마다 docs/status/<브랜치>.md에 상태와 "다음 할 일 한 줄", merge 직후 기록 표·CLAUDE.md 3장·README 갱신(I-53). PR APPROVE 금지. 실제 전화는 걸지 말고, 한국AI통신 키는 내 .env에서만 읽어.
+```
 
 ## 9. 새 세션 시작 프롬프트 (2026-12-16 스프린트 6 개발 끝)
 

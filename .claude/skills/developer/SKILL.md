@@ -1,6 +1,6 @@
 ---
 name: developer
-version: 0.2.4
+version: 0.2.5
 source: sdlc-ax-pipeline/skills/developer
 description: SDLC 파이프라인 3단계 Dev Agent(회사 역할: 개발자). G2에서 승인된 spec대로 코드와 단위·API 테스트를 쓰고 PR을 올린 뒤, G3(QA 진행) 조건을 확인한다. 조건을 채우면 자동으로 QA로 넘기고, 못 채우면 멈춘다.
 ---
@@ -89,3 +89,10 @@ description: SDLC 파이프라인 3단계 Dev Agent(회사 역할: 개발자). G
 ## 7. 작업 인계 규칙 (모든 agent 공통)
 
 작업 하나가 끝날 때마다 상태를 남긴다. PR 브랜치에서는 `docs/status/<브랜치>.md`에, merge 뒤에는 리드가 서비스 repo의 `CLAUDE.md`(현재 상태), `README.md`에 모은다(0.8.3, I-38). 관련 `.claude/skills/` 복사본 표시도 갱신한다. 다음 세션(클라우드 agent 또는 로컬 Claude Code)이 `CLAUDE.md`와 거기서 가리키는 상태 파일만 읽고 이어갈 수 있어야 한다. skill 내용을 고칠 때는 파이프라인 원본(sdlc-ax-pipeline)을 먼저 고치고 서비스 repo에 다시 복사한다.
+
+## 0.8.4 추가 (`docs/gates.md` "0.8.4 규칙")
+
+- (I-49) spec에 적힌 마이그레이션 번호를 쓴다. main과 부딪히면 리드에게 묻고 다시 받는다.
+- (I-54) 흔들린 테스트는 상태 파일에 이름·처음 본 PR·원인 추정을 적는다. 건너뛰게 하거나 지우지 않는다.
+- (I-59) 상태 파일 끝에 "다음 할 일 한 줄"과 "열린 PR·merge 대기"를 적는다.
+- (T-1) 로컬 Claude Code에서 돌 때 화면 테스트도 로컬에서 돌리고, 판정 기준은 그대로 CI `ui`다.
