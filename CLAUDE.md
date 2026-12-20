@@ -51,8 +51,8 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 | 항목 | 값 |
 | --- | --- |
-| 지금 단계 | **스프린트 7 G1 확정**(2026-12-20, 안 3 + 나머지 추천대로). 계획 `docs/sprints/sprint7-plan.md`, 기획 F24~F28·S28~S32·POL-68~70(+71 제안). 실행 위치 T-1: 개발·QA·리뷰는 맥북 로컬 |
-| 다음 할 일 | 트랙 티켓 → spec과 G2 위임(Duet) → 맥북 로컬에서 PR 루프(C·D 먼저, E는 D 뒤, 화면 S 마지막) |
+| 지금 단계 | **스프린트 7 G2 통과**(2026-12-20, 사람 G1 안 3·G2 기본값대로). 계획 `docs/sprints/sprint7-plan.md`, spec `docs/specs/KAN-61·62·64·65·66`, 검토 `docs/specs/sprint7-g2-review.md`. 기획·spec PR merge(사람 "merge해줘") 대기 |
+| 다음 할 일 | merge 뒤 맥북 로컬(T-1)에서 PR 루프: C1→C2, D1→D2→E1→E2, A1a(0014)→A1b→A2a-1→A2a-2→A2b→A3, B1(0015, A1a 뒤), 마지막 화면 PR S(D-6+D-13). 실제 시험 통화는 사람 준비 뒤 맥북에서만 |
 | 테스트 | 2026-12-16 main `3994d33`(#72 CI 기준): CI `test` 3756개 통과, 3개 건너뜀(live), 커버리지 99.56%, `pg` 439개, 화면 652개(CI `ui`) |
 | 막힌 것 | 사람 할 일(기한·영향은 HANDOFF 0-4): ① 웹 푸시 VAPID 키·`WEB_PUSH_SUBJECT` 배포 비밀값 등록(없으면 앱 밖 알림 꺼짐) ② 배포에서 `CALLING_ENABLED=false` 유지(gitops 값 확인) ③ 맥북에서 배포 확인(`scripts/check_deploy.py`)과 실제 모델 확인 ④ HTTPS·파드 밖 443·실제 브라우저 푸시 확인 ⑤ 운영 PostgreSQL 버전, `pg` 필수 검사 ⑥ G2 검토 P-1~P-6, KAN-62 결정 ⑦ Jira 스프린트 6 정리 |
 
