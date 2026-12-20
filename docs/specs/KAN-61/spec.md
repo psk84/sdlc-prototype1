@@ -88,7 +88,7 @@
 | --- | --- |
 | `tests/unit/test_allure_ci.py::test_ac33_7_existing_run_lines_are_unchanged` | 기대 바뀜: `test`·`ui` 집계 작업에는 `run` 줄이 없다. 같은 줄이 `lint`·`test-part`·`perf`·`ui-part`에 나뉘어 있는지로 |
 | `test_allure_ci.py`의 `test_ac33_1_test_and_ui_upload…`, `test_ac33_7_perf_report…`, `test_ac33_8_…`, `test_ac33_9_…` | 기대 바뀜: 작업 이름 목록을 새 작업으로 |
-| `tests/unit/test_ci_pg.py` | 안 바뀜 |
+| `tests/unit/test_ci_pg.py` | 기대 바뀜(C1에서 확인): SQLite 실행 줄은 `test-part`, `TEST_PG_URL` 1 → 2(수동 실행 `marker=pg`). QA `test_qa_ac26_1_pg_ci.py`도 같은 이유로 바뀜(`pg` `if`는 수동 실행 제외만) |
 | 2장의 세 테스트 | 준비만 바뀜 |
 
 `JIRA_KEYS`(`tests/allure_support.py`): `"AC30": "KAN-61"` 한 줄(C1). 없으면 규칙 ②가 KAN-30으로 잇는다. KAN-59 작업은 AC30-1 안이다.
