@@ -16,7 +16,8 @@
 | Notion 페이지 | 공부 › 27년도 공부 › AI › SDLC AX › prototype1 |
 | 문서 경로 | 기획 `docs/planning/`, spec `docs/specs/{에픽 키}/`, 분석 리포트 `docs/analysis/` |
 | PR 크기 기준 | 테스트를 뺀 `app/` 변경 400줄(D-9). 넘을 것 같으면 spec에서 미리 나누고, 못 나누면 G2에서 예외를 묻는다. 트랙들이 같은 화면 파일을 건드리면 화면은 마지막 PR 하나(D-10) |
-| skill 원본 | sdlc-ax-pipeline 0.8.3 (`.claude/skills/SOURCE.md`) |
+| skill 원본 | sdlc-ax-pipeline 0.8.4 (`.claude/skills/SOURCE.md`) |
+| 실행 위치 (T-1) | 기획·spec·G2·마무리는 클라우드(Duet), Dev·QA·리뷰 PR 루프와 화면 테스트는 맥북 로컬 Claude Code (2026-12-20 G1) |
 | D-6 사전 허락 | **켜짐 (스프린트 7)** 2026-12-20 G1 "추천대로"(D-18 기본 켜짐). 마지막 PR은 D-13 분석 에이전트 "이상 없음" 뒤 agent merge |
 | G2 위임 (D-12) | **켜짐 (스프린트 7)** 2026-12-20 G1 "추천대로"(D-18 기본 켜짐). 검토 에이전트 "승인 가능, 사람만 정할 일 없음"일 때 G2 통과, 제품 결정은 사람 |
 
@@ -26,7 +27,7 @@
 1. 이 파일의 **3. 현재 상태**를 읽고 지금 단계와 다음 할 일을 확인한다.
 2. 기획은 `docs/planning/`, spec은 `docs/specs/KAN-4/spec.md`를 읽는다. 정책 번호(POL-n)와 수용 기준(AC)은 이 문서들이 기준이다.
 3. 지금 단계의 skill(`.claude/skills/<단계>/SKILL.md`)을 읽고 그 절차를 따른다.
-4. 토큰 효율화: 파이프라인 repo psk84/sdlc-ax-pipeline의 `docs/token-efficiency.md` "2. 바로 적용"을 따른다(2026-12-18, 사이클 1~6 분석). 확인은 묶어서 한 번에, 큰 출력은 `--jq`·`tail`·`rg`로 줄여서 보기, spec은 필요한 장만, 리뷰 8KB·QA 6KB 안. "3. 결정 대기"(T-1~T-5)는 사람이 정하기 전까지 규칙이 아니다.
+4. 토큰 효율화: 파이프라인 repo psk84/sdlc-ax-pipeline의 `docs/token-efficiency.md` "2. 바로 적용"을 따른다(2026-12-18, 사이클 1~6 분석). 확인은 묶어서 한 번에, 큰 출력은 `--jq`·`tail`·`rg`로 줄여서 보기, spec은 필요한 장만, 리뷰 8KB·QA 6KB 안. T-1·T-3~T-5는 2026-12-20 채택되어 파이프라인 `docs/gates.md` "0.8.4 규칙"에 있다(T-2 보류).
 
 ## 2. 파이프라인
 
@@ -51,7 +52,7 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 | 항목 | 값 |
 | --- | --- |
 | 지금 단계 | **스프린트 7 G1 확정**(2026-12-20, 안 3 + 나머지 추천대로). 계획 `docs/sprints/sprint7-plan.md`, 기획 F24~F28·S28~S32·POL-68~70(+71 제안). 실행 위치 T-1: 개발·QA·리뷰는 맥북 로컬 |
-| 다음 할 일 | 파이프라인 0.8.4 반영(Duet) → 트랙 티켓 → spec과 G2 위임(Duet) → 맥북 로컬에서 PR 루프(C·D 먼저, E는 D 뒤, 화면 S 마지막) |
+| 다음 할 일 | 트랙 티켓 → spec과 G2 위임(Duet) → 맥북 로컬에서 PR 루프(C·D 먼저, E는 D 뒤, 화면 S 마지막) |
 | 테스트 | 2026-12-16 main `3994d33`(#72 CI 기준): CI `test` 3756개 통과, 3개 건너뜀(live), 커버리지 99.56%, `pg` 439개, 화면 652개(CI `ui`) |
 | 막힌 것 | 사람 할 일(기한·영향은 HANDOFF 0-4): ① 웹 푸시 VAPID 키·`WEB_PUSH_SUBJECT` 배포 비밀값 등록(없으면 앱 밖 알림 꺼짐) ② 배포에서 `CALLING_ENABLED=false` 유지(gitops 값 확인) ③ 맥북에서 배포 확인(`scripts/check_deploy.py`)과 실제 모델 확인 ④ HTTPS·파드 밖 443·실제 브라우저 푸시 확인 ⑤ 운영 PostgreSQL 버전, `pg` 필수 검사 ⑥ G2 검토 P-1~P-6, KAN-62 결정 ⑦ Jira 스프린트 6 정리 |
 

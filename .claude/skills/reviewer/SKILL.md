@@ -1,6 +1,6 @@
 ---
 name: reviewer
-version: 0.5.3
+version: 0.5.4
 source: sdlc-ax-pipeline/skills/reviewer
 description: SDLC 파이프라인 5단계 Review Agent(회사 역할: 시니어 리뷰어). G4 통과(자동 또는 승인) 후 기획서·정책서·spec·QA 보고서를 기준으로 Dev PR을 리뷰하고, 지적은 Dev에 되돌리고, 문서 질문은 문서 담당에게 넘긴 뒤 G5(Merge) Gate에서 멈춘다. merge는 사람이 하거나, 사람이 지시하면 agent가 CI를 다시 확인하고 한다.
 ---
@@ -118,3 +118,11 @@ Review는 코드와 테스트를 모두 읽는다. 다만 판단 기준은 문�
 ## 8. 작업 인계 규칙 (모든 agent 공통)
 
 작업 하나가 끝날 때마다 상태를 남긴다. PR 브랜치에서는 `docs/status/<브랜치>.md`에, merge 뒤에는 리드가 서비스 repo의 `CLAUDE.md`(현재 상태), `README.md`에 모은다(0.8.3, I-38). 관련 `.claude/skills/` 복사본 표시도 갱신한다. 다음 세션(클라우드 agent 또는 로컬 Claude Code)이 `CLAUDE.md`와 거기서 가리키는 상태 파일만 읽고 이어갈 수 있어야 한다. skill 내용을 고칠 때는 파이프라인 원본(sdlc-ax-pipeline)을 먼저 고치고 서비스 repo에 다시 복사한다.
+
+## 0.8.4 추가 (`docs/gates.md` "0.8.4 규칙")
+
+- (I-52) QA 결함을 고친 PR은 리뷰 0단계에서 QA 테스트를 그대로 다시 돌리고 보고서 "G4 재확인" 칸에 적는다.
+- (I-50) 대조표 "크기" 행에서 새 영역 1.5배 보정과 나눌 곳을 확인한다.
+- (I-51) 리뷰 끝 시각을 상태 파일에 적어 merge 대기를 잴 수 있게 한다.
+- (D-13, I-53) 분석 에이전트는 merge와 기록 커밋 사이 간격도 본다.
+- (T-4) 150줄 이하 PR의 QA·리뷰 겸임 규칙을 따른다. 리뷰 보고서는 8KB 안: 지적과 결론만.

@@ -1,6 +1,6 @@
 ---
 name: spec-writer
-version: 0.2.4
+version: 0.2.5
 source: sdlc-ax-pipeline/skills/spec-writer
 description: SDLC 파이프라인 2단계 Spec Agent(회사 역할: 테크리드). G1에서 확정된 정책서와 요구사항 기획서를 받아 Dev Agent가 질문 없이 구현할 수 있는 기술 spec을 쓰고, G2 승인 Gate에서 멈춘다.
 ---
@@ -97,3 +97,11 @@ description: SDLC 파이프라인 2단계 Spec Agent(회사 역할: 테크리드
 ## 7. 작업 인계 규칙 (모든 agent 공통)
 
 작업 하나가 끝날 때마다 서비스 repo의 `CLAUDE.md`(현재 상태), `README.md`, 관련 `.claude/skills/` 복사본 표시를 갱신한다. 다음 세션(클라우드 agent 또는 로컬 Claude Code)이 `CLAUDE.md`만 읽고 이어갈 수 있어야 한다. (0.8.3, I-38·I-40) 병렬 브랜치에서 일할 때는 `docs/status/<브랜치>.md`에만 상태를 쓰고, 공용 표는 리드가 모은다(`docs/gates.md` "상태 기록"). skill 내용을 고칠 때는 파이프라인 원본(sdlc-ax-pipeline)을 먼저 고치고 서비스 repo에 다시 복사한다.
+
+## 0.8.4 추가 (`docs/gates.md` "0.8.4 규칙")
+
+- (I-49) PR 분할 계획에 PR마다 마이그레이션 번호를 미리 적는다.
+- (I-50) 새 영역은 층별 예상 × 1.5로 400줄과 비교하고, 280줄을 넘으면 나눌 곳을 반드시 적는다.
+- (I-60) 가짜 어댑터로 먼저 만드는 기능은 "실제 연결 전 점검" 티켓을 만들라고 적는다.
+- (T-4) PR마다 "QA·리뷰 한 agent (150줄 이하, 화면·새 영역 아님)" 여부를 분할 계획 표에 적는다.
+- spec은 에픽당 30KB를 넘지 않게 쓰고, 넘으면 부록 파일로 나눈다.
