@@ -174,3 +174,4 @@
 | 12-20 22:15 | C2 QA·리뷰 겸임(T-4) 끝: merge 가능, 차단·주요·경미 0, 제안 2(`wait_sent` 부분 일치, "두 번 흔들림" 범위). C1 R-1 줄바꿈 입력 거부 확인 | 리뷰 | T-4 | `docs/review/KAN-61/review-c2.md` |
 | 12-20 22:19 | C2 merge(D-4, squash `23db2f3`). KAN-59·KAN-61 완료 | 리드 | `AC30-1`·`AC30-4` | Jira |
 | 12-20 22:20 | 오늘 개발 멈춤(D1 시작 안 함) | 사람 결정 | "오늘은 거기까지" | HANDOFF 0-0 |
+| 12-20 22:25 | KAN-59 다시 엶: 댓글의 흔들린 화면 테스트 둘(`test_race_d_done_after_switch_…`, 두 번째인 `test_spec_7_4_next_poll_…`)이 spec 2장에 없어 C2에서 빠짐. 처리(I-54 `flaky` + C3 또는 후속)는 다음 세션 리드가 D1 전에 | 리드 ② | KAN-59 댓글 10196·10197·10200 | HANDOFF 0-0 |

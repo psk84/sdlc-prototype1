@@ -11,10 +11,10 @@
 | 항목 | 값 |
 | --- | --- |
 | 끝난 것 | 스프린트 7 C1(#78, KAN-61 CI 수동 실행·샤드, merge 21:49)·C2(#79, KAN-59 흔들린 테스트 둘, merge 22:19). 기록 표·CLAUDE.md 3장·README 갱신 |
-| 다음 PR | **D1(KAN-58)** 거는 중(DIALING) 끊기·내가 받기를 통화 포트에 확실히 알리기. spec `docs/specs/KAN-62`(D 트랙), 순서 `docs/specs/sprint7-g2-review.md` "merge 순서" |
+| 다음 PR | (먼저 KAN-59 남은 둘 처리 방법 결정) **D1(KAN-58)** 거는 중(DIALING) 끊기·내가 받기를 통화 포트에 확실히 알리기. spec `docs/specs/KAN-62`(D 트랙), 순서 `docs/specs/sprint7-g2-review.md` "merge 순서" |
 | 시작 | 9-0 프롬프트 그대로(C1·C2는 끝, D1부터) |
 | 열린 PR | #74(스프린트 6 회고 브리핑, 다른 세션 것, 손대지 않음) |
-| Jira | 스프린트7 진행 중, 종료 2026-12-25 00:00 KST. KAN-59·KAN-61 완료 |
+| Jira | 스프린트7 진행 중, 종료 2026-12-25 00:00 KST. KAN-61 완료. **KAN-59는 다시 엶**: 댓글의 흔들린 화면 테스트 둘(`test_qa_ac22_6a_stream.py::test_race_d_done_after_switch_is_not_appended_but_lists_reread`, 두 번 흔들린 `test_qa_ac21_6b2_polling.py::test_spec_7_4_next_poll_10s_after_response_and_never_overlaps`)이 C2 spec에 없어 남음. D1 전에 리드가 정함: I-54 `flaky` 표시 + 작은 PR C3, 또는 후속 |
 | 실제 통화 준비 | 맥북 `.env`에 한국AI통신 키·계정·에이전트 ID·발신 070·내가 받기·시험 번호 모두 들어감(커밋 없음). `TELEPHONY_PROVIDER=practice`, `CALLING_ENABLED=false`. 첫 시험은 시험 번호 = 내가 받기 번호(걸기·끊기만). 정리: Notion "한국AI통신" 페이지, 슬랙 채널(키는 가림) |
 
 아래 0-1~0-6은 스프린트 6 끝(2026-12-16) 기준이다. 스프린트 7 마무리 때 다시 쓴다.
