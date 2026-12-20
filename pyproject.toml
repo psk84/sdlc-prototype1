@@ -38,6 +38,7 @@ addopts = "-m 'not ui and not perf and not live and not pg'"
 
 [tool.coverage.run]
 source = ["app"]
+relative_files = true
 
 [tool.ruff]
 line-length = 100

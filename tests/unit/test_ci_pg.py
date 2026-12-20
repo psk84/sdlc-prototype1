@@ -45,12 +45,16 @@ def test_ac26_1_pg_results_join_the_allure_report_and_are_kept_14_days():
 
 
 def test_ac26_1_sqlite_job_and_local_default_leave_pg_out():
-    assert 'uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85' in (
-        _runs(JOBS["test"])
+    # 기대 바뀜: SQLite 실행은 test-part 샤드에서 (KAN-61 spec 3.2)
+    assert (
+        'uv run pytest -m "not ui and not perf and not pg" --cov --cov-report= $(cat shard.txt)'
+        in (_runs(JOBS["test-part"]))
     )
-    assert "TEST_PG_URL" not in JOBS["test"]
+    assert "TEST_PG_URL" not in JOBS["test-part"]
     cfg = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     opts = cfg["tool"]["pytest"]["ini_options"]
     assert "and not pg" in opts["addopts"]
     assert any(m.startswith("pg:") and "TEST_PG_URL" in m for m in opts["markers"])
-    assert CI.count("TEST_PG_URL") == 1
+    # 기대 바뀜: 1 → 2, 수동 실행 marker=pg (KAN-61 spec 3.1)
+    assert CI.count("TEST_PG_URL") == 2
+    assert "TEST_PG_URL" in JOBS["manual"]
