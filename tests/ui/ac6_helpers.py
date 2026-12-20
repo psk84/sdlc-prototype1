@@ -93,6 +93,18 @@ def type_and_send(page: Page, text: str) -> None:
     send_button(page).click()
 
 
+def wait_sent(page: Page, text: str) -> None:
+    """보낸 메시지가 저장될 때까지 기다린다 (KAN-61 spec 2.2, KAN-59).
+
+    스트림 중 초안은 `#stream-list`에만 있고, 사용자 메시지·답은 `done` 뒤에 `#message-list`로
+    옮겨진다. 알림 메시지(`notices.allowed` 등)로 먼저 통과하지 않게 사용자 메시지 자체와
+    스트림 목록이 숨겨지는 것을 본다.
+    """
+    sent = page.locator("#message-list .message.user").filter(has_text=text)
+    expect(sent).to_have_count(1)
+    expect(page.locator("#stream-list")).to_be_hidden()
+
+
 def show_view(page: Page, name: str) -> None:
     """보기 탭 이름("대화", "할 일", "알림과 기록")으로 보기를 고른다 (KAN-48 spec 3.6, SQ-9)."""
     # 6b-2부터 "알림과 기록" 탭 이름 뒤에 배지 글자("새 알림 n개")가 붙을 수 있어

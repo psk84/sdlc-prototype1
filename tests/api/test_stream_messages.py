@@ -546,10 +546,12 @@ def test_ac22_7_events_carry_no_system_prompt_or_thinking(client, container, fak
     assert "THINK" not in body
 
 
-def test_stream_end_log_has_counts_only(client, fake_llm, caplog):
+def test_stream_end_log_has_counts_only(app, client, fake_llm, caplog):
     fake_llm.queue("비밀스러운 답")
     with caplog.at_level(logging.INFO, logger="app.stream"):
         events = sse.stream_events(client, _conv(client), "비밀 질문")
+        # 준비 바뀜(KAN-59): 끝 로그는 `done`을 큐에 넣은 뒤에 남으므로 작업자를 기다린다
+        assert app.state.stream_runner.join_all(JOIN_S)
     line = next(rec.getMessage() for rec in caplog.records if rec.name == "app.stream")
     assert line.startswith("stream end user_id=alice outcome=done error_code=- llm_rounds=1 ")
     assert f"events={len(events)} " in line and line.endswith("detached=false")

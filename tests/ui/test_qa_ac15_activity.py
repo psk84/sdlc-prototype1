@@ -18,6 +18,7 @@ from tests.ui.ac6_helpers import (
     messages,
     tool_call,
     type_and_send,
+    wait_sent,
 )
 from tests.ui.kan42_helpers import ask_delete, seed_activities, seed_todo, send_via_api
 from tests.ui.qa_kan42_helpers import (
@@ -157,6 +158,8 @@ def test_ac15_4_conversation_scope_shows_scope_prefix(page: Page, live_server):
     live_server.clock.advance(seconds=1)
     live_server.fake_llm.queue(tool_call("delete_todo", {"todo_id": second_id}), "지웠어요.")
     type_and_send(page, "회의록 지워줘")
+    # 준비 바뀜(KAN-59): 알림 "지웠어요."로 먼저 통과해 스트림 끝(chat ③) 전에 기록을 열지 않게
+    wait_sent(page, "회의록 지워줘")
     expect(messages(page).last).to_contain_text("지웠어요.")
 
     _open(page)
