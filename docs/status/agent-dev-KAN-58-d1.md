@@ -7,7 +7,7 @@
 | 테스트 | `uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85`: 3857 passed, 3 skipped, 1101 deselected, 커버리지 99.54%. 건너뜀 3개는 `test_anthropic_live.py`(실제 키가 있을 때만 도는 선택 테스트, 이 worktree에 `.env` 없음). `ruff check`·`ruff format --check` 통과 |
 | 새 테스트 | `tests/acceptance/test_ac31_call_dialing_race.py`: #9·#10·#12 `[sqlite]`(파일)·`[pg]`, #11 `[pg]`만. `tests/unit/test_call_control.py`: `test_late_port_notify_failure_keeps_state_and_logs_type`(끊기·받기), `test_control_after_placed_commit_notifies_the_port_once`, `test_control_with_no_ref_after_the_write_does_not_notify`. 고치기 전 코드에서 #9·#10과 단위 넷이 실패함을 확인 |
 | 로컬 반복 | 새 테스트(`[sqlite]`)와 `test_call_control.py` 10/10 통과 |
-| `pg` | 로컬 PostgreSQL 없음(`TEST_PG_URL` 없음, docker 꺼짐) → `[pg]` 4개(#9·#10·#11·#12)는 CI `pg`에 맡김 |
+| `pg` | 로컬 PostgreSQL 없음 → CI `pg`에서 확인: run 50710034984 `pg` 448 passed, 건너뜀 0 (`test_ac31_call_dialing_race.py` 4개 포함). CI 전체(test·ui 3샤드·coverage·pg·perf·lint·build) 통과 |
 | 크기 | `app/` 49줄 더함·13줄 뺌(62줄 바뀜). spec 예상 70, 상한 105 안 |
 | 마이그레이션 | 없음 (`0016` 반납, spec 3.3) |
 | 화면 | 화면 파일 바뀜 없음 |
