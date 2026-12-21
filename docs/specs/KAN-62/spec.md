@@ -72,7 +72,7 @@
 | 9 | 끊기가 `DIALING`을 읽은 뒤, 끊기 쓰기 전에 `set_placed` 커밋 | 3.2 늦은 알림 | `ENDED`·`HUNG_UP`, 포트 `hang_up` 정확히 1번, 요약 알림 메시지 1개 | 예 (`pg`, 순서 고정) |
 | 10 | 받기가 `DIALING`을 읽은 뒤 `set_placed` 커밋 | 같음 | `TAKEN_OVER`, 포트 `take_over` 정확히 1번, SYSTEM 줄 1개 | 예 (`pg`, 순서 고정) |
 | 11 | 끊기의 `end` UPDATE가 행을 잡은 채(커밋 전) `set_placed`가 기다림 | 행 잠금 + `case` | `ENDED` 유지, 포트 `hang_up` 1번(`place` 쪽에서) | 예 (`pg`만. SQLite는 쓰기 잠금이라 이 겹침이 생기지 않음) |
-| 12 | `DIALING` 중 끊기와 받기가 동시 | `end`·`take_over` 조건부 UPDATE(기존) | 상태는 한 번만 바뀜(둘 중 이긴 쪽), 진 쪽은 200(같은 상태) 또는 409 `CALL_ALREADY_ENDED`, 포트 알림은 이긴 쪽 동작으로 최대 1번 | 예 (`pg`, 두 스레드) |
+| 12 | `DIALING` 중 끊기와 받기가 동시 | `end`·`take_over` 조건부 UPDATE(기존) | 조건부 UPDATE는 각각 한 번만 적용되고, 결과는 두 누름을 커밋 순서대로 차례로 한 것과 같다. 끊기가 먼저면 `ENDED`·`HUNG_UP`, 받기는 409 `CALL_ALREADY_ENDED`. 받기가 먼저면 받은 통화도 끊는 KAN-56 5.5대로 `TAKEN_OVER` → `ENDED`·`HUNG_UP`(받기는 200 또는 409). 요약 알림 1개, SYSTEM 줄 많아야 1개. 포트 알림은 **동작마다** 많아야 1번(같은 동작 두 번 없음): 받기가 먼저이고 걸기 커밋이 끊기 쓰기보다 앞서면 `take_over` 1번 + `hang_up` 1번, 그 밖은 마무리 상태의 동작 1번. 두 알림의 도착 순서는 정하지 않는다(13장) (Review 정리 R-1) | 예 (`pg`, 두 스레드) |
 | 6 (기존) | `place` 중 끊기(끊기가 먼저 커밋) | 기존 | 그대로 통과 | 아니오 |
 
 순서 고정 방법(예시): 첫 읽기(`_placed`) 뒤 `threading.Event`로 멈추는 감싸기를 테스트에서 `monkeypatch`로 넣고, 그동안 `place`를 끝까지 돌린 뒤 풀어 준다. #11은 `_end` 트랜잭션 안 UPDATE 뒤에 멈춘다. 운영 코드에 시험용 갈고리를 두지 않는다. 포트는 호출을 세는 시험 포트(연습 어댑터 감싸기).
@@ -232,4 +232,4 @@ PR S는 화면 파일을 바꿀 일이 없을 수도 있다(문구 표 `CALL_CAR
 
 ## 13. 실제 연결 전 점검 (I-60)
 
-이 spec 자체가 KAN-56의 실제 연결 전 점검이다. 남는 것은 트랙 E(KAN-66)로 넘긴다: SQ-D1 다시 시도, `live` 통화 판단 평가(R-17), 운영 `CALLING_ENABLED` 절차, 실제 어댑터 `hang_up`·`take_over`의 멱등성(같은 `provider_ref`에 두 번 와도 안전한지).
+이 spec 자체가 KAN-56의 실제 연결 전 점검이다. 남는 것은 트랙 E(KAN-66)로 넘긴다: SQ-D1 다시 시도, `live` 통화 판단 평가(R-17), 운영 `CALLING_ENABLED` 절차, 실제 어댑터 `hang_up`·`take_over`의 멱등성(같은 `provider_ref`에 두 번 와도 안전한지), 같은 통화에 늦은 `take_over`·`hang_up`이 순서 없이 올 때(3.4 #12, 끝난 통화에 온 `take_over`는 실패로 남고 응답은 200) 안전한지(Review 정리 R-1).

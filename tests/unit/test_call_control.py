@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 from datetime import UTC, datetime
 
@@ -261,6 +262,79 @@ def test_control_while_placing_is_passed_to_the_port_after_placing(
     assert call.status is status
     assert port.calls == [("place", "call-1"), (port_call, call.provider_ref)]
     assert len(_notices(uow_factory)) == (status is CallStatus.ENDED)
+
+
+# ---- 첫 읽기 뒤 걸기가 먼저 커밋: 늦은 알림 (KAN-62 spec 3.2·3.4 #9·#10, KAN-58) ----
+
+
+def _placed_after_first_read(uow_factory, clock, port, monkeypatch) -> CallService:
+    """`DIALING`을 심고, 끊기·받기의 첫 읽기 직후 다른 파드의 `place`가 끝까지 커밋되게 한다."""
+    _seed(uow_factory, make_call(1, status=CallStatus.DIALING, placed_at=NOW))
+    service = CallService(uow_factory, clock, True, port)
+    other = CallService(uow_factory, clock, True, port)
+    original = service._placed
+    first = [True]
+
+    def read_then_place(user_id, call_id):
+        call = original(user_id, call_id)
+        if first[0]:
+            first[0] = False
+            assert call.provider_ref is None
+            other.place(user_id, call_id)
+        return call
+
+    monkeypatch.setattr(service, "_placed", read_then_place)
+    return service
+
+
+@pytest.mark.parametrize(
+    "action, status, port_call",
+    [("hang_up", CallStatus.ENDED, "hang_up"), ("take_over", CallStatus.TAKEN_OVER, "take_over")],
+)
+def test_control_after_placed_commit_notifies_the_port_once(
+    uow_factory, clock, monkeypatch, action, status, port_call
+):
+    port = PracticeTelephony()
+    service = _placed_after_first_read(uow_factory, clock, port, monkeypatch)
+    result = getattr(service, action)("alice", "call-1")
+    call = _get(uow_factory)
+    assert result.status is call.status is status
+    assert call.provider_ref is not None
+    assert port.calls.count((port_call, call.provider_ref)) == 1
+    assert [c[0] for c in port.calls].count(port_call) == 1  # place 쪽은 알리지 않았다
+    assert len(_notices(uow_factory)) == (status is CallStatus.ENDED)
+    if status is CallStatus.TAKEN_OVER:
+        assert [t for _, t in _lines(uow_factory)].count(TAKEN) == 1
+
+
+@pytest.mark.parametrize(
+    "action, status", [("hang_up", CallStatus.ENDED), ("take_over", CallStatus.TAKEN_OVER)]
+)
+def test_late_port_notify_failure_keeps_state_and_logs_type(
+    uow_factory, clock, monkeypatch, caplog, action, status
+):
+    # SQ-D1: 늦은 알림 실패 → 상태 유지(되돌리지 않음), 바뀐 통화를 돌려줌(200), WARNING 한 줄
+    port = _FlakyControl()
+    service = _placed_after_first_read(uow_factory, clock, port, monkeypatch)
+    with caplog.at_level(logging.WARNING, logger="app.call"):
+        result = getattr(service, action)("alice", "call-1")
+    assert result.status is _get(uow_factory).status is status
+    warned = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert [r.getMessage() for r in warned] == [
+        f"call port notify failed action={action} type=TelephonyError"
+    ]
+    assert "01012345678" not in caplog.text  # 번호를 남기지 않는다 (spec 13장)
+    assert _get(uow_factory).provider_ref not in caplog.text
+
+
+def test_control_with_no_ref_after_the_write_does_not_notify(uow_factory, clock):
+    # 걸기가 아직 커밋되지 않았으면(표식 없음) 늦은 알림은 없다. 알림은 place 쪽 몫 (10.4 #6)
+    _seed(uow_factory, make_call(1, status=CallStatus.DIALING, placed_at=NOW))
+    port = PracticeTelephony()
+    service = CallService(uow_factory, clock, True, port)
+    assert service.take_over("alice", "call-1").status is CallStatus.TAKEN_OVER
+    assert service.hang_up("alice", "call-1").status is CallStatus.ENDED
+    assert port.calls == []
 
 
 # ---- 읽은 상태로 마무리 줄 고르기 (리뷰 10a S-1) ----
