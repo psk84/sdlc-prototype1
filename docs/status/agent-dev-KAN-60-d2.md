@@ -10,7 +10,7 @@
 | 새 환경 변수 | 없음 (SQ-D5). `WEB_PUSH_TIMEOUT_SECONDS` 뜻만 "보내기 한 번 전체"로 |
 | 기대 바뀜 (I-28) | `DETAIL_KEYS` 둘, `tests/ui/qa_kan56_12b_helpers.py` `DIALOG_FIELDS`·`DIALOG_NAMES`와 `test_ac27_call_records_ui.py` `dt` 목록(일곱 칸, SQ-D3), `test_push_notifier.py` 요약 줄. spec 6장 표 밖: `test_reminder_push.py`·`test_ac24_push.py`·`test_qa_ac24_push_sending.py`의 `push run … dropped=N` 줄에 `skipped=0`, 리다이렉트 시험 둘(`test_webpush.py`, `test_qa_ac24_push_sending.py`)은 로컬 http 서버를 쓰므로 `webpush._SCHEME`만 시험 안에서 바꿈. 각 자리에 "기대 바뀜" 주석 |
 | 남은 일 | CI 확인, QA·리뷰, D1(#81) merge 뒤 merge |
-| CI | (push 뒤 적음) |
+| CI | PR #82, D1(#81) merge 뒤 main(8807427)에 rebase한 커밋 기준 모든 작업 통과(lint, test 2샤드, ui 3샤드, pg, perf, coverage, build, allure). 충돌 없음. rebase 뒤 로컬 전체: 3936 passed, 3 skipped, 1110 deselected, 99.54% |
 
 ## 기록할 것
 
@@ -24,5 +24,5 @@
 
 없음.
 
-다음 할 일 한 줄: CI 통과 확인 → QA·리뷰 → D1(#81) merge 뒤 rebase·merge.
-열린 PR·merge 대기: D1(#81)이 먼저.
+다음 할 일 한 줄: CI 통과 확인 → QA·리뷰 → D1(#81) merge 뒤 merge.
+열린 PR·merge 대기: #82(D1 #81은 merge됨, rebase 끝).
