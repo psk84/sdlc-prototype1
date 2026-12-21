@@ -54,4 +54,4 @@
 
 ## CI 실행·리포트 링크
 
-CI_LINK
+https://github.com/psk84/sdlc-prototype1/actions/runs/50713898407 (head `26648de`, `test`·`ui`·`pg`·`coverage`·`perf`·`lint`·`build` 통과)
