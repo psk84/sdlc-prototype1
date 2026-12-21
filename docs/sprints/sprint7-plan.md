@@ -178,3 +178,7 @@
 | 12-21 10:35 | 사람 "추천대로 flaky 표시하고 D1 시작하자": KAN-59 남은 둘은 C3에서 `flaky` 표시(두 번 흔들린 폴링 7.4 하나) + 후속 KAN-69(`race_d`는 한 번이라 표에만). review-c2 R-2 "두 번" 범위는 스프린트를 넘어 셈(리드 ①) | 사람 결정 | I-54 | `docs/status/agent-dev-KAN-59-c3.md` |
 | 12-21 10:50 | C3 PR #80 QA·리뷰 겸임(T-4) 끝: merge 가능, 차단·주요·경미 0, 제안 2. 수동 실행 "통과 1/1"(run 50710460941, 첫 run 50708644213은 job 0개로 멈춰 다시 띄움) | 리뷰 | I-54, T-4 | `docs/review/KAN-61/review-c3.md` |
 | 12-21 11:04 | C3 merge(D-4, squash `5c98585`). KAN-59 완료, 후속 KAN-69 | 리드 | I-54 | Jira |
+| 12-21 11:15 | D1 PR #81 Dev 끝(app 62줄, 예상 70): `_end`가 같은 트랜잭션의 `provider_ref`를 돌려주고 첫 읽기에 표식이 없던 끊기·받기는 커밋 뒤 한 번 늦은 알림(실패면 200·WARNING). 외부 검수(독립 도구)가 #12 순서 지적 1·테스트 빈틈 2 | Dev | `AC31-1` | `docs/status/agent-dev-KAN-58-d1.md` |
+| 12-21 11:20 | D1 리뷰 끝: merge 가능, 차단·주요 0, 경미 2·제안 2. spec 3.4 #12를 "동작마다 최대 1번, 도착 순서 정하지 않음"으로 고침(받은 통화 끊기는 KAN-56 5.5 기존 동작), 13장에 E1 점검 한 줄(R-3) | 리뷰 ① | review-d1 R-1·R-3 | `docs/review/KAN-62/review-d1.md` |
+| 12-21 11:25 | D1 QA 끝: merge 가능, 결함 0. QA 테스트 9개(순서 고정 #12 두 방향, 동작별 표식 없음, 리뷰 R-2 순서)·sqlite·pg, 10번 반복 통과 | QA | `AC31-1` | `docs/review/KAN-62/qa-report-d1.md` |
+| 12-21 11:37 | D1 merge(D-4, squash `e92369f`). main 합치기 뒤 CI 다시 통과. KAN-58 완료 | 리드 | `AC31-1` | Jira |
