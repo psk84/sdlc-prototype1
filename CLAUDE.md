@@ -51,9 +51,9 @@ G1·G2·G5는 사람이 승인한다. 승인 전에는 다음 단계를 시작�
 
 | 항목 | 값 |
 | --- | --- |
-| 지금 단계 | **스프린트 7 개발**(맥북 로컬 T-1, Jira 스프린트7 진행 중, 종료 2026-12-25 00:00 KST). C1(#78, KAN-61) merge 2026-12-20 21:49, C2(#79, KAN-59) merge 22:19. 2026-12-20 22:20 사람 지시로 멈춤(HANDOFF 0-0). 계획 `docs/sprints/sprint7-plan.md`, spec `docs/specs/KAN-61·62·64·65·66`, merge 순서 `docs/specs/sprint7-g2-review.md`. PR별 상태 `docs/status/agent-dev-KAN-*` |
-| 다음 할 일 | D1(KAN-58) → D2(KAN-60) → E1→E2(KAN-66), A1a(0014)→A1b→A2a-1→A2a-2→A2b→A3(KAN-64), B1(0015, A1a 뒤, KAN-65), 마지막 화면 PR S(D-6+D-13). 실제 시험 통화는 E2 뒤 맥북에서만(사람 준비 끝: `.env` 키·에이전트·번호, 2026-12-20) |
-| 테스트 | 2026-12-20 C2(#79) 기준: 기본 3851개 통과, 커버리지 99.56%, 화면 652개(CI `ui` 3샤드). 흔들린 테스트 둘 CI 수동 실행 20/20. CI 그룹 시간 `test` 11분 51초 → 약 4분 37초, `ui` 12분 54초 → 약 5분 19초 |
+| 지금 단계 | **스프린트 7 개발**(맥북 로컬 T-1, Jira 스프린트7 진행 중, 종료 2026-12-25 00:00 KST). C1(#78, KAN-61) merge 2026-12-20 21:49, C2(#79, KAN-59) merge 22:19, C3(#80, KAN-59 `flaky` 표시, 후속 KAN-69) merge 2026-12-21 11:04. D1(#81, KAN-58) QA·리뷰 중. 계획 `docs/sprints/sprint7-plan.md`, spec `docs/specs/KAN-61·62·64·65·66`, merge 순서 `docs/specs/sprint7-g2-review.md`. PR별 상태 `docs/status/agent-dev-KAN-*` |
+| 다음 할 일 | D1(#81, KAN-58) merge → D2(KAN-60) → E1→E2(KAN-66), A1a(0014)→A1b→A2a-1→A2a-2→A2b→A3(KAN-64), B1(0015, A1a 뒤, KAN-65), 마지막 화면 PR S(D-6+D-13). 실제 시험 통화는 E2 뒤 맥북에서만(사람 준비 끝: `.env` 키·에이전트·번호, 2026-12-20) |
+| 테스트 | 2026-12-20 C2(#79) 기준: 기본 3851개 통과, 커버리지 99.56%, 화면 652개(CI `ui` 3샤드). 흔들린 테스트 둘 CI 수동 실행 20/20. `flaky` 표시 1개(`test_spec_7_4_next_poll_…`, KAN-69). CI 그룹 시간 `test` 11분 51초 → 약 4분 37초, `ui` 12분 54초 → 약 5분 19초 |
 | 막힌 것 | 사람 할 일(기한·영향은 HANDOFF 0-4): ① 웹 푸시 VAPID 키·`WEB_PUSH_SUBJECT` 배포 비밀값 등록(없으면 앱 밖 알림 꺼짐) ② 배포에서 `CALLING_ENABLED=false` 유지(gitops 값 확인) ③ 맥북에서 배포 확인(`scripts/check_deploy.py`)과 실제 모델 확인 ④ HTTPS·파드 밖 443·실제 브라우저 푸시 확인 ⑤ 운영 PostgreSQL 버전, `pg` 필수 검사 ⑥ G2 검토 P-1~P-6, KAN-62 결정 ⑦ Jira 스프린트 6 정리 |
 
 ## 4. 작업 규칙
