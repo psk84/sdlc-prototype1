@@ -175,3 +175,6 @@
 | 12-20 22:19 | C2 merge(D-4, squash `23db2f3`). KAN-59·KAN-61 완료 | 리드 | `AC30-1`·`AC30-4` | Jira |
 | 12-20 22:20 | 오늘 개발 멈춤(D1 시작 안 함) | 사람 결정 | "오늘은 거기까지" | HANDOFF 0-0 |
 | 12-20 22:25 | KAN-59 다시 엶: 댓글의 흔들린 화면 테스트 둘(`test_race_d_done_after_switch_…`, 두 번째인 `test_spec_7_4_next_poll_…`)이 spec 2장에 없어 C2에서 빠짐. 처리(I-54 `flaky` + C3 또는 후속)는 다음 세션 리드가 D1 전에 | 리드 ② | KAN-59 댓글 10196·10197·10200 | HANDOFF 0-0 |
+| 12-21 10:35 | 사람 "추천대로 flaky 표시하고 D1 시작하자": KAN-59 남은 둘은 C3에서 `flaky` 표시(두 번 흔들린 폴링 7.4 하나) + 후속 KAN-69(`race_d`는 한 번이라 표에만). review-c2 R-2 "두 번" 범위는 스프린트를 넘어 셈(리드 ①) | 사람 결정 | I-54 | `docs/status/agent-dev-KAN-59-c3.md` |
+| 12-21 10:50 | C3 PR #80 QA·리뷰 겸임(T-4) 끝: merge 가능, 차단·주요·경미 0, 제안 2. 수동 실행 "통과 1/1"(run 50710460941, 첫 run 50708644213은 job 0개로 멈춰 다시 띄움) | 리뷰 | I-54, T-4 | `docs/review/KAN-61/review-c3.md` |
+| 12-21 11:04 | C3 merge(D-4, squash `5c98585`). KAN-59 완료, 후속 KAN-69 | 리드 | I-54 | Jira |
