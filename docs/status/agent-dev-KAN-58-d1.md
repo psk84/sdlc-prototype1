@@ -1,4 +1,4 @@
-# agent/dev-KAN-58-d1 (KAN-58·KAN-62, PR D1)
+# agent/dev-KAN-58-d1 (KAN-58·KAN-62, PR D1, PR #81)
 
 | 항목 | 값 |
 | --- | --- |
