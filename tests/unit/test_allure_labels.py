@@ -54,6 +54,11 @@ def _story_labels(test_name: str) -> dict[str, str]:
         ("test_ac26_2_other_user[pg]", {"feature": "AC26", "story": "AC26-2", "issue": "KAN-55"}),
         # AC27은 KAN-27이 아니라 KAN-56 AI 통화 (KAN-56 spec 16장)
         ("test_ac27_3_emergency", {"feature": "AC27", "story": "AC27-3", "issue": "KAN-56"}),
+        # AC31은 KAN-31(AC12)이 아니라 KAN-62 실제 통화 전 점검 (KAN-62 spec 2장)
+        (
+            "test_ac31_1_hangup_after_placed_commit_notifies_port_once[sqlite]",
+            {"feature": "AC31", "story": "AC31-1", "issue": "KAN-62"},
+        ),
         ("test_ac14_5", {"feature": "AC14", "story": "AC14-5", "issue": "KAN-43"}),
         ("test_h11", {"feature": "H", "story": "H-11", "issue": "KAN-23"}),
         ("test_r5_x", {"feature": "R", "story": "R-5", "issue": "KAN-38"}),

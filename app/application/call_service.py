@@ -7,6 +7,7 @@
 spec 6.4).
 10b: 끊기·내가 받기(`hang_up`·`take_over`, spec 5.5·5.6·6.5), 통화 기록 목록·한 건과 열람 기록
 (`list_calls`·`detail`, spec 5.3·5.4), 30일 지우기(`purge`, spec 6.6, 통화 작업 안 10분마다).
+KAN-58 D1: 걸기 중(표식 없음) 끊기·내가 받기의 늦은 알림(KAN-62 spec 3.2, review-10b R-1).
 
 로그에는 까닭·예외 이름만 남긴다. 번호, 이름, 용건, 요약, 표식은 남기지 않는다 (spec 13장).
 """
@@ -149,6 +150,14 @@ class CallView:
     expected_minutes: int
     estimated_cost_won: int
     status: CallStatus
+
+
+@dataclass(frozen=True)
+class _Ended:
+    """`_end` 결과 (KAN-62 spec 3.2). `provider_ref`는 끝낸 트랜잭션 안에서 다시 읽은 표식."""
+
+    won: bool
+    provider_ref: str | None = None
 
 
 class _StatusMoved(Exception):
@@ -318,7 +327,7 @@ class CallService:
             timed_out = call.provider_ref is None and waited
             return 0, timed_out and self._end(
                 call, CallEndReason.DIAL_TIMEOUT, from_status=call.status
-            )
+            ).won
         started = call.started_at or call.placed_at or now
         limit_at = started + timedelta(seconds=call_rules.CALL_MAX_SECONDS)
         stored = 0
@@ -332,7 +341,7 @@ class CallService:
             line = (CallSpeaker.AI, notices.CALL_LINE_TIME_LIMIT)
             return stored, self._stop(call, CallEndReason.TIME_LIMIT, line)
         line = (CallSpeaker.SYSTEM, notices.CALL_LINE_TIME_LIMIT_TAKEN_OVER)  # W-13
-        return stored, self._end(call, CallEndReason.TIME_LIMIT, line, from_status=call.status)
+        return stored, self._end(call, CallEndReason.TIME_LIMIT, line, from_status=call.status).won
 
     def _apply(self, call: Call, started: datetime, until: datetime) -> tuple[int, bool]:
         """4~7: 새 사건을 읽고 가드를 거쳐 줄로 옮기고, 끝 사건이나 가드 위반이면 끝낸다."""
@@ -361,7 +370,8 @@ class CallService:
         last = accepted[-1] if accepted else None
         if last is not None and last.kind == "ended":
             reason = _end_reason(last.end_reason)
-            return stored, self._end(call, reason, outcome=last.outcome, from_status=call.status)
+            ended = self._end(call, reason, outcome=last.outcome, from_status=call.status)
+            return stored, ended.won
         return stored, False
 
     def _guard(self, call: Call, events: Sequence[CallEvent]) -> tuple[list[CallEvent], bool]:
@@ -426,7 +436,7 @@ class CallService:
         speaking = call.status is CallStatus.IN_PROGRESS
         if line is not None and line[0] is CallSpeaker.AI and not speaking:
             line = None
-        if not self._end(call, reason, line, from_status=call.status):
+        if not self._end(call, reason, line, from_status=call.status).won:
             return False
         if speaking and call.provider_ref is not None:
             try:
@@ -455,12 +465,13 @@ class CallService:
         line: tuple[CallSpeaker, str] | None = None,
         outcome: str | None = None,
         from_status: CallStatus | None = None,
-    ) -> bool:
+    ) -> _Ended:
         """끝내기 (spec 6.4). 진행 중일 때만 `ENDED`로 바꾸고, 이긴 쪽만 요약 알림을 한 번 남긴다.
 
         같은 트랜잭션에서 마무리 줄을 넣고 줄 전체로 요약을 만든다. 알림 순번 충돌이면 새
         트랜잭션으로 한 번만 다시 하고, 두 번째도 충돌이면 롤백하고 예외 이름만 남긴다(통화는
-        진행 중 그대로라 다음 작업 회차가 다시 끝낸다). 이 호출이 끝냈으면 True.
+        진행 중 그대로라 다음 작업 회차가 다시 끝낸다). 이 호출이 끝냈으면 `won`, 그때 같은
+        트랜잭션에서 다시 읽은 `provider_ref`도 돌려준다(늦은 알림, KAN-62 spec 3.2).
 
         `from_status`를 주면 그 상태일 때만 끝낸다. 아직 진행 중인데 상태가 달라졌으면
         `_StatusMoved`(새로 읽은 통화)를 올려 부른 쪽이 다시 고르게 한다 (리뷰 10a S-1).
@@ -475,7 +486,7 @@ class CallService:
                         current = uow.calls.get(call.user_id, call.id)
                         if from_status is not None and current is not None and current.is_active:
                             raise _StatusMoved(current)
-                        return False  # 다른 쪽이 이미 끝냈다
+                        return _Ended(False)  # 다른 쪽이 이미 끝냈다
                     if line is not None:
                         seq = uow.calls.next_line_seq(call.id)
                         uow.calls.add_lines([CallLine(call.id, seq, line[0], line[1], now)])
@@ -492,16 +503,17 @@ class CallService:
                     uow.messages.add(message)
                     uow.conversations.touch(call.conversation_id, now)
                     uow.calls.set_summary(call.id, summary, message.id)
+                    current = uow.calls.get(call.user_id, call.id)
                     uow.commit()
             except SeqConflictError:
                 if attempt == END_ATTEMPTS:
                     logger.warning("call end failed reason=SeqConflictError")
-                    return False
+                    return _Ended(False)
                 logger.info("call end retry reason=seq_conflict")
                 continue
             logger.info("call ended reason=%s", reason.value)
-            return True
-        return False  # pragma: no cover - 위 반복이 늘 돌려준다
+            return _Ended(True, current.provider_ref if current is not None else None)
+        return _Ended(False)  # pragma: no cover - 위 반복이 늘 돌려준다
 
     # ---- 끊기·내가 받기 (spec 5.5·5.6·6.5) ----
 
@@ -509,26 +521,30 @@ class CallService:
         """끊기. 표식이 있으면 포트에 먼저 알리고(실패면 503, 상태 그대로) `HUNG_UP`으로 끝낸다.
 
         그 사이 다른 쪽이 끝냈으면 끝난 통화를 그대로 돌려준다(W-14). 걸기 중(표식 없음)에 끊으면
-        `place`가 커밋 뒤 끝난 것을 보고 포트에 알린다(10.4 #6).
+        `place`가 커밋 뒤 끝난 것을 보고 포트에 알린다(10.4 #6). 그 사이 `set_placed`가 먼저
+        커밋됐으면 끝낸 트랜잭션에서 본 표식으로 커밋 뒤 한 번 알린다(KAN-62 spec 3.2).
         """
         call = self._placed(user_id, call_id)
         if not call.is_active:
             raise CallAlreadyEndedError()
         if call.provider_ref is not None:
             self._control(self._port.hang_up, call.provider_ref)
-        self._end(call, CallEndReason.HUNG_UP)
+        ended = self._end(call, CallEndReason.HUNG_UP)
         current = self._placed(user_id, call_id)
         if (
             current.is_active
         ):  # 요약 알림 저장이 두 번 다 순번 충돌 (spec 6.4의 3): 다시 누를 수 있다
             raise CallControlFailedError()
+        if call.provider_ref is None and ended.won:
+            self._notify_late("hang_up", self._port.hang_up, ended.provider_ref)
         return current
 
     def take_over(self, user_id: str, call_id: str) -> Call:
         """내가 받기. 이미 받았으면 그대로(W-12), 끝났으면 409. 포트 실패면 503(상태 그대로).
 
         연습 어댑터의 `take_over`는 아무것도 하지 않는다(POL-61). 걸기 중(표식 없음)이면
-        `place`가 커밋 뒤 받은 것을 보고 포트에 알린다(10.4 #6).
+        `place`가 커밋 뒤 받은 것을 보고 포트에 알린다(10.4 #6). 그 사이 `set_placed`가 먼저
+        커밋됐으면 받은 트랜잭션에서 본 표식으로 커밋 뒤 한 번 알린다(KAN-62 spec 3.2).
         """
         call = self._placed(user_id, call_id)
         if call.status is CallStatus.TAKEN_OVER:
@@ -537,16 +553,21 @@ class CallService:
             raise CallAlreadyEndedError()
         if call.provider_ref is not None:
             self._control(self._port.take_over, call.provider_ref)
+        late_ref: str | None = None
         with self._uow(write=True) as uow:
             now = self.clock.now()
             if uow.calls.take_over(call.id, now):
                 seq = uow.calls.next_line_seq(call.id)
                 line = CallLine(call.id, seq, CallSpeaker.SYSTEM, notices.CALL_LINE_TAKEN_OVER, now)
                 uow.calls.add_lines([line])
+                seen = uow.calls.get(user_id, call.id)
+                late_ref = seen.provider_ref if seen is not None else None
                 uow.commit()
         current = self._placed(user_id, call_id)
         if current.status is not CallStatus.TAKEN_OVER:  # 그 사이 끝났다
             raise CallAlreadyEndedError()
+        if call.provider_ref is None:
+            self._notify_late("take_over", self._port.take_over, late_ref)
         return current
 
     # ---- 통화 기록 (spec 5.3·5.4) ----
@@ -596,6 +617,21 @@ class CallService:
         except Exception as exc:
             logger.warning("call adapter error type=%s", type(exc).__name__)
             raise CallControlFailedError() from exc
+
+    def _notify_late(
+        self, name: str, action: Callable[[str, datetime], None], ref: str | None
+    ) -> None:
+        """첫 읽기에 표식이 없던 끊기·받기의 커밋 뒤 알림 (KAN-62 spec 3.2, SQ-D1).
+
+        바꾼 트랜잭션에서 본 표식이 있을 때만 한 번 부른다. 실패해도 상태는 이미 커밋됐으므로
+        되돌리지 않고 예외 이름만 남긴다(응답은 200).
+        """
+        if ref is None:
+            return
+        try:
+            action(ref, self.clock.now())
+        except Exception as exc:
+            logger.warning("call port notify failed action=%s type=%s", name, type(exc).__name__)
 
     def view(self, call: Call) -> CallView:
         return CallView(
