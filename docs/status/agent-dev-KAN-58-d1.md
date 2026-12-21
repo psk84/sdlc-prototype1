@@ -4,7 +4,7 @@
 | --- | --- |
 | 단계 | Dev 끝 (2026-12-21, 맥북 로컬 T-1). QA·리뷰 대기(T-4 아님: 통화 상태 머신, spec 10장) |
 | 담은 것 | spec 3장(review-10b R-1): `call_service.py` `_end`가 `_Ended(won, provider_ref)`를 돌려줌(끝낸 트랜잭션에서 다시 읽은 표식). `hang_up`·`take_over`는 첫 읽기에 표식이 없었고 쓰기가 이겼으면, 같은 트랜잭션에서 본 표식으로 커밋 뒤 포트를 한 번 부름(`_notify_late`). 실패면 상태 유지·200·WARNING `call port notify failed action=… type=…`(SQ-D1). 작업(`_stop`·`_advance`·`_apply`)은 `won`만 씀. `place`는 그대로. `tests/allure_support.py` `JIRA_KEYS`에 `"AC31": "KAN-62"`, 매핑 단위 테스트 한 줄 |
-| 테스트 | `uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85`: 3857 passed, 3 skipped, 1101 deselected, 커버리지 99.54%. `ruff check`·`ruff format --check` 통과 |
+| 테스트 | `uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85`: 3857 passed, 3 skipped, 1101 deselected, 커버리지 99.54%. 건너뜀 3개는 `test_anthropic_live.py`(실제 키가 있을 때만 도는 선택 테스트, 이 worktree에 `.env` 없음). `ruff check`·`ruff format --check` 통과 |
 | 새 테스트 | `tests/acceptance/test_ac31_call_dialing_race.py`: #9·#10·#12 `[sqlite]`(파일)·`[pg]`, #11 `[pg]`만. `tests/unit/test_call_control.py`: `test_late_port_notify_failure_keeps_state_and_logs_type`(끊기·받기), `test_control_after_placed_commit_notifies_the_port_once`, `test_control_with_no_ref_after_the_write_does_not_notify`. 고치기 전 코드에서 #9·#10과 단위 넷이 실패함을 확인 |
 | 로컬 반복 | 새 테스트(`[sqlite]`)와 `test_call_control.py` 10/10 통과 |
 | `pg` | 로컬 PostgreSQL 없음(`TEST_PG_URL` 없음, docker 꺼짐) → `[pg]` 4개(#9·#10·#11·#12)는 CI `pg`에 맡김 |
