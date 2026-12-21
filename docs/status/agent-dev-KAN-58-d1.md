@@ -13,7 +13,8 @@
 | 화면 | 화면 파일 바뀜 없음 |
 | 기존 테스트 기대 | 바뀐 것 없음(`test_race6_*`, `test_control_while_placing_*`, `test_hang_up_whose_summary_cannot_be_saved_is_503` 그대로 통과) |
 | 남은 일 | QA·리뷰, CI `pg` 결과 확인, merge(리드) |
-| 보고서 | 없음(QA·리뷰 전) |
+| QA | 끝(2026-12-21): 코드 결함 0, spec 질문 1(#12 받기 → 끊기의 포트 알림). 새 QA 테스트 8개(`[sqlite]`) 10/10, 전체 3865 passed. CI `pg` 확인 대기. 보고서 `docs/review/KAN-62/qa-report-d1.md` |
+| 보고서 | `docs/review/KAN-62/qa-report-d1.md` |
 
 ## 흔들린 테스트
 
