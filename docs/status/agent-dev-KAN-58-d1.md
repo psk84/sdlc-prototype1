@@ -13,7 +13,7 @@
 | 화면 | 화면 파일 바뀜 없음 |
 | 기존 테스트 기대 | 바뀐 것 없음(`test_race6_*`, `test_control_while_placing_*`, `test_hang_up_whose_summary_cannot_be_saved_is_503` 그대로 통과) |
 | 남은 일 | QA·리뷰, CI `pg` 결과 확인, merge(리드) |
-| QA | 끝(2026-12-21): 코드 결함 0, spec 질문 1(#12 받기 → 끊기의 포트 알림). 새 QA 테스트 8개(`[sqlite]`) 10/10, 전체 3865 passed. CI `pg` 확인 대기. 보고서 `docs/review/KAN-62/qa-report-d1.md` |
+| QA | 끝(2026-12-21): 코드 결함 0, spec 질문 1(#12 받기 → 끊기의 포트 알림). 새 QA 테스트 9개(R-2 포함)(`[sqlite]`) 10/10, 전체 3865 passed. CI `pg` 확인 대기. 보고서 `docs/review/KAN-62/qa-report-d1.md` |
 | 리뷰 | 끝(2026-12-21 11:10 KST): **merge 가능**. 차단 0·주요 0·경미 2·제안 2. R-1 spec 3.4 #12 문구를 리뷰가 고침(받기 → 끊기는 차례로 누른 것과 같음, 포트 알림은 동작마다 많아야 1번, 13장 E1 점검 한 줄). R-2 늦은 알림 두 개 꼴 테스트(이번 PR 또는 D2). 외부 검수 주요 지적은 재현했으나 코드 결함 아님. 보고서 `docs/review/KAN-62/review-d1.md` |
 | 보고서 | `docs/review/KAN-62/qa-report-d1.md` |
 

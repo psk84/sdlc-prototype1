@@ -10,7 +10,7 @@
 | 1 | #12 테스트가 순서를 고정하지 않음 | 맞음(두 스레드, 최종 상태·호출 수만 봄) | 순서 고정 4개 추가 |
 | 2 | no-ref 단위 테스트가 `take_over` 뒤 `hang_up`을 불러 hang_up 경로를 따로 못 봄 | 맞음(표식 없는 `DIALING`에서 둘을 이어 부름) | 새 `DIALING`마다 한 동작씩 2개 추가 |
 
-## 2. 결과 (`tests/acceptance/test_qa_ac31_dialing_order.py`, 함수 8개, `[sqlite]` 8 + `[pg]` 8(`pg`는 CI))
+## 2. 결과 (`tests/acceptance/test_qa_ac31_dialing_order.py`, 함수 9개, `[sqlite]` 9 + `[pg]` 9(`pg`는 CI))
 
 | AC·경합 | 테스트 | 기대 | 결과 |
 | --- | --- | --- | --- |
@@ -18,6 +18,7 @@
 | #12 끊기 → 받기 (걸기 중) | `..._12_hangup_then_takeover_while_placing` | 200 `ENDED` → 409 `CALL_ALREADY_ENDED`, 요약 1, SYSTEM 줄 0, 포트 `hang_up` 1 | 통과 |
 | #12 받기 → (걸기 커밋) → 끊기 | `..._12_takeover_then_hangup_after_placed_commit` | `TAKEN_OVER` 뒤 `ENDED`, 포트 `take_over` 1 + `hang_up` 1, 요약 1, SYSTEM 줄 1 | 통과 |
 | #12 끊기 → (걸기 커밋) → 받기 | `..._12_hangup_then_takeover_after_placed_commit` | 409, 포트 `hang_up` 1, 요약 1, SYSTEM 줄 0 | 통과 |
+| #12 리뷰 R-2: 둘 다 `DIALING`을 읽음 → 걸기 커밋 → 받기 쓰기 → 끊기 쓰기 | `..._12_both_read_dialing_then_placed_then_takeover_then_hangup` | 200 `TAKEN_OVER`, 200 `ENDED`·`HUNG_UP`, 포트 `take_over` 1 + `hang_up` 1(도착 순서 안 봄), 요약 1, SYSTEM 줄 1 | 통과 |
 | 각 동작 따로 (표식 없음) | `test_qa_ac31_no_ref_after_write_does_not_notify[hang_up·take_over]` | 쓰기 뒤에도 표식 없으면 포트 0번, 걸기 끝나면 걸기 쪽이 그 동작을 1번 | 통과 |
 | 늦은 알림 실패 (SQ-D1) | `test_qa_ac31_late_notify_failure_is_200_keeps_state_one_warning[hang_up·take_over]` | 200, 바뀐 상태 유지, WARNING 정확히 한 줄 `call port notify failed action=… type=TelephonyError`, 표식·번호 없음 | 통과 |
 
@@ -33,7 +34,7 @@
 
 코드 결함 0. spec 질문 1(위 3장, Dev가 이미 기록). 하네스 요청 0.
 
-되돌림 확인: `main`의 `call_service.py`로 덮고 새 8개를 돌리면 늦은 알림 실패 2개만 실패한다(늦은 알림 경로 없음). 나머지 6개는 고치기 전에도 통과한다. 이유: 이 6개는 spec 3.4의 기대를 고정하는 회귀 방어이고, 걸기 쪽 알림 경로는 원래 있던 동작이다.
+되돌림 확인: `main`의 `call_service.py`로 덮고 새 8개를 돌리면 늦은 알림 실패 2개만 실패한다(R-2 테스트는 이 확인 뒤에 더해 main 코드로는 안 돌렸다)(늦은 알림 경로 없음). 나머지 6개는 고치기 전에도 통과한다. 이유: 이 6개는 spec 3.4의 기대를 고정하는 회귀 방어이고, 걸기 쪽 알림 경로는 원래 있던 동작이다.
 
 ## 5. 운영 환경 점검 (spec 7장)
 
@@ -47,9 +48,9 @@
 ## 6. 실행 명령과 숫자
 
 - `uv run pytest tests/acceptance/test_ac31_call_dialing_race.py tests/unit/test_call_control.py tests/acceptance/test_ac27_call_control.py -q`: 65 passed (36 deselected = `pg`)
-- 새 QA 테스트 10번 반복: 10/10 통과(8개씩)
+- 새 QA 테스트 10번 반복: 10/10 통과(R-2 추가 뒤 9개씩)
 - `ruff check`·`ruff format --check`: 통과
-- 전체: `uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85 -q`: 3865 passed, 3 skipped(선택 live 테스트), 커버리지 99.54%
+- 전체: `uv run pytest -m "not ui and not perf and not pg" --cov --cov-fail-under=85 -q`: 3865 passed(R-2 추가 전. 추가 후 3866 예상), 3 skipped(선택 live 테스트), 커버리지 99.54%
 
 ## CI 실행·리포트 링크
 

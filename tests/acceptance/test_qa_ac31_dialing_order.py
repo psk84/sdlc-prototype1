@@ -164,3 +164,57 @@ def test_qa_ac31_late_notify_failure_is_200_keeps_state_one_warning(
     assert warned == [f"call port notify failed action={action} type=TelephonyError"], warned
     assert ref not in caplog.text
     assert "01012345678" not in caplog.text
+
+
+# --- 3.4 #12, 리뷰 R-2: 둘 다 DIALING을 읽음 → 걸기 커밋 → 받기 쓰기 → 끊기 쓰기 -----------------
+
+
+def test_qa_ac31_12_both_read_dialing_then_placed_then_takeover_then_hangup(
+    client, fake_llm, container, monkeypatch
+):
+    import threading
+
+    conv_id, call_id, placing, decided = dialing(client, fake_llm, container, monkeypatch)
+    original = container.calls._placed
+    seen: set[int] = set()
+    arrivals: list[threading.Event] = [threading.Event(), threading.Event()]
+    releases: list[threading.Event] = [threading.Event(), threading.Event()]
+    lock = threading.Lock()
+
+    def wrapped(user_id, call_id_):
+        call = original(user_id, call_id_)
+        me = threading.get_ident()
+        with lock:
+            first = me not in seen
+            seen.add(me)
+            slot = len(seen) - 1
+        if first:  # 각 스레드의 첫 읽기 뒤에만 멈춘다
+            arrivals[slot].set()
+            assert releases[slot].wait(20)
+        return call
+
+    monkeypatch.setattr(container.calls, "_placed", wrapped)
+    taking = Background(lambda: takeover(client, call_id))
+    assert arrivals[0].wait(10)
+    hanging = Background(lambda: hangup(client, call_id))
+    assert arrivals[1].wait(10)  # 둘 다 표식 없는 DIALING을 읽었다
+    finish_place(placing, decided)
+    row = call_row(container, call_id)
+    assert row["status"] == "IN_PROGRESS" and row["provider_ref"], row
+
+    releases[0].set()  # 받기 쓰기 커밋
+    took = taking.join()
+    assert (took.status_code, took.json()["status"]) == (200, "TAKEN_OVER"), took.text
+    releases[1].set()  # 끊기 쓰기 커밋
+    hung = hanging.join()
+    assert (hung.status_code, hung.json()["status"]) == (200, "ENDED"), hung.text
+
+    row = call_row(container, call_id)
+    assert (row["status"], row["end_reason"]) == ("ENDED", "HUNG_UP"), row
+    # 도착 순서는 보지 않는다(spec 3.4 #12): 동작마다 정확히 1번
+    assert sorted(control_calls(container)) == [
+        ("hang_up", row["provider_ref"]),
+        ("take_over", row["provider_ref"]),
+    ]
+    assert len(summaries(client, conv_id)) == 1
+    assert system_lines(container, call_id) == [TAKEOVER_LINE]
