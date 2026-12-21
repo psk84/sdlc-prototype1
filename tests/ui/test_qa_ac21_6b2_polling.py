@@ -134,6 +134,9 @@ def test_spec_7_4_first_read_without_since_then_accepted_now_minus_60s_url_encod
         assert responses[before].status == 200, (url, responses[before].status)
 
 
+# I-54: 문서만 바뀐 PR #74·#77에서 두 번 흔들림("셋째 요청(붙잡음)이 시간 안에 채워지지 않았다").
+# 건너뛰지 않고 표시만 한다. 원인은 KAN-69에서 고친 뒤 표시를 뗀다.
+@pytest.mark.flaky
 def test_spec_7_4_next_poll_10s_after_response_and_never_overlaps(page: Page, live_server):
     """7.4: 간격 10초, 응답을 받은 뒤 다음 `setTimeout`(요청이 겹치지 않음)."""
     feed, _ = _open(page, live_server, body(NOW0))
