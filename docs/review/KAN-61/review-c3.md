@@ -49,6 +49,7 @@ QA 결함 0이라 고친 커밋 없음. 이 브랜치에서 화면 파일(12개)
 
 - run 50708644213 (workflow_dispatch, head c004731): 보고서 작성 시점(약 16분 경과)에도 `queued`, 작업(job) 0개로 시작하지 않음. "통과 n/N" 요약을 못 봤다. GitHub 쪽 대기로 보이며, 끝나면 단계 요약의 "통과 n/N"을 상태 파일에 적는다
 - 실행 링크: https://github.com/psk84/sdlc-prototype1/actions/runs/50708644213
+- (리드 덧붙임 2026-12-21) 같은 입력으로 다시 띄운 run 50710460941: `manual` 성공, "통과 1/1 (ui: tests/ui/test_qa_ac21_6b2_polling.py::test_spec_7_4_next_poll_10s_after_response_and_never_overlaps)". https://github.com/psk84/sdlc-prototype1/actions/runs/50710460941
 
 ## CI·리포트 링크
 
