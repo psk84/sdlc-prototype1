@@ -13,7 +13,9 @@ import hmac
 import json
 import logging
 import threading
+import time
 import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
@@ -239,6 +241,9 @@ def test_no_secret_in_logs(caplog):
 
 @pytest.mark.parametrize("code", [301, 302, 303, 307, 308])
 def test_urllib_transport_does_not_follow_redirects(monkeypatch, code):
+    # 기대 바뀜 (KAN-62 D2, spec 5.1·6장): 전송 함수가 https 밖 scheme을 거절하므로, 로컬 http 시험
+    # 서버를 쓰려고 허용 scheme만 이 테스트 안에서 바꾼다. 리다이렉트 검사는 그대로다
+    monkeypatch.setattr("app.adapters.outbound.push.webpush._SCHEME", "http")
     for name in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("NO_PROXY", "*")
@@ -391,3 +396,68 @@ def test_padding_in_given_keys_is_accepted():
     padded = base64.urlsafe_b64encode(b64url_decode(public)).decode()
     assert padded.endswith("=")
     assert WebPushSender(private, padded, SUBJECT).public_key == public
+
+
+# --- KAN-62 D2 (spec 5.1·5.2, `AC31-5`) ---------------------------------------------------
+
+
+def test_send_times_out_as_a_whole(caplog):
+    """보내기 한 번 전체에 상한: 전송이 막혀도 상한 + 0.5초 안에 FAILED로 돌아온다."""
+    release = threading.Event()
+
+    def stuck(url, headers, body, timeout):
+        release.wait(5)  # 소켓 제한이 걸리지 않는 DNS 지연·천천히 흘리는 응답을 흉내
+        return 201
+
+    push, _ = sender(stuck, timeout_s=0.2)
+    try:
+        started = time.monotonic()
+        with caplog.at_level(logging.WARNING, logger="app.push"):
+            outcome = push.send(target(), MESSAGE, 3600, "high")
+        elapsed = time.monotonic() - started
+    finally:
+        release.set()
+    assert outcome is PushOutcome.FAILED
+    assert elapsed < 0.2 + 0.5, elapsed
+    assert caplog.messages == ["push send failed subscription=sub-1 reason=timeout"]
+
+
+def test_full_pool_does_not_pile_up_and_times_out_too():
+    """풀(4)이 다 막혀도 다음 보내기는 줄을 서다 같은 상한으로 timeout이 된다."""
+    release = threading.Event()
+
+    def stuck(url, headers, body, timeout):
+        release.wait(5)
+        return 201
+
+    push, _ = sender(stuck, timeout_s=0.1)
+    try:
+        started = time.monotonic()
+        outcomes = [push.send(target(), MESSAGE, 3600, "high") for _ in range(6)]
+        elapsed = time.monotonic() - started
+    finally:
+        release.set()
+    assert outcomes == [PushOutcome.FAILED] * 6
+    assert elapsed < 6 * 0.1 + 1.0, elapsed
+
+
+@pytest.mark.parametrize(
+    "url", ["file:///etc/hosts", "ftp://example.com/x", "http://example.com/x"]
+)
+def test_transport_refuses_non_https(url, monkeypatch):
+    opened: list[object] = []
+    monkeypatch.setattr(
+        urllib.request.OpenerDirector, "open", lambda *a, **k: opened.append(a), raising=True
+    )
+    with pytest.raises(ValueError):
+        urllib_transport(url, {}, b"", 1.0)
+    assert opened == []
+
+
+def test_non_https_endpoint_is_failed_with_reason_error_and_never_sent(caplog):
+    push, _ = sender(urllib_transport)
+    bad = PushTarget("sub-1", "file:///etc/hosts", target().p256dh, target().auth)
+    with caplog.at_level(logging.WARNING, logger="app.push"):
+        assert push.send(bad, MESSAGE, 3600, "high") is PushOutcome.FAILED
+    assert caplog.messages == ["push send failed subscription=sub-1 reason=error"]
+    assert "etc/hosts" not in caplog.text

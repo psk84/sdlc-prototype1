@@ -340,13 +340,16 @@ def test_ac24_3_real_adapter_outcome_table(tmp_path, clock, vapid, caplog, respo
     removed = f"push subscription removed subscription={target_id} reason=gone"
     failed = f"push send failed subscription={target_id} reason={reason}"
     if kept and reason is None:
-        assert "push run sent=2 gone=0 failed=0 dropped=0" in [m for _, m in msgs]
+        # 기대 바뀜 (KAN-62 D2, spec 5.1·6장): 요약 줄 끝에 skipped 칸
+        assert "push run sent=2 gone=0 failed=0 dropped=0 skipped=0" in [m for _, m in msgs]
     elif not kept:
         assert (logging.INFO, removed) in msgs
-        assert "push run sent=1 gone=1 failed=0 dropped=0" in [m for _, m in msgs]
+        # 기대 바뀜 (KAN-62 D2, spec 5.1·6장): 요약 줄 끝에 skipped 칸
+        assert "push run sent=1 gone=1 failed=0 dropped=0 skipped=0" in [m for _, m in msgs]
     else:
         assert (logging.WARNING, failed) in msgs
-        assert "push run sent=1 gone=0 failed=1 dropped=0" in [m for _, m in msgs]
+        # 기대 바뀜 (KAN-62 D2, spec 5.1·6장): 요약 줄 끝에 skipped 칸
+        assert "push run sent=1 gone=0 failed=1 dropped=0 skipped=0" in [m for _, m in msgs]
     blob = log_blob(caplog)
     for secret in (token, "fcm.googleapis.com", keys.p256dh, keys.auth, private, public):
         assert secret not in blob, secret
@@ -376,7 +379,8 @@ def test_ac24_3_transport_bug_is_failed_not_crash(tmp_path, clock, vapid, caplog
     app.state.container.engine.dispose()
     msgs = [r.getMessage() for r in caplog.records]
     assert f"push send failed subscription={tid} reason=error" in msgs
-    assert "push run sent=1 gone=0 failed=1 dropped=0" in msgs
+    # 기대 바뀜 (KAN-62 D2, spec 5.1·6장): 요약 줄 끝에 skipped 칸
+    assert "push run sent=1 gone=0 failed=1 dropped=0 skipped=0" in msgs
 
 
 # ---------------------------------------------------------------- 리다이렉트 (7.4, SSRF)
@@ -418,9 +422,12 @@ def local_server(monkeypatch):
 
 
 @pytest.mark.parametrize("code", [301, 302, 303, 307, 308])
-def test_ac24_3_default_transport_does_not_follow_redirects(local_server, vapid, code):
+def test_ac24_3_default_transport_does_not_follow_redirects(local_server, vapid, code, monkeypatch):
     """7.4 "리다이렉트를 따르지 않는다(SSRF)": 기본 transport(urllib)로 127.0.0.1에 보내면 3xx는
     FAILED이고 `Location`으로 가지 않는다. 같은 서버의 201은 SENT, 410은 GONE(실제 urllib 경로)."""
+    # 기대 바뀜 (KAN-62 D2, spec 5.1·6장): 전송 함수가 https 밖 scheme을 거절하므로 로컬 http 시험
+    # 서버용으로 허용 scheme만 이 테스트 안에서 바꾼다. 리다이렉트 검사는 그대로다
+    monkeypatch.setattr("app.adapters.outbound.push.webpush._SCHEME", "http")
     public, private, _ = vapid
     sender = WebPushSender(private_key=private, public_key=public, subject=SUBJECT, timeout_s=3)
     keys = ua_keys()
@@ -468,7 +475,8 @@ def test_ac24_3_budget_drops_remaining_pushes_but_keeps_messages(
     assert len(port.sent) == sent
     assert len(sub_ids(client)) == 3  # 버린 등록은 지우지 않는다
     msgs = [r.getMessage() for r in caplog.records]
-    assert f"push run sent={sent} gone=0 failed=0 dropped={dropped}" in msgs
+    # 기대 바뀜 (KAN-62 D2, spec 5.1·6장): 요약 줄 끝에 skipped 칸
+    assert f"push run sent={sent} gone=0 failed=0 dropped={dropped} skipped=0" in msgs
 
 
 def test_ac24_3_push_notifier_result_counts(client, container, clock, fake_push):
