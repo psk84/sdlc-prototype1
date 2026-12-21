@@ -169,14 +169,19 @@ def format_number(number: str) -> str:
     return f"{number[:head]}-{number[head:-4]}-{number[-4:]}"
 
 
+_FILLERS = frozenset("\u115f\u1160\u3164\uffa0")  # 한글 채움 문자: 눈에 안 보이는 Lo
+
+
 def _squash(text: str) -> str:
-    # 공백, 서식 문자(Cf, 예: U+200B), 구두점(P*)·기호(S*)를 뺀다: "광-고" → "광고" (R-1)
-    return "".join(c for c in unicodedata.normalize("NFKC", text).lower() if _kept(c))
+    # NFKD로 풀어 공백, 서식 문자(Cf), 구두점(P*)·기호(S*), 결합 문자(M*), 한글 채움 문자를 뺀 뒤
+    # NFC로 다시 붙인다: "광-고"·"광\u0301고" → "광고" (R-1, S-2)
+    kept = "".join(c for c in unicodedata.normalize("NFKD", text) if _kept(c))
+    return unicodedata.normalize("NFC", kept).lower()
 
 
 def _kept(c: str) -> bool:
     category = unicodedata.category(c)
-    return not c.isspace() and category != "Cf" and category[0] not in "PS"
+    return not (c.isspace() or c in _FILLERS or category == "Cf" or category[0] in "PSM")
 
 
 def forbidden_category(texts: list[str]) -> str | None:
@@ -188,8 +193,12 @@ def forbidden_category(texts: list[str]) -> str | None:
     return None
 
 
-def _check_purpose(callee_name: str, task: str, share: tuple[ShareItem, ...]) -> None:
+def _check_purpose(
+    callee_name: str, task: str, share: tuple[ShareItem, ...], caller_name: str | None
+) -> None:
     texts = [callee_name, task, *(t for s in share for t in (s.label, s.value))]
+    if caller_name:  # H-1: 상대에게 말할 내 이름도 같은 검사
+        texts.append(caller_name)
     if category := forbidden_category(texts):
         raise reject("CALL_FORBIDDEN_PURPOSE", category=category)
 
@@ -201,7 +210,7 @@ def check_static(args: Mapping[str, object], *, enabled: bool) -> tuple[CallRequ
     request = parse_request(args)
     number = normalize_number(request.phone_number)
     classify_number(number)
-    _check_purpose(request.callee_name, request.task, request.share)
+    _check_purpose(request.callee_name, request.task, request.share, request.caller_name)
     return request, number
 
 
@@ -210,7 +219,7 @@ def check_saved(call: Call, *, enabled: bool) -> None:
     if not enabled:
         raise reject("CALLING_DISABLED")
     classify_number(normalize_number(call.callee_number))
-    _check_purpose(call.callee_name, call.task, call.share)
+    _check_purpose(call.callee_name, call.task, call.share, call.caller_name)
 
 
 def within_call_hours(now: datetime) -> bool:

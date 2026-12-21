@@ -19,6 +19,8 @@ from app.application.ports import (
     PushTarget,
     UnitOfWorkFactory,
 )
+from app.application.push_rules import check_endpoint
+from app.domain.errors import InvalidRequestError
 
 logger = logging.getLogger("app.push")
 
@@ -39,6 +41,7 @@ class PushRunResult:
     gone: int = 0
     failed: int = 0
     dropped: int = 0
+    skipped: int = 0  # 저장된 주소가 규칙 밖이라 보내지 않음(등록은 그대로, KAN-62 5.1)
 
 
 class PushNotifier:
@@ -74,6 +77,14 @@ class PushNotifier:
                 if self._monotonic() - started > PUSH_RUN_BUDGET_S:
                     result.dropped += 1
                     continue
+                try:  # 저장소에 규칙 밖 주소가 들어가 있어도 보내지 않는다 (7b 리뷰 R-2)
+                    check_endpoint(sub.endpoint)
+                except InvalidRequestError:
+                    logger.warning(
+                        "push send skipped subscription=%s reason=invalid_endpoint", sub.id
+                    )
+                    result.skipped += 1
+                    continue
                 target = PushTarget(sub.id, sub.endpoint, sub.p256dh, sub.auth)
                 outcome = self._send_one(target, item.message, ttl_s, urgency)
                 if outcome is PushOutcome.SENT:
@@ -86,11 +97,12 @@ class PushNotifier:
             self._remove(gone_ids)
         if any(getattr(result, f.name) for f in fields(result)):
             logger.info(
-                "push run sent=%d gone=%d failed=%d dropped=%d",
+                "push run sent=%d gone=%d failed=%d dropped=%d skipped=%d",
                 result.sent,
                 result.gone,
                 result.failed,
                 result.dropped,
+                result.skipped,
             )
         return result
 

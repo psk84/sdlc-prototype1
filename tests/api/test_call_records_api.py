@@ -53,6 +53,9 @@ DETAIL_KEYS = {
     "summary",
     "content_deleted",
     "conversation_id",
+    # 기대 바뀜 (KAN-62 D2, spec 4.4·6장): 한 건 응답에 두 칸을 더함
+    "opening",
+    "estimated_cost_won",
 }
 
 

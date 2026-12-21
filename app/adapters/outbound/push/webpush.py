@@ -17,6 +17,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit
 
 from cryptography.hazmat.primitives import hashes
@@ -33,6 +34,9 @@ logger = logging.getLogger("app.push")
 Transport = Callable[[str, dict[str, str], bytes, float], int]
 JWT_LIFETIME_S = 12 * 3600
 RECORD_SIZE = 4096
+_SCHEME = "https"  # 보낼 수 있는 주소 scheme은 이것뿐. 시험이 로컬 http 서버에 쓰려고 바꾼다
+# 보내기 한 번 전체 시간 상한용 작은 풀 (KAN-62 5.2). 넘친 작업은 소켓 제한으로 결국 끝난다
+_SEND_POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="push-send")
 
 
 class PushConfigError(ValueError):
@@ -123,6 +127,8 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def urllib_transport(url: str, headers: dict[str, str], body: bytes, timeout: float) -> int:
+    if urlsplit(url).scheme != _SCHEME:  # file:·ftp: 처리기에 닿지 않게 (두 겹, W-3)
+        raise ValueError("scheme")
     opener = urllib.request.build_opener(_NoRedirect)
     request = urllib.request.Request(url, data=body, headers=headers, method="POST")
     try:
@@ -168,7 +174,14 @@ class WebPushSender:
                 "Urgency": urgency,
                 "Authorization": f"vapid t={jwt}, k={self.public_key}",
             }
-            status = self._transport(target.endpoint, headers, body, self._timeout_s)
+            future = _SEND_POOL.submit(
+                self._transport, target.endpoint, headers, body, self._timeout_s
+            )
+            try:  # DNS 지연·천천히 흘리는 응답도 이 상한에 걸린다 (7b 리뷰 R-3)
+                status = future.result(timeout=self._timeout_s)
+            except TimeoutError:
+                future.cancel()
+                raise
         except TimeoutError:
             reason = "timeout"
         except urllib.error.URLError as exc:

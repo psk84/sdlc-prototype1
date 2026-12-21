@@ -234,5 +234,6 @@ def test_logs_have_no_title_or_endpoint(container, client, clock, fake_push, cap
     clock.set(AT)
     with caplog.at_level(logging.DEBUG):
         container.reminders.run_due()
-    assert "push run sent=1 gone=0 failed=0 dropped=0" in caplog.messages
+    # 기대 바뀜 (KAN-62 D2, spec 5.1): 요약 줄 끝에 skipped 칸
+    assert "push run sent=1 gone=0 failed=0 dropped=0 skipped=0" in caplog.messages
     assert "비밀" not in caplog.text and "fcm.googleapis.com" not in caplog.text

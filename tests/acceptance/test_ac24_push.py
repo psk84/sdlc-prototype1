@@ -1049,7 +1049,8 @@ def test_ac24_3_push_logs_have_ids_and_counts_only(client, container, clock, fak
 
     msgs = [r.getMessage() for r in caplog.records]
     assert f"push subscription removed subscription={gone_id} reason=gone" in msgs
-    assert "push run sent=1 gone=1 failed=1 dropped=0" in msgs
+    # 기대 바뀜 (KAN-62 D2, spec 5.1·6장): 요약 줄 끝에 skipped 칸
+    assert "push run sent=1 gone=1 failed=1 dropped=0 skipped=0" in msgs
     removed = [r for r in caplog.records if r.getMessage().startswith("push subscription removed")]
     assert all(r.levelno == logging.INFO for r in removed)
     blob = "\n".join(

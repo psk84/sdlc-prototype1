@@ -47,7 +47,8 @@ class SubscriptionInput:
     auth: str
 
 
-def _check_endpoint(endpoint: object) -> str:
+def check_endpoint(endpoint: object) -> str:
+    """등록 때와 보내기 직전에 같이 쓴다(spec KAN-62 5.1)."""
     # 순서 1: 문자열, 앞뒤 공백 없음, 1~2,048자
     if not isinstance(endpoint, str) or not 1 <= len(endpoint) <= ENDPOINT_MAX:
         raise InvalidRequestError(ENDPOINT_MESSAGE)
@@ -92,7 +93,7 @@ def _decode_key(value: object, size: int, message: str) -> str:
 
 def parse_subscription(endpoint: object, p256dh: object, auth: object) -> SubscriptionInput:
     """spec 3.2 순서 1~5. 첫 실패에서 `InvalidRequestError`."""
-    checked = _check_endpoint(endpoint)
+    checked = check_endpoint(endpoint)
     key = _decode_key(p256dh, P256DH_BYTES, P256DH_MESSAGE)
     if base64.urlsafe_b64decode(key + "=" * (-len(key) % 4))[0] != 0x04:
         raise InvalidRequestError(P256DH_MESSAGE)

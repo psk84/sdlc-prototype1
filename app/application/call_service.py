@@ -94,6 +94,8 @@ class CallDetail:
     call: Call
     lines: Sequence[CallLine]
     last_seq: int
+    opening: str
+    estimated_cost_won: int
 
 
 @dataclass(frozen=True)
@@ -601,7 +603,13 @@ class CallService:
             lines = list(uow.calls.lines(call.id, after_seq))
             uow.calls.log_access(new_id(), user_id, call.id, self.clock.now())
             uow.commit()
-        return CallDetail(call, lines, lines[-1].seq if lines else after_seq)
+        return CallDetail(
+            call,
+            lines,
+            lines[-1].seq if lines else after_seq,
+            call_rules.opening(call.caller_name),
+            self._port.estimate_cost_won(call.expected_minutes),  # 볼 때 계산 (SQ-D2)
+        )
 
     def _placed(self, user_id: str, call_id: str) -> Call:
         """본인의 걸기 시작한 통화. 없거나 남의 것이거나 걸지 않았으면 404 (spec 5.4)."""

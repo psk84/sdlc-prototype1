@@ -84,7 +84,8 @@ def test_gone_subscriptions_are_removed_and_failed_ones_kept(factory, caplog):
     assert sub_ids(factory, "alice") == ["sub-2", "sub-3"]
     lines = [r.getMessage() for r in caplog.records]
     assert "push subscription removed subscription=sub-1 reason=gone" in lines
-    assert "push run sent=1 gone=1 failed=1 dropped=0" in lines
+    # 기대 바뀜 (KAN-62 D2, spec 5.1·6장): 요약 줄 끝에 skipped 칸
+    assert "push run sent=1 gone=1 failed=1 dropped=0 skipped=0" in lines
 
 
 def test_unavailable_port_or_no_items_reads_nothing():
