@@ -35,8 +35,18 @@ TEXT_CONTENT_DELETED = "받아쓰기와 요약은 30일이 지나 지웠어요."
 LABEL_CLOSE_DIALOG = "통화 기록 닫기"
 
 # spec 9.3 "9.1과 같은 칸" 중 5.4 상세 응답에 있는 다섯 칸(리드 결정 D-12 ①)
-DIALOG_FIELDS = ["phone", "callee", "purpose", "share", "caller"]
-DIALOG_NAMES = ["상대 번호", "상대 이름", "용건", "말해도 되는 정보", "상대에게 말할 내 이름"]
+# 기대 바뀜 (KAN-62 D2, spec 6장·SQ-D3): 한 건 응답에 `opening`·`estimated_cost_won`이 들어가
+# 공용 `callCard`(dom.js)가 응답의 칸을 모두 그려 기록 창이 일곱 칸이 된다. 화면 파일은 그대로.
+DIALOG_FIELDS = ["phone", "callee", "purpose", "share", "caller", "opening", "estimate"]
+DIALOG_NAMES = [
+    "상대 번호",
+    "상대 이름",
+    "용건",
+    "말해도 되는 정보",
+    "상대에게 말할 내 이름",
+    "첫 문장",
+    "예상 시간·비용",
+]
 
 # spec 9.9
 TOOL_LABEL_CALL = "전화 걸기"

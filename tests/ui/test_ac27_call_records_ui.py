@@ -162,8 +162,17 @@ def test_ac27_7_row_opens_dialog_with_number_lines_and_summary(page: Page, live_
     expect(card.locator('dd[data-field="purpose"]')).to_have_text("문의 · 수리 끝났는지 묻기")
     expect(card.locator('dd[data-field="share"]')).to_have_text("차량 번호: 12가3456")
     expect(card.locator('dd[data-field="caller"]')).to_have_text("비워 둠 (고객님으로 불러요)")
+    # 기대 바뀜 (KAN-62 D2, spec 6장·SQ-D3): 한 건 응답에 두 칸이 들어가 일곱 칸(화면 파일 그대로)
     expect(card.locator("dt")).to_have_text(
-        ["상대 번호", "상대 이름", "용건", "말해도 되는 정보", "상대에게 말할 내 이름"]
+        [
+            "상대 번호",
+            "상대 이름",
+            "용건",
+            "말해도 되는 정보",
+            "상대에게 말할 내 이름",
+            "첫 문장",
+            "예상 시간·비용",
+        ]
     )
     lines = page.locator("#call-dialog-lines li.call-line")
     expect(lines.first).to_have_attribute("data-speaker", "AI")

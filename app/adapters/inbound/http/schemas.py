@@ -264,6 +264,8 @@ class CallDetailOut(BaseModel):
     summary: str | None
     content_deleted: bool
     conversation_id: str
+    opening: str
+    estimated_cost_won: int
 
     @field_serializer("placed_at", "started_at", "taken_over_at", "ended_at")
     def _ser(self, v: datetime | None) -> str | None:
@@ -294,6 +296,8 @@ class CallDetailOut(BaseModel):
             summary=None if deleted else c.summary,
             content_deleted=deleted,
             conversation_id=c.conversation_id,
+            opening=d.opening,
+            estimated_cost_won=d.estimated_cost_won,
         )
 
 
